@@ -10,9 +10,10 @@
 | 分块 | 段落按标题合并，长段落优先按句子边界切分，每块带 Markdown 区间、世代内稳定 ID 和实际输入哈希。当前预算使用 Unicode 代码点，表格等其他块保留在 IR |
 | 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、最小 IR、原始传输结果和质量报告。`process` 额外冻结 JSONL 分块，质量报告记录文件哈希与覆盖未知的复核结论 |
 | Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，限制批次、并发、请求和响应，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移 |
+| 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7。Compose 配置已校验。Docker Linux 引擎启动后运行 `pwsh -NoProfile -File scripts/start-postgres.ps1`，验证实际版本及余弦距离排序。默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
 | 已验证 | Windows JDK 25 与本机缓存的 Jackson 2.21.4 离线编译核心、CLI、原生测试入口和 Ollama 模块，31/31 个测试通过，含 5 个本地 HTTP 协议测试。证据在 `.build/evidence/p0c-ollama/junit.log` 和同目录的 `effective-pom.xml` |
 | 验收样本 | DOCX、数字 PDF 和中文 OCR PNG 已准备。PDF 已按文本层和渲染校验，PNG 已检查尺寸与文字。真实 CLI 冒烟覆盖 DOCX、PDF，中文图片待 OCR 资源 |
-| 当前阻塞 | Maven Central DNS 仍失败。固定 Jackson 2.23.0、Enforcer 3.7.0 与 Xberg 1.5.5 待获取。Ollama 默认端口不可达，默认模型目录无缓存。本机为 PostgreSQL 16，未检测到 pgvector 扩展或 Docker Linux 引擎，真实解析与索引验收待运行 |
+| 当前阻塞 | Maven Central DNS 仍失败。固定 Jackson 2.23.0、Enforcer 3.7.0 与 Xberg 1.5.5 待获取。Ollama 默认端口不可达，默认模型目录无缓存。Docker Desktop 显示 Linux 引擎已运行，当前执行环境连接引擎时被拒绝访问。启动记录见 `.build/evidence/local-postgres/start-postgres.log`。容器启动及真实索引验收待运行 |
 | 下一条验证 | 在能访问 Maven Central 的环境用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`，Windows 和目标 Linux 各跑一次 |
 
 批次推进时更新本页的已完成行为、验证命令及结果、证据位置、未决事项和下一条可执行命令。

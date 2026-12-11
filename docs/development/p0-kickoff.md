@@ -9,6 +9,25 @@ P0 的目标是用 Xberg 解析实际文档，经 Ollama 向量化和 PostgreSQL
 | P0-C | 接入真实 Ollama embedding、PostgreSQL 17 / pgvector 0.8.7、最小业务表和迁移。完成请求、outbox、db-scheduler、generation、受控检索以及相应 CLI 子命令 | 两份文档从正常入口发布并回源。记录模型 profile 与维度。预先标注的六条问题在 Top 5 各命中正确证据。操作入口涵盖 `parse`、`ingest`、`worker`、`job get`、`search`、`doctor`、`migrate` 的最小行为 |
 | P0-D | 验证事务、投递、发布和队列收尾之间的崩溃窗口。将 Maven Wrapper 验证接入 CI | 回滚时请求与 outbox 均不可见。提交后未派发可恢复。调度成功而 ACK 丢失可重放。发布提交后重入只收尾。重复执行已发布版本保持 active 和历史发布事实 |
 
+## 本地 PostgreSQL 与 pgvector
+
+启动 Docker Desktop 的 Linux 引擎后，在仓库根目录运行以下命令。
+
+```powershell
+pwsh -NoProfile -File scripts/start-postgres.ps1
+```
+
+脚本启动固定镜像 `pgvector/pgvector:0.8.7-pg17-bookworm`，随后用 SQL 验证 PostgreSQL 17、pgvector 0.8.7 及余弦距离排序。Windows 上可使用 `docker compose` 或 Docker Desktop 随附的 `docker-compose`。
+
+| 连接项 | 默认值 |
+| --- | --- |
+| JDBC | `jdbc:postgresql://127.0.0.1:15432/docindex` |
+| 数据库与用户 | `docindex` |
+| 密码 | 启动脚本生成并保存在 `.local/postgres-password` |
+| 数据 | Compose 命名卷 `postgres-data` |
+
+宿主机端口可通过 `-Port` 指定。首次初始化通过 `docker/postgres/01-vector.sql` 为 `docindex` 启用扩展。停止容器可运行 `docker compose stop postgres`，也可用 `docker-compose stop postgres`。
+
 ## 开发环境
 
 先从仓库根目录运行环境检查。例如本机可以明确检查以下已存在的 JDK 安装。
