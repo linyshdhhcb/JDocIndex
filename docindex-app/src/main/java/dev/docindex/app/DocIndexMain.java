@@ -4,6 +4,7 @@ import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.ForkedTextParser;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import org.flywaydb.core.api.FlywayException;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,7 +19,9 @@ import java.util.stream.Collectors;
 
 /** Standalone entry point for local parsing and processing. */
 public final class DocIndexMain {
-    private static final String USAGE = "Usage: docindex (parse|process) FILE --out DIRECTORY";
+    private static final String USAGE = """
+            Usage: docindex (parse|process) FILE --out DIRECTORY
+                   docindex migrate""";
     private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
 
     private DocIndexMain() {
@@ -30,8 +33,12 @@ public final class DocIndexMain {
             return;
         }
         try {
-            System.out.println(execute(args));
-        } catch (IOException | IllegalArgumentException failure) {
+            if (args.length == 1 && args[0].equals("migrate")) {
+                System.out.println("Migrations applied: " + IndexDatabase.migrate());
+            } else {
+                System.out.println(execute(args));
+            }
+        } catch (IOException | IllegalArgumentException | FlywayException failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
         } catch (InterruptedException failure) {
