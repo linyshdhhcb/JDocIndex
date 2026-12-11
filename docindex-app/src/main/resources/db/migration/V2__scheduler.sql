@@ -1,5 +1,7 @@
 -- db-scheduler v16.12.0, postgresql_tables.sql (blob 6ff4d56f60808570f45dc78f1a94b18c35b6b2c7).
 -- https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/test/resources/postgresql_tables.sql
+-- Licensed under Apache-2.0 (docs/licenses/db-scheduler-Apache-2.0.txt).
+-- Adapted here to use the docindex_queue schema.
 CREATE SCHEMA docindex_queue;
 
 CREATE TABLE docindex_queue.scheduled_tasks (
