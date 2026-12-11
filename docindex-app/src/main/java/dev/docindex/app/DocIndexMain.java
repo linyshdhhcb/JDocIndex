@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -21,7 +22,9 @@ import java.util.stream.Collectors;
 public final class DocIndexMain {
     private static final String USAGE = """
             Usage: docindex (parse|process) FILE --out DIRECTORY
-                   docindex migrate""";
+                   docindex migrate
+                   docindex collection create NAME
+                   docindex search --collection NAME --query TEXT [--limit N]""";
     private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
 
     private DocIndexMain() {
@@ -35,10 +38,17 @@ public final class DocIndexMain {
         try {
             if (args.length == 1 && args[0].equals("migrate")) {
                 System.out.println("Migrations applied: " + IndexDatabase.migrate());
+            } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
+                System.out.println(IndexCommands.createCollection(args[2]));
+            } else if ((args.length == 5 || args.length == 7) && args[0].equals("search")
+                    && args[1].equals("--collection") && args[3].equals("--query")
+                    && (args.length == 5 || args[5].equals("--limit"))) {
+                int limit = args.length == 5 ? 5 : Integer.parseInt(args[6]);
+                System.out.println(IndexCommands.search(args[2], args[4], limit));
             } else {
                 System.out.println(execute(args));
             }
-        } catch (IOException | IllegalArgumentException | FlywayException failure) {
+        } catch (IOException | IllegalArgumentException | FlywayException | SQLException failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
         } catch (InterruptedException failure) {

@@ -15,6 +15,7 @@
         <module>docindex-core</module>
         <module>docindex-parser-xberg</module>
         <module>docindex-embedding-ollama</module>
+        <module>docindex-store-postgres</module>
         <module>docindex-app</module>
     </modules>
 
@@ -26,6 +27,7 @@
         <jackson.version>2.23.0</jackson.version>
         <commonmark.version>0.28.0</commonmark.version>
         <postgresql.version>42.7.15</postgresql.version>
+        <pgvector-java.version>0.1.6</pgvector-java.version>
         <flyway.version>13.13.0</flyway.version>
         <junit.version>5.12.2</junit.version>
         <surefire.version>3.5.4</surefire.version>
@@ -37,6 +39,11 @@
                 <groupId>org.postgresql</groupId>
                 <artifactId>postgresql</artifactId>
                 <version>${postgresql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.pgvector</groupId>
+                <artifactId>pgvector</artifactId>
+                <version>${pgvector-java.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.flywaydb</groupId>
