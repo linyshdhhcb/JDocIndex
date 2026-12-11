@@ -1,0 +1,97 @@
+package dev.docindex.core.parser;
+
+import dev.docindex.api.InputSnapshot;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
+
+/** Executes a configured text parser worker and validates its attempt-local result. */
+public final class ForkedTextParser {
+    private final ParserProcessRunner runner = new ParserProcessRunner();
+    private final List<String> command;
+    private final Path attemptRoot;
+    private final Duration timeout;
+    private final int maxLogBytes;
+    private final int maxResultBytes;
+
+    public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
+                            int maxLogBytes, int maxResultBytes) {
+        this.command = List.copyOf(command);
+        if (command.isEmpty() || maxLogBytes < 0) {
+            throw new IllegalArgumentException("A parser command and nonnegative log limit are required");
+        }
+        this.attemptRoot = attemptRoot.toAbsolutePath().normalize();
+        this.timeout = Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isNegative() || timeout.isZero()) {
+            throw new IllegalArgumentException("Parser timeout must be positive");
+        }
+        this.maxLogBytes = maxLogBytes;
+        this.maxResultBytes = ParserFiles.requireResultLimit(maxResultBytes);
+    }
+
+    public Extraction extract(InputSnapshot snapshot) throws IOException, InterruptedException {
+        verifySnapshot(snapshot.path(), snapshot.sizeBytes(), snapshot.sha256());
+        Path attempt = Files.createTempDirectory(Files.createDirectories(attemptRoot), "parse-");
+        ParserFiles.write(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
+                new ParserFiles.Request(ParserFiles.VERSION, snapshot.path().toString(), snapshot.sizeBytes(),
+                        snapshot.sha256(), maxResultBytes));
+        var process = runner.run(command, attempt, timeout, maxLogBytes);
+        if (process.exitCode() != 0) {
+            throw new ParserWorkerException(process);
+        }
+        verifySnapshot(snapshot.path(), snapshot.sizeBytes(), snapshot.sha256());
+
+        Path file = attempt.resolve(ParserFiles.RESULT);
+        var response = ParserFiles.read(file, maxResultBytes, ParserFiles.Response.class);
+        if (response.version() != ParserFiles.VERSION || !snapshot.sha256().equals(response.inputSha256())
+                || response.markdown() == null || response.markdown().isBlank()) {
+            throw new IOException("Parser worker returned an invalid result for the input snapshot");
+        }
+        return new Extraction(response.markdown(), file);
+    }
+
+    static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {
+        if (!path.isAbsolute() || expectedSize < 0 || expectedSha == null || !expectedSha.matches("[0-9a-f]{64}")
+                || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Invalid input snapshot reference");
+        }
+        var digest = sha256();
+        var buffer = new byte[8192];
+        long remaining = expectedSize;
+        try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            while (remaining > 0) {
+                int count = input.read(buffer, 0, (int) Math.min(remaining, buffer.length));
+                if (count < 0) {
+                    throw new IOException("Input snapshot size changed");
+                }
+                remaining -= count;
+                digest.update(buffer, 0, count);
+            }
+            if (input.read() != -1) {
+                throw new IOException("Input snapshot size changed");
+            }
+        }
+        if (!expectedSha.equals(HexFormat.of().formatHex(digest.digest()))) {
+            throw new IOException("Input snapshot SHA-256 changed");
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    public record Extraction(String markdown, Path artifact) {
+    }
+}

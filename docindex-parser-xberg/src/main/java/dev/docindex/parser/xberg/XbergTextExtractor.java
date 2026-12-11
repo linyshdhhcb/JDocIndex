@@ -4,6 +4,7 @@ import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
 import io.xberg.ExtractedDocument;
 import io.xberg.ExtractionConfig;
+import io.xberg.OutputFormat;
 import io.xberg.Xberg;
 import io.xberg.XbergRsException;
 
@@ -18,6 +19,14 @@ import java.util.List;
 public final class XbergTextExtractor {
 
     public String extract(Path snapshot) throws IOException {
+        return extract(snapshot, ExtractionConfig.builder().build());
+    }
+
+    public String extractMarkdown(Path snapshot) throws IOException {
+        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown()).build());
+    }
+
+    private String extract(Path snapshot, ExtractionConfig config) throws IOException {
         Path localFile = snapshot.toRealPath();
         if (!Files.isRegularFile(localFile)) {
             throw new IOException("The document snapshot must be a regular file: " + localFile);
@@ -29,7 +38,7 @@ public final class XbergTextExtractor {
                 .build();
         List<ExtractedDocument> documents;
         try {
-            documents = Xberg.extract(input, ExtractionConfig.builder().build()).results();
+            documents = Xberg.extract(input, config).results();
         } catch (XbergRsException exception) {
             throw new IOException("Xberg could not extract text from " + localFile.getFileName(), exception);
         }

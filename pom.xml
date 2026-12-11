@@ -14,6 +14,7 @@
         <module>docindex-api</module>
         <module>docindex-core</module>
         <module>docindex-parser-xberg</module>
+        <module>docindex-app</module>
     </modules>
 
     <properties>
@@ -21,12 +22,18 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>25</maven.compiler.release>
         <xberg.version>1.5.5</xberg.version>
+        <jackson.version>2.23.0</jackson.version>
         <junit.version>5.12.2</junit.version>
         <surefire.version>3.5.4</surefire.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.xberg</groupId>
                 <artifactId>xberg</artifactId>
