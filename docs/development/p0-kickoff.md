@@ -17,6 +17,16 @@ P0 的目标是用 Xberg 解析实际文档，经 Ollama 向量化和 PostgreSQL
 pwsh -NoProfile -File scripts/doctor.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
 ```
 
-若终端当前使用其他 JDK，在 P0 实测时将所选 JDK 应用于当前 PowerShell 会话，再执行 Maven Wrapper。使用 `java -version`、`javac -version` 和 Wrapper 的 `-version` 记录实际使用的工具链。安装路径和本机已存在的版本只用于定位，最终 P0 发行基线来自实测和固定的制品记录。
+P0-A 的 Windows x64 验证使用本机 Oracle JDK `25.0.2+10-LTS-69`。将所选 JDK 传给验收脚本即可使用该 JDK 运行 Maven Wrapper。目标 Linux glibc 环境使用同系列 JDK，记录实际补丁和容器镜像摘要。
+
+```powershell
+pwsh -NoProfile -File scripts/verify-p0a.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
+```
+
+Linux 可以在目标容器内使用已有 JDK 25 执行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。也可以在相同 JDK 下直接用 `./mvnw -B -ntp verify` 运行 Failsafe 测试。完整脚本另外保存有效 POM 和依赖树，日志放在 `.build/evidence/p0a/`。Wrapper 首次启动需要能访问配置的 Maven 仓库，或提前准备好固定版本的分发包和 Maven 依赖。
+
+DOCX fixture 为本项目合成的可再分发样本，SHA-256 为 `963ed1c8d8e29b6c864d8ae2f3eb241091bac2e0cc187586b2956b0a53844eed`。适配器通过 Xberg Java 调用解析，冒烟测试要求返回标题 `JDocIndex P0A Native Smoke` 和中文段落 `原生文档解析验证`。
+
+Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4) · [许可](../licenses/MavenWrapper-LICENSE.txt) · [声明](../licenses/MavenWrapper-NOTICE.txt)
 
 对每项验收保留样本、平台、版本、命令、退出码、预期和可定位的实际结果。把诊断工具、格式兼容验证、故障注入与真实索引测试的结果分别写在证据中。

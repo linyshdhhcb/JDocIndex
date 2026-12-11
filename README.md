@@ -2,7 +2,7 @@
 
 JDocIndex 是一个独立 Java 离线文档索引项目。它计划用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
-当前阶段为开发准备。P0 从现实文档的解析、索引和检索闭环开始。
+当前处于 P0-A，通过 Maven 和一份 DOCX 样本验证 Java 与 Xberg 的原生解析链路。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -19,6 +19,4 @@ pwsh -NoProfile -File scripts/doctor.ps1
 python scripts/check-harness.py
 ```
 
-在 Codex 中打开这个目录后，可直接发出开工指令。
-
-> 按 JDocIndex 的 AGENTS.md、设计蓝图和 P0 开工清单执行 P0-A。先验证 Java 25、Maven Wrapper 和 Xberg 1.5.5 的实际构建与 native 加载，留下可复现凭证，完成后更新交接。
+选择 JDK 25 后，在仓库根目录运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`，也可以传入 `-JdkHome` 指定安装路径。验收脚本运行 Maven `verify`，并记录实际工具链、构建日志、有效 POM 及依赖树。
