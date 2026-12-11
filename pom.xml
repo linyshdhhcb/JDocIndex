@@ -14,6 +14,7 @@
         <module>docindex-api</module>
         <module>docindex-core</module>
         <module>docindex-parser-xberg</module>
+        <module>docindex-embedding-ollama</module>
         <module>docindex-app</module>
     </modules>
 

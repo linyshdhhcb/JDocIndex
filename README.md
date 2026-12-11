@@ -2,7 +2,7 @@
 
 JDocIndex 是一个独立 Java 离线文档索引项目。它计划用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
-当前处于 P0-A，通过 Maven 和一份 DOCX 样本验证 Java 与 Xberg 的原生解析链路。
+当前处于 P0。已实现本地 `parse`、`process` 命令和 Ollama 向量适配器。Xberg 原生样本、真实向量模型与 PostgreSQL 索引链路仍待验收。命令示例见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
 | 入口 | 用途 |
 | --- | --- |

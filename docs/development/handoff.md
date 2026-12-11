@@ -2,15 +2,16 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-A](p0-kickoff.md) 等待实际构建与原生验证。P0-B 的解析、段落分块与导出闭环已实现，原生样本验收待运行 |
+| 当前阶段 | [P0](p0-kickoff.md) 已实现本地解析、段落分块与导出闭环，并开始 P0-C 的向量适配。原生样本和实际索引验收待运行 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
 | 最小 IR | CommonMark 0.28.0 提取标题层级、段落和其他块。每块保留在 Markdown 里的 UTF-16 区间和原始字符串。原文件页码与排版坐标待结构化适配 |
 | 分块 | 段落按标题合并，长段落优先按句子边界切分，每块带 Markdown 区间、世代内稳定 ID 和实际输入哈希。当前预算使用 Unicode 代码点，表格等其他块保留在 IR |
 | 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、最小 IR、原始传输结果和质量报告。`process` 额外冻结 JSONL 分块，质量报告记录文件哈希与覆盖未知的复核结论 |
-| 已验证 | Windows JDK 25 与本机缓存的 Jackson 2.21.4 离线编译核心、CLI 和原生测试入口，运行 26/26 个核心测试及 CLI `--help`。证据在 `.build/evidence/p0b-local/junit.log` 和 `.build/evidence/p0b-maven/effective-pom-app.xml` |
-| 当前阻塞 | Maven Central DNS 仍失败。固定 Jackson 2.23.0、Enforcer 3.7.0 与 Xberg 1.5.5 待获取，真实 DOCX 子 JVM 冒烟和 PDF、图片验收待运行 |
+| Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，限制批次、并发、请求和响应，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移 |
+| 已验证 | Windows JDK 25 与本机缓存的 Jackson 2.21.4 离线编译核心、CLI、原生测试入口和 Ollama 模块，31/31 个测试通过，含 5 个本地 HTTP 协议测试。证据在 `.build/evidence/p0c-ollama/junit.log` 和同目录的 `effective-pom.xml` |
+| 当前阻塞 | Maven Central DNS 仍失败。固定 Jackson 2.23.0、Enforcer 3.7.0 与 Xberg 1.5.5 待获取。Ollama 默认端口不可达，默认模型目录无缓存。本机为 PostgreSQL 16，未检测到 pgvector 扩展或 Docker Linux 引擎，真实解析与索引验收待运行 |
 | 下一条验证 | 在能访问 Maven Central 的环境用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`，Windows 和目标 Linux 各跑一次 |
 
 批次推进时更新本页的已完成行为、验证命令及结果、证据位置、未决事项和下一条可执行命令。
