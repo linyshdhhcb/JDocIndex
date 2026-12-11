@@ -41,6 +41,7 @@
                 <directory>${project.basedir}/../docindex-parser-xberg/src/test/resources</directory>
                 <includes>
                     <include>fixtures/p0a-sample.docx</include>
+                    <include>fixtures/p0b-digital.pdf</include>
                 </includes>
             </testResource>
         </testResources>

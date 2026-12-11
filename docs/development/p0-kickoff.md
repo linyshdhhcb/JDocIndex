@@ -40,6 +40,13 @@ java -cp "docindex-app/target/classes;$runtime" dev.docindex.app.DocIndexMain pr
 
 成功后 stdout 打印本次导出目录。其中包含 `parser-result.json`、`parsed.json`、`document.md`、`quality-report.json`，以及 `process` 生成的 `chunks.jsonl`。质量报告记录 Markdown 区间的含义、原文件覆盖未知的复核结论和分块文件哈希。真实 DOCX 子 JVM 冒烟由全量 `verify` 执行。
 
+P0-B 两份新增样本均由项目合成。数字 PDF 使用标准 Helvetica 字体引用，中文图片仅包含排版后得到的像素。
+
+| 样本 | SHA-256 | 预期与验收 |
+| --- | --- | --- |
+| `p0b-digital.pdf` | `667efc73acb44fc78cd1ff9058d0c2ddb58fee517b549c31f258985fef844cc6` | 一页有文本层。CLI 冒烟断言标题 `JDocIndex PDF native smoke` 与分块中的 `001.50 bar` |
+| `p0b-ocr-zh.png` | `b1c6fbefd22b41b6a267debd97d870521d27ce3e2889fd27f46e0d7cf2d8f651` | 960×300 灰度图。中文 OCR 应读出 `原生文档解析验证` 与 `额定压力 001.50 bar`，待加载 OCR 资源后验收 |
+
 Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4) · [许可](../licenses/MavenWrapper-LICENSE.txt) · [声明](../licenses/MavenWrapper-NOTICE.txt)
 
 对每项验收保留样本、平台、版本、命令、退出码、预期和可定位的实际结果。把诊断工具、格式兼容验证、故障注入与真实索引测试的结果分别写在证据中。

@@ -22,10 +22,26 @@ class DocIndexNativeIT {
 
     @Test
     void processesTheDocumentWithTheXbergChildJvm() throws Exception {
-        Path input = root.resolve("sample.docx");
-        try (var sample = getClass().getResourceAsStream("/fixtures/p0a-sample.docx")) {
+        Path output = processFixture("p0a-sample.docx");
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.contains("JDocIndex P0A Native Smoke"));
+        assertTrue(markdown.contains("原生文档解析验证"));
+        assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("原生文档解析验证"));
+        assertTrue(Files.readString(output.resolve("quality-report.json")).contains("REVIEW_REQUIRED"));
+    }
+
+    @Test
+    void processesDigitalPdfWithoutLosingNumericPrecision() throws Exception {
+        Path output = processFixture("p0b-digital.pdf");
+        assertTrue(Files.readString(output.resolve("document.md")).contains("JDocIndex PDF native smoke"));
+        assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
+    }
+
+    private Path processFixture(String name) throws Exception {
+        Path input = root.resolve(name);
+        try (var sample = getClass().getResourceAsStream("/fixtures/" + name)) {
             if (sample == null) {
-                throw new IOException("Missing standalone DOCX smoke fixture");
+                throw new IOException("Missing standalone smoke fixture: " + name);
             }
             Files.copy(sample, input);
         }
@@ -39,11 +55,6 @@ class DocIndexNativeIT {
                         DocIndexMain.class.getName(), "process", input.toString(), "--out", root.resolve("out").toString()),
                 root, Duration.ofMinutes(3), 8192);
         assertEquals(0, execution.exitCode(), execution.stderr().text());
-        Path output = Path.of(execution.stdout().text().trim());
-        String markdown = Files.readString(output.resolve("document.md"));
-        assertTrue(markdown.contains("JDocIndex P0A Native Smoke"));
-        assertTrue(markdown.contains("原生文档解析验证"));
-        assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("原生文档解析验证"));
-        assertTrue(Files.readString(output.resolve("quality-report.json")).contains("REVIEW_REQUIRED"));
+        return Path.of(execution.stdout().text().trim());
     }
 }
