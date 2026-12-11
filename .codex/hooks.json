@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.stdin.resume(); process.stdin.on('end', () => console.log('JDocIndex: use AGENTS.md and docs/development/handoff.md to recover the active milestone and verification evidence. Read the blueprint sections relevant to this task.'));\"",
+            "timeout": 5,
+            "statusMessage": "Loading JDocIndex project pointers"
+          }
+        ]
+      }
+    ]
+  }
+}

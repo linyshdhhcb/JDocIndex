@@ -1,0 +1,12 @@
+target/
+.build/
+.idea/
+.vscode/
+*.iml
+*.class
+__pycache__/
+.env
+.env.*
+!.env.example
+/.local/
+*.log

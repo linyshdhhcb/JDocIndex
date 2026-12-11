@@ -1,0 +1,9 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
+[agents]
+max_concurrent_threads_per_session = 3
+max_depth = 1
+
+[mcp_servers.context7]
+enabled = false
+url = "https://mcp.context7.com/mcp"
