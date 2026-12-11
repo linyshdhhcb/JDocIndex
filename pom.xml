@@ -23,12 +23,18 @@
         <maven.compiler.release>25</maven.compiler.release>
         <xberg.version>1.5.5</xberg.version>
         <jackson.version>2.23.0</jackson.version>
+        <commonmark.version>0.28.0</commonmark.version>
         <junit.version>5.12.2</junit.version>
         <surefire.version>3.5.4</surefire.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark</artifactId>
+                <version>${commonmark.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
