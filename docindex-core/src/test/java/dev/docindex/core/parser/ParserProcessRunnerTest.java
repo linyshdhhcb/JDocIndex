@@ -1,0 +1,165 @@
+package dev.docindex.core.parser;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Timeout(20)
+class ParserProcessRunnerTest {
+    private static final Duration NORMAL_TIMEOUT = Duration.ofSeconds(10);
+
+    @TempDir
+    Path attempt;
+
+    private final ParserProcessRunner runner = new ParserProcessRunner();
+
+    @Test
+    void passesArgumentsAndUsesTheAttemptDirectory() throws Exception {
+        String argument = "中文 文档 & 文件.docx";
+        var result = runner.run(javaCommand("argument", argument), attempt, NORMAL_TIMEOUT, 1024);
+
+        assertEquals(0, result.exitCode());
+        assertEquals(argument, Files.readString(attempt.resolve("argument.txt")));
+        assertEquals(argument, result.stdout().text());
+        assertFalse(result.stdout().truncated());
+        assertEquals("diagnostic", result.stderr().text());
+    }
+
+    @Test
+    void drainsBothPipesWithoutRetainingBytesBeyondTheLimit() throws Exception {
+        var result = runner.run(javaCommand("noisy"), attempt, NORMAL_TIMEOUT, 100);
+
+        assertEquals(0, result.exitCode());
+        assertEquals("o".repeat(100), result.stdout().text());
+        assertEquals("e".repeat(100), result.stderr().text());
+        assertTrue(result.stdout().truncated());
+        assertTrue(result.stderr().truncated());
+    }
+
+    @Test
+    void preservesNonzeroExitAndDiagnostic() throws Exception {
+        var result = runner.run(javaCommand("fail"), attempt, NORMAL_TIMEOUT, 512);
+
+        assertEquals(17, result.exitCode());
+        assertEquals("parser failed", result.stderr().text());
+        assertFalse(result.stderr().truncated());
+    }
+
+    @Test
+    void stopsTimedOutParserAndItsDescendant() throws Exception {
+        assertThrows(ParserTimeoutException.class,
+                () -> runner.run(javaCommand("hold-tree"), attempt, Duration.ofSeconds(4), 100));
+
+        assertStopped(readPid("root.pid"));
+        assertStopped(readPid("child.pid"));
+    }
+
+    @Test
+    void rejectsAnExitThatLeavesAChildRunning() throws Exception {
+        var failure = assertThrows(IOException.class,
+                () -> runner.run(javaCommand("leave-descendant"), attempt, NORMAL_TIMEOUT, 100));
+
+        assertEquals("Parser process exited with a running descendant", failure.getMessage());
+        assertStopped(readPid("child.pid"));
+    }
+
+    @Test
+    void stopsParserWhenTheCallerIsInterrupted() throws Exception {
+        var task = new FutureTask<>(() -> runner.run(javaCommand("hold"), attempt, NORMAL_TIMEOUT, 100));
+        Thread caller = Thread.ofPlatform().daemon().start(task);
+        long pid;
+        try {
+            pid = awaitPid();
+        } finally {
+            caller.interrupt();
+        }
+
+        var failure = assertThrows(ExecutionException.class, () -> task.get(6, TimeUnit.SECONDS));
+        assertInstanceOf(InterruptedException.class, failure.getCause());
+        assertStopped(pid);
+    }
+
+    private long awaitPid() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        Path marker = attempt.resolve("root.pid");
+        while (System.nanoTime() < deadline) {
+            if (Files.exists(marker) && !Files.readString(marker).isBlank()) {
+                return readPid("root.pid");
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Parser fixture did not start");
+    }
+
+    private long readPid(String marker) throws IOException {
+        return Long.parseLong(Files.readString(attempt.resolve(marker)).strip());
+    }
+
+    private static void assertStopped(long pid) {
+        assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false),
+                () -> "Parser fixture still alive: " + pid);
+    }
+
+    private static List<String> javaCommand(String... arguments) throws Exception {
+        Path bin = Path.of(System.getProperty("java.home"), "bin");
+        Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
+        Path classPath = Path.of(Child.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var command = new ArrayList<>(List.of(java.toString(), "-cp", classPath.toString(), Child.class.getName()));
+        command.addAll(List.of(arguments));
+        return command;
+    }
+
+    public static final class Child {
+        public static void main(String[] args) throws Exception {
+            switch (args[0]) {
+                case "argument" -> {
+                    Files.writeString(Path.of("argument.txt"), args[1]);
+                    System.out.writeBytes(args[1].getBytes(StandardCharsets.UTF_8));
+                    System.err.print("diagnostic");
+                }
+                case "noisy" -> {
+                    System.out.print("o".repeat(262_144));
+                    System.err.print("e".repeat(262_144));
+                }
+                case "fail" -> {
+                    System.err.print("parser failed");
+                    System.exit(17);
+                }
+                case "hold-tree", "leave-descendant" -> {
+                    Process descendant = new ProcessBuilder(javaCommand("sleep")).start();
+                    Files.writeString(Path.of("child.pid"), Long.toString(descendant.pid()));
+                    if (args[0].equals("hold-tree")) {
+                        hold();
+                    } else {
+                        Thread.sleep(Duration.ofMillis(750));
+                    }
+                }
+                case "hold" -> hold();
+                case "sleep" -> Thread.sleep(Duration.ofMinutes(1));
+                default -> throw new IllegalArgumentException(args[0]);
+            }
+        }
+
+        private static void hold() throws Exception {
+            Files.writeString(Path.of("root.pid"), Long.toString(ProcessHandle.current().pid()));
+            Thread.sleep(Duration.ofMinutes(1));
+        }
+    }
+}

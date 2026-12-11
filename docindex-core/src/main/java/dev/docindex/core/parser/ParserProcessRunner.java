@@ -1,0 +1,148 @@
+package dev.docindex.core.parser;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
+
+/** Runs an application-configured parser command in a caller-owned attempt directory. */
+public final class ParserProcessRunner {
+    private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(40);
+    private static final long STOP_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(2);
+    private static final long DESCENDANT_GRACE_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
+
+    /** Drains both output channels, retaining at most {@code maxLogBytes} bytes from each. */
+    public Result run(List<String> command, Path attemptDirectory, Duration timeout, int maxLogBytes)
+            throws IOException, InterruptedException {
+        long timeoutNanos = Objects.requireNonNull(timeout, "timeout").toNanos();
+        if (timeoutNanos <= 0 || maxLogBytes < 0) {
+            throw new IllegalArgumentException("A positive timeout and nonnegative log byte limit are required");
+        }
+        if (Thread.interrupted()) {
+            throw new InterruptedException("Parser launch cancelled");
+        }
+
+        long deadline = System.nanoTime() + timeoutNanos;
+        Process process = new ProcessBuilder(List.copyOf(command))
+                .directory(attemptDirectory.toFile())
+                .start();
+        Set<ProcessHandle> descendants = new HashSet<>();
+
+        try (var stdin = process.getOutputStream();
+             var stdout = process.getInputStream();
+             var stderr = process.getErrorStream()) {
+            var out = new FutureTask<>(() -> drain(stdout, maxLogBytes));
+            var err = new FutureTask<>(() -> drain(stderr, maxLogBytes));
+            try {
+                Thread.startVirtualThread(out);
+                Thread.startVirtualThread(err);
+                stdin.close();
+                awaitExit(process, descendants, deadline, timeout);
+                if (descendants.stream().anyMatch(ProcessHandle::isAlive)) {
+                    throw new IOException("Parser process exited with a running descendant");
+                }
+                return new Result(process.exitValue(), log(out, deadline, timeout), log(err, deadline, timeout));
+            } catch (IOException | InterruptedException | RuntimeException failure) {
+                try {
+                    terminate(process, descendants);
+                } catch (IOException | RuntimeException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                } finally {
+                    out.cancel(true);
+                    err.cancel(true);
+                }
+                throw failure;
+            }
+        }
+    }
+
+    private static void awaitExit(Process process, Set<ProcessHandle> descendants, long deadline, Duration timeout)
+            throws InterruptedException, ParserTimeoutException {
+        long remaining;
+        while ((remaining = deadline - System.nanoTime()) > 0) {
+            process.descendants().forEach(descendants::add);
+            if (process.waitFor(Math.min(remaining, POLL_NANOS), TimeUnit.NANOSECONDS)) {
+                return;
+            }
+        }
+        throw new ParserTimeoutException(timeout);
+    }
+
+    private static Log drain(InputStream stream, int maxBytes) throws IOException {
+        byte[] buffer = new byte[8192];
+        var captured = new ByteArrayOutputStream(Math.min(maxBytes, buffer.length));
+        boolean truncated = false;
+        int count;
+        while ((count = stream.read(buffer)) != -1) {
+            int keep = Math.min(count, maxBytes - captured.size());
+            captured.write(buffer, 0, keep);
+            truncated |= keep < count;
+        }
+        return new Log(captured.toString(StandardCharsets.UTF_8), truncated);
+    }
+
+    private static Log log(FutureTask<Log> capture, long deadline, Duration timeout)
+            throws IOException, InterruptedException {
+        try {
+            return capture.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException failure) {
+            throw new ParserTimeoutException(timeout);
+        } catch (ExecutionException failure) {
+            throw new IOException("Could not read parser diagnostics", failure.getCause());
+        }
+    }
+
+    private static void terminate(Process process, Set<ProcessHandle> descendants) throws IOException {
+        long started = System.nanoTime();
+        process.descendants().forEach(descendants::add);
+        descendants.stream().filter(ProcessHandle::isAlive).forEach(ProcessHandle::destroyForcibly);
+        // Give the parser a brief chance to reap its children before terminating it.
+        awaitStopped(() -> descendants.stream().anyMatch(ProcessHandle::isAlive),
+                started + DESCENDANT_GRACE_NANOS);
+
+        process.descendants().forEach(descendants::add);
+        process.destroyForcibly();
+        descendants.stream().filter(ProcessHandle::isAlive).forEach(ProcessHandle::destroyForcibly);
+        if (!awaitStopped(() -> process.isAlive() || descendants.stream().anyMatch(ProcessHandle::isAlive),
+                started + STOP_TIMEOUT_NANOS)) {
+            throw new IOException("Parser process tree did not terminate within the cleanup deadline");
+        }
+    }
+
+    private static boolean awaitStopped(BooleanSupplier stillRunning, long deadline) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            while (stillRunning.getAsBoolean()) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    return false;
+                }
+                LockSupport.parkNanos(Math.min(remaining, POLL_NANOS));
+                interrupted |= Thread.interrupted();
+            }
+            return true;
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    public record Result(int exitCode, Log stdout, Log stderr) {
+    }
+
+    public record Log(String text, boolean truncated) {
+    }
+}
