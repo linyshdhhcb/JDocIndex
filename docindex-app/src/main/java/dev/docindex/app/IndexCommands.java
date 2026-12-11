@@ -2,20 +2,26 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
 import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresIngestRequests;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 final class IndexCommands {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String PIPELINE_VERSION = "xberg-1.5.5-markdown-ir-v1-heading-2048-v1";
 
     private IndexCommands() {
     }
@@ -48,6 +54,32 @@ final class IndexCommands {
                     JSON.readTree(hit.provenanceJson()), hit.cosineDistance()));
         }
         return JSON.writeValueAsString(hits);
+    }
+
+    static String ingest(Path input, String collection, String sourceKey, String idempotencyKey)
+            throws IOException, SQLException {
+        var dataSource = IndexDatabase.openDataSource();
+        var profile = new PostgresCollections(dataSource).require(namespace(), collection);
+        Path root = Path.of(System.getenv().getOrDefault("DOCINDEX_DATA_DIR", ".local/docindex"))
+                .toAbsolutePath().normalize().resolve("snapshots");
+        var snapshot = new LocalInputSnapshotStore(root, 50L * 1024 * 1024).capture(input);
+        var submission = new PostgresIngestRequests(dataSource).accept(profile, sourceKey, idempotencyKey,
+                root, snapshot, PIPELINE_VERSION);
+        if (!submission.retainedInputSnapshot()) {
+            try {
+                Files.deleteIfExists(snapshot.path());
+                Files.deleteIfExists(snapshot.path().getParent());
+            } catch (IOException failure) {
+                System.err.println("Could not remove the unused input snapshot");
+            }
+        }
+        return JSON.writeValueAsString(submission.result());
+    }
+
+    static String job(String id) throws IOException, SQLException {
+        UUID jobId = UUID.fromString(id);
+        var requests = new PostgresIngestRequests(IndexDatabase.openDataSource());
+        return JSON.writeValueAsString(requests.requireJob(namespace(), jobId));
     }
 
     private static String namespace() {

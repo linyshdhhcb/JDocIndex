@@ -24,6 +24,8 @@ public final class DocIndexMain {
             Usage: docindex (parse|process) FILE --out DIRECTORY
                    docindex migrate
                    docindex collection create NAME
+                   docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
+                   docindex job get ID
                    docindex search --collection NAME --query TEXT [--limit N]""";
     private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
 
@@ -40,6 +42,13 @@ public final class DocIndexMain {
                 System.out.println("Migrations applied: " + IndexDatabase.migrate());
             } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
                 System.out.println(IndexCommands.createCollection(args[2]));
+            } else if ((args.length == 6 || args.length == 8) && args[0].equals("ingest")
+                    && args[2].equals("--collection") && args[4].equals("--source-key")
+                    && (args.length == 6 || args[6].equals("--idempotency-key"))) {
+                String key = args.length == 6 ? UUID.randomUUID().toString() : args[7];
+                System.out.println(IndexCommands.ingest(Path.of(args[1]), args[3], args[5], key));
+            } else if (args.length == 3 && args[0].equals("job") && args[1].equals("get")) {
+                System.out.println(IndexCommands.job(args[2]));
             } else if ((args.length == 5 || args.length == 7) && args[0].equals("search")
                     && args[1].equals("--collection") && args[3].equals("--query")
                     && (args.length == 5 || args[5].equals("--limit"))) {

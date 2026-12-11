@@ -2,7 +2,7 @@
 
 JDocIndex 是一个独立 Java 离线文档索引项目。它计划用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
-当前处于 P0。已实现本地 `parse`、`process` 命令和 Ollama 向量适配器。Xberg 原生样本、真实向量模型与 PostgreSQL 索引链路仍待验收。命令示例见 [P0 开工清单](docs/development/p0-kickoff.md)。
+当前处于 P0。已实现本地 `parse`、`process`、数据库迁移、collection 模型锁定、入库请求和已发布版本查询。后台索引任务及真实文档端到端验收正在推进。命令示例见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -24,3 +24,5 @@ python scripts/check-harness.py
 本地 PostgreSQL 启动后，在应用的运行类路径中调用 `dev.docindex.app.DocIndexMain migrate` 执行业务表、调度表和向量表迁移。命令从 `DOCINDEX_JDBC_PASSWORD` 读取密码，默认连接 `jdbc:postgresql://127.0.0.1:15432/docindex`，用户名为 `docindex`。可以用 `DOCINDEX_JDBC_URL` 和 `DOCINDEX_JDBC_USER` 覆盖默认值。数据库需已安装 pgvector，迁移账号需要创建项目 schema 的权限。
 
 `docindex collection create NAME` 探测并冻结 Ollama 模型。`docindex search --collection NAME --query TEXT` 使用该 collection 的模型和已发布版本检索。可设置 `DOCINDEX_NAMESPACE`、`DOCINDEX_OLLAMA_URL`、`DOCINDEX_OLLAMA_MODEL`，默认分别为 `local`、`http://127.0.0.1:11434`、`embeddinggemma:300m`。`DOCINDEX_OLLAMA_MODEL` 只在创建 collection 时读取。
+
+`docindex ingest FILE --collection NAME --source-key KEY --idempotency-key REQUEST_ID` 保存输入快照和入库请求。`DOCINDEX_DATA_DIR` 默认是 `.local/docindex`，提交端与执行端需要使用共享的产物目录。`docindex job get ID` 返回业务状态和投递状态。`ACCEPTED` 表示请求已持久化，检索结果要等 worker 发布该 generation 后才可见。

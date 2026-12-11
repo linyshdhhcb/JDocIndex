@@ -3,6 +3,8 @@ package dev.docindex.app;
 import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;
 
+import javax.sql.DataSource;
+
 final class IndexDatabase {
     private IndexDatabase() {
     }
@@ -22,8 +24,12 @@ final class IndexDatabase {
     }
 
     static int migrate() {
+        return migrate(openDataSource());
+    }
+
+    static int migrate(DataSource dataSource) {
         return Flyway.configure()
-                .dataSource(openDataSource())
+                .dataSource(dataSource)
                 .defaultSchema("docindex")
                 .locations("classpath:db/migration")
                 .cleanDisabled(true)
