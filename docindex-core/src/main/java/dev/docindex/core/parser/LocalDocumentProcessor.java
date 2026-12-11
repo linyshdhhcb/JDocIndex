@@ -1,0 +1,125 @@
+package dev.docindex.core.parser;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.ParsedDocument;
+import dev.docindex.core.chunk.HeadingChunker;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Offline processing entry point. It publishes local artifacts for review. */
+public final class LocalDocumentProcessor {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final List<String> ARTIFACT_NAMES = List.of(
+            "parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
+
+    private final LocalInputSnapshotStore snapshots;
+    private final ForkedTextParser parser;
+    private final MarkdownIrParser irParser = new MarkdownIrParser();
+    private final HeadingChunker chunker;
+    private final int maxChunkCodePoints;
+
+    public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser, int maxChunkCodePoints) {
+        this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
+        this.parser = Objects.requireNonNull(parser, "parser");
+        this.chunker = new HeadingChunker(maxChunkCodePoints);
+        this.maxChunkCodePoints = maxChunkCodePoints;
+    }
+
+    public Path parse(Path source, Path outputRoot) throws IOException, InterruptedException {
+        return export(source, outputRoot, null);
+    }
+
+    public Path process(Path source, Path outputRoot, Scope scope) throws IOException, InterruptedException {
+        return export(source, outputRoot, Objects.requireNonNull(scope, "scope"));
+    }
+
+    private Path export(Path source, Path outputRoot, Scope scope) throws IOException, InterruptedException {
+        InputSnapshot snapshot = snapshots.capture(source);
+        var extraction = parser.extract(snapshot);
+        var document = irParser.parse(snapshot, extraction.markdown());
+        List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
+
+        Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
+        Path staged = Files.createTempDirectory(root, ".export-");
+        Path published = root.resolve("document-" + UUID.randomUUID());
+        try {
+            Files.copy(extraction.artifact(), staged.resolve("parser-result.json"));
+            Files.writeString(staged.resolve("document.md"), extraction.markdown(), StandardOpenOption.CREATE_NEW);
+            writeJson(staged.resolve("parsed.json"), document);
+            String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha));
+            return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException failure) {
+            try {
+                for (String name : ARTIFACT_NAMES) {
+                    Files.deleteIfExists(staged.resolve(name));
+                }
+                Files.delete(staged);
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha) {
+        var warnings = new ArrayList<>(List.of("ORIGINAL_PAGE_COVERAGE_UNKNOWN"));
+        var otherBlocks = document.blocks().stream().filter(block -> block.kind() == ParsedDocument.Kind.OTHER)
+                .map(ParsedDocument.Block::ordinal).toList();
+        if (!otherBlocks.isEmpty()) {
+            warnings.add("NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW");
+        }
+        if (scope != null && chunks.isEmpty()) {
+            warnings.add("NO_INDEXABLE_PARAGRAPHS");
+        }
+        return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
+                warnings, otherBlocks, scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints,
+                        chunks.size(), chunksSha));
+    }
+
+    private static void writeJson(Path file, Object value) throws IOException {
+        try (var output = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
+            JSON.writeValue(output, value);
+        }
+    }
+
+    private static String writeChunks(Path file, List<DocumentChunk> chunks) throws IOException {
+        final MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-256 is unavailable", failure);
+        }
+        try (var output = new DigestOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW), digest)) {
+            for (DocumentChunk chunk : chunks) {
+                output.write(JSON.writeValueAsString(chunk).getBytes(StandardCharsets.UTF_8));
+                output.write('\n');
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private record QualityReport(String conclusion, String provenance, String inputSha256,
+                                 List<String> warnings, List<Integer> otherBlocks, ChunkManifest chunks) {
+    }
+
+    private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {
+    }
+}

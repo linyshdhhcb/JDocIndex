@@ -1,0 +1,72 @@
+package dev.docindex.app;
+
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.core.parser.ForkedTextParser;
+import dev.docindex.core.parser.LocalDocumentProcessor;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/** Standalone entry point for local parsing and processing. */
+public final class DocIndexMain {
+    private static final String USAGE = "Usage: docindex (parse|process) FILE --out DIRECTORY";
+    private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
+
+    private DocIndexMain() {
+    }
+
+    public static void main(String[] args) {
+        if (args.length == 1 && args[0].equals("--help")) {
+            System.out.println(USAGE);
+            return;
+        }
+        try {
+            System.out.println(execute(args));
+        } catch (IOException | IllegalArgumentException failure) {
+            System.err.println(failure.getMessage());
+            System.exit(1);
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            System.err.println("Document processing interrupted");
+            System.exit(130);
+        }
+    }
+
+    static Path execute(String[] args) throws IOException, InterruptedException {
+        if (args.length != 4 || !(args[0].equals("parse") || args[0].equals("process"))
+                || !args[2].equals("--out")) {
+            throw new IllegalArgumentException(USAGE);
+        }
+
+        Path input = Path.of(args[1]);
+        Path output = Path.of(args[3]).toAbsolutePath().normalize();
+        Path work = output.resolve(".work");
+        var snapshots = new LocalInputSnapshotStore(work.resolve("snapshots"), 50L * 1024 * 1024);
+        var parser = new ForkedTextParser(workerCommand(), work.resolve("attempts"), Duration.ofMinutes(2),
+                64 * 1024, 16 * 1024 * 1024);
+        var processor = new LocalDocumentProcessor(snapshots, parser, 2048);
+        if (args[0].equals("parse")) {
+            return processor.parse(input, output);
+        }
+        return processor.process(input, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
+    }
+
+    private static List<String> workerCommand() {
+        Path bin = Path.of(System.getProperty("java.home"), "bin");
+        Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
+        String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
+                .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
+                .collect(Collectors.joining(File.pathSeparator));
+        return List.of(java.toString(), "-Xmx512m", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+                "-cp", classPath, XBERG_WORKER_MAIN);
+    }
+}

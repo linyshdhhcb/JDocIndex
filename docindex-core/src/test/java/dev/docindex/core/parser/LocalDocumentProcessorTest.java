@@ -1,0 +1,80 @@
+package dev.docindex.core.parser;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LocalDocumentProcessorTest {
+    @TempDir Path root;
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void publishesParseArtifactsWithoutChunks() throws Exception {
+        String markdown = "# 设备\r\n\r\n额定值 001.50 bar。\r\n";
+        Path input = Files.writeString(root.resolve("input.md"), markdown);
+        Path output = processor("copy").parse(input, root.resolve("export"));
+
+        assertEquals(markdown, Files.readString(output.resolve("document.md")));
+        assertEquals("001.50", json.readTree(output.resolve("parsed.json").toFile())
+                .get("blocks").get(1).get("rawContent").asText().split(" ")[1]);
+        assertEquals(markdown, json.readTree(output.resolve("parser-result.json").toFile()).get("markdown").asText());
+        assertEquals("REVIEW_REQUIRED", json.readTree(output.resolve("quality-report.json").toFile())
+                .get("conclusion").asText());
+        assertFalse(Files.exists(output.resolve("chunks.jsonl")));
+    }
+
+    @Test
+    void freezesChunksAndPublishesCoverageWarningsWithoutOverwritingExports() throws Exception {
+        String markdown = "# Spec\n\n001.50 bar\n\n```\nnot a paragraph\n```\n\nSecond paragraph.\n";
+        Path input = Files.writeString(root.resolve("input.md"), markdown);
+        Path target = root.resolve("export");
+        Scope scope = new Scope("test", "docs", "source", 1);
+        var processor = processor("copy");
+        Path first = processor.process(input, target, scope);
+        Path second = processor.process(input, target, scope);
+        Path chunksFile = first.resolve("chunks.jsonl");
+        List<String> chunks = Files.readAllLines(chunksFile);
+        var report = json.readTree(first.resolve("quality-report.json").toFile());
+
+        assertNotEquals(first, second);
+        assertEquals(chunks, Files.readAllLines(second.resolve("chunks.jsonl")));
+        assertEquals(2, chunks.size());
+        assertEquals("001.50 bar", json.readTree(chunks.getFirst()).get("text").asText());
+        assertEquals("Second paragraph.", json.readTree(chunks.getLast()).get("text").asText());
+        assertEquals(2, report.get("chunks").get("count").asInt());
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(chunksFile))),
+                report.get("chunks").get("sha256").asText());
+        assertEquals(2, report.get("otherBlocks").get(0).asInt());
+        assertTrue(report.get("warnings").toString().contains("ORIGINAL_PAGE_COVERAGE_UNKNOWN"));
+        assertEquals(markdown, Files.readString(input));
+    }
+
+    @Test
+    void doesNotPublishArtifactsAfterWorkerFailure() throws Exception {
+        Path input = Files.writeString(root.resolve("input.md"), "Content.");
+        Path target = root.resolve("export");
+
+        assertThrows(IOException.class, () -> processor("failed").parse(input, target));
+        assertFalse(Files.exists(target));
+    }
+
+    private LocalDocumentProcessor processor(String mode) {
+        return new LocalDocumentProcessor(new LocalInputSnapshotStore(root.resolve("snapshots"), 4096),
+                ForkedTextParserTest.parser(root.resolve("attempts"), mode, 8192), 100);
+    }
+}

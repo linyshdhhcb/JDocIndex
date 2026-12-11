@@ -27,6 +27,19 @@ Linux 可以在目标容器内使用已有 JDK 25 执行 `pwsh -NoProfile -File 
 
 DOCX fixture 为本项目合成的可再分发样本，SHA-256 为 `963ed1c8d8e29b6c864d8ae2f3eb241091bac2e0cc187586b2956b0a53844eed`。适配器通过 Xberg Java 调用解析，冒烟测试要求返回标题 `JDocIndex P0A Native Smoke` 和中文段落 `原生文档解析验证`。
 
+## 本地解析与处理
+
+依赖齐备后，用 JDK 25 在仓库根目录运行以下 Windows 命令。`process` 会额外导出分块，`parse` 提供相同的解析入口和产物目录。
+
+```powershell
+.\mvnw.cmd -B -ntp -pl docindex-app -am -DskipTests install
+.\mvnw.cmd -B -ntp -pl docindex-app org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath '-Dmdep.outputFile=target/runtime-classpath.txt' '-DincludeScope=runtime'
+$runtime = (Get-Content docindex-app/target/runtime-classpath.txt -Raw).Trim()
+java -cp "docindex-app/target/classes;$runtime" dev.docindex.app.DocIndexMain process docindex-parser-xberg/src/test/resources/fixtures/p0a-sample.docx --out .build/p0b-output
+```
+
+成功后 stdout 打印本次导出目录。其中包含 `parser-result.json`、`parsed.json`、`document.md`、`quality-report.json`，以及 `process` 生成的 `chunks.jsonl`。质量报告记录 Markdown 区间的含义、原文件覆盖未知的复核结论和分块文件哈希。真实 DOCX 子 JVM 冒烟由全量 `verify` 执行。
+
 Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4) · [许可](../licenses/MavenWrapper-LICENSE.txt) · [声明](../licenses/MavenWrapper-NOTICE.txt)
 
 对每项验收保留样本、平台、版本、命令、退出码、预期和可定位的实际结果。把诊断工具、格式兼容验证、故障注入与真实索引测试的结果分别写在证据中。

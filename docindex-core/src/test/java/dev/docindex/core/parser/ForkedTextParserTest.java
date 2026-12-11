@@ -93,13 +93,17 @@ class ForkedTextParserTest {
     }
 
     private ForkedTextParser parser(String mode, int outputLimit) {
+        return parser(root.resolve("attempts"), mode, outputLimit);
+    }
+
+    static ForkedTextParser parser(Path attempts, String mode, int outputLimit) {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         String classPath = Arrays.stream(System.getProperty("surefire.test.class.path",
                         System.getProperty("java.class.path")).split(Pattern.quote(File.pathSeparator)))
                 .map(path -> Path.of(path).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
         return new ForkedTextParser(List.of(java.toString(), "-cp", classPath, Worker.class.getName(), mode),
-                root.resolve("attempts"), Duration.ofSeconds(15), 256, outputLimit);
+                attempts, Duration.ofSeconds(15), 256, outputLimit);
     }
 
     public static final class Worker {
