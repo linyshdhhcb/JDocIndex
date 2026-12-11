@@ -57,8 +57,11 @@ public final class DocIndexMain {
             } else {
                 System.out.println(execute(args));
             }
-        } catch (IOException | IllegalArgumentException | FlywayException | SQLException failure) {
+        } catch (IOException | IllegalArgumentException | FlywayException failure) {
             System.err.println(failure.getMessage());
+            System.exit(1);
+        } catch (SQLException failure) {
+            System.err.println("PostgreSQL operation failed (SQLSTATE " + failure.getSQLState() + ")");
             System.exit(1);
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();

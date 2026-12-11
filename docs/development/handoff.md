@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 已完成业务迁移、向量查询入口和持久入库请求。下一步接入 outbox dispatcher、db-scheduler worker 与 generation 发布。原生样本和实际索引验收待运行 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 已实现业务迁移、向量查询入口、持久入库请求和 outbox 投递协议。下一步接入 db-scheduler adapter、worker 质量门禁与 generation 发布。原生样本和实际索引验收待运行 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -14,7 +14,8 @@
 | 数据库迁移 | `docindex migrate` 显式运行 Flyway。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0。JDK 25 已用本地缓存的 Flyway core 12.4.0 和 pgJDBC 42.7.13 编译迁移入口，固定版本与真实 PostgreSQL 17 / pgvector 迁移需单独验收 |
 | Collection 与查询 | `collection create` 探测并保存模型摘要、维度和 profile 哈希。`search` 使用已保存的模型，按 namespace、collection 和 active generation 隔离候选，返回余弦距离和出处。JDK 25 离线编译及 CLI 参数检查通过。待真实 pgvector 与 Ollama 联调 |
 | 入库请求 | `ingest` 先捕获不可变输入。事务内锁定幂等键及 source，再写 generation、业务 job、请求结果和 outbox。重放返回原结果，相同内容只复用当前有效意图或生效版本。`job get` 读取 namespace 内的业务及投递状态。数据库集成测试使用专用 `DOCINDEX_TEST_JDBC_URL`，覆盖回滚、幂等、重新提交旧内容和已发布版本查询 |
-| 已验证 | Windows JDK 25 与本机缓存的 Jackson 2.21.4 离线编译核心、CLI、原生测试入口和 Ollama 模块，31/31 个测试通过，含 5 个本地 HTTP 协议测试。证据在 `.build/evidence/p0c-ollama/junit.log` 和同目录的 `effective-pom.xml` |
+| Outbox 投递 | `PostgresOutbox` 原子领取到期记录，使用固定 task instance 调用调度适配器，按投递 token 确认、关闭或安排退避。`job get` 返回尝试次数与最近一次投递错误。已添加 ACK 前中断后重投同一 instance 的数据库测试，实际调度适配与集成测试待运行 |
+| 已验证 | Windows JDK 25 使用本机缓存依赖离线编译本批新增 JDBC、CLI 和数据库测试代码。核心与 Ollama 的 31 个测试重新通过，日志为 `.build/p0c-sql-local/junit.log`。CLI 帮助、参数错误路径和 `scripts/check-harness.py` 通过 |
 | 验收样本 | DOCX、数字 PDF 和中文 OCR PNG 已准备。PDF 已按文本层和渲染校验，PNG 已检查尺寸与文字。真实 CLI 冒烟覆盖 DOCX、PDF，中文图片待 OCR 资源 |
 | 当前阻塞 | Maven Central DNS 仍失败。固定 Jackson 2.23.0、Enforcer 3.7.0 与 Xberg 1.5.5 待获取。Ollama 默认端口不可达，默认模型目录无缓存。Docker Desktop 显示 Linux 引擎已运行，当前执行环境连接引擎时被拒绝访问。启动记录见 `.build/evidence/local-postgres/start-postgres.log`。容器启动及真实索引验收待运行 |
 | 下一条验证 | 在可访问 Maven Central 和 Docker 引擎的环境，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。另备专用 PostgreSQL 17 / pgvector 0.8.7 测试库，设置 `DOCINDEX_TEST_JDBC_URL`、`DOCINDEX_TEST_JDBC_USER` 和 `DOCINDEX_TEST_JDBC_PASSWORD` 后执行 Maven `verify` |

@@ -4,6 +4,8 @@ import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresIngestRequests;
+import dev.docindex.store.postgres.PostgresOutbox;
+import dev.docindex.store.postgres.PostgresOutbox.Outcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,6 +15,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -76,6 +79,39 @@ final class PostgresIngestIT {
         assertEquals("published paragraph", visible.getFirst().content());
     }
 
+    @Test
+    void redeliversAfterAckLossWithTheSameTaskInstance() throws Exception {
+        var db = testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collection = new PostgresCollections(db).create(namespace, "docs", "test-model", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var snapshot = new LocalInputSnapshotStore(snapshots, 1024).capture(bytes("manual"), "manual.pdf");
+        var job = requests.accept(collection, "manual", "key", snapshots, snapshot, "test-pipeline").result().jobId();
+        var outbox = new PostgresOutbox(db);
+        var scheduled = new ArrayList<String>();
+
+        assertThrows(SimulatedStop.class, () -> outbox.dispatchNext(namespace, id -> {
+            scheduled.add(id);
+            throw new SimulatedStop();
+        }));
+        assertEquals(Outcome.IDLE, outbox.dispatchNext(namespace, scheduled::add));
+        try (var dbConnection = db.getConnection(); var expire = dbConnection.prepareStatement("""
+                UPDATE docindex.di_outbox SET claim_until = now() - interval '1 second' WHERE job_id = ?
+                """)) {
+            expire.setObject(1, job);
+            assertEquals(1, expire.executeUpdate());
+        }
+
+        assertEquals(Outcome.DELIVERED, outbox.dispatchNext(namespace, scheduled::add));
+        assertEquals(List.of(job + ":1", job + ":1"), scheduled);
+        assertEquals(Outcome.IDLE, outbox.dispatchNext(namespace, scheduled::add));
+        var state = requests.requireJob(namespace, job);
+        assertEquals("ACCEPTED", state.status());
+        assertEquals("DELIVERED", state.deliveryStatus());
+        assertEquals(2, state.deliveryAttempts());
+    }
+
     private static void seedActiveGeneration(PGSimpleDataSource db, UUID sourceId, UUID jobId) throws SQLException {
         try (var connection = db.getConnection()) {
             connection.setAutoCommit(false);
@@ -117,5 +153,8 @@ final class PostgresIngestIT {
 
     private static ByteArrayInputStream bytes(String text) {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static final class SimulatedStop extends Error {
     }
 }
