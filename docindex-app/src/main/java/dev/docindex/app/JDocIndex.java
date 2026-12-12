@@ -1,0 +1,239 @@
+package dev.docindex.app;
+
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.ReviewPolicy;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
+import dev.docindex.job.dbscheduler.DbSchedulerWorker;
+import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
+import dev.docindex.store.postgres.PostgresCollections.SearchHit;
+import dev.docindex.store.postgres.PostgresIndexWork;
+import dev.docindex.store.postgres.PostgresIngestRequests;
+import dev.docindex.store.postgres.PostgresOutbox;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Java 25 entry points. All injected resources remain owned by the caller. */
+public final class JDocIndex {
+    private JDocIndex() {}
+
+    public record Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells) {
+        public Options {
+            Objects.requireNonNull(policy);
+            if (chunkLimit < 1) throw new IllegalArgumentException("Invalid chunk budget");
+        }
+        public static Options defaults() {
+            return new Options(2048, ReviewPolicy.MANUAL, null, "chi_sim+eng", false);
+        }
+        IndexPipeline pipeline() throws IOException {
+            var ocr = tessdata == null ? OcrProfile.disabled() : OcrProfile.load(tessdata, languages);
+            return new IndexPipeline(ocr, chunkLimit, excelCells ? IndexPipeline.excelReader().version() : null, policy);
+        }
+    }
+
+    public record Config(String namespace, Path directory, URI ollama, String model, Options options) {
+        public Config {
+            if (namespace == null || namespace.isBlank() || namespace.length() > 256 || model == null || model.isBlank()) {
+                throw new IllegalArgumentException("Namespace and model required");
+            }
+            directory = directory.toAbsolutePath().normalize();
+            Objects.requireNonNull(ollama);
+            Objects.requireNonNull(options);
+        }
+    }
+
+    @FunctionalInterface
+    public interface Source {
+        /** The library closes the stream returned by open after snapshotting it. */
+        InputStream open() throws IOException;
+    }
+
+    public static DocumentProcessor processor(Options options) {
+        return new DocumentProcessor(Objects.requireNonNull(options));
+    }
+
+    public static final class DocumentProcessor implements AutoCloseable {
+        private final Options options;
+        private volatile boolean closed;
+        private DocumentProcessor(Options options) { this.options = options; }
+
+        public Path process(Path file, Path output) throws IOException, InterruptedException {
+            return process(file.getFileName().toString(), () -> Files.newInputStream(file), output);
+        }
+
+        public Path process(String name, Source source, Path output) throws IOException, InterruptedException {
+            if (closed) throw new IllegalStateException("Processor closed");
+            var pipeline = options.pipeline();
+            Path work = output.resolve(".work");
+            var processor = DocIndexMain.processor(work.resolve("snapshots"), work.resolve("attempts"), pipeline);
+            var snapshot = capture(work.resolve("snapshots"), name, source);
+            return processor.processSnapshot(snapshot, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
+        }
+
+        @Override public void close() { closed = true; }
+    }
+
+    private static dev.docindex.api.InputSnapshot capture(Path root, String name, Source source) throws IOException {
+        try (var stream = source.open()) {
+            return new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(stream, name);
+        }
+    }
+
+    /** Explicit schema operation, never called on open or worker construction. */
+    public static int migrate(DataSource db) { return IndexDatabase.migrate(db); }
+
+    public static DocumentIndexer open(Config config, DataSource db, HttpClient http) {
+        return new DocumentIndexer(config, db, http);
+    }
+
+    private static OllamaEmbeddingClient client(Config config, HttpClient http) {
+        return new OllamaEmbeddingClient(config.ollama(), http, Duration.ofSeconds(30), 4 * 1024 * 1024, 16, 1);
+    }
+
+    public static final class DocumentIndexer implements AutoCloseable {
+        private final Config config;
+        private final DataSource db;
+        private final HttpClient http;
+        private volatile boolean closed;
+
+        private DocumentIndexer(Config config, DataSource db, HttpClient http) {
+            this.config = Objects.requireNonNull(config);
+            this.db = Objects.requireNonNull(db);
+            this.http = Objects.requireNonNull(http);
+        }
+
+        private DataSource database() {
+            if (closed) throw new IllegalStateException("Indexer closed");
+            return db;
+        }
+
+        private CollectionProfile collection(String name) throws SQLException {
+            return new PostgresCollections(database()).require(config.namespace(), name);
+        }
+
+        public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
+            var store = new PostgresCollections(database());
+            var client = client(config, http);
+            var model = client.probe(config.model());
+            return store.create(config.namespace(), name, model.modelId(), model.digest(), model.dimensions(),
+                    client.contextLength(model));
+        }
+
+        public PostgresIngestRequests.IngestResult submit(String collection, String key, String request, Path file)
+                throws IOException, SQLException {
+            return submit(collection, key, request, file.getFileName().toString(), () -> Files.newInputStream(file));
+        }
+
+        public PostgresIngestRequests.IngestResult submit(String collection, String key, String request,
+                                                         String name, Source source) throws IOException, SQLException {
+            var profile = collection(collection);
+            String version = config.options().pipeline().version();
+            Path root = config.directory().resolve("snapshots");
+            var input = capture(root, name, source);
+            var submission = new PostgresIngestRequests(db).accept(profile, key, request, root, input, version);
+            if (!submission.retainedInputSnapshot()) {
+                Files.deleteIfExists(input.path());
+                Files.deleteIfExists(input.path().getParent());
+            }
+            return submission.result();
+        }
+
+        public PostgresIngestRequests.JobInfo getJob(UUID id) throws SQLException {
+            return new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
+        }
+
+        public String cancel(UUID id) throws SQLException {
+            return new PostgresIndexWork(database()).cancel(config.namespace(), id);
+        }
+
+        public PostgresIndexWork.Recovery retry(UUID id, String request, String actor) throws SQLException {
+            return new PostgresIndexWork(database()).retry(config.namespace(), id, request, actor);
+        }
+
+        public PostgresIndexWork.Review review(UUID id, String hash, String actor, String request,
+                                               boolean approve, String reason) throws SQLException {
+            return new PostgresIndexWork(database()).decide(config.namespace(), id, hash, actor, request,
+                    approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason);
+        }
+
+        public PostgresIngestRequests.Deletion delete(String collection, String key, String request) throws SQLException {
+            return new PostgresIngestRequests(database()).delete(collection(collection), key, request);
+        }
+
+        public List<SearchHit> search(String collection, String query, int limit)
+                throws IOException, SQLException, InterruptedException {
+            return IndexCommands.search(database(), config.namespace(), collection, query, limit, client(config, http));
+        }
+
+        @Override public void close() { closed = true; }
+    }
+
+    public static WorkerRuntime worker(Config config, DataSource db, HttpClient http) {
+        return new WorkerRuntime(config, db, http);
+    }
+
+    public static final class WorkerRuntime implements AutoCloseable {
+        private final Config config;
+        private final DataSource db;
+        private final HttpClient http;
+        private DbSchedulerWorker scheduler;
+        private Thread dispatcher;
+        private volatile boolean stopped;
+        private volatile String error;
+
+        private WorkerRuntime(Config config, DataSource db, HttpClient http) {
+            this.config = Objects.requireNonNull(config);
+            this.db = Objects.requireNonNull(db);
+            this.http = Objects.requireNonNull(http);
+        }
+
+        public synchronized void start() throws IOException {
+            if (stopped || scheduler != null) throw new IllegalStateException("Worker cannot be started twice");
+            var root = config.directory();
+            var pipeline = config.options().pipeline();
+            var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
+            var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, client(config, http),
+                    root, pipeline.version());
+            scheduler = DbSchedulerWorker.start(db, handler::execute);
+            dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
+        }
+
+        private void dispatch() {
+            try {
+                while (!stopped) {
+                    try {
+                        var result = scheduler.dispatch(config.namespace());
+                        error = null;
+                        if (result == PostgresOutbox.Outcome.IDLE) Thread.sleep(250);
+                    } catch (SQLException failure) {
+                        error = failure.getSQLState();
+                        Thread.sleep(2000);
+                    }
+                }
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        public String lastDispatchSqlState() { return error; }
+
+        @Override public synchronized void close() {
+            if (stopped) return;
+            stopped = true;
+            if (dispatcher != null) dispatcher.interrupt();
+            if (scheduler != null) scheduler.close();
+        }
+    }
+}

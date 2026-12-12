@@ -118,12 +118,29 @@ final class IndexCommands {
 
     static String search(String collection, String query, int limit)
             throws IOException, InterruptedException, SQLException {
+        try (var transport = transport()) {
+            return JSON.writeValueAsString(hits(search(IndexDatabase.openDataSource(), namespace(), collection,
+                    query, limit, client(transport))));
+        }
+    }
+
+    static List<Hit> hits(List<PostgresCollections.SearchHit> results) throws IOException {
+        var hits = new ArrayList<Hit>();
+        for (var hit : results) {
+            hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
+                    JSON.readTree(hit.provenanceJson()), hit.cosineDistance()));
+        }
+        return List.copyOf(hits);
+    }
+
+    static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
+                                                      String query, int limit, OllamaEmbeddingClient client)
+            throws IOException, InterruptedException, SQLException {
         if (query.isBlank() || limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
         }
-        var db = IndexDatabase.openDataSource();
         var collections = new PostgresCollections(db);
-        var profile = collections.require(namespace(), collection);
+        var profile = collections.require(namespace, collection);
         var cache = new PostgresEmbeddingCache(db);
         String input = dev.docindex.api.EmbeddingText.query(query);
         String hash;
@@ -135,24 +152,16 @@ final class IndexCommands {
         }
         var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
         List<Float> vector;
-        try (var transport = transport()) {
-            var client = client(transport);
-            var model = new Profile(profile.modelId(), profile.modelDigest(), profile.dimensions());
-            if (cached == null) {
-                var response = client.embedMeasured(model, List.of(input));
-                vector = response.vectors().getFirst();
-                cache.rememberQuery(profile, hash, new PostgresEmbeddingCache.Value(vector, response.actualTokens()));
-            } else {
-                client.verifyProfile(model);
-                vector = cached.vector();
-            }
+        var model = new Profile(profile.modelId(), profile.modelDigest(), profile.dimensions());
+        if (cached == null) {
+            var response = client.embedMeasured(model, List.of(input));
+            vector = response.vectors().getFirst();
+            cache.rememberQuery(profile, hash, new PostgresEmbeddingCache.Value(vector, response.actualTokens()));
+        } else {
+            client.verifyProfile(model);
+            vector = cached.vector();
         }
-        var hits = new ArrayList<Hit>();
-        for (var hit : collections.search(profile, vector, limit)) {
-            hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
-                    JSON.readTree(hit.provenanceJson()), hit.cosineDistance()));
-        }
-        return JSON.writeValueAsString(hits);
+        return collections.search(profile, vector, limit);
     }
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey)
@@ -298,7 +307,7 @@ final class IndexCommands {
                 4 * 1024 * 1024, 16, 1);
     }
 
-    private record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
+    record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
                        JsonNode provenance, double cosineDistance) {
     }
 

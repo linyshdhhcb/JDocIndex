@@ -230,6 +230,11 @@
 - 独立 CLI 验证取消、扫描、删除重放、缓存隔离、显式 GC 和备份恢复。临时源库和目标库均已移除。只读 SQL 核对本轮全量的 55 个任务，随后使用 job cancel 收尾仅用于受理的 6 个测试任务。复查无非终态任务、队列行或版本归属异常。
 - 证据为 .build/evidence/system-maven/p3-full.log、p3-cli.json、p3-verified.json 和 p3-after-cleanup.json。Linux、Wrapper、远程 CI 与跨主机部署未在本轮实测。
 
+## P4 Java SDK
+
+- 普通 docindex-app JAR 增加 JDocIndex.processor、open、worker、migrate。Options 和 Config 使用 JDK 与项目类型。受控流在落盘后关闭，DataSource 与 HttpClient 由宿主管理。SDK 构造不触发迁移、建目录或调度。
+- 定向 verify 6 项通过，含无服务同步解析、中文目录、删除源文件后真实入库检索、关闭后的宿主资源复用。见 .build/evidence/system-maven/p4-sdk.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
