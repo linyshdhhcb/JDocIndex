@@ -110,6 +110,18 @@ public final class XbergTextExtractor {
                         attempt == null ? null : XbergResources.write(document, attempt)));
     }
 
+    /** Forces a real native call in the isolated process without opening a user document. */
+    public static boolean probe(boolean requireOcr) throws IOException {
+        try {
+            if (Xberg.listSupportedFormats().isEmpty()) {
+                throw new IOException("Xberg has no registered formats");
+            }
+            return !requireOcr || Xberg.listOcrBackends().contains("tesseract");
+        } catch (XbergRsException failure) {
+            throw new IOException("Xberg native probe failed", failure);
+        }
+    }
+
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
         var tesseract = OcrPipelineStage.builder().withBackend("tesseract").build();
         var pipeline = OcrPipelineConfig.builder().withStages(List.of(tesseract)).build();

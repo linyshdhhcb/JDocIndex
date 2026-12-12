@@ -25,12 +25,23 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     static IndexPipeline fromEnvironment() throws IOException {
+        checkEnhancement(System.getenv().getOrDefault("DOCINDEX_MINERU_ENABLED", "false"));
         var pipeline = configured(OcrProfile.fromEnvironment(), System.getenv(BUDGET_ENV));
         return switch (System.getenv().getOrDefault("DOCINDEX_XLSX_CELLS", "false")) {
             case "false" -> pipeline;
             case "true" -> new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), excelReader().version());
             default -> throw new IllegalArgumentException("DOCINDEX_XLSX_CELLS must be true or false");
         };
+    }
+
+    static void checkEnhancement(String enabled) {
+        if ("true".equals(enabled)) {
+            throw new IllegalArgumentException("MINERU_NOT_CONFIGURED: this build only supports local Xberg"
+                    + " and optional Tesseract. Disable DOCINDEX_MINERU_ENABLED for manual review.");
+        }
+        if (!"false".equals(enabled)) {
+            throw new IllegalArgumentException("DOCINDEX_MINERU_ENABLED must be true or false");
+        }
     }
 
     static WorkbookEvidenceReader excelReader() {

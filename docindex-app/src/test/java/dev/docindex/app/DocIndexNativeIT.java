@@ -28,6 +28,20 @@ class DocIndexNativeIT {
     @TempDir Path root;
 
     @Test
+    void probesNativeSupportAndRequiresExplicitImageOcr() throws Exception {
+        var health = IndexCommands.parserHealth();
+        assertTrue(health.ready(), health.error());
+        assertEquals(IndexPipeline.fromEnvironment().ocr().languages(), health.ocrLanguages());
+        assertEquals("DISABLED", health.minerU());
+        var parser = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), IndexPipeline.DEFAULT);
+        var image = Path.of(getClass().getResource("/fixtures/p0b-ocr-zh.png").toURI());
+        var failure = assertThrows(dev.docindex.core.parser.ParserWorkerException.class,
+                () -> parser.parse(image, root.resolve("exports")));
+        assertTrue(failure.getMessage().contains("OCR_NOT_CONFIGURED"));
+        assertFalse(Files.exists(root.resolve("exports")));
+    }
+
+    @Test
     void processesTheDocumentWithTheXbergChildJvm() throws Exception {
         Path output = processFixture("p0a-sample.docx");
         String markdown = Files.readString(output.resolve("document.md"));

@@ -103,12 +103,12 @@ public final class DocIndexMain {
 
     static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
-        var parser = new ForkedTextParser(workerCommand(pipeline), attemptRoot, Duration.ofMinutes(2),
+        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile());
     }
 
-    private static List<String> workerCommand(IndexPipeline pipeline) {
+    static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
         var ocr = pipeline.ocr();
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
@@ -120,6 +120,7 @@ public final class DocIndexMain {
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
         }
+        command.add("-Ddocindex.parser.probe=" + probe);
         command.add(XBERG_WORKER_MAIN);
         if (ocr.enabled()) {
             command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));

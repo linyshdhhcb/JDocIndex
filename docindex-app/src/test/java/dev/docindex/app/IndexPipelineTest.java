@@ -29,6 +29,14 @@ class IndexPipelineTest {
     }
 
     @Test
+    void refusesToSilentlyIgnoreRequestedEnhancement() {
+        IndexPipeline.checkEnhancement("false");
+        var failure = assertThrows(IllegalArgumentException.class, () -> IndexPipeline.checkEnhancement("true"));
+        assertEquals("MINERU_NOT_CONFIGURED", failure.getMessage().split(":")[0]);
+        assertThrows(IllegalArgumentException.class, () -> IndexPipeline.checkEnhancement("auto"));
+    }
+
+    @Test
     void rejectsInvalidBudgets() {
         for (String value : List.of("", "0", "-1", "240x", "2147483648")) {
             assertThrows(IllegalArgumentException.class, () -> IndexPipeline.configured(OcrProfile.disabled(), value));

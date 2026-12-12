@@ -111,6 +111,11 @@
 - IR v2 写入 scope、parserProfile 和 parserFingerprint，parse 单独导出时没有业务 scope。以输入摘要、固定映射版本、打包的目标平台原生库摘要（Linux 含两种 libc）、可选证据后端及 OCR 摘要生成指纹，独立于分块预算。报告保存 IR 字节摘要，重开时验证。保留 v1 读取路径，旧任务须按原有流水线版本执行。
 - Windows 离线定向 verify 通过 8 项，0 跳过。覆盖同输入稳定性、模型和预算变化、IR 篡改、真实数字 PDF、DOCX 图片。见 .build/evidence/system-maven/verify-p1-fingerprint.log。
 
+## P1 运行前诊断
+
+- doctor 在隔离 JVM 通过 Xberg 查询格式和已配置的 OCR 后端。缺少 OCR 配置的 PNG/JPEG 明确返回 OCR_NOT_CONFIGURED，链接错误单独标识。MinerU 未进入支持矩阵，显式请求时报告 MINERU_NOT_CONFIGURED，不启动外部命令。
+- 离线定向 verify 4 项通过，0 跳过。实测本机 Tesseract 后端探测和关闭 OCR 的图片处理，见 .build/evidence/system-maven/verify-p1-doctor.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

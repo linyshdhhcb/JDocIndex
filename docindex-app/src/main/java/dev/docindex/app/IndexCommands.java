@@ -3,6 +3,8 @@ package dev.docindex.app;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import dev.docindex.core.parser.ParserProcessRunner;
+import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
@@ -38,10 +40,32 @@ final class IndexCommands {
         }
         boolean writable = directoryWritable(existing);
         var javaVersion = Runtime.version();
-        boolean ready = javaVersion.feature() == 25 && writable && database.ready() && model.profile() != null;
-        var results = new DoctorReport(ready, javaVersion.toString(), root.toString(), writable, database, model);
+        var parser = parserHealth();
+        boolean ready = javaVersion.feature() == 25 && writable && database.ready() && model.profile() != null
+                && parser.ready();
+        var results = new DoctorReport(ready, javaVersion.toString(), root.toString(), writable, database, model, parser);
         System.out.println(JSON.writeValueAsString(results));
         return ready;
+    }
+
+    static ParserHealth parserHealth() throws InterruptedException {
+        IndexPipeline pipeline;
+        String profile;
+        try {
+            pipeline = IndexPipeline.fromEnvironment();
+            profile = pipeline.parserProfile();
+        } catch (IOException | IllegalArgumentException failure) {
+            return new ParserHealth(false, null, List.of(), "DISABLED", failure.getMessage());
+        }
+        String error;
+        try {
+            var result = new ParserProcessRunner().run(DocIndexMain.workerCommand(pipeline, true),
+                    Path.of("").toAbsolutePath(), Duration.ofSeconds(45), 4096);
+            error = result.exitCode() == 0 ? null : ParserWorkerException.description(result.exitCode());
+        } catch (IOException failure) {
+            error = "PARSER_PROBE_FAILED: check the child JVM and Xberg runtime";
+        }
+        return new ParserHealth(error == null, profile, pipeline.ocr().languages(), "DISABLED", error);
     }
 
     private static boolean directoryWritable(Path directory) {
@@ -202,7 +226,10 @@ final class IndexCommands {
     }
 
     private record DoctorReport(boolean ready, String java, String dataDirectory, boolean directoryWritable,
-                                IndexDatabase.Health postgres, ModelHealth ollama) {
+                                IndexDatabase.Health postgres, ModelHealth ollama, ParserHealth parser) {
+    }
+
+    record ParserHealth(boolean ready, String profile, List<String> ocrLanguages, String minerU, String error) {
     }
 
     private record ModelHealth(String modelId, Profile profile, String error) {

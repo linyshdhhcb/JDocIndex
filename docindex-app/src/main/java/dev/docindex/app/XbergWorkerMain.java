@@ -1,6 +1,7 @@
 package dev.docindex.app;
 
 import dev.docindex.core.parser.TextParserWorker;
+import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.parser.xberg.XbergTextExtractor;
 
 import java.io.IOException;
@@ -12,6 +13,14 @@ public final class XbergWorkerMain {
     }
 
     public static void main(String[] args) throws IOException {
+        try {
+            execute(args);
+        } catch (LinkageError failure) {
+            System.exit(ParserWorkerException.NATIVE_LOAD_FAILED);
+        }
+    }
+
+    private static void execute(String[] args) throws IOException {
         Path attempt = Path.of("").toAbsolutePath();
         var extractor = new XbergTextExtractor();
         var profile = ocrProfile(args);
@@ -20,7 +29,17 @@ public final class XbergWorkerMain {
         if (excel != null && !requested.equals(excel.version())) {
             throw new IOException("Excel evidence provider changed after configuring the parser");
         }
+        if (Boolean.getBoolean("docindex.parser.probe")) {
+            if (!XbergTextExtractor.probe(profile.enabled())) {
+                System.exit(ParserWorkerException.OCR_NOT_CONFIGURED);
+            }
+            return;
+        }
         TextParserWorker.runWithPageCoverage(attempt, source -> {
+            String name = source.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            if (!profile.enabled() && (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg"))) {
+                System.exit(ParserWorkerException.OCR_NOT_CONFIGURED);
+            }
             var extraction = extractor.extractWithPageCoverage(source, profile.tessdata(), profile.languages(), attempt);
             if (profile.enabled() && !OcrProfile.load(profile.tessdata(), args[2]).digest().equals(profile.digest())) {
                 throw new IOException("OCR language data changed during parsing");
