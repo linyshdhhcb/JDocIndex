@@ -72,8 +72,8 @@
 | --- | --- | --- | --- | --- |
 | 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 可选内存、本地目录重放、pgvector 或自定义 VectorStore。原任务调度和审计仍使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | 已实现 Milvus、Qdrant、Elasticsearch 适配器和真实服务 CI。当前仅完成编译、协议异常和配置校验，三项服务验收待跑。 [指南](development/rag.md) | 🟠 P1 | 否 |
-| 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK 可用本地字符特征、自定义编码器或 HTTP 模型，无需安装 Ollama。 [指南](development/rag.md) | 🔴 P0 | 是 |
-| 39 | 能否支持 OpenAI Compatible Embedding API？ | 支持兼容接口、批处理、按 index 还原和维度校验。实测本机 Ollama 兼容端点，未连接 OpenAI 云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
+| 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
+| 39 | 能否支持 OpenAI Compatible Embedding API？ | 兼容端点支持批次、索引还原、身份和维度校验。已实测本机兼容接口经 Xberg、PG 任务发布及查询，未调用云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 41 | 能否支持 BM25、混合检索和 Rerank？ | 支持向量、BM25、自定义召回、加权 RRF、词组重排与自定义精排。外部 HTTP 重排未连接实际供应商。 [指南](development/rag.md) | 🟡 P2 | 是 |
 | 42 | 能否集成 LangChain4j、Spring AI、Dify？ | LangChain4j 和 Spring AI 检索器已在真实框架运行。Dify 提供外部知识库接口，HTTP 验证通过，尚未用 Dify 实例联调。 [指南](development/rag.md) | 🟠 P1 | 否 |

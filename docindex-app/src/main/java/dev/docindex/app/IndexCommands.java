@@ -6,7 +6,10 @@ import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
-import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
+import dev.docindex.app.JobEmbeddings.Profile;
+import dev.docindex.rag.EmbeddingModel;
+import dev.docindex.rag.adapters.JsonEndpoint;
+import dev.docindex.rag.adapters.OpenAiModels;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
 import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresCollections;
@@ -44,7 +47,8 @@ final class IndexCommands {
         var parser = parserHealth();
         boolean ready = javaVersion.feature() == 25 && writable && database.ready() && model.profile() != null
                 && parser.ready();
-        var results = new DoctorReport(ready, javaVersion.toString(), root.toString(), writable, database, model, parser);
+        var results = new DoctorReport(ready, javaVersion.toString(), root.toString(), writable, database, model, parser,
+                System.getenv().getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama"));
         System.out.println(JSON.writeValueAsString(results));
         return ready;
     }
@@ -100,7 +104,7 @@ final class IndexCommands {
         try (var transport = transport()) {
             return new ModelHealth(model, client(transport).probe(model), null);
         } catch (IllegalArgumentException failure) {
-            return new ModelHealth(model, null, "Invalid Ollama configuration");
+            return new ModelHealth(model, null, "Invalid embedding configuration");
         } catch (IOException failure) {
             String detail = failure.getMessage();
             return new ModelHealth(model, null, detail == null ? failure.getClass().getSimpleName() : detail);
@@ -113,7 +117,7 @@ final class IndexCommands {
             var client = client(transport);
             var profile = client.probe(configuredModel());
             return JSON.writeValueAsString(collections.create(namespace(), name, profile.modelId(),
-                    profile.digest(), profile.dimensions(), client.contextLength(profile)));
+                    profile.digest(), profile.dimensions(), client.contextLength(profile), client.provider()));
         }
     }
 
@@ -135,7 +139,7 @@ final class IndexCommands {
     }
 
     static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
-                                                      String query, int limit, OllamaEmbeddingClient client)
+                                                      String query, int limit, JobEmbeddings client)
             throws IOException, InterruptedException, SQLException {
         if (query.isBlank() || limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
@@ -153,7 +157,7 @@ final class IndexCommands {
         }
         var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
         List<Float> vector;
-        var model = new Profile(profile.modelId(), profile.modelDigest(), profile.dimensions());
+        var model = client.bind(profile);
         if (cached == null) {
             var response = client.embedMeasured(model, List.of(input));
             vector = response.vectors().getFirst();
@@ -279,8 +283,8 @@ final class IndexCommands {
                 configuredModel(), options);
         var db = IndexDatabase.openDataSource();
         db.setSocketTimeout(30);
-        try (var transport = transport(); var index = JDocIndex.open(config, db, transport);
-             var worker = JDocIndex.worker(config, db, transport);
+        try (var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
+             var worker = JDocIndex.workerBound(config, db, index.binding());
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
                      System.getenv("DOCINDEX_HTTP_BIND"))) {
             if (startWorker) worker.start();
@@ -337,17 +341,42 @@ final class IndexCommands {
     }
 
     private static String configuredModel() {
-        return System.getenv().getOrDefault("DOCINDEX_OLLAMA_MODEL", "embeddinggemma:300m");
+        return configuredModel(System.getenv());
+    }
+
+    private static String configuredModel(java.util.Map<String, String> env) {
+        return switch (env.getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama")) {
+            case "local" -> "char-bigram-v1";
+            case "openai" -> env.getOrDefault("DOCINDEX_EMBEDDING_MODEL", "");
+            default -> env.getOrDefault("DOCINDEX_OLLAMA_MODEL", "embeddinggemma:300m");
+        };
     }
 
     private static HttpClient transport() {
         return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
-    private static OllamaEmbeddingClient client(HttpClient transport) {
-        String endpoint = System.getenv().getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434");
-        return new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(30),
-                4 * 1024 * 1024, 16, 1);
+    private static JobEmbeddings client(HttpClient transport) {
+        return binding(transport, System.getenv());
+    }
+
+    static JobEmbeddings binding(HttpClient transport, java.util.Map<String, String> env) {
+        String provider = env.getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama");
+        String model = configuredModel(env);
+        return switch (provider) {
+            case "ollama" -> JobEmbeddings.nativeClient(new OllamaEmbeddingClient(
+                    URI.create(env.getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
+                    transport, Duration.ofSeconds(30), 4 * 1024 * 1024, 16, 1));
+            case "local" -> JobEmbeddings.fixed(provider, model, EmbeddingModel.characterNgrams(512));
+            case "openai" -> {
+                var endpoint = new JsonEndpoint(URI.create(env.getOrDefault("DOCINDEX_EMBEDDING_URL", "")),
+                        transport, env.get("DOCINDEX_EMBEDDING_KEY"), Duration.ofSeconds(30), 2);
+                yield JobEmbeddings.fixed(provider, model, OpenAiModels.open(endpoint, model,
+                        env.getOrDefault("DOCINDEX_EMBEDDING_REVISION", ""),
+                        Integer.parseInt(env.getOrDefault("DOCINDEX_EMBEDDING_DIMENSIONS", "0")), 16));
+            }
+            default -> throw new IllegalArgumentException("Unknown embedding provider");
+        };
     }
 
     record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
@@ -355,7 +384,7 @@ final class IndexCommands {
     }
 
     private record DoctorReport(boolean ready, String java, String dataDirectory, boolean directoryWritable,
-                                IndexDatabase.Health postgres, ModelHealth ollama, ParserHealth parser) {
+                                IndexDatabase.Health postgres, ModelHealth ollama, ParserHealth parser, String embeddingProvider) {
     }
 
     record ParserHealth(boolean ready, String profile, List<String> ocrLanguages, String minerU, String error) {

@@ -17,6 +17,64 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(IsolatedIndexDatabase.class)
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
 class RagPgIT {
+    @Test void publishedJobWithoutOllamaAndProfileIsolation(@TempDir Path dir) throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        JDocIndex.migrate(db);
+        var config = new JDocIndex.Config("custom-" + java.util.UUID.randomUUID(), dir,
+                java.net.URI.create("http://127.0.0.1:1"), "offline",
+                new JDocIndex.Options(2048, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED, null, "eng", false));
+        var model = EmbeddingModel.characterNgrams(128);
+        try (var index = JDocIndex.openWithModel(config, db, model);
+             var worker = JDocIndex.workerWithModel(config, db, model)) {
+            var profile = index.createCollection("docs");
+            assertTrue(profile.usesProvider("custom"));
+            assertFalse(profile.usesProvider("ollama"));
+            var file = java.nio.file.Files.writeString(dir.resolve("doc.txt"), "Index storage 001.50 bar");
+            var job = index.submit("docs", "manual", "first", file).jobId();
+            worker.start();
+            for (int i = 0; i < 300 && !index.getJob(job).active(); i++) Thread.sleep(200);
+            assertTrue(index.getJob(job).active(), () -> "unpublished " + job);
+            assertTrue(index.search("docs", "storage", 1).getFirst().content().contains("001.50"));
+            var wrong = new EmbeddingModel("other-model", 128, 1, _ -> fail("must reject before sending text"));
+            try (var other = JDocIndex.openWithModel(config, db, wrong)) {
+                assertThrows(java.io.IOException.class, () -> other.search("docs", "storage", 1));
+                assertThrows(java.io.IOException.class, () -> other.search("docs", "confidential", 1));
+            }
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void compatibleProviderThroughWorker(@TempDir Path dir) throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        JDocIndex.migrate(db);
+        String model = System.getenv("DOCINDEX_TEST_OLLAMA_MODEL");
+        String url = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        var config = new JDocIndex.Config("openai-" + java.util.UUID.randomUUID(), dir,
+                java.net.URI.create(url), model,
+                new JDocIndex.Options(2048, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED, null, "eng", false));
+        try (var http = java.net.http.HttpClient.newHttpClient()) {
+            var nativeModel = IndexCommands.binding(http, java.util.Map.of("DOCINDEX_OLLAMA_URL", url));
+            int dim = nativeModel.probe(model).dimensions();
+            var binding = IndexCommands.binding(http, java.util.Map.of(
+                    "DOCINDEX_EMBEDDING_PROVIDER", "openai", "DOCINDEX_EMBEDDING_URL", url + "/v1/",
+                    "DOCINDEX_EMBEDDING_REVISION", "v1", "DOCINDEX_EMBEDDING_MODEL", model,
+                    "DOCINDEX_EMBEDDING_DIMENSIONS", Integer.toString(dim)));
+            try (var index = JDocIndex.openBound(config, db, binding);
+                 var worker = JDocIndex.workerBound(config, db, binding)) {
+                var profile = index.createCollection("docs");
+                assertTrue(profile.usesProvider("openai"));
+                assertThrows(java.io.IOException.class, () -> nativeModel.bind(profile));
+                var file = java.nio.file.Files.writeString(dir.resolve("doc.txt"), "Safety valve 001.50 bar");
+                var job = index.submit("docs", "manual", "first", file).jobId();
+                worker.start();
+                for (int i = 0; i < 300 && !index.getJob(job).active(); i++) Thread.sleep(200);
+                assertTrue(index.getJob(job).active());
+                assertTrue(index.search("docs", "valve", 1).getFirst().content().contains("001.50"));
+            }
+        }
+    }
+
     @Test void persistAndReplace(@TempDir Path dir) throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

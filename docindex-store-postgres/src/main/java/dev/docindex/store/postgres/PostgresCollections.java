@@ -24,7 +24,7 @@ public final class PostgresCollections {
             """;
     private static final String CREATE = """
             INSERT INTO docindex.di_collection (id, namespace, name, embedding_profile, dimensions, profile_hash)
-            VALUES (?, ?, ?, jsonb_build_object('provider', 'ollama', 'modelId', CAST(? AS text),
+            VALUES (?, ?, ?, jsonb_build_object('provider', CAST(? AS text), 'modelId', CAST(? AS text),
                      'modelDigest', CAST(? AS text), 'distanceMetric', 'cosine', 'profileVersion', 2,
                      'documentTemplateVersion', CAST(? AS text), 'queryTemplateVersion', CAST(? AS text),
                      'tokenizer', CAST(? AS text), 'normalization', 'none', 'maxInputTokens', CAST(? AS int),
@@ -60,6 +60,14 @@ public final class PostgresCollections {
 
     public CollectionProfile create(String namespace, String name, String modelId, String digest, int dimensions,
                                     Integer maxInputTokens) throws SQLException {
+        return create(namespace, name, modelId, digest, dimensions, maxInputTokens, "ollama");
+    }
+
+    public CollectionProfile create(String namespace, String name, String modelId, String digest, int dimensions,
+                                    Integer maxInputTokens, String provider) throws SQLException {
+        if (!List.of("ollama", "openai", "local", "custom").contains(provider)) {
+            throw new IllegalArgumentException("Unknown embedding provider");
+        }
         if (maxInputTokens != null && maxInputTokens <= 0) {
             throw new IllegalArgumentException("Model token limit must be positive");
         }
@@ -69,21 +77,22 @@ public final class PostgresCollections {
         if (digest == null || !digest.matches("(?:sha256:)?[0-9a-f]{64}") || dimensions < 1 || dimensions > 16000) {
             throw new IllegalArgumentException("Invalid model digest or dimension");
         }
-        String profileHash = profileHash(modelId, digest, dimensions, maxInputTokens);
+        String profileHash = profileHash(provider, modelId, digest, dimensions, maxInputTokens);
         try (var connection = dataSource.getConnection()) {
             try (var insert = connection.prepareStatement(CREATE)) {
                 insert.setObject(1, UUID.randomUUID());
                 insert.setString(2, namespace);
                 insert.setString(3, name);
-                insert.setString(4, modelId);
-                insert.setString(5, digest);
-                insert.setString(6, EmbeddingText.DOCUMENT);
-                insert.setString(7, EmbeddingText.QUERY);
-                insert.setString(8, EmbeddingText.ESTIMATOR);
-                insert.setObject(9, maxInputTokens, java.sql.Types.INTEGER);
-                insert.setInt(10, dimensions);
+                insert.setString(4, provider);
+                insert.setString(5, modelId);
+                insert.setString(6, digest);
+                insert.setString(7, EmbeddingText.DOCUMENT);
+                insert.setString(8, EmbeddingText.QUERY);
+                insert.setString(9, EmbeddingText.ESTIMATOR);
+                insert.setObject(10, maxInputTokens, java.sql.Types.INTEGER);
                 insert.setInt(11, dimensions);
-                insert.setString(12, profileHash);
+                insert.setInt(12, dimensions);
+                insert.setString(13, profileHash);
                 insert.executeUpdate();
             }
             var stored = find(connection, namespace, name).orElseThrow();
@@ -171,21 +180,29 @@ public final class PostgresCollections {
         }
     }
 
-    private static String profileHash(String model, String digest, int dimensions, Integer maxTokens) {
-        return PostgresHashes.hash("ollama", "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
+    private static String profileHash(String provider, String model, String digest, int dimensions, Integer maxTokens) {
+        return PostgresHashes.hash(provider, "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
                 model, digest, Integer.toString(dimensions), EmbeddingText.ESTIMATOR, "none", String.valueOf(maxTokens));
     }
 
     public record CollectionProfile(UUID id, String namespace, String name, String modelId, String modelDigest,
                                     int dimensions, String profileHash, Integer maxInputTokens) {
+        public boolean usesProvider(String provider) {
+            return profileHash.equals(PostgresCollections.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens))
+                    || ("ollama".equals(provider) && profileHash.equals(PostgresHashes.hash("ollama", "cosine", "1",
+                    EmbeddingText.DOCUMENT, EmbeddingText.QUERY, modelId, modelDigest, Integer.toString(dimensions))));
+        }
+
         void verify(String document, String query, int version, String tokenizer, String normalization,
                     String provider, String distance) {
             String expected = version == 1
                     ? PostgresHashes.hash("ollama", "cosine", "1", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
                             modelId, modelDigest, Integer.toString(dimensions))
-                    : PostgresCollections.profileHash(modelId, modelDigest, dimensions, maxInputTokens);
+                    : PostgresCollections.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens);
             if (!EmbeddingText.DOCUMENT.equals(document) || !EmbeddingText.QUERY.equals(query)
-                    || !"ollama".equals(provider) || !"cosine".equals(distance) || !profileHash.equals(expected)
+                    || !List.of("ollama", "openai", "local", "custom").contains(provider)
+                    || version == 1 && !"ollama".equals(provider)
+                    || !"cosine".equals(distance) || !profileHash.equals(expected)
                     || version == 1 && maxInputTokens != null
                     || version != 1 && (version != 2 || !EmbeddingText.ESTIMATOR.equals(tokenizer)
                     || !"none".equals(normalization))) {

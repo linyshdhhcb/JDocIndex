@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 任务链路模型解耦 / Managed embedding providers。原有 worker 回归 26 通过，缺少 OCR、备份环境的两项跳过。双 profile 验证 21 通过，覆盖实际 Xberg、PG、原生 Ollama、本地编码和兼容接口入库检索，以及缓存命中时身份不匹配。
+
 2026-12-13 · 生态接入 / Framework adapters。真实 LangChain4j 1.0.1、Spring AI 1.0.0 JAR 编译运行并核对 ID、正文和分数。Dify 协议走真实回环 HTTP，未运行 Dify 应用。
 
 2026-12-13 · 检索与重排 / Retrieval and reranking。verify 15 项通过，跳过远程服务。单次 JDK 25 合成基准一万条，500 次首位命中 500，P95 3.802 ms。

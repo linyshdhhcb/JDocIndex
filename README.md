@@ -1,22 +1,19 @@
 # JDocIndex
 
-JDocIndex 是一个独立 Java 离线文档索引项目。它使用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
+JDocIndex 是一个独立 Java 离线文档索引项目。它使用 Xberg 提取正文与结构，默认任务链路经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
 Windows 本机已跑通文档受理、后台解析、人工复核、向量入库和检索，[P1 格式验收](docs/development/p1-acceptance.md)列出每种输入的定位精度、验收样本与失败处理方式。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
-[36–43 架构与验收计划](docs/development/rag-plan.md)
+## 可组合 RAG / Composable RAG
 
-- 独立模型 / Embedding models [使用说明 / Guide](docs/development/rag.md)
+[中英文接入指南 / Integration guide](docs/development/rag.md) · [源码调研与架构决策](docs/development/rag-plan.md) · [验收状态](docs/ISSUES.md)
 
-- 分块与导出 / Splitting and export [使用说明 / Guide](docs/development/rag.md)
-
-- 存储与恢复 / Storage and recovery [使用说明 / Guide](docs/development/rag.md)
-
-- 远程向量后端 / Remote projections [使用说明 / Guide](docs/development/rag.md)
-
-- 检索与重排 / Retrieval and reranking [使用说明 / Guide](docs/development/rag.md)
-
-- 生态接入 / Framework adapters [使用说明 / Guide](docs/development/rag.md)
+| 使用场景 | 入口 | 依赖与边界 |
+| --- | --- | --- |
+| 只做分块、向量化或召回 | `docindex-rag` | JDK 25，支持自定义模型、父子分块、BM25、RRF 和重排 |
+| 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录、内存或 pgvector。Milvus、Qdrant、Elasticsearch 待真实服务验收 |
+| 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector，可切换 Ollama、本地特征、兼容 API 或 SDK 编码器 |
+| 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 已验证 HTTP 协议 |
 
 | 入口 | 用途 |
 | --- | --- |

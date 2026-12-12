@@ -8,8 +8,6 @@ import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
-import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
-import dev.docindex.embedding.ollama.OllamaHttpException;
 import dev.docindex.store.postgres.PostgresEmbeddingCache.Purpose;
 import dev.docindex.store.postgres.PostgresEmbeddingCache.Value;
 import dev.docindex.store.postgres.PostgresIndexWork;
@@ -29,12 +27,17 @@ final class IndexJobProcessor {
     private static final int BATCH_SIZE = 16;
     private final PostgresIndexWork work;
     private final LocalDocumentProcessor processor;
-    private final OllamaEmbeddingClient embedding;
+    private final JobEmbeddings embedding;
     private final Path snapshotRoot;
     private final Path artifactRoot;
     private final String pipelineVersion;
 
     IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
+                      Path dataRoot, String pipelineVersion) {
+        this(work, processor, JobEmbeddings.nativeClient(embedding), dataRoot, pipelineVersion);
+    }
+
+    IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, JobEmbeddings embedding,
                       Path dataRoot, String pipelineVersion) {
         this.work = work;
         this.processor = processor;
@@ -89,7 +92,7 @@ final class IndexJobProcessor {
 
         var prepared = approvedArtifacts(attempt, scope);
         var chunks = prepared.chunks();
-        var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
+        var profile = embedding.bind(collection);
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
             if (!work.current(attempt)) return;
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
@@ -109,8 +112,7 @@ final class IndexJobProcessor {
                     for (String key : missing.keySet()) {
                         computed.put(key, new Value(result.vectors().get(i++), result.actualTokens()));
                     }
-                } catch (OllamaHttpException failure) {
-                    if (!failure.inputTooLong()) throw failure;
+                } catch (JobEmbeddings.TooLong failure) {
                     work.rejectOversizedInput(attempt);
                     return;
                 }

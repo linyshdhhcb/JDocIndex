@@ -106,3 +106,30 @@ The optional host artifact has provided framework dependencies. Supply the frame
 Dify 端登记 HTTPS 根 URL、密钥和知识库 ID manual。服务端使用宿主 JDK HttpServer 与带超时、限流和 TLS 的反向代理，独立配置随机密钥。仅开放 POST /retrieval，top_k 1–100，阈值 0–1。未实现的 metadata_condition 直接拒绝。只对接可公开来源名的集合。禁止把本地绝对路径当作标题。
 
 Register the HTTPS base URL, token and knowledge ID in Dify. Protect the JDK server with TLS, read deadlines and rate limits. Use public-safe source titles. Unsupported filters fail closed. [API specification](https://docs.dify.ai/en/cloud/use-dify/knowledge/external-knowledge-api). The HTTP test uses a real local index and server. A full Dify deployment remains unverified.
+
+## 原任务链路 / Managed jobs
+
+已有数据库无需更改表结构。旧版 Ollama 配置与身份哈希保持有效。新 provider 写入 embedding_profile 并参与缓存隔离。原有 doctor 的 ollama 字段为兼容而保留，同时报告 embeddingProvider。下列环境变量应用于 doctor、建集合、检索、worker 和 serve。一个调度数据库中的 worker 请保持一致配置，避免不兼容的 worker 领取任务。
+
+No DDL change is required. Existing native hashes remain valid. Provider identity is part of the profile and cache key. Keep workers on a shared queue configured alike. Configure the following for collection creation, doctor, worker, serve and search. Use a new collection and reingest on model, endpoint or revision changes. Finish queued work before switching. Preserve the previous collection and config for rollback.
+
+| 环境变量 / Environment | 用途 / Meaning |
+| --- | --- |
+| DOCINDEX_EMBEDDING_PROVIDER | ollama 默认 / default, local 离线二元组 / offline bigrams, openai 兼容接口 / compatible endpoint |
+| DOCINDEX_EMBEDDING_URL | 兼容 API 根 / base including /v1/ |
+| DOCINDEX_EMBEDDING_MODEL | 模型名 / deployed name |
+| DOCINDEX_EMBEDDING_REVISION | 固定部署版本 / immutable deployment revision |
+| DOCINDEX_EMBEDDING_DIMENSIONS | 实际输出维度 / exact output dimensions |
+| DOCINDEX_EMBEDDING_KEY | 可选 Bearer 密钥 / optional secret |
+
+```powershell
+$env:DOCINDEX_EMBEDDING_PROVIDER='openai'
+$env:DOCINDEX_EMBEDDING_URL='http://127.0.0.1:11434/v1/'
+$env:DOCINDEX_EMBEDDING_MODEL='all-minilm:22m'
+$env:DOCINDEX_EMBEDDING_REVISION='deployment-1'
+$env:DOCINDEX_EMBEDDING_DIMENSIONS='384'
+```
+
+SDK 自定义模型使用 `JDocIndex.openWithModel(config, db, model)` 和 `JDocIndex.workerWithModel(config, db, model)`。显式注入时 Config.ollama 仅为兼容保留，不会访问。该入口使用 custom 身份，与 CLI 的 openai 集合隔离。应用负责关闭模型所借用的客户端。兼容 API 按配置校验，不推断供应商的上下文长度和逐条 token 数。
+
+Use the two SDK factories together for custom models. Config.ollama is ignored for injected encoders. Their custom identity is isolated from CLI openai collections. The host closes borrowed resources. Compatible providers use configured dimensions and revision, without inventing token counts or model limits.

@@ -4,6 +4,7 @@ import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.ReviewPolicy;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
+import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
@@ -108,7 +109,15 @@ public final class JDocIndex {
     public static int migrate(DataSource db) { return IndexDatabase.migrate(db); }
 
     public static DocumentIndexer open(Config config, DataSource db, HttpClient http) {
-        return new DocumentIndexer(config, db, http);
+        return openBound(config, db, JobEmbeddings.nativeClient(client(config, http)));
+    }
+
+    public static DocumentIndexer openWithModel(Config config, DataSource db, EmbeddingModel model) {
+        return openBound(config, db, JobEmbeddings.fixed("custom", config.model(), model));
+    }
+
+    static DocumentIndexer openBound(Config config, DataSource db, JobEmbeddings binding) {
+        return new DocumentIndexer(config, db, binding);
     }
 
     private static OllamaEmbeddingClient client(Config config, HttpClient http) {
@@ -143,15 +152,17 @@ public final class JDocIndex {
     public static final class DocumentIndexer implements AutoCloseable {
         private final Config config;
         private final DataSource db;
-        private final HttpClient http;
+        private final JobEmbeddings binding;
         private final HashSet<ProgressSubscription> subscriptions = new HashSet<>();
         private volatile boolean closed;
 
-        private DocumentIndexer(Config config, DataSource db, HttpClient http) {
+        private DocumentIndexer(Config config, DataSource db, JobEmbeddings binding) {
             this.config = Objects.requireNonNull(config);
             this.db = Objects.requireNonNull(db);
-            this.http = Objects.requireNonNull(http);
+            this.binding = Objects.requireNonNull(binding);
         }
+
+        JobEmbeddings binding() { return binding; }
 
         private DataSource database() {
             if (closed) throw new IllegalStateException("Indexer closed");
@@ -164,10 +175,10 @@ public final class JDocIndex {
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
             var store = new PostgresCollections(database());
-            var client = client(config, http);
+            var client = binding;
             var model = client.probe(config.model());
             return store.create(config.namespace(), name, model.modelId(), model.digest(), model.dimensions(),
-                    client.contextLength(model));
+                    client.contextLength(model), client.provider());
         }
 
         public PostgresIngestRequests.IngestResult submit(String collection, String key, String request, Path file)
@@ -246,7 +257,7 @@ public final class JDocIndex {
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
-            return IndexCommands.search(database(), config.namespace(), collection, query, limit, client(config, http));
+            return IndexCommands.search(database(), config.namespace(), collection, query, limit, binding);
         }
 
         @Override public void close() {
@@ -259,7 +270,15 @@ public final class JDocIndex {
     }
 
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http) {
-        return new WorkerRuntime(config, db, http, null);
+        return workerBound(config, db, JobEmbeddings.nativeClient(client(config, http)));
+    }
+
+    public static WorkerRuntime workerWithModel(Config config, DataSource db, EmbeddingModel model) {
+        return workerBound(config, db, JobEmbeddings.fixed("custom", config.model(), model));
+    }
+
+    static WorkerRuntime workerBound(Config config, DataSource db, JobEmbeddings binding) {
+        return new WorkerRuntime(config, db, binding, null);
     }
 
     /**
@@ -268,24 +287,25 @@ public final class JDocIndex {
      * The executor must run accepted tasks or throw on rejection.
      */
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http, Executor executor) {
-        return new WorkerRuntime(config, db, http, Objects.requireNonNull(executor, "executor"));
+        return new WorkerRuntime(config, db, JobEmbeddings.nativeClient(client(config, http)),
+                Objects.requireNonNull(executor, "executor"));
     }
 
     public static final class WorkerRuntime implements AutoCloseable {
         private final Config config;
         private final DataSource db;
-        private final HttpClient http;
+        private final JobEmbeddings binding;
         private final Executor executor;
         private DbSchedulerWorker scheduler;
         private Thread dispatcher;
         private volatile boolean stopped;
         private volatile String error;
 
-        private WorkerRuntime(Config config, DataSource db, HttpClient http, Executor executor) {
+        private WorkerRuntime(Config config, DataSource db, JobEmbeddings binding, Executor executor) {
             this.executor = executor;
             this.config = Objects.requireNonNull(config);
             this.db = Objects.requireNonNull(db);
-            this.http = Objects.requireNonNull(http);
+            this.binding = Objects.requireNonNull(binding);
         }
 
         public synchronized void start() throws IOException {
@@ -296,7 +316,7 @@ public final class JDocIndex {
             var root = config.directory();
             var pipeline = config.options().pipeline();
             var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
-            var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, client(config, http),
+            var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding,
                     root, pipeline.version());
             DbSchedulerWorker.Handler jobs = handler::execute;
             scheduler = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
