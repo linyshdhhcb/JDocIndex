@@ -28,6 +28,8 @@ public final class DocIndexMain {
                    docindex collection create NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
                    docindex worker
+                   docindex source delete KEY --collection NAME --idempotency-key KEY
+                   docindex job cancel ID
                    docindex job get ID
                    docindex review approve ID --report-hash HASH [--actor NAME] [--idempotency-key KEY]
                    docindex review reject ID --report-hash HASH --reason TEXT [--actor NAME] [--idempotency-key KEY]
@@ -58,6 +60,11 @@ public final class DocIndexMain {
                     && (args.length == 6 || args[6].equals("--idempotency-key"))) {
                 String key = args.length == 6 ? UUID.randomUUID().toString() : args[7];
                 System.out.println(IndexCommands.ingest(Path.of(args[1]), args[3], args[5], key));
+            } else if (args.length == 7 && args[0].equals("source") && args[1].equals("delete")
+                    && args[3].equals("--collection") && args[5].equals("--idempotency-key")) {
+                System.out.println(IndexCommands.delete(args[2], args[4], args[6]));
+            } else if (args.length == 3 && args[0].equals("job") && args[1].equals("cancel")) {
+                System.out.println(IndexCommands.cancel(args[2]));
             } else if (args.length == 3 && args[0].equals("job") && args[1].equals("get")) {
                 System.out.println(IndexCommands.job(args[2]));
             } else if (args.length == 1 && args[0].equals("worker")) {

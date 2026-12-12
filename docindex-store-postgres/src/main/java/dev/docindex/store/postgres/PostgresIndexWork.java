@@ -56,6 +56,57 @@ public final class PostgresIndexWork {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
+    public String cancel(String namespace, UUID jobId) throws SQLException {
+        return transaction(connection -> {
+            var job = locked(connection, jobId);
+            if (!job.collection().namespace().equals(namespace)) {
+                throw new IllegalArgumentException("Job does not exist in this namespace");
+            }
+            if (!job.currentRevision() || !(job.runnable() || job.status().equals("REVIEW_REQUIRED"))) {
+                return job.status();
+            }
+            stopPending(connection, job.source().id(), job.generation(), true);
+            update(connection, "UPDATE docindex.di_source SET revision = revision + 1 WHERE id = ?", job.source().id());
+            return "CANCELLED";
+        });
+    }
+
+    /** Caller owns the source lock. The scheduler alone removes an already delivered instance. */
+    static void stopPending(Connection connection, UUID source, long generation, boolean cancel) throws SQLException {
+        if (generation == 0) {
+            return;
+        }
+        UUID id;
+        try (var query = connection.prepareStatement("""
+                UPDATE docindex.di_job SET business_status = ?, cancel_requested = ?, updated_at = now()
+                WHERE source_id = ? AND generation = ? AND business_status IN ('ACCEPTED','RUNNING','REVIEW_REQUIRED')
+                RETURNING id
+                """)) {
+            bind(query, cancel ? "CANCELLED" : "SUPERSEDED", cancel, source, generation);
+            try (var row = query.executeQuery()) {
+                if (!row.next()) {
+                    return;
+                }
+                id = row.getObject(1, UUID.class);
+            }
+        }
+        update(connection, """
+                UPDATE docindex.di_generation SET state = 'ABANDONED'
+                WHERE source_id = ? AND generation = ? AND state = 'BUILDING'
+                """, source, generation);
+        closePending(connection, id);
+    }
+
+    static void closePending(Connection connection, UUID id) throws SQLException {
+        try (var close = connection.prepareStatement("""
+                UPDATE docindex.di_outbox SET delivery_status = 'CLOSED', delivery_token = NULL, claim_until = NULL
+                WHERE job_id = ? AND delivery_status = 'PENDING'
+                """)) {
+            bind(close, id);
+            close.executeUpdate();
+        }
+    }
+
     /** Returns null for a valid queue claim whose business work is already done or superseded. */
     public Attempt begin(Claim claim) throws SQLException {
         return transaction(connection -> {
@@ -435,7 +486,7 @@ public final class PostgresIndexWork {
         }
     }
 
-    private <T> T transaction(Transaction<T> action) throws SQLException {
+    <T> T transaction(Transaction<T> action) throws SQLException {
         try (var connection = dataSource.getConnection()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
@@ -454,7 +505,7 @@ public final class PostgresIndexWork {
         }
     }
 
-    private static void update(Connection connection, String sql, Object... args) throws SQLException {
+    static void update(Connection connection, String sql, Object... args) throws SQLException {
         try (var statement = connection.prepareStatement(sql)) {
             bind(statement, args);
             if (statement.executeUpdate() != 1) {
@@ -463,14 +514,14 @@ public final class PostgresIndexWork {
         }
     }
 
-    private static void bind(PreparedStatement statement, Object... args) throws SQLException {
+    static void bind(PreparedStatement statement, Object... args) throws SQLException {
         for (int index = 0; index < args.length; index++) {
             statement.setObject(index + 1, args[index]);
         }
     }
 
     @FunctionalInterface
-    private interface Transaction<T> {
+    interface Transaction<T> {
         T apply(Connection connection) throws SQLException;
     }
 

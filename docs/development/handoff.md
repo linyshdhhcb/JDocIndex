@@ -183,6 +183,11 @@
 - Windows JDK 25.0.2、本机 Maven 3.9.6 离线执行 mvn -o -f .build/p2-check/pom.xml -Poffice,pdf-evidence verify。空构建目录中的 126 个源码、配置和样本文件与工作树逐字节一致。10 个模块成功。解析 Surefire 和 Failsafe XML 得到 63 项单元测试和 37 项集成测试，均通过，0 跳过。Log4j 与 SLF4J 有未配置日志提供者的提示。日志见 .build/evidence/system-maven/p2-acceptance.log。
 - 只读 SQL 核对 26 个检查点。19 个已发布版本中，16 个真实模型版本写入 21 个有来源的 384 维分块，另有 3 个测试版本写入 5 个模拟向量。6 个预期失败、1 个等待复核均为 0 分块。复核决定与投递序号一致，队列 0 条。证据见 .build/evidence/system-maven/p2-sql-acceptance.json。
 
+## P3 来源意图与删除
+
+- V6 迁移统一撤回已失效的构建，新增 job cancel ID 与 source delete KEY --collection NAME --idempotency-key KEY。更新、取消、逻辑删除持有来源锁并关闭待投递记录，删除退役当前版本，DELETE 与 UNCHANGED 支持跨重建重放。
+- PostgreSQL 17.12 实测 A→B→A、误取消旧任务、取消后保留旧版、删除后不可见、同键恢复后重放、过期复核。离线定向 verify 8 项通过，见 .build/evidence/system-maven/p3-intents.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

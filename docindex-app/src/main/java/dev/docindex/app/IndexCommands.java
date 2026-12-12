@@ -155,6 +155,18 @@ final class IndexCommands {
         return JSON.writeValueAsString(submission.result());
     }
 
+    static String delete(String source, String collection, String key) throws IOException, SQLException {
+        var db = IndexDatabase.openDataSource();
+        var profile = new PostgresCollections(db).require(namespace(), collection);
+        return JSON.writeValueAsString(new PostgresIngestRequests(db).delete(profile, source, key));
+    }
+
+    static String cancel(String id) throws IOException, SQLException {
+        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
+        String status = work.cancel(namespace(), UUID.fromString(id));
+        return JSON.writeValueAsString(java.util.Map.of("id", id, "status", status));
+    }
+
     static String job(String id) throws IOException, SQLException {
         UUID jobId = UUID.fromString(id);
         var requests = new PostgresIngestRequests(IndexDatabase.openDataSource());

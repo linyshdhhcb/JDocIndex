@@ -112,6 +112,44 @@ final class PostgresIngestIT {
         assertEquals(2, state.deliveryAttempts());
     }
 
+    @Test
+    void replaysDeletesAndUnchangedAfterRestoreAndFencesOldCancels() throws Exception {
+        var db = testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var profile = collections.create(ns, "docs", "test-model", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new dev.docindex.store.postgres.PostgresIndexWork(db);
+        var store = new LocalInputSnapshotStore(snapshots, 1024);
+        var a = store.capture(bytes("a"), "file.txt");
+        var b = store.capture(bytes("b"), "file.txt");
+        var first = requests.accept(profile, "s", "same", snapshots, a, "v").result();
+        seedActiveGeneration(db, first.sourceId(), first.jobId());
+        var unchanged = requests.accept(profile, "s", "u", snapshots, a, "v").result();
+        var second = requests.accept(profile, "s", "b", snapshots, b, "v").result();
+        var third = requests.accept(profile, "s", "a", snapshots, a, "v").result();
+        assertEquals(3, third.generation());
+        assertEquals("SUPERSEDED", work.cancel(ns, second.jobId()));
+        assertEquals("CLOSED", requests.requireJob(ns, second.jobId()).deliveryStatus());
+        assertThrows(IllegalArgumentException.class, () -> work.cancel("alien", third.jobId()));
+        assertEquals("CANCELLED", work.cancel(ns, third.jobId()));
+        assertEquals("CANCELLED", work.cancel(ns, third.jobId()));
+        assertTrue(requests.requireJob(ns, first.jobId()).active());
+        var pending = requests.accept(profile, "s", "pending", snapshots, b, "v").result();
+        assertEquals(5, pending.generation());
+        var deletion = requests.delete(profile, "s", "same");
+        assertEquals(6, deletion.revision());
+        assertEquals("CANCELLED", requests.requireJob(ns, pending.jobId()).status());
+        assertTrue(collections.search(profile, List.of(1f, 0f, 0f), 3).isEmpty());
+        var restored = requests.accept(profile, "s", "restore", snapshots, a, "v").result();
+        assertEquals(7, restored.generation());
+        assertEquals(deletion, requests.delete(profile, "s", "same"));
+        assertEquals(unchanged, requests.accept(profile, "s", "u", snapshots, a, "v").result());
+        assertEquals("ACCEPTED", requests.requireJob(ns, restored.jobId()).status());
+        assertThrows(IllegalArgumentException.class, () -> requests.delete(profile, "another", "same"));
+    }
+
     private static void seedActiveGeneration(PGSimpleDataSource db, UUID sourceId, UUID jobId) throws SQLException {
         try (var connection = db.getConnection()) {
             connection.setAutoCommit(false);

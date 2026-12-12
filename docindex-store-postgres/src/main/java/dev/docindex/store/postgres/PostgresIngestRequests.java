@@ -10,6 +10,8 @@ import java.sql.SQLException;
 import java.util.Objects;
 import java.util.UUID;
 
+import static dev.docindex.store.postgres.PostgresIndexWork.bind;
+import static dev.docindex.store.postgres.PostgresIndexWork.update;
 import static dev.docindex.store.postgres.PostgresCollections.requireName;
 
 /** Accepts a frozen input and records its business job and dispatch in one transaction. */
@@ -92,7 +94,7 @@ public final class PostgresIngestRequests {
             connection.setAutoCommit(false);
             try {
                 // Serialize the same key even when conflicting requests target different sources.
-                lockRequest(connection, collection.namespace(), idempotencyKey);
+                lockRequest(connection, "INGEST", collection.namespace(), idempotencyKey);
                 var existing = existingRequest(connection, collection.namespace(), idempotencyKey, requestHash);
                 if (existing != null) {
                     connection.commit();
@@ -118,6 +120,54 @@ public final class PostgresIngestRequests {
         }
     }
 
+    public record Deletion(String status, UUID sourceId, long revision) {}
+
+    public Deletion delete(CollectionProfile collection, String sourceKey, String key) throws SQLException {
+        requireName(sourceKey, "Source key");
+        requireName(key, "Idempotency key");
+        return new PostgresIndexWork(dataSource).transaction(connection -> {
+            String hash = PostgresHashes.hash(collection.id().toString(), sourceKey);
+            lockRequest(connection, "DELETE", collection.namespace(), key);
+            try (var query = connection.prepareStatement("""
+                    SELECT request_hash, source_id, deletion_revision FROM docindex.di_request
+                    WHERE namespace = ? AND operation = 'DELETE' AND idempotency_key = ?
+                    """)) {
+                bind(query, collection.namespace(), key);
+                try (var row = query.executeQuery()) {
+                    if (row.next()) {
+                        if (!hash.equals(row.getString(1))) {
+                            throw new IllegalArgumentException("Conflicting delete request");
+                        }
+                        return new Deletion("DELETED", row.getObject(2, UUID.class), row.getLong(3));
+                    }
+                }
+            }
+            var source = lockSource(connection, collection.id(), sourceKey);
+            var deleted = retire(connection, source);
+            update(connection, """
+                    INSERT INTO docindex.di_request
+                        (namespace,operation,idempotency_key,request_hash,source_id,deletion_revision,result)
+                    VALUES (?,'DELETE',?,?,?,?,'DELETED')
+                    """, collection.namespace(), key, hash, source.id(), deleted.revision());
+            return deleted;
+        });
+    }
+
+    static Deletion retire(Connection connection, Source source) throws SQLException {
+        PostgresIndexWork.stopPending(connection, source.id(), source.revision(), true);
+        if (source.activeGeneration() != null) {
+            update(connection, """
+                    UPDATE docindex.di_generation SET state = 'RETIRED', retired_at = now()
+                    WHERE source_id = ? AND generation = ? AND state = 'PUBLISHED'
+                    """, source.id(), source.activeGeneration());
+        }
+        update(connection, """
+                UPDATE docindex.di_source SET revision = revision + 1, deleted_at = now(), active_generation = NULL
+                WHERE id = ?
+                """, source.id());
+        return new Deletion("DELETED", source.id(), Math.incrementExact(source.revision()));
+    }
+
     public JobInfo requireJob(String namespace, UUID jobId) throws SQLException {
         try (var connection = dataSource.getConnection(); var query = connection.prepareStatement(READ_JOB)) {
             query.setString(1, namespace);
@@ -134,9 +184,9 @@ public final class PostgresIngestRequests {
         }
     }
 
-    private static void lockRequest(Connection connection, String namespace, String key) throws SQLException {
+    static void lockRequest(Connection connection, String operation, String namespace, String key) throws SQLException {
         try (var lock = connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
-            lock.setString(1, PostgresHashes.hash("INGEST", namespace, key));
+            lock.setString(1, PostgresHashes.hash(operation, namespace, key));
             lock.executeQuery().close();
         }
     }
@@ -211,6 +261,7 @@ public final class PostgresIngestRequests {
 
     private static IngestResult createJob(Connection connection, UUID collectionId, Source source, String ref,
                                           InputSnapshot snapshot, ContentIdentity identity) throws SQLException {
+        PostgresIndexWork.stopPending(connection, source.id(), source.revision(), false);
         long revision = Math.incrementExact(source.revision());
         var jobId = UUID.randomUUID();
         String taskInstance = jobId + ":1";
@@ -264,7 +315,7 @@ public final class PostgresIngestRequests {
         }
     }
 
-    private record Source(UUID id, long revision, Long activeGeneration, boolean deleted) {
+    record Source(UUID id, long revision, Long activeGeneration, boolean deleted) {
     }
 
     private record ContentIdentity(String inputHash, String metadataHash, String pipelineHash) {
