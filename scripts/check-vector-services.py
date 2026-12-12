@@ -1,5 +1,7 @@
 """Run isolated real-service contract tests on Windows, macOS or Linux."""
 import argparse
+from datetime import datetime, timezone
+import json
 import hashlib
 import tempfile
 from zipfile import ZipFile
@@ -102,15 +104,58 @@ def prepare_release(archive, directory, env):
             "dev.docindex.rag.adapters.RemoteLifecycle"]
 
 
+def service_status(prefix, env):
+    """Return bounded Compose state only. Never store a raw inspect, env or log dump."""
+    try:
+        status = subprocess.run([*prefix, "ps", "-a", "--format", "json"], cwd=ROOT, env=env,
+                                text=True, errors="replace", capture_output=True, timeout=10, check=True)
+        data = status.stdout.strip()
+        items = json.loads(data) if data.startswith("[") else [json.loads(line) for line in data.splitlines()]
+        return summarize(items)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
+def summarize(items):
+    result = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("Service") not in (*SERVICES, "minio", "etcd"):
+            continue
+        state = item.get("State")
+        code = item.get("ExitCode")
+        result.append({
+            "service": item["Service"],
+            "state": state if state in ("created", "running", "exited", "restarting", "dead", "paused") else "unknown",
+            "exit": code if type(code) is int else None,
+        })
+    return result
+
+
+def record_stage(report, store, stage, **details):
+    print(f"{store}: {stage}", flush=True)
+    with report.open("a", encoding="utf-8") as log:
+        log.write(json.dumps({"utc": datetime.now(timezone.utc).isoformat(), "store": store,
+                              "stage": stage, **details}) + "\n")
+
+
 def check(store, compose, maven, base_env, release):
     port, path = SERVICES[store]
     project = "jdi-test-" + uuid.uuid4().hex
     prefix = [*compose, "-p", project, "-f", str(COMPOSE)]
     env = base_env.copy()
     env.update(DOCINDEX_TEST_STORE=store, DOCINDEX_TEST_STORE_URL=f"http://127.0.0.1:{port}")
+    evidence = ROOT / ".build/evidence/rag-services"
+    evidence.mkdir(parents=True, exist_ok=True)
+    report = evidence / (project + ".jsonl")
+    phase = "compose-up"
+    record_stage(report, store, phase)
     try:
         subprocess.run([*prefix, "up", "-d", store], cwd=ROOT, env=env, check=True, timeout=900)
+        phase = "readiness"
+        record_stage(report, store, phase)
         wait_for_service(path)
+        phase = "release-test" if release else "maven-test"
+        record_stage(report, store, phase)
         if release:
             with tempfile.TemporaryDirectory() as temp:
                 subprocess.run([*release, Path(temp) / "catalog"], cwd=ROOT, env=env, check=True, timeout=300)
@@ -120,13 +165,18 @@ def check(store, compose, maven, base_env, release):
             subprocess.run([*maven, "-B", "-ntp", "-pl", "docindex-rag-adapters", "-am", "verify"],
                            cwd=ROOT, env=env, check=True, timeout=900)
             verify_report(REPORT)
-        evidence = ROOT / ".build/evidence/rag-services"
-        evidence.mkdir(parents=True, exist_ok=True)
-        # Failsafe XML can contain system properties. Persist only the non-sensitive verdict.
-        (evidence / (project + ".txt")).write_text(f"{store} remoteLifecycle passed\n", encoding="utf-8")
-        print(f"{store}: remoteLifecycle passed")
+        record_stage(report, store, "remoteLifecycle passed")
+    except (OSError, RuntimeError, ElementTree.ParseError, subprocess.SubprocessError) as failure:
+        record_stage(report, store, "failed", during=phase, error=type(failure).__name__,
+                     containers=service_status(prefix, env))
+        raise
     finally:
-        subprocess.run([*prefix, "down", "-v"], cwd=ROOT, env=env, check=True, timeout=180)
+        try:
+            subprocess.run([*prefix, "down", "-v"], cwd=ROOT, env=env, check=True, timeout=180)
+        except (OSError, subprocess.SubprocessError) as failure:
+            record_stage(report, store, "cleanup-failed", error=type(failure).__name__)
+            raise
+        record_stage(report, store, "cleaned")
 
 
 def main():

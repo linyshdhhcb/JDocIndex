@@ -197,3 +197,9 @@ python scripts/check-vector-services.py --release .build/release/JDocIndex-0.1.0
 此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
 
 Use a trusted local archive and its adjacent SHA-256 sidecar. This mode compiles the shared service contract against the packaged libraries without invoking Maven. It still needs Docker images for live checks. Add --validate to check the Compose file, archive and compilation without starting services.
+
+## 诊断 / Diagnostics
+
+每次运行在 `.build/evidence/rag-services` 下按独立项目创建 JSONL，记录启动、就绪、测试和清理阶段。检测失败会在清理前尝试读取容器状态与退出码，Docker 不可用时可能为空。脚本不会保存环境变量、完整 Compose 输出或凭证。只有出现 remoteLifecycle passed 才表示对应的读写流程通过，cleaned 只表示临时项目清理成功。
+
+Each run logs stage transitions in its own JSONL file. Failure diagnostics collect only service name, state and numeric exit code where available. A cleanup event alone does not establish retrieval success. The diagnostics formatter and packaged compilation have been tested separately from live backend startup.
