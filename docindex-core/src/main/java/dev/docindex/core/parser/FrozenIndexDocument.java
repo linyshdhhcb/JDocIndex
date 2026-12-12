@@ -6,6 +6,7 @@ import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParserResources;
+import dev.docindex.api.ReviewPolicy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -149,7 +150,13 @@ public final class FrozenIndexDocument {
             }
         }
         var warnings = report.path("warnings").valueStream().map(node -> node.asText()).toList();
-        String conclusion = QualityGate.conclusion(warnings);
+        ReviewPolicy policy;
+        try {
+            policy = ReviewPolicy.valueOf(report.path("reviewPolicy").asText("MANUAL"));
+        } catch (IllegalArgumentException failure) {
+            throw new IOException("Invalid frozen review policy", failure);
+        }
+        String conclusion = QualityGate.conclusion(policy, warnings);
         String hash;
         if (report.has("gateVersion") || report.hasNonNull("cleaning")) {
             if (!QualityGate.VERSION.equals(report.path("gateVersion").asText())
@@ -164,7 +171,8 @@ public final class FrozenIndexDocument {
             }
             hash = HexFormat.of().formatHex(manifest.digest());
         }
-        return new Prepared(ref, hash, qualityHash, List.copyOf(chunks), !chunks.isEmpty() && !"FAILED".equals(conclusion));
+        return new Prepared(ref, hash, qualityHash, List.copyOf(chunks), !chunks.isEmpty() && !"FAILED".equals(conclusion),
+                policy, conclusion, warnings);
     }
 
     private static MessageDigest sha256() {
@@ -176,6 +184,10 @@ public final class FrozenIndexDocument {
     }
 
     public record Prepared(String artifactRef, String manifestHash, String qualityHash,
-                           List<DocumentChunk> chunks, boolean reviewable) {
+                           List<DocumentChunk> chunks, boolean reviewable, ReviewPolicy policy, String conclusion,
+                           List<String> warnings) {
+        public boolean automatic() {
+            return reviewable && ("PASS".equals(conclusion) || "PASS_WITH_WARNINGS".equals(conclusion));
+        }
     }
 }

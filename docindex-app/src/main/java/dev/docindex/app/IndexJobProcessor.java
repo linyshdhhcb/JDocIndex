@@ -69,8 +69,11 @@ final class IndexJobProcessor {
                 return;
             }
             var prepared = FrozenIndexDocument.read(artifactRoot, output.getFileName().toString(), scope, input.hash());
+            if (processor.policy() != prepared.policy()) {
+                throw new IOException("Review policy changed during processing");
+            }
             work.prepare(attempt, prepared.artifactRef(), prepared.manifestHash(), prepared.qualityHash(),
-                    prepared.chunks().size(), prepared.reviewable());
+                    prepared.chunks().size(), prepared.reviewable(), prepared.automatic() ? prepared.policy() : null);
             return;
         }
 
@@ -103,6 +106,8 @@ final class IndexJobProcessor {
                 counts.put("maxInputTokens", collection.maxInputTokens());
                 String provenance = JSON.writeValueAsString(Map.of(
                         "tokens", counts,
+                        "qualityConclusion", prepared.conclusion(),
+                        "limitations", prepared.warnings(),
                         "precision", "MARKDOWN_UTF16",
                         "artifactRef", prepared.artifactRef(),
                         "sourceRanges", chunk.sourceRanges(),
@@ -128,7 +133,7 @@ final class IndexJobProcessor {
             throw new IOException("This generation has no valid review approval");
         }
         var artifact = FrozenIndexDocument.read(artifactRoot, checkpoint.artifactRef(), scope, attempt.input().hash());
-        if (!artifact.reviewable() || !checkpoint.manifestHash().equals(artifact.manifestHash())
+        if (!artifact.reviewable() || processor.policy() != artifact.policy() || !checkpoint.manifestHash().equals(artifact.manifestHash())
                 || !checkpoint.qualityHash().equals(artifact.qualityHash())
                 || checkpoint.chunkCount() != artifact.chunks().size()) {
             throw new IOException("Frozen artifacts changed after review");

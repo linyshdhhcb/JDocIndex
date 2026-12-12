@@ -1,0 +1,42 @@
+# P2 清洗、分块与复核验收
+
+以下命令沿用 [README](../../README.md) 的 `docindex` 写法，入口为 `dev.docindex.app.DocIndexMain`。升级已有测试库先执行 `docindex migrate`。V5 为已有批准记录补齐命名空间、版本和请求键。提交端和 worker 需使用相同的处理配置。升级前应先处理完旧流水线待办，避免新旧处理指纹不一致。
+
+## 检查本地产物
+
+运行 `docindex process FILE --out DIR`，在输出的子目录中对照以下文件。此命令只生成预览，不会向量化或发布。预览每次使用独立来源 ID。
+
+| 产物 | 核对内容 |
+| --- | --- |
+| `document.md`、`parsed.json` | 对照原文与块序号。Markdown 区间使用 UTF-16，含起点、不含终点。格式定位精度见 [P1 验收](p1-acceptance.md) |
+| `cleaned.json` | 逐块保留原文和清洗后文本。正文统一换行，字母间的软连字符断行有证据时才合并。重复正文、跨页重复页边内容、疑似导航和替换字符保留并标记 |
+| `chunks.jsonl` | 核对标题、展示文本、向量输入和来源。代码保留语言与缩进，公式尽量与解释同组。长表按行组重复可容纳的表头，`tableSlice` 使用表内行号，只有经原表验证的范围带 Excel 地址 |
+| `quality-report.json` | 查看 `conclusion`、`warnings`、策略和 `chunks.budget`。核对数字、单位、页数和 OCR 异常，确认是否允许继续 |
+| `manifest.json` | 固定输入摘要、解析指纹、来源版本、产物摘要和分块顺序。块 ID 绑定命名空间、集合、来源、版本与序号。批准后重新校验，重试沿用冻结输入 |
+
+## 复核和发布
+
+默认 `DOCINDEX_REVIEW_POLICY=MANUAL`。入库后通过 `docindex job get ID` 查看状态。处于 `REVIEW_REQUIRED` 时，查看任务的 `artifactRef` 所指目录，核对质量报告和原文。等待期间不提交该版本的向量，已有生效版本可继续检索。
+
+用任务的 `qualityReportSha256` 替换 `HASH`，按核对结果选一条命令。批准会产生一次新投递。拒绝必须提供原因，任务为 `FAILED / REVIEW_REJECTED`，不会再投递。
+
+```powershell
+docindex review approve ID --report-hash HASH --actor reviewer --idempotency-key req-001
+docindex review reject ID --report-hash HASH --actor reviewer --reason "表格与原件不符" --idempotency-key req-002
+```
+
+`docindex review get ID` 查看已记录的决定。相同请求重放返回原结果，冲突的决定、错配的报告或其他命名空间不能改写记录。省略请求键时按任务生成，省略操作人时使用本机用户名。操作人是审计标签，不提供身份认证。
+
+| 策略 | 无警告 | 仅有 `ORIGINAL_PAGE_COVERAGE_UNKNOWN` | 其他可复核提示 |
+| --- | --- | --- | --- |
+| `MANUAL` | 等待人工 | 等待人工 | 等待人工 |
+| `VERIFIED` | PASS | 等待人工 | 等待人工 |
+| `ALLOW_UNPAGED` | PASS | PASS_WITH_WARNINGS | 等待人工 |
+
+自动通过会记录 `system:quality-gate` 和策略名。检索出处保存质量结论与限制。缺页、OCR 失败、明确截断、无法拆分的超限内容等硬错误在所有策略下均阻止发布。
+
+## 长度和模型
+
+- 目标为 512 个估算 token，已知模型上限更小时按较低值。默认另有 2048 个 Unicode 代码点的限制。标题、重复表头计入实际输入。文档模板为 `heading-text-v1`，查询模板为 `identity-v1`。
+- `unicode-runs-v1` 估算器按连续 ASCII 字母每 4 个、数字每 3 个计一组，其他非空白字符逐个计算。只在单条模型响应提供 `prompt_eval_count` 时记录分块实测值，不把批次总量分摊到各块。
+- Ollama 使用 `truncate=false`。模型仍可能拒绝低估的输入，任务返回 `EMBEDDING_INPUT_TOO_LONG` 时调小 `DOCINDEX_CHUNK_MAX_CODE_POINTS`，用新请求键重新提交。旧生效版本保持可查。

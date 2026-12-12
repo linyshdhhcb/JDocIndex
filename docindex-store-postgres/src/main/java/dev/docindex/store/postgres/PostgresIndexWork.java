@@ -84,6 +84,14 @@ public final class PostgresIndexWork {
 
     public void prepare(Attempt attempt, String artifactRef, String manifestHash, String qualityHash,
                         int chunks, boolean reviewable) throws SQLException {
+        prepare(attempt, artifactRef, manifestHash, qualityHash, chunks, reviewable, null);
+    }
+
+    public void prepare(Attempt attempt, String artifactRef, String manifestHash, String qualityHash,
+                        int chunks, boolean reviewable, dev.docindex.api.ReviewPolicy automaticPolicy) throws SQLException {
+        if (automaticPolicy != null && (!reviewable || automaticPolicy == dev.docindex.api.ReviewPolicy.MANUAL)) {
+            throw new IllegalArgumentException("Ineligible generation for automatic approval");
+        }
         transaction(connection -> {
             var job = guarded(connection, attempt);
             if (job == null) {
@@ -97,7 +105,11 @@ public final class PostgresIndexWork {
                         (job_id, artifact_ref, manifest_hash, quality_hash, chunk_count, reviewable)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """, attempt.claim().jobId(), artifactRef, manifestHash, qualityHash, chunks, reviewable);
-            if (reviewable) {
+            if (automaticPolicy != null) {
+                var id = attempt.claim().jobId();
+                recordDecision(connection, job.collection().namespace(), id, job.generation(), job.dispatchSeq(),
+                        qualityHash, "system:quality-gate", "auto:" + id, Decision.APPROVE, automaticPolicy.name());
+            } else if (reviewable) {
                 setStatus(connection, attempt.claim().jobId(), "REVIEW_REQUIRED", null);
             } else {
                 abandon(connection, job, attempt.claim().jobId(), "FAILED", "DOCUMENT_QUALITY_FAILED");

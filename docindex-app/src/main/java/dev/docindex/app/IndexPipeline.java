@@ -1,6 +1,7 @@
 package dev.docindex.app;
 
 import dev.docindex.api.WorkbookEvidenceReader;
+import dev.docindex.api.ReviewPolicy;
 import dev.docindex.api.PdfBlankPageVerifier;
 
 import java.io.IOException;
@@ -8,7 +9,11 @@ import java.util.ServiceLoader;
 import java.util.Objects;
 
 /** Content-affecting settings shared by local processing, ingest identity and the worker. */
-record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
+record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy) {
+    IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
+        this(ocr, maxChunkCodePoints, excelProvider, ReviewPolicy.MANUAL);
+    }
+
     IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
         this(ocr, maxChunkCodePoints, null);
     }
@@ -19,6 +24,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
 
     IndexPipeline {
         Objects.requireNonNull(ocr);
+        Objects.requireNonNull(policy);
         if (maxChunkCodePoints < 1) {
             throw new IllegalArgumentException(BUDGET_ENV + " must be a positive integer");
         }
@@ -27,11 +33,18 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     static IndexPipeline fromEnvironment() throws IOException {
         checkEnhancement(System.getenv().getOrDefault("DOCINDEX_MINERU_ENABLED", "false"));
         var pipeline = configured(OcrProfile.fromEnvironment(), System.getenv(BUDGET_ENV));
-        return switch (System.getenv().getOrDefault("DOCINDEX_XLSX_CELLS", "false")) {
-            case "false" -> pipeline;
-            case "true" -> new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), excelReader().version());
+        ReviewPolicy policy;
+        try {
+            policy = ReviewPolicy.valueOf(System.getenv().getOrDefault("DOCINDEX_REVIEW_POLICY", "MANUAL"));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("DOCINDEX_REVIEW_POLICY must be MANUAL, VERIFIED or ALLOW_UNPAGED");
+        }
+        String provider = switch (System.getenv().getOrDefault("DOCINDEX_XLSX_CELLS", "false")) {
+            case "false" -> null;
+            case "true" -> excelReader().version();
             default -> throw new IllegalArgumentException("DOCINDEX_XLSX_CELLS must be true or false");
         };
+        return new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), provider, policy);
     }
 
     static void checkEnhancement(String enabled) {
@@ -58,7 +71,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v4-unicode-runs-v1-512-64-manifest1-gate1";
+        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v4-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
             return identity;

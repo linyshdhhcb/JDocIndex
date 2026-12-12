@@ -10,6 +10,7 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [Agent 开发约定](AGENTS.md) | Codex 进入项目时读取的规则 |
 | [开发工作流](docs/development/workflow.md) | Coding 规范、Agent 和技能、MCP、Hooks、CI 与交接 |
 | [P0 开工清单](docs/development/p0-kickoff.md) | 开工顺序、每批的完成标准和环境证据 |
+| [P2 清洗、分块与复核](docs/development/p2-acceptance.md) | 产物核对、长度限制、批准与拒绝、自动策略 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
 
 在仓库根目录打开终端，检查本地环境与开发配置。PowerShell 7、Python 3.11+ 和 Node.js 用于这些准备工具。Java 运行只需遵循蓝图中的运行环境要求。
@@ -37,4 +38,6 @@ python scripts/check-harness.py
 
 如需 Excel 原始坐标，构建时加 `-Poffice` 并将 `docindex-parser-office` 及其运行依赖放入应用类路径。在解析、入库和 worker 终端统一设置 `DOCINDEX_XLSX_CELLS=true`。默认关闭。用 `parsed.json` 的 `xlsxSheets[].evidence` 查看原始地址、格式、显示值、公式、文件中的缓存结果与合并范围。显示格式使用 `Locale.US`，结果随文件保存，可能过期。质量报告里的 `cellRangesVerified` 表示是否能将原表逐行对应到 Markdown。只有完整匹配的数据行或表头会在检索出处中带 `xlsxCellRange`，如 `D4:E5`。
 
-数据库迁移后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。
+数据库升级到 V5 后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。
+
+若核对不通过，使用 `docindex review reject ID --report-hash HASH --reason TEXT`，再通过 `docindex review get ID` 查看决定。默认策略 `MANUAL` 等待人工确认。可用 `DOCINDEX_REVIEW_POLICY` 在提交和执行两端统一设置 `VERIFIED` 或 `ALLOW_UNPAGED`，详见 [P2 验收](docs/development/p2-acceptance.md)。

@@ -105,7 +105,7 @@ public final class DocIndexMain {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
-        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile());
+        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
     }
 
     static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {

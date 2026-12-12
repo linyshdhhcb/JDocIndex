@@ -254,6 +254,47 @@ class PostgresWorkerIT {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void onlyPublishesPermittedWarningsAndRecordsPolicyApproval() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var pipeline = new IndexPipeline(OcrProfile.disabled(), 2048, null, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED);
+        assertFalse(pipeline.version().equals(IndexPipeline.DEFAULT.version()));
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), pipeline);
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, pipeline.version());
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                var text = Files.writeString(data.resolve("sample.txt"), "Recorded value 001.50 bar");
+                UUID job = accept(requests, collection, text, "sample", pipeline);
+                assertTrue(await(scheduler, requests, namespace, job, "PUBLISHED").active());
+                var decision = work.review(namespace, job);
+                assertEquals("system:quality-gate", decision.actor());
+                assertEquals("ALLOW_UNPAGED", decision.reason());
+                var query = ollama.embed(model, List.of("Recorded value")).getFirst();
+                var hit = collections.search(collection, query, 1).getFirst();
+                assertTrue(hit.provenanceJson().contains("PASS_WITH_WARNINGS"));
+                assertTrue(hit.provenanceJson().contains("ORIGINAL_PAGE_COVERAGE_UNKNOWN"));
+
+                var graphic = Path.of(getClass().getResource("/fixtures/p1-slides-graphic.pptx").toURI());
+                UUID blocked = accept(requests, collection, graphic, "sample", pipeline);
+                var failed = await(scheduler, requests, namespace, blocked, "FAILED");
+                assertEquals("DOCUMENT_QUALITY_FAILED", failed.errorCode());
+                assertThrows(IllegalArgumentException.class, () -> work.review(namespace, blocked));
+                assertTrue(requests.requireJob(namespace, job).active());
+            }
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
     void keepsPublishedIndexWhenParserDiesAfterWritingAValidResponse() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

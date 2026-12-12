@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.EmbeddingText;
+import dev.docindex.api.ReviewPolicy;
 import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
@@ -45,6 +46,7 @@ public final class LocalDocumentProcessor {
     private final MarkdownIrParser irParser = new MarkdownIrParser();
     private final int maxChunkCodePoints;
     private final String parserProfile;
+    private final ReviewPolicy policy;
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser, int maxChunkCodePoints) {
         this(snapshots, parser, maxChunkCodePoints, "custom-worker-v" + ParserFiles.VERSION);
@@ -52,6 +54,12 @@ public final class LocalDocumentProcessor {
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
                                   int maxChunkCodePoints, String parserProfile) {
+        this(snapshots, parser, maxChunkCodePoints, parserProfile, ReviewPolicy.MANUAL);
+    }
+
+    public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
+                                  int maxChunkCodePoints, String parserProfile, ReviewPolicy policy) {
+        this.policy = Objects.requireNonNull(policy);
         this.parserProfile = Objects.requireNonNull(parserProfile);
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.parser = Objects.requireNonNull(parser, "parser");
@@ -59,6 +67,10 @@ public final class LocalDocumentProcessor {
             throw new IllegalArgumentException("Chunk size must be positive");
         }
         this.maxChunkCodePoints = maxChunkCodePoints;
+    }
+
+    public ReviewPolicy policy() {
+        return policy;
     }
 
     public Path parse(Path source, Path outputRoot) throws IOException, InterruptedException {
@@ -225,7 +237,8 @@ public final class LocalDocumentProcessor {
             warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
         }
         var manifest = scope == null ? null : new ChunkSummary(scope, maxChunkCodePoints, chunks.size(), chunksSha, budget);
-        return new QualityReport(QualityGate.VERSION, QualityGate.conclusion(warnings), "MARKDOWN_UTF16", document.input().sha256(),
+        var effective = scope == null ? ReviewPolicy.MANUAL : policy;
+        return new QualityReport(QualityGate.VERSION, effective, QualityGate.conclusion(effective, warnings), "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
                 sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
                 ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash,
@@ -265,7 +278,7 @@ public final class LocalDocumentProcessor {
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    private record QualityReport(String gateVersion, String conclusion, String provenance, String inputSha256,
+    private record QualityReport(String gateVersion, ReviewPolicy reviewPolicy, String conclusion, String provenance, String inputSha256,
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
