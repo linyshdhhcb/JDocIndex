@@ -176,6 +176,17 @@ public final class PostgresIndexWork {
         });
     }
 
+    public void rejectOversizedInput(Attempt attempt) throws SQLException {
+        transaction(connection -> {
+            var job = guarded(connection, attempt);
+            if (job != null) {
+                checkedCheckpoint(job, attempt);
+                abandon(connection, job, attempt.claim().jobId(), "FAILED", "EMBEDDING_INPUT_TOO_LONG");
+            }
+            return null;
+        });
+    }
+
     public void publish(Attempt attempt) throws SQLException {
         transaction(connection -> {
             var job = guarded(connection, attempt);

@@ -31,6 +31,6 @@ python scripts/check-harness.py
 
 `docindex ingest FILE --collection NAME --source-key KEY --idempotency-key REQUEST_ID` 保存输入快照和入库请求。`DOCINDEX_DATA_DIR` 默认是 `.local/docindex`，提交端与执行端需要使用共享的产物目录。`docindex job get ID` 返回业务状态和投递状态。`ACCEPTED` 表示请求已持久化，检索结果要等 worker 发布该 generation 后才可见。
 
-`DOCINDEX_CHUNK_MAX_CODE_POINTS` 控制每个分块的 Unicode 代码点上限，默认 2048。标题和重复表头计入预算。提交端和 worker 使用相同设置。若模型拒绝过长的输入，可调小预算并使用新的幂等键重新提交同一文件，系统会建立新的 generation。代码点预算与模型 token 上限分别计量。
+`DOCINDEX_CHUNK_MAX_CODE_POINTS` 控制每个分块的 Unicode 代码点上限，默认 2048。标题和重复表头计入预算。提交端和 worker 使用相同设置。若任务返回 `EMBEDDING_INPUT_TOO_LONG`，可调小预算并使用新的幂等键重新提交同一文件，系统会建立新的 generation。代码点预算与模型 token 上限分别计量。
 
 数据库迁移后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。

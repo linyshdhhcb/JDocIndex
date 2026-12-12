@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -197,7 +198,7 @@ class PostgresWorkerIT {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
-    void preservesPublishedValuesWhenAFormulaUpdateHasNoCache() throws Exception {
+    void preservesPublishedValuesAfterQualityAndModelLengthFailures() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);
         String namespace = "test-" + UUID.randomUUID();
@@ -227,6 +228,21 @@ class PostgresWorkerIT {
                 var costQuery = ollama.embed(model, List.of("含税价")).getFirst();
                 assertTrue(collections.search(collection, costQuery, 16).stream()
                         .anyMatch(hit -> budget.equals(hit.sourceKey()) && hit.content().contains("27.5")));
+                if ("all-minilm:22m".equals(model.modelId())) {
+                    UUID longer = acceptFixture(requests, collection, "p1-sheets-long-table.xlsx", budget);
+                    var review = await(scheduler, requests, namespace, longer, "REVIEW_REQUIRED");
+                    var chunks = data.resolve("artifacts").resolve(review.artifactRef()).resolve("chunks.jsonl");
+                    byte[] approvedText = Files.readAllBytes(chunks);
+                    work.approve(namespace, longer, review.qualityReportSha256(), "test");
+                    var oversized = await(scheduler, requests, namespace, longer, "FAILED");
+                    assertEquals("EMBEDDING_INPUT_TOO_LONG", oversized.errorCode());
+                    assertEquals(0, oversized.completedChunks());
+                    assertArrayEquals(approvedText, Files.readAllBytes(chunks));
+                    awaitQueueRemoval(db, longer + ":" + oversized.dispatchSeq());
+                    assertTrue(requests.requireJob(namespace, cached).active());
+                    assertTrue(collections.search(collection, costQuery, 16).stream()
+                            .anyMatch(hit -> budget.equals(hit.sourceKey()) && hit.content().contains("27.5")));
+                }
             }
         }
     }

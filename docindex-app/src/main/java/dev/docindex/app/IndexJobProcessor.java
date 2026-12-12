@@ -8,6 +8,7 @@ import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
+import dev.docindex.embedding.ollama.OllamaHttpException;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIndexWork.Attempt;
 import dev.docindex.store.postgres.PostgresIndexWork.Claim;
@@ -17,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 final class IndexJobProcessor {
@@ -66,7 +68,16 @@ final class IndexJobProcessor {
         var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
-            var vectors = embedding.embed(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
+            List<List<Float>> vectors;
+            try {
+                vectors = embedding.embed(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
+            } catch (OllamaHttpException failure) {
+                if (failure.inputTooLong()) {
+                    work.rejectOversizedInput(attempt);
+                    return;
+                }
+                throw failure;
+            }
             var entries = new ArrayList<IndexedChunk>(batch.size());
             for (int offset = 0; offset < batch.size(); offset++) {
                 var chunk = batch.get(offset);

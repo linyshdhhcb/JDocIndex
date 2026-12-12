@@ -181,13 +181,24 @@ public final class OllamaEmbeddingClient {
             throw new IOException("Ollama request failed", failure.getCause());
         }
         if (response.statusCode() != 200) {
-            throw new OllamaHttpException(response.statusCode());
+            boolean tooLong = response.statusCode() == 400 && request.uri().equals(base.resolve("api/embed"))
+                    && reportsInputTooLong(response.body());
+            throw new OllamaHttpException(response.statusCode(), tooLong);
         }
         JsonNode body = JSON.readTree(response.body());
         if (body == null || !body.isObject()) {
             throw new IOException("Ollama returned an invalid JSON response");
         }
         return body;
+    }
+
+    private static boolean reportsInputTooLong(byte[] body) {
+        try {
+            var json = JSON.readTree(body);
+            return json != null && "input length exceeds maximum context length".equals(json.path("error").textValue());
+        } catch (IOException malformed) {
+            return false;
+        }
     }
 
     private static boolean validDigest(String digest) {

@@ -71,7 +71,8 @@
 - 对已核实的单表，超出分块预算后按连续数据行分组，重复原始列名、单位与 Markdown 分隔行。每块分别引用表头和实际数据区间，标题、表头、换行和数据全部计入 Unicode 代码点预算。超长单行按代码点切开，各片段沿用同一表内行号；表头本身占满预算时回退到原有分块路径。
 - 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。此为默认预算下的观测。
 - `DOCINDEX_CHUNK_MAX_CODE_POINTS` 已贯通本地处理、ingest 和 worker，默认 2048 保留已有默认指纹，切换数值会改变 pipeline hash。独立的 CLI 验收运行了 collection create、ingest、worker、job get、review approve 和 search。同一文件调为 240 代码点后新建第 2 代；45 行冻结为 23 块并写入 384 维向量，查询返回全部 23 块且含 ROW-045。按相同设置再次提交得到 UNCHANGED。3 项定向测试与实测证据分别见 `verify-p2-chunk-budget.log` 和 `inspect-p2-chunk-budget-cli.json`。
-- 后续将模型拒绝超长冻结输入与暂时服务失败区分，验证终态、已发布旧版和冻结文本。继续原始 Excel 单元格精度、其他 P1 来源以及蓝图中未验收的 P2–P4 项。
+- 对 Ollama 0.5.7 在 embed 接口返回的明确上下文长度错误，worker 校验当前领取和获批检查点，将本代记为 FAILED / EMBEDDING_INPUT_TOO_LONG，终止该任务。其他响应沿用既有异常路径。实际测试复核 3 代：已发布的第 1 代仍可搜索，缺失公式缓存的第 2 代质量失败，输入超限的第 3 代保持冻结文件逐字节不变，三个调度任务均已收尾。7 项定向测试通过，日志与 SQL 摘要分别为 `verify-p2-model-length-terminal.log`、`inspect-p2-model-length-terminal.log`。
+- 下一批 Windows 验收：按蓝图 §21.3 核对原始 Excel 坐标可用的专项适配依赖，使用数据起点偏离 A1 的样本验证定位精度。若该依赖不可用，推进其他 P1 格式的原生结构映射，继续独立的 P2–P4 工作。
 
 ## Windows 测试数据库启动
 

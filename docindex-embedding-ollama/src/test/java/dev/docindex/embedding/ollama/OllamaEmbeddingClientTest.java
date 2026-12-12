@@ -133,6 +133,23 @@ class OllamaEmbeddingClientTest {
     }
 
     @Test
+    void recognizesOnlyTheExplicitContextLengthRejection() throws Exception {
+        try (var http = HttpClient.newHttpClient()) {
+            var client = client(http, Duration.ofSeconds(3), 4096);
+            var profile = client.probe(MODEL);
+            status.set(400);
+            for (String error : List.of("bad response", "{}", "{\"error\":\"unknown model\"}")) {
+                response.set(error);
+                assertFalse(assertThrows(OllamaHttpException.class, () -> client.embed(profile, List.of("x"))).inputTooLong());
+            }
+            response.set("{\"error\":\"input length exceeds maximum context length\"}");
+            assertTrue(assertThrows(OllamaHttpException.class, () -> client.embed(profile, List.of("x"))).inputTooLong());
+            status.set(503);
+            assertFalse(assertThrows(OllamaHttpException.class, () -> client.embed(profile, List.of("x"))).inputTooLong());
+        }
+    }
+
+    @Test
     void appliesTimeoutToTheBodyAfterHeadersArrive() throws Exception {
         server.createContext("/slow/api/tags", request -> {
             try (request) {
