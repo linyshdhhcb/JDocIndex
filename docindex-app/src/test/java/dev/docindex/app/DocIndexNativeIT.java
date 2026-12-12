@@ -285,6 +285,36 @@ class DocIndexNativeIT {
         }
     }
 
+    @Test
+    void repeatsVerifiedHeadersAndIndexesConsecutiveGroupsOfWholeRows() throws Exception {
+        var output = processFixture("p1-sheets-long-table.xlsx");
+        var doc = reopen(output);
+        assertTrue(doc.reviewable());
+        assertTrue(doc.chunks().size() > 1);
+        String markdown = Files.readString(output.resolve("document.md"));
+        int next = 2;
+        for (var chunk : doc.chunks()) {
+            assertTrue(chunk.embeddingInput().codePointCount(0, chunk.embeddingInput().length()) <= 2048);
+            assertEquals(2, chunk.sourceRanges().size());
+            var header = chunk.sourceRanges().getFirst();
+            var data = chunk.sourceRanges().getLast();
+            assertEquals(1, header.xlsxTableRows().firstRow());
+            assertEquals(1, header.xlsxTableRows().lastRow());
+            assertEquals(next, data.xlsxTableRows().firstRow());
+            String heading = markdown.substring(header.markdownStart(), header.markdownEnd());
+            assertTrue(heading.contains("压力 (bar)"));
+            String body = markdown.substring(data.markdownStart(), data.markdownEnd());
+            assertEquals(heading + "\n" + body, chunk.text());
+            for (String line : body.lines().toList()) {
+                assertTrue(line.startsWith("| ROW-%03d | %03d.50 |".formatted(next - 1, next - 1)));
+                assertTrue(line.endsWith("完 |"));
+                next++;
+            }
+            assertEquals(next - 1, data.xlsxTableRows().lastRow());
+        }
+        assertEquals(47, next);
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),

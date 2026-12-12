@@ -73,7 +73,9 @@ public final class HeadingChunker {
             int length = points(block.rawContent());
             if (length > budget) {
                 batch.flush();
-                split(block, budget, batch);
+                if (!splitTable(block, budget, batch)) {
+                    split(block, budget, batch);
+                }
                 continue;
             }
             if (!batch.body.isEmpty() && length > budget - batch.bodyPoints - SEPARATOR.length()) {
@@ -112,6 +114,56 @@ public final class HeadingChunker {
 
     private static int points(String text) {
         return text.codePointCount(0, text.length());
+    }
+
+    private static boolean splitTable(Block block, int budget, Batch batch) {
+        if (batch.table == null || batch.table.rows().size() < 2) {
+            return false;
+        }
+        var rows = batch.table.rows();
+        int origin = block.markdownStart();
+        if (rows.getFirst().start() != origin || rows.getLast().end() != block.markdownEnd()) {
+            return false;
+        }
+        String text = block.rawContent();
+        // Include the original column header and its Markdown divider. The next LF joins them to the data.
+        int headerEnd = rows.get(1).start() - origin - 1;
+        if (headerEnd < rows.getFirst().end() - origin || text.charAt(headerEnd) != '\n') {
+            return false;
+        }
+        int headerPoints = text.codePointCount(0, headerEnd);
+        int capacity = budget - headerPoints - 1;
+        if (capacity < 1) {
+            return false;
+        }
+        for (int i = 1; i < rows.size();) {
+            var row = rows.get(i++);
+            int start = row.start() - origin;
+            int end = row.end() - origin;
+            int used = text.codePointCount(start, end);
+            if (used > capacity) {
+                while (used > 0) {
+                    int count = Math.min(used, capacity);
+                    int stop = text.offsetByCodePoints(start, count);
+                    batch.tableGroup(block, headerEnd, headerPoints, start, stop, count);
+                    start = stop;
+                    used -= count;
+                }
+                continue;
+            }
+            while (i < rows.size()) {
+                int next = rows.get(i).end() - origin;
+                int extra = text.codePointCount(end, next);
+                if (extra > capacity - used) {
+                    break;
+                }
+                used += extra;
+                end = next;
+                i++;
+            }
+            batch.tableGroup(block, headerEnd, headerPoints, start, end, used);
+        }
+        return true;
     }
 
     private static String chunkId(Scope scope, int ordinal) {
@@ -158,6 +210,18 @@ public final class HeadingChunker {
                 body.append(SEPARATOR);
                 bodyPoints += SEPARATOR.length();
             }
+            appendRange(block, start, end, length);
+        }
+
+        private void tableGroup(Block block, int headerEnd, int headerPoints, int start, int end, int points) {
+            appendRange(block, 0, headerEnd, headerPoints);
+            body.append('\n');
+            bodyPoints++;
+            appendRange(block, start, end, points);
+            flush();
+        }
+
+        private void appendRange(Block block, int start, int end, int length) {
             body.append(block.rawContent(), start, end);
             bodyPoints += length;
             int from = block.markdownStart() + start;
