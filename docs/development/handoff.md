@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 第 42 项。Dify API 1.9.1、PostgreSQL 16、Redis 7 独立实例迁移、初始化、登录、注册和创建外部数据集通过。check_deployment.py --console 与 Windows ZIP 的真实返回一致。通用 /v1 路径在该版本走内部检索，返回 500/400，不能据此宣称通用 API 兼容。
+
 2026-12-13 · RagIndex 删除按 128 个 ID 生成，更新活动映射时逐个移除。离线 Maven verify（-pl docindex-rag-adapters -am）通过，含 257 块替换为 128 块后删除。
 
 2026-12-13 · 第 37 项通过。Milvus 2.5.4 使用内嵌 etcd 及本地存储，真实服务重放、回滚和清理通过。新版 Windows ZIP 的 check-platform 全部通过，Dify 仅直连。

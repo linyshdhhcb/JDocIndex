@@ -105,7 +105,7 @@ The optional host artifact has provided framework dependencies. Supply the frame
 
 Dify 端登记 HTTPS 根 URL、密钥和知识库 ID manual。服务端使用宿主 JDK HttpServer 与带超时、限流和 TLS 的反向代理，独立配置随机密钥。仅开放 POST /retrieval，top_k 1–100，阈值 0–1。未实现的 metadata_condition 直接拒绝。只对接可公开来源名的集合。禁止把本地绝对路径当作标题。
 
-Register the HTTPS base URL, token and knowledge ID in Dify. Protect the JDK server with TLS, read deadlines and rate limits. Use public-safe source titles. Unsupported filters fail closed. [API specification](https://docs.dify.ai/en/cloud/use-dify/knowledge/external-knowledge-api). The HTTP test uses a real local index and server. A full Dify deployment remains unverified.
+Register the HTTPS base URL, token and knowledge ID in Dify. Protect the JDK server with TLS, read deadlines and rate limits. Use public-safe source titles. Unsupported filters fail closed. [API specification](https://docs.dify.ai/en/cloud/use-dify/knowledge/external-knowledge-api). The HTTP test uses a real local index and server.
 
 ## 原任务链路 / Managed jobs
 
@@ -150,7 +150,7 @@ Pass requests per second as the sixth JsonEndpoint argument or set DOCINDEX_EMBE
 
 [发行包使用步骤](p4-release.md)与 [RagConsumer.java](../../examples/consumer/RagConsumer.java) 覆盖解析、父子分块、离线建库、向量与 BM25 融合、词组精排和可选 Dify 接口。解压 Windows x64 发行包后已验证原文数值及修订号。该示例使用文件名作为来源键，面对来自不同目录的同名文件时请由宿主分配稳定 ID。
 
-Follow the distribution guide to run the example against a sample file. The packaged Windows x64 consumer returned the expected value and revision over authenticated HTTP. Provide stable source IDs when filenames are not unique. End-to-end Dify application validation remains pending.
+Follow the distribution guide to run the example against a sample file. The packaged Windows x64 consumer returned the expected value and revision over authenticated HTTP. Provide stable source IDs when filenames are not unique.
 
 ## Dify 注册验证 / Registration checks
 
@@ -158,7 +158,7 @@ Follow the distribution guide to run the example against a sample file. The pack
 
 To check the deployed gateway, start the packaged example on the supplied example.txt with revision 1 and an empty private work directory. Configure a dedicated HTTPS base endpoint permitted by the Dify network policy. In the Dify API Python environment with the API package root on PYTHONPATH, set JDOCINDEX_DIFY_ENDPOINT and a dedicated DIFY_KEY and run [check_gateway.py](../../integrations/dify/check_gateway.py). This imports the upstream gateway with its original transport, requiring the services.knowledge.external layout. Never use production credentials for fixture checks.
 
-本机只运行了 Dify 网关的组包、注册与响应解析代码，回环传输使用 HTTPX，未测试 Dify 部署的代理、数据库、工作流或界面。上述部署检查脚本仅做语法检查。Local checks used gateway source with a loopback HTTPX transport. The deployment script was syntax checked only.
+Dify 1.9.1 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外部知识库注册和检索。未覆盖工作流、网页界面或生产反向代理。
 
 ## 真实后端验收 / Service gates
 
@@ -180,7 +180,9 @@ Start the packaged RagConsumer with the supplied example.txt, a fresh directory,
 | DIFY_DATASET_ID | Dify 分配的数据集 UUID / Dify dataset UUID, distinct from manual |
 | DIFY_DATASET_API_KEY | Dify 知识库 API 密钥 / Dify knowledge API token |
 
-加 --direct-only 只验证 Java 端，不能作为 Dify 应用验收。The platform smoke test runs only this provider mode. The full comparison uses the upstream [retrieval endpoint](https://github.com/langgenius/dify/blob/main/api/controllers/service_api/dataset/hit_testing.py) and [external response schema](https://github.com/langgenius/dify/blob/main/api/fields/hit_testing_fields.py). It still requires a configured Dify instance.
+Dify 1.9.1 使用 `python integrations/dify/check_deployment.py --console`。用 DIFY_CONSOLE_BASE（含 /console/api）和短期 DIFY_CONSOLE_TOKEN 替代数据集 API 地址和密钥，其他三项保留。只用专用测试账号。--direct-only 只验证 Java 服务。默认模式的通用 /v1 路径在该版本未通过，请勿混用两种令牌。
+
+Dify 1.9.1 passed registration and retrieval via the console external-hit-testing route using an isolated API server, PostgreSQL and Redis. Set DIFY_CONSOLE_BASE including /console/api and a short-lived DIFY_CONSOLE_TOKEN instead of the dataset API base and key. Use --console. The default /v1 route invoked internal model retrieval on this release and failed. The test does not cover the web UI or workflows.
 
 ## 本地 JDK / Test JDK
 

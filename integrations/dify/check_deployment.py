@@ -78,11 +78,13 @@ def check_direct(base, token):
     }))
 
 
-def check_deployment(expected, base, dataset, token):
-    route = f"/datasets/{UUID(dataset)}/retrieve"
+def check_deployment(expected, base, dataset, token, *, console=False):
+    operation = "external-hit-testing" if console else "retrieve"
+    route = f"/datasets/{UUID(dataset)}/{operation}"
     result = post(base, route, token, {
         "query": "bar",
-        "external_retrieval_model": {"top_k": 1, "score_threshold": 0.5, "score_threshold_enabled": True},
+        "external_retrieval_model": {"top_k": 1, "score_threshold": 0.5, "score_threshold_enabled": True,
+                                     "reranking_enable": False},
     })
     actual = check_record(result)
     if actual[:-1] != expected[:-1] or not math.isclose(actual[-1], expected[-1], abs_tol=1e-6):
@@ -91,14 +93,20 @@ def check_deployment(expected, base, dataset, token):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--direct-only", action="store_true", help="Test the Java provider only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--console", action="store_true", help="Use Dify console external knowledge hit testing")
+    mode.add_argument("--direct-only", action="store_true", help="Test the Java provider only")
     args = parser.parse_args()
     direct = check_direct(os.environ["JDOCINDEX_DIFY_ENDPOINT"], os.environ["DIFY_KEY"])
     if args.direct_only:
         print("Provider passed. Dify application was not tested.")
         return
-    check_deployment(direct, os.environ["DIFY_DATASET_API_BASE"], os.environ["DIFY_DATASET_ID"],
-                     os.environ["DIFY_DATASET_API_KEY"])
+    if args.console:
+        check_deployment(direct, os.environ["DIFY_CONSOLE_BASE"], os.environ["DIFY_DATASET_ID"],
+                         os.environ["DIFY_CONSOLE_TOKEN"], console=True)
+    else:
+        check_deployment(direct, os.environ["DIFY_DATASET_API_BASE"], os.environ["DIFY_DATASET_ID"],
+                         os.environ["DIFY_DATASET_API_KEY"])
     print("Dify application and Java provider returned the same chunk, content, revision, spans and score")
 
 

@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **17 项**，未完成 **33 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **18 项**，未完成 **32 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 6 | 13 |
-| 🟠 P1 | 28 | 10 | 18 |
+| 🟠 P1 | 28 | 11 | 17 |
 | 🟡 P2 | 3 | 1 | 2 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -76,7 +76,7 @@
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。真实本机兼容端点经 Xberg、PG 发布和查询通过，未调用云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 41 | 能否支持 BM25、混合检索和 Rerank？ | 支持向量、BM25、自定义召回、加权 RRF、词组重排与自定义精排。外部 HTTP 重排未连接实际供应商。 [指南](development/rag.md) | 🟡 P2 | 是 |
-| 42 | 能否集成 LangChain4j、Spring AI、Dify？ | LangChain4j、Spring AI 实测通过。Dify 已验证 Java 接口和网关源码，发行包直连测试通过，实际 Dify 数据集对照仍待执行。 [指南](development/rag.md) | 🟠 P1 | 否 |
+| 42 | 能否集成 LangChain4j、Spring AI、Dify？ | LangChain4j、Spring AI 实测通过。Dify 1.9.1 实例通过控制台外部知识库注册和检索对照。此版本通用 /retrieve 未通过。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 43 | 能否只输出标准化 JSON、Markdown 和 Chunk，不负责入库？ | 原 process 继续输出 parsed.json、document.md、chunks.jsonl。独立分块支持额外的范围 JSONL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 
 ## 性能、可靠性与生产运维
