@@ -6,6 +6,7 @@ import dev.docindex.api.DocumentChunk.SourceRange;
 import dev.docindex.api.ParsedDocument;
 import dev.docindex.api.ParsedDocument.Block;
 import dev.docindex.api.ParsedDocument.Kind;
+import dev.docindex.api.XlsxSheet;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -36,25 +37,34 @@ public final class HeadingChunker {
         var group = new ArrayList<Block>();
         for (Block block : document.blocks()) {
             if (block.kind() != Kind.PARAGRAPH) {
-                flushGroup(group, scope, chunks);
+                flushGroup(group, scope, chunks, document.xlsxSheets());
                 continue;
             }
             if (!group.isEmpty() && (!group.getFirst().headingPath().equals(block.headingPath())
                     || !Objects.equals(group.getFirst().pptxSlide(), block.pptxSlide())
                     || !Objects.equals(group.getFirst().xlsxSheet(), block.xlsxSheet()))) {
-                flushGroup(group, scope, chunks);
+                flushGroup(group, scope, chunks, document.xlsxSheets());
             }
             group.add(block);
         }
-        flushGroup(group, scope, chunks);
+        flushGroup(group, scope, chunks, document.xlsxSheets());
         return List.copyOf(chunks);
     }
 
-    private void flushGroup(List<Block> group, Scope scope, List<DocumentChunk> chunks) {
+    private void flushGroup(List<Block> group, Scope scope, List<DocumentChunk> chunks, List<XlsxSheet> sheets) {
         if (group.isEmpty()) {
             return;
         }
-        var batch = new Batch(group.getFirst().headingPath(), scope, chunks);
+        var first = group.getFirst();
+        var ref = first.xlsxSheet();
+        XlsxSheet.Table table = null;
+        if (ref != null && ref.position() <= sheets.size()) {
+            var sheet = sheets.get(ref.position() - 1);
+            if (ref.equals(sheet.source())) {
+                table = sheet.table();
+            }
+        }
+        var batch = new Batch(first.headingPath(), scope, chunks, table);
         int budget = maxCodePoints - points(batch.prefix);
         if (budget < 1) {
             throw new IllegalArgumentException("Heading prefix leaves no room for paragraph text");
@@ -129,11 +139,13 @@ public final class HeadingChunker {
         private final Scope scope;
         private final List<DocumentChunk> chunks;
         private final String prefix;
+        private final XlsxSheet.Table table;
         private final StringBuilder body = new StringBuilder();
         private final List<SourceRange> ranges = new ArrayList<>();
         private int bodyPoints;
 
-        private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks) {
+        private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks, XlsxSheet.Table table) {
+            this.table = table;
             this.headings = headings;
             this.scope = scope;
             this.chunks = chunks;
@@ -148,8 +160,10 @@ public final class HeadingChunker {
             }
             body.append(block.rawContent(), start, end);
             bodyPoints += length;
-            ranges.add(new SourceRange(block.ordinal(), block.markdownStart() + start, block.markdownStart() + end,
-                    block.pdfPage(), block.docxPageHint(), block.pptxSlide(), block.xlsxSheet()));
+            int from = block.markdownStart() + start;
+            int to = block.markdownStart() + end;
+            ranges.add(new SourceRange(block.ordinal(), from, to, block.pdfPage(), block.docxPageHint(),
+                    block.pptxSlide(), block.xlsxSheet(), table == null ? null : table.rowsFor(from, to)));
         }
 
         private void flush() {

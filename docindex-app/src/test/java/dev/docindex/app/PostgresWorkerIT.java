@@ -178,8 +178,10 @@ class PostgresWorkerIT {
                 var sheetHit = collections.search(collection, sheetQuery, 10).stream()
                         .filter(hit -> workbook.equals(hit.sourceKey()) && hit.content().contains("002.70"))
                         .findFirst().orElseThrow();
-                var sheetRef = new ObjectMapper().readTree(sheetHit.provenanceJson())
-                        .required("sourceRanges").get(0).required("xlsxSheet");
+                var sourceRange = new ObjectMapper().readTree(sheetHit.provenanceJson()).required("sourceRanges").get(0);
+                var sheetRef = sourceRange.required("xlsxSheet");
+                assertEquals(1, sourceRange.required("xlsxTableRows").required("firstRow").asInt());
+                assertEquals(2, sourceRange.required("xlsxTableRows").required("lastRow").asInt());
                 assertEquals("审计", sheetRef.required("name").asText());
                 assertEquals(3, sheetRef.required("position").asInt());
                 assertEquals("HIDDEN", sheetRef.required("visibility").asText());

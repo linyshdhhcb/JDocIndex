@@ -18,7 +18,7 @@
 | 复核与发布 | worker 从已接受的快照解析，冻结分块和报告，保持 `REVIEW_REQUIRED` 直至 `review approve` 按哈希批准。审查通过后按批提交向量与游标，完整后在同一事务切换 active generation，发布后重入仅收尾 |
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
-| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，61 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-xlsx-sources.log` |
+| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，63 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-xlsx-table-rows.log` |
 | 中断恢复验收 | 真实 PostgreSQL 验证入库回滚与请求幂等、outbox ACK 丢失后重投、向量首批提交后按游标续写、未发布 generation 隔离及发布后重放收尾 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
@@ -61,7 +61,8 @@
 - Xberg 1.5.4 会把只有未缓存公式的工作表与真正的空表都标记为空，并从 Markdown 省略。若源 worksheet 的 `sheetData` 为空、其他元素只有已识别的布局信息且没有工作表关系，可通过此项检查。带单元格、绘图、外部关联或未知内容的空结果阻止批准。裸 Markdown 接口也会报告覆盖失败。
 - 两份合成样本都包含中文名称、`001.50 bar` 和隐藏工作表中的 `002.70`。空中间表样本 `p1-sheets-empty.xlsx` 的 SHA-256 前 12 位为 `65cad7eccfab`。中间表含未缓存公式 `D8=2+2` 的样本 `p1-sheets-formula-only.xlsx` 为 `2c9721c64f3c`。验收覆盖命令行导出、旧版保留以及缺失公式工作表无法批准。只读 SQL 复查旧版为 `PUBLISHED` 且继续生效，缺失公式的更新为 `FAILED / DOCUMENT_QUALITY_FAILED`。证据见 `.build/evidence/system-maven/inspect-p1-sheet-coverage.log`。
 - worker 协议 v7 将已核实的整份工作表清单写入原始结果、IR 和质量报告。每个有归属的分块区段带 `xlsxSheet`，含原始表名、从 1 开始的工作簿序号及 `VISIBLE/HIDDEN/VERY_HIDDEN`。空白中间表保留序号。不同工作表的段落独立分块。旧冻结分块仍可读取。真实检索命中隐藏表“审计”的 `002.70`，出处为第 3 张。只读数据库摘要在 `.build/evidence/system-maven/inspect-p1-xlsx-sources.log`。
-- 后续需验证表内行范围、混合数据表内的公式、缓存值和单元格坐标。
+- 协议 v8 在单张工作表的原生二维单元格与逐行 Markdown 完全对应时记录每行的 UTF-16 区间。检索区段的 `xlsxTableRows.firstRow/lastRow` 为包含端点的表内行号，表头从 1 开始。Markdown 表格分隔行没有来源行号。多表、转义或行内容不匹配时保留工作表级出处。报告记录已核实的行列数。真实入库样本起点为 Excel D4，检索区段返回表内第 1–2 行；全量 63 项通过。
+- 后续需核验混合数据表内的公式、缓存值和原始单元格坐标。
 
 ## Windows 测试数据库启动
 

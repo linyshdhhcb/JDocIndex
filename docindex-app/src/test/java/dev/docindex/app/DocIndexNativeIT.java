@@ -239,6 +239,13 @@ class DocIndexNativeIT {
         var refs = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream())
                 .map(range -> range.xlsxSheet()).distinct().toList();
         assertEquals(List.of(1, 3), refs.stream().map(ref -> ref.position()).toList());
+        for (var chunk : frozen.chunks()) {
+            var range = chunk.sourceRanges().getFirst();
+            assertEquals(1, range.xlsxTableRows().firstRow());
+            assertEquals(2, range.xlsxTableRows().lastRow());
+        }
+        assertEquals(2, sheets.get(0).required("verifiedTableRows").asInt());
+        assertEquals(2, sheets.get(0).required("verifiedTableColumns").asInt());
         assertEquals(List.of("指标 😀", "审计"), refs.stream().map(ref -> ref.name()).toList());
         assertEquals(List.of("VISIBLE", "HIDDEN"), refs.stream().map(ref -> ref.visibility().name()).toList());
         var texts = frozen.chunks().stream().map(chunk -> chunk.text()).toList();

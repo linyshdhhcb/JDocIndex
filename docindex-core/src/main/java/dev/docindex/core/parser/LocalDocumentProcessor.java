@@ -157,7 +157,8 @@ public final class LocalDocumentProcessor {
         }
         var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                coverage, document.docxPageHints(), SlideSummary.from(slides), sheets, diagnostics, warnings, otherBlocks, manifest);
+                coverage, document.docxPageHints(), SlideSummary.from(slides),
+                sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest);
     }
 
     private static void writeJson(Path file, Object value) throws IOException {
@@ -184,9 +185,18 @@ public final class LocalDocumentProcessor {
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
-                                 SlideSummary pptxSlideCoverage, List<XlsxSheet> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
+                                 SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
                                  ChunkManifest chunks) {
+    }
+
+    private record SheetStatus(XlsxSheet.Reference source, boolean empty, XlsxSheet.Range body,
+                               Integer verifiedTableRows, Integer verifiedTableColumns) {
+        static SheetStatus from(XlsxSheet sheet) {
+            var table = sheet.table();
+            return new SheetStatus(sheet.source(), sheet.empty(), sheet.body(),
+                    table == null ? null : table.rows().size(), table == null ? null : table.columns());
+        }
     }
 
     private record SlideSummary(int expectedSlides, boolean sourceOrderVerified, List<SlideStatus> slides) {

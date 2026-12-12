@@ -95,7 +95,8 @@ final class XlsxSheetCoverageCheck {
                         return warning("Body of worksheet " + (i + 1) + " '" + name + "' does not match exported Markdown");
                     }
                 }
-                verified.add(new XlsxSheet(new XlsxSheet.Reference(i + 1, name, visibility), empty, range));
+                var table = empty ? null : XlsxTableRows.map(page, range.start());
+                verified.add(new XlsxSheet(new XlsxSheet.Reference(i + 1, name, visibility), empty, range, table));
             }
             return skipLineBreaks(markdown, cursor) == markdown.length() ? new Result(List.copyOf(verified), Optional.empty())
                     : warning("Exported Markdown contains text outside the verified worksheets");

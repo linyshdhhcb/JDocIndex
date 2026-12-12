@@ -12,7 +12,12 @@ public record DocumentChunk(String id, int ordinal, List<String> headingPath, St
 
     /** Half-open UTF-16 range with format-specific source attribution when verified. */
     public record SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
-                              Integer docxPageHint, Integer pptxSlide, XlsxSheet.Reference xlsxSheet) {
+                              Integer docxPageHint, Integer pptxSlide, XlsxSheet.Reference xlsxSheet, XlsxSheet.TableRows xlsxTableRows) {
+        public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
+                           Integer docxPageHint, Integer pptxSlide, XlsxSheet.Reference xlsxSheet) {
+            this(blockOrdinal, markdownStart, markdownEnd, pdfPage, docxPageHint, pptxSlide, xlsxSheet, null);
+        }
+
         public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
                            Integer docxPageHint, Integer pptxSlide) {
             this(blockOrdinal, markdownStart, markdownEnd, pdfPage, docxPageHint, pptxSlide, null);
@@ -34,7 +39,8 @@ public record DocumentChunk(String id, int ordinal, List<String> headingPath, St
         public SourceRange {
             if (pdfPage != null && (pdfPage < 1 || docxPageHint != null) || docxPageHint != null && docxPageHint < 1
                     || pptxSlide != null && (pptxSlide < 1 || pdfPage != null || docxPageHint != null)
-                    || xlsxSheet != null && (pdfPage != null || docxPageHint != null || pptxSlide != null)) {
+                    || xlsxSheet != null && (pdfPage != null || docxPageHint != null || pptxSlide != null)
+                    || xlsxTableRows != null && xlsxSheet == null) {
                 throw new IllegalArgumentException("Invalid source page or pagination hint");
             }
         }

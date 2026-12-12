@@ -1,13 +1,22 @@
 package dev.docindex.api;
 
+import java.util.List;
 import java.util.Objects;
 
 /** A source worksheet, including confirmed empty sheets absent from the Markdown. */
-public record XlsxSheet(Reference source, boolean empty, Range body) {
+public record XlsxSheet(Reference source, boolean empty, Range body, Table table) {
+    public XlsxSheet(Reference source, boolean empty, Range body) {
+        this(source, empty, body, null);
+    }
+
     public XlsxSheet {
         Objects.requireNonNull(source, "source");
         if (!empty && body == null) {
             throw new IllegalArgumentException("Missing nonempty worksheet body");
+        }
+        if (table != null && (empty || table.rows().getFirst().start() < body.start()
+                || table.rows().getLast().end() > body.end())) {
+            throw new IllegalArgumentException("Table rows must belong to a nonempty worksheet");
         }
     }
 
@@ -22,6 +31,58 @@ public record XlsxSheet(Reference source, boolean empty, Range body) {
     }
 
     public enum Visibility { VISIBLE, HIDDEN, VERY_HIDDEN }
+
+    /** Ordered Markdown spans of the rows of a single verified native table, including the header. */
+    public record Table(int columns, List<Range> rows) {
+        public Table {
+            rows = List.copyOf(rows);
+            if (columns < 1 || rows.isEmpty()) {
+                throw new IllegalArgumentException("Missing table columns or rows");
+            }
+            int end = 0;
+            for (var row : rows) {
+                if (row.start() < end) {
+                    throw new IllegalArgumentException("Overlapping or unordered table rows");
+                }
+                end = row.end();
+            }
+        }
+
+        public TableRows rowsFor(int start, int end) {
+            if (start >= end || start < rows.getFirst().start() || end > rows.getLast().end()) {
+                return null;
+            }
+            int first = firstEndingAfter(start);
+            int last = firstEndingAfter(end - 1);
+            if (rows.get(last).start() >= end) {
+                last--;
+            }
+            return last < first ? null : new TableRows(first + 1, last + 1);
+        }
+
+        private int firstEndingAfter(int offset) {
+            int low = 0;
+            int high = rows.size() - 1;
+            while (low < high) {
+                int mid = (low + high) >>> 1;
+                if (rows.get(mid).end() <= offset) {
+                    low = mid + 1;
+                } else {
+                    high = mid;
+                }
+            }
+            return low;
+        }
+    }
+
+    /** Inclusive one-based row numbers within the extracted table. The header is row 1. */
+    public record TableRows(int firstRow, int lastRow) {
+        public TableRows {
+            if (firstRow < 1 || lastRow < firstRow) {
+                throw new IllegalArgumentException("Invalid table row range");
+            }
+        }
+    }
 
     /** Half-open UTF-16 offsets in the exported Markdown. */
     public record Range(int start, int end) {
