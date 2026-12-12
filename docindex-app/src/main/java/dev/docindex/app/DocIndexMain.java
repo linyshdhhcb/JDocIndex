@@ -2,6 +2,7 @@ package dev.docindex.app;
 
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.ForkedTextParser;
+import dev.docindex.core.parser.MarkdownIrParser;
 import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 public final class DocIndexMain {
     private static final String USAGE = """
             Usage: docindex (parse|process) FILE --out DIRECTORY
+                   docindex (clean|chunk) FILE.md --out DIRECTORY
                    docindex doctor
                    docindex migrate
                    docindex collection create NAME
@@ -121,7 +123,7 @@ public final class DocIndexMain {
     }
 
     static Path execute(String[] args) throws IOException, InterruptedException {
-        if (args.length != 4 || !(args[0].equals("parse") || args[0].equals("process"))
+        if (args.length != 4 || !List.of("parse", "process", "clean", "chunk").contains(args[0])
                 || !args[2].equals("--out")) {
             throw new IllegalArgumentException(USAGE);
         }
@@ -129,6 +131,17 @@ public final class DocIndexMain {
         Path input = Path.of(args[1]);
         Path output = Path.of(args[3]).toAbsolutePath().normalize();
         Path work = output.resolve(".work");
+        if (args[0].equals("clean") || args[0].equals("chunk")) {
+            if (!args[1].toLowerCase(java.util.Locale.ROOT).matches("(?s).+[.](md|markdown|txt)")) {
+                throw new IllegalArgumentException("Expected UTF-8 .md, .markdown or .txt input");
+            }
+            var snapshot = new LocalInputSnapshotStore(work.resolve("snapshots"), 8L * 1024 * 1024).capture(input);
+            var document = new MarkdownIrParser().parse(snapshot, Files.readString(snapshot.path()));
+            if (args[0].equals("clean")) return LocalDocumentProcessor.cleanMarkdown(document, output);
+            int limit = IndexPipeline.configured(OcrProfile.disabled(),
+                    System.getenv("DOCINDEX_CHUNK_MAX_CODE_POINTS")).maxChunkCodePoints();
+            return LocalDocumentProcessor.chunkMarkdown(document, output, limit);
+        }
         var processor = processor(work.resolve("snapshots"), work.resolve("attempts"), IndexPipeline.fromEnvironment());
         if (args[0].equals("parse")) {
             return processor.parse(input, output);

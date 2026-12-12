@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 14、15：[单独运行各阶段](p4-release.md#按需运行一个阶段)。Java 处理器新增 parse，CLI 新增独立 clean、chunk。保留 process 和索引原有的先清洗再分块语义。Windows x64、JDK 25、本地 Maven 3.9.6 离线双 profile 定向 verify 通过 20 项单测及 3 项集成测试。五个 ZIP 已重建，Windows CLI、Consumer 和 Stages 三种调用均通过。另在不可达数据库与模型地址下验证 parse，移开 Xberg JAR 后验证 clean 和 chunk。其余三个平台包通过静态核对。详见 `.build/evidence/system-maven/stages-*.log`。下一项为 13 完整索引演示。
+
 2026-12-13 · [内网部署](offline-kit.md)。`python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64` 汇集三份镜像、固定模型、配置、清单及安装程序。项目内默认使用独立凭据卷和数据卷。另一目标是 linux/arm64。目标机执行 `python install.py`，禁用构建和拉取。
 
 - Windows 上 `python scripts/test-offline.py -v` 7 项通过（镜像与 Docker 调用使用测试替身）。另用本机真实 all-minilm:22m 缓存验证清单和 4 个文件，共 45,961,703 字节。Compose v2.32.4 验证生成配置，见 `.build/evidence/system-maven/offline-compose.json`。

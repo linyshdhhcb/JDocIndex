@@ -69,6 +69,14 @@ public final class JDocIndex {
         private volatile boolean closed;
         private DocumentProcessor(Options options) { this.options = options; }
 
+        /** Parse only. The returned directory contains document.md and the original parsing evidence. */
+        public Path parse(Path file, Path output) throws IOException, InterruptedException {
+            if (closed) throw new IllegalStateException("Processor closed");
+            Path work = output.resolve(".work");
+            return DocIndexMain.processor(work.resolve("snapshots"), work.resolve("attempts"), options.pipeline())
+                    .parse(file, output);
+        }
+
         public Path process(Path file, Path output) throws IOException, InterruptedException {
             return process(file.getFileName().toString(), () -> Files.newInputStream(file), output);
         }

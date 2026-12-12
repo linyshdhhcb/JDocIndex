@@ -6,6 +6,7 @@ docindex-*/src/test/
 !distribution/**
 !scripts/package-release.py
 !examples/consumer/Consumer.java
+!examples/consumer/Stages.java
 !examples/consumer/example.txt
 !evaluation/zh.pdf
 !docs/licenses/**

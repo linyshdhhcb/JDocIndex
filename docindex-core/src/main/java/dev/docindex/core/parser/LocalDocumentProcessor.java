@@ -73,6 +73,36 @@ public final class LocalDocumentProcessor {
         return policy;
     }
 
+    /** Export one Markdown stage without constructing a native parser or re-running cleanup. */
+    public static Path cleanMarkdown(ParsedDocument document, Path root) throws IOException {
+        var result = new DocumentCleaner().clean(document);
+        return publishStage(root, "cleaned.json", file -> writeJson(file, result));
+    }
+
+    public static Path chunkMarkdown(ParsedDocument document, Path root, int limit) throws IOException {
+        var scope = new Scope("local", "markdown-" + limit, document.input().sha256(), 1);
+        var result = new HeadingChunker(limit).chunkRaw(document, scope);
+        return publishStage(root, "chunks.jsonl", file -> writeChunks(file, result));
+    }
+
+    @FunctionalInterface
+    private interface StageWriter {
+        void write(Path file) throws IOException;
+    }
+
+    private static Path publishStage(Path root, String name, StageWriter writer) throws IOException {
+        Path folder = Files.createDirectories(root.toAbsolutePath().normalize());
+        Path staged = Files.createTempDirectory(folder, ".stage-");
+        try {
+            writer.write(staged.resolve(name));
+            return Files.move(staged, folder.resolve("document-" + UUID.randomUUID()), StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException failure) {
+            Files.deleteIfExists(staged.resolve(name));
+            Files.deleteIfExists(staged);
+            throw failure;
+        }
+    }
+
     public Path parse(Path source, Path outputRoot) throws IOException, InterruptedException {
         return export(snapshots.capture(source), outputRoot, null, null);
     }

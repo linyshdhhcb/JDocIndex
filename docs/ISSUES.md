@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **5 项**，未完成 **45 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **6 项**，未完成 **44 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 3 | 16 |
-| 🟠 P1 | 28 | 2 | 26 |
+| 🟠 P1 | 28 | 3 | 25 |
 | 🟡 P2 | 3 | 0 | 3 |
 
 **是否完成**按标题所问的范围判断。已交付可复现的操作步骤或通过对应验收时填“是”。涉及平台兼容性或具体故障时，需在目标环境验证后才能填“是”。例如，05 跟踪一键启动入口，20 跟踪实际容器端口转发。统计只反映本清单的处理进度。
@@ -36,8 +36,8 @@
 | 11 | Maven Central 搜不到 JDocIndex，如何引入？ | 当前通过普通 JAR 和本地发行包接入，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
 | 12 | 有没有 Spring Boot Starter？ | 已有独立 Java SDK。若提供 Starter，建议以独立适配模块维护。 | 🟠 P1 | 否 |
 | 13 | 能否提供一个 5 分钟运行的完整 Demo？ | 已有 [Java 示例](../examples/consumer/Consumer.java)和 [Compose 入库、复核、检索示例](development/compose-quickstart.md)。尚未验证全新环境能否在 5 分钟内完成全流程。 | 🔴 P0 | 否 |
-| 14 | 只想提取 Markdown，为什么要配置数据库？ | [运行手册](development/p4-release.md)已给出无数据库、无模型的本地处理命令。对普通文字文档执行 `process` 即可得到 `document.md`。 | 🔴 P0 | 是 |
-| 15 | 如何只使用解析、清洗、分块中的某个模块？ | 已分模块并提供单独解析入口，清洗和分块仍缺独立接入示例。 | 🟠 P1 | 否 |
+| 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |
+| 15 | 如何只使用解析、清洗、分块中的某个模块？ | 可分别使用 `parse`、`clean`、`chunk`。[Java 示例](../examples/consumer/Stages.java)和[命令](development/p4-release.md#按需运行一个阶段)已通过 Windows 验证，后两项处理 Markdown 时无需 Xberg。 | 🟠 P1 | 是 |
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | SDK 可借用宿主 DataSource 和 HttpClient，尚未提供通用的宿主线程池注入接口。 | 🟠 P1 | 否 |
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 已有[运行依赖锁](../distribution/runtime.lock)，还需验证宿主依赖组合并给出冲突排查示例。 | 🟠 P1 | 否 |
 | 18 | SDK 能否提供处理进度和事件回调？ | 可查询任务状态、阶段和分块进度，缺少事件订阅及回调接口。 | 🟠 P1 | 否 |

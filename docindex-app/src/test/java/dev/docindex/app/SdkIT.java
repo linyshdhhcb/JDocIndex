@@ -19,6 +19,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class SdkIT {
     @TempDir Path root;
 
+    @Test void parseAloneNeedsNoDatabaseOrModel() throws Exception {
+        Path source = Files.writeString(root.resolve("manual.txt"), "Valve pressure 001.50 bar");
+        var processor = JDocIndex.processor(JDocIndex.Options.defaults());
+        try (processor) {
+            Path result = processor.parse(source, root.resolve("解析"));
+            assertTrue(Files.readString(result.resolve("document.md")).contains("001.50 bar"));
+            assertTrue(Files.exists(result.resolve("parsed.json")));
+            assertFalse(Files.exists(result.resolve("cleaned.json")));
+            assertFalse(Files.exists(result.resolve("chunks.jsonl")));
+        }
+        assertThrows(IllegalStateException.class, () -> processor.parse(source, root));
+    }
+
     @Test void lazyConstructionAndSynchronousProcessingNeedNoServices() throws Exception {
         Path data = root.resolve("中文 目录");
         var config = new JDocIndex.Config("sdk", data, URI.create("http://127.0.0.1:1"), "offline",

@@ -17,6 +17,22 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [开源 Issue 跟踪表](docs/ISSUES.md) | 50 个潜在问题和功能建议的当前情况、优先级与完成状态 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
 
+### 只提取 Markdown，或单独清洗、分块
+
+在解压后的发行包目录运行。Windows PowerShell 可直接使用下列命令，Linux 和 macOS 将 `.\bin\docindex.cmd` 换成 `./bin/docindex`。每次输出一个新目录路径，无需数据库或模型。
+
+```powershell
+.\bin\docindex.cmd parse examples/consumer/example.txt --out preview
+.\bin\docindex.cmd clean examples/consumer/example.txt --out cleaning
+.\bin\docindex.cmd chunk examples/consumer/example.txt --out chunks
+```
+
+- `parse` 返回目录中的 `document.md` 是解析出的 Markdown，不执行清洗和分块。
+- `clean` 读取 UTF-8 Markdown 或纯文本，生成带变更记录的 `cleaned.json`。
+- `chunk` 直接按输入文本分块，输出 `chunks.jsonl`。若希望先清洗再分块，使用 `process`。
+
+独立调用见 [Java 示例](examples/consumer/Stages.java)和[运行手册](docs/development/p4-release.md#按需运行一个阶段)。
+
 ### Docker Compose 一键启动
 
 在仓库根目录运行以下命令。使用 Docker Compose v2 和 Linux 容器（目标为 x86-64），宿主机无需安装 JDK、Maven、PostgreSQL 或 Ollama。

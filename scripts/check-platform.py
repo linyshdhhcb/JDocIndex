@@ -106,7 +106,12 @@ def smoke(home, target):
     if system == "Linux" and (home / "onnx").exists():
         env["LD_LIBRARY_PATH"] = str(home / "onnx")
     run("javac", "--enable-preview", "--release", "25", "-encoding", "UTF-8",
-        "-cp", "lib/*", "-d", "classes", "examples/consumer/Consumer.java")
+        "-cp", "lib/*", "-d", "classes", "examples/consumer/Consumer.java", "examples/consumer/Stages.java")
+    for stage in ("parse", "clean", "chunk"):
+        result = subprocess.run(["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+                                 "-cp", "classes" + os.pathsep + "lib/*", "Stages", stage, sample, "stage-work"],
+                                cwd=home, env=env, capture_output=True, check=True, timeout=120)
+        require(b"001.50 bar" in result.stdout, "Incorrect SDK output for " + stage)
     run("java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
         "-cp", "classes" + os.pathsep + "lib/*", "Consumer", sample, "sdk-test")
     for folder in ["cli", "sdk-test"]:
@@ -123,7 +128,7 @@ if __name__ == "__main__":
     archive, = (ROOT / ".build/release").glob(f"JDocIndex-*-{args.platform}.zip")
     checksum = archive.with_suffix(".zip.sha256").read_text(encoding="ascii").strip()
     require(checksum == f"{sha(archive)}  {archive.name}", "ZIP checksum mismatch")
-    with tempfile.TemporaryDirectory(prefix="JDocIndex check ") as temp:
+    with tempfile.TemporaryDirectory(prefix="JDI check ", dir=ROOT / ".build") as temp:
         with ZipFile(archive) as z:
             require(z.getinfo(archive.stem + "/bin/docindex").external_attr >> 16 & 0o111, "Lost executable bit")
             z.extractall(temp)

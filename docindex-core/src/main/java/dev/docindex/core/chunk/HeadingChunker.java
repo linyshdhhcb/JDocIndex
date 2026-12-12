@@ -47,6 +47,15 @@ public final class HeadingChunker {
         this.maxCodePoints = maxCodePoints;
     }
 
+    /** Use the supplied Markdown blocks verbatim, without applying cleaning rules. */
+    public List<DocumentChunk> chunkRaw(ParsedDocument document, Scope scope) {
+        var entries = document.blocks().stream()
+                .map(b -> new DocumentCleaner.Entry("b" + b.ordinal(), b.rawContent(), b.rawContent(), List.of()))
+                .toList();
+        return chunk(document, scope, new DocumentCleaner.Result("raw-v1", document.input().sha256(),
+                "MARKDOWN_UTF16", entries));
+    }
+
     public List<DocumentChunk> chunk(ParsedDocument document, Scope scope) {
         return chunk(document, scope, new DocumentCleaner().clean(document));
     }

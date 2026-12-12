@@ -1,5 +1,35 @@
 # JDocIndex 0.1.0-SNAPSHOT 运行手册
 
+## 按需运行一个阶段
+
+只提取 Markdown 使用 `parse`。以下命令在解压目录运行，Windows 将 `./bin/docindex` 换为 `.\bin\docindex.cmd`。不需要 PostgreSQL、Ollama、HTTP 服务或 worker。扫描图片仍需 OCR 语言包。
+
+```bash
+./bin/docindex parse examples/consumer/example.txt --out preview
+./bin/docindex clean examples/consumer/example.txt --out cleaning
+./bin/docindex chunk examples/consumer/example.txt --out chunks
+```
+
+每条命令分别输出一个新目录路径，原文快照位于对应输出根目录的 `.work` 下。
+
+| 命令 | 输入 | 主要结果 |
+| --- | --- | --- |
+| parse | 支持的文档格式 | 读取返回目录内的 `document.md`。同时保留解析证据和质量报告，跳过清洗、分块。 |
+| clean | UTF-8 的 .md、.markdown 或 .txt，最多 8 MiB | `cleaned.json`，含原文、清洗后内容和变更记录。 |
+| chunk | 同上 | `chunks.jsonl`，直接按原文分块，位置指向输入 Markdown。可用 `DOCINDEX_CHUNK_MAX_CODE_POINTS` 调整上限。 |
+| process | 支持的文档格式 | 解析、清洗后再分块，输出完整本地产物。 |
+
+已有 Markdown 时，直接将文件交给 clean 或 chunk。两者都不调用 Xberg。处理 PDF 等文档且需要保留原始页码时使用 process，避免中途仅传递纯文本。
+
+Java 入口见 `examples/consumer/Stages.java`，每次任选一个阶段。Windows 将类路径中的冒号换为分号。
+
+```bash
+javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Stages.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" Stages parse examples/consumer/example.txt work
+java --enable-preview -cp "classes:lib/*" Stages clean examples/consumer/example.txt work
+java --enable-preview -cp "classes:lib/*" Stages chunk examples/consumer/example.txt work
+```
+
 ## 解压后首次运行
 
 在解压目录用 Python 3.9+ 运行 `python check-host.py --report host.json`（macOS / Linux 可用 `python3`）。该命令离线校验清单、JDK、架构和系统库，启动真实解析子进程并核对样例及原生库清理。成功退出码为 0，报告只代表当前机器。Linux 先按下文准备 ONNX Runtime。
