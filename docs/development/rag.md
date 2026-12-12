@@ -33,3 +33,20 @@ ChunkExport.jsonLines("manual", markdown, semantic, writer);
 CLI 的 parse、clean、chunk、process 分别执行解析、清洗、分块及整条离线链路。原有产物格式不变。SDK 也可以直接读 document.md 传给上述策略。结构策略识别围栏外的 ATX 标题。长度按 Unicode 码点，范围用 UTF-16 左闭右开，父范围可用于回填上下文。语义策略以相邻句余弦阈值和硬长度限制断开，需按语料校准。自定义策略返回递增 Span 列表，允许交叠，禁止漏正文。JSONL 的 rag-span/v1 只含来源、序号、范围和正文，需配套保存原文。
 
 Use parse, clean, chunk or process for the original evidence files. Pass the exact Markdown to the standalone splitter. Budgets count code points. Child and parent offsets are half-open UTF-16 ranges. Semantic splitting uses adjacent sentence cosine and a hard cap. Calibrate the threshold on your corpus. A custom strategy returns ordered spans and must cover all nonblank text. Keep the original text beside rag-span/v1 JSONL for parent expansion. The caller flushes and closes the writer.
+
+## 36 存储 / Storage
+
+```java
+var model = EmbeddingModel.characterNgrams(512);
+VectorStore.Factory factory = MemoryVectors::new;
+// For PostgreSQL use (name, dim) -> new PgVectors(dataSource, name, dim)
+try (var index = RagIndex.open(directory, "tenant-a/manual/local-v1", model, factory)) {
+    index.put("guide", 1, "# Search\n索引说明", Splitters.structured(500));
+    var hits = index.nearest("索引", 5);
+    index.delete("guide", 2);
+}
+```
+
+每个独占目录只绑定一个租户、集合、后端部署和模型。使用受信任、支持原子改名及文件锁的本地盘。保存原文，限制目录权限。每次更新传入递增正版本号，同版本内容与分块相同则返回 false，删除保留墓碑。同步写入时先持久化待办，再分批投影、删除旧 ID、原子激活。失败时阻止读写，修复原因后 recover() 或重开。单进程互斥，语料需装入内存，内存后端重开会重新向量化。持久后端数据丢失需 rebuild()。不得复制目录后双写。pgvector 需预装 public.vector 和建表权限，每个目录独立一张表。原有带复核、租约、证据的 PG 工作流保持不变。
+
+Use a protected local directory with file locks and atomic rename per tenant, collection, deployment and model. Back up text and metadata together while closed. Source revisions start at 1. Replay the identical change safely. A pending write blocks reads until recover() or reopen succeeds. A single owner serializes operations and keeps active text in RAM. Memory projections re-embed on open. Call rebuild() after restoring a lost durable projection. Never run two copies against one physical collection. Provision public.vector and CREATE rights for one table per PG projection. Custom factories bind one physical collection and implement idempotent upsert/delete and cosine search. Borrowed clients and pools remain host-owned.

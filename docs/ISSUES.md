@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **14 项**，未完成 **36 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **15 项**，未完成 **35 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 6 | 13 |
-| 🟠 P1 | 28 | 8 | 20 |
+| 🟠 P1 | 28 | 9 | 19 |
 | 🟡 P2 | 3 | 0 | 3 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -70,7 +70,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 当前持久化索引依赖 PostgreSQL 和 pgvector，离线处理可单独运行。 | 🟠 P1 | 否 |
+| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 可选内存、本地目录重放、pgvector 或自定义 VectorStore。原任务调度和审计仍使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | 尚未提供这些存储后端的官方适配器。 | 🟠 P1 | 否 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK 可用本地字符特征、自定义编码器或 HTTP 模型，无需安装 Ollama。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 支持兼容接口、批处理、按 index 还原和维度校验。实测本机 Ollama 兼容端点，未连接 OpenAI 云端。 [指南](development/rag.md) | 🔴 P0 | 是 |

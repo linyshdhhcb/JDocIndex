@@ -1,0 +1,37 @@
+package dev.docindex.rag;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
+
+/** One physical projection per catalog. Implementations must support idempotent writes and deletes. */
+public interface VectorStore {
+    record Point(UUID id, List<Float> vector) {
+        public Point {
+            java.util.Objects.requireNonNull(id);
+            vector = List.copyOf(vector);
+        }
+    }
+    record Match(UUID id, double similarity) {
+        public Match {
+            java.util.Objects.requireNonNull(id);
+            if (!Double.isFinite(similarity)) throw new IllegalArgumentException("non-finite similarity");
+        }
+    }
+
+    @FunctionalInterface
+    interface Factory {
+        VectorStore open(String collection, int dimensions) throws IOException, InterruptedException;
+    }
+
+    void upsert(List<Point> points) throws IOException, InterruptedException;
+    void delete(List<UUID> ids) throws IOException, InterruptedException;
+    List<Match> search(List<Float> query, int limit) throws IOException, InterruptedException;
+    /** Ephemeral adapters need a replay of the local snapshot on every open. */
+    default boolean persistent() { return true; }
+
+    static String collectionName(String name) {
+        if (!name.matches("di_[a-f0-9]{32}")) throw new IllegalArgumentException("invalid physical collection");
+        return name;
+    }
+}

@@ -1,0 +1,91 @@
+package dev.docindex.rag.adapters;
+
+import dev.docindex.rag.VectorStore;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Dedicated pgvector projection. The host owns the DataSource and provisions the vector extension. */
+public final class PgVectors implements VectorStore {
+    private final DataSource db;
+    private final String table;
+
+    public PgVectors(DataSource db, String collection, int dimensions) throws IOException {
+        this.db = db;
+        table = "public." + VectorStore.collectionName(collection);
+        if (dimensions < 1 || dimensions > 16000) throw new IllegalArgumentException("pgvector dimensions");
+        execute(c -> {
+            try (var s = c.createStatement()) {
+                s.setQueryTimeout(30);
+                s.execute("CREATE TABLE IF NOT EXISTS " + table
+                        + " (id uuid PRIMARY KEY, embedding public.vector(" + dimensions + ") NOT NULL)");
+            }
+        });
+    }
+
+    @FunctionalInterface private interface Task { void run(Connection c) throws SQLException; }
+
+    private void execute(Task task) throws IOException {
+        try (var connection = db.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                task.run(connection);
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { connection.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        } catch (SQLException e) {
+            throw new IOException("pgvector operation failed, SQLState " + e.getSQLState(), e);
+        }
+    }
+
+    @Override public void upsert(List<Point> points) throws IOException {
+        execute(c -> {
+            try (var s = c.prepareStatement("INSERT INTO " + table + " VALUES (?, ?::public.vector)"
+                    + " ON CONFLICT (id) DO UPDATE SET embedding = EXCLUDED.embedding")) {
+                s.setQueryTimeout(30);
+                for (var p : points) {
+                    s.setObject(1, p.id());
+                    s.setString(2, p.vector().toString());
+                    s.addBatch();
+                }
+                s.executeBatch();
+            }
+        });
+    }
+
+    @Override public void delete(List<UUID> ids) throws IOException {
+        execute(c -> {
+            try (var s = c.prepareStatement("DELETE FROM " + table + " WHERE id = ?")) {
+                s.setQueryTimeout(30);
+                for (var id : ids) {
+                    s.setObject(1, id);
+                    s.addBatch();
+                }
+                s.executeBatch();
+            }
+        });
+    }
+
+    @Override public List<Match> search(List<Float> query, int limit) throws IOException {
+        var result = new ArrayList<Match>();
+        execute(c -> {
+            try (var s = c.prepareStatement("SELECT id, embedding OPERATOR(public.<=>) ?::public.vector AS d FROM "
+                    + table + " ORDER BY d, id LIMIT ?")) {
+                s.setQueryTimeout(30);
+                s.setString(1, query.toString());
+                s.setInt(2, limit);
+                try (var rows = s.executeQuery()) {
+                    while (rows.next()) result.add(new Match(rows.getObject(1, UUID.class), 1 - rows.getDouble(2)));
+                }
+            }
+        });
+        return List.copyOf(result);
+    }
+}
