@@ -14,7 +14,7 @@ import java.util.zip.ZipFile;
 /** Compares the source slide list with the numbered parts traversed by Xberg 1.5.4. */
 record PptxSlideSource(int expectedSlides, List<Part> parts) {
     /** Indexed by native part number minus one; position is its one-based source slide number. */
-    record Part(int position, boolean hidden) {}
+    record Part(int position, boolean hidden, boolean emptyBody) {}
 
     private static final Pattern SLIDE_TARGET = Pattern.compile("(?:/ppt/)?slides/slide([1-9][0-9]{0,8})\\.xml");
     private static final String P = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -60,12 +60,37 @@ record PptxSlideSource(int expectedSlides, List<Part> parts) {
                     case "0", "false" -> true;
                     default -> throw new UnsupportedPart();
                 };
-                parts[part - 1] = new Part(i + 1, hidden);
+                parts[part - 1] = new Part(i + 1, hidden, emptyBody(root));
             }
             return new PptxSlideSource(expected, List.of(parts));
         } catch (SAXException | UnsupportedPart e) {
             return new PptxSlideSource(expected, List.of());
         }
+    }
+
+    // Only the slide body is in scope. Master decoration and notes are not body text.
+    private static boolean emptyBody(Element root) {
+        if (!root.getTextContent().isBlank()) {
+            return false;
+        }
+        var elements = root.getElementsByTagNameNS("*", "*");
+        for (int i = 0; i < elements.getLength(); i++) {
+            var element = (Element) elements.item(i);
+            if ("http://schemas.openxmlformats.org/drawingml/2006/main".equals(element.getNamespaceURI())
+                    && "masterClrMapping".equals(element.getLocalName())) {
+                continue;
+            }
+            if (!P.equals(element.getNamespaceURI()) || !switch (element.getLocalName()) {
+                case "cSld", "spTree", "nvGrpSpPr", "cNvPr", "cNvGrpSpPr", "nvPr", "grpSpPr", "clrMapOvr" -> true;
+                default -> false;
+            } || element.hasAttribute("descr") || element.hasAttribute("title")) {
+                return false;
+            }
+        }
+        var trees = root.getElementsByTagNameNS(P, "spTree");
+        var bodies = root.getElementsByTagNameNS(P, "cSld");
+        return bodies.getLength() == 1 && bodies.item(0).getParentNode() == root
+                && trees.getLength() == 1 && trees.item(0).getParentNode() == bodies.item(0);
     }
 
     private static int countSlideParts(ZipFile zip) {

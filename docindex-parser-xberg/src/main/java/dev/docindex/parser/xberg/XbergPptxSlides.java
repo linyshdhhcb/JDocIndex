@@ -41,10 +41,11 @@ final class XbergPptxSlides {
                 return new PptxSlideCoverage(expected, false, List.of());
             }
             previous = number;
-            var range = page.content() == null || page.content().isBlank() ? null : ranges.match(number, page.content());
+            var range = XbergPageRanges.hasText(page.content()) ? ranges.match(number, page.content()) : null;
             var part = source.parts().get(number - 1);
             slides.add(new Slide(part.position(), part.hidden(), page.speakerNotes(),
-                    range == null ? null : new Range(range.start(), range.end())));
+                    range == null ? null : new Range(range.start(), range.end()),
+                    part.emptyBody() && page.content() != null && page.content().isBlank()));
         }
         return new PptxSlideCoverage(expected, true, slides);
     }

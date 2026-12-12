@@ -70,8 +70,8 @@ public final class XbergTextExtractor {
             return document.content();
         }
         var result = XbergPptxSlides.map(snapshot, document).inPresentationOrder(document.content());
-        if (!result.coverage().sourceOrderVerified()) {
-            throw new IOException("Could not verify PPTX presentation order");
+        if (!result.coverage().bodyCoverageComplete()) {
+            throw new IOException("Could not verify PPTX presentation order and coverage");
         }
         return result.text();
     }

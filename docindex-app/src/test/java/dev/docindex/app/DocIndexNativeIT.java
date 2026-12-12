@@ -176,12 +176,25 @@ class DocIndexNativeIT {
     }
 
     @Test
-    void retainsSlideAfterAnEmptySlideAndRequiresCoverageReview() throws Exception {
+    void retainsSlideAfterAnEmptySlideWithoutInventingText() throws Exception {
         Path output = processFixture("p1-slides-empty-middle.pptx");
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         var slides = report.required("pptxSlideCoverage").required("slides");
         assertEquals(2, slides.get(1).required("number").asInt());
         assertTrue(slides.get(1).required("body").isNull());
+        assertTrue(slides.get(1).required("emptyBodyConfirmed").asBoolean());
+        var frozen = reopen(output);
+        assertTrue(frozen.reviewable());
+        assertEquals(List.of(1, 3), frozen.chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                .map(r -> r.pptxSlide()).distinct().toList());
+    }
+
+    @Test
+    void blocksGraphicOnlySlideAndKeepsTheFollowingSlideNumber() throws Exception {
+        Path output = processFixture("p1-slides-graphic.pptx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var slides = report.required("pptxSlideCoverage").required("slides");
+        assertFalse(slides.get(1).required("emptyBodyConfirmed").asBoolean());
         assertTrue(report.required("warnings").toString().contains("PPTX_SLIDE_COVERAGE_INCOMPLETE"));
         var frozen = reopen(output);
         assertFalse(frozen.reviewable());

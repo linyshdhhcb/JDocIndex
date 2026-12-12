@@ -10,6 +10,13 @@ import java.util.Map;
 
 /** Checks the binding's UTF-8 ranges against the exact Markdown and converts them in page order. */
 final class XbergPageRanges {
+    private static final java.util.regex.Pattern IMAGE =
+            java.util.regex.Pattern.compile("!\\[[^\\]\\r\\n]*\\]\\([^()\\r\\n]*\\)");
+
+    static boolean hasText(String content) {
+        return content != null && !IMAGE.matcher(content).replaceAll("").isBlank();
+    }
+
     private final Map<Integer, PageBoundary> boundaries = new HashMap<>();
     private final byte[] markdown;
     private int byteCursor;

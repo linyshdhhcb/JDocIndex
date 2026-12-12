@@ -26,6 +26,11 @@ public record PptxSlideCoverage(int expectedSlides, boolean sourceOrderVerified,
         }
     }
 
+    public boolean bodyCoverageComplete() {
+        return sourceOrderVerified && expectedSlides > 0 && slides.size() == expectedSlides
+                && slides.stream().allMatch(slide -> slide.body() != null || slide.emptyBodyConfirmed());
+    }
+
     /** Projects native part-order Markdown into presentation order, retaining the original separators. */
     public Markdown inPresentationOrder(String markdown) {
         Objects.requireNonNull(markdown, "markdown");
@@ -88,9 +93,13 @@ public record PptxSlideCoverage(int expectedSlides, boolean sourceOrderVerified,
     public record Markdown(String text, PptxSlideCoverage coverage) {}
 
     /** A null body means that no nonempty range could be verified for this slide. */
-    public record Slide(int number, boolean hidden, String speakerNotes, Range body) {
+    public record Slide(int number, boolean hidden, String speakerNotes, Range body, boolean emptyBodyConfirmed) {
+        public Slide(int number, boolean hidden, String speakerNotes, Range body) {
+            this(number, hidden, speakerNotes, body, false);
+        }
+
         public Slide {
-            if (number < 1) {
+            if (number < 1 || emptyBodyConfirmed && body != null) {
                 throw new IllegalArgumentException("Invalid slide number");
             }
         }

@@ -135,12 +135,12 @@ public final class LocalDocumentProcessor {
         } else if (slides != null) {
             if (!slides.sourceOrderVerified()) {
                 warnings.add("PPTX_SOURCE_ORDER_UNVERIFIED");
-            } else if (slides.slides().size() != slides.expectedSlides()
-                    || slides.slides().stream().anyMatch(slide -> slide.body() == null)
+            } else if (!slides.bodyCoverageComplete()
                     || document.blocks().stream().anyMatch(block -> block.pptxSlide() == null)) {
                 warnings.add("PPTX_SLIDE_COVERAGE_INCOMPLETE");
             } else if (scope != null && chunks.stream().flatMap(chunk -> chunk.sourceRanges().stream())
-                    .map(DocumentChunk.SourceRange::pptxSlide).distinct().count() < slides.expectedSlides()) {
+                    .map(DocumentChunk.SourceRange::pptxSlide).distinct().count()
+                    < slides.slides().stream().filter(slide -> !slide.emptyBodyConfirmed()).count()) {
                 warnings.add("PPTX_SLIDE_WITHOUT_INDEXED_TEXT");
             }
         } else if (coverage == null) {
@@ -244,11 +244,12 @@ public final class LocalDocumentProcessor {
         static SlideSummary from(PptxSlideCoverage coverage) {
             return coverage == null ? null : new SlideSummary(coverage.expectedSlides(), coverage.sourceOrderVerified(),
                     coverage.slides().stream().map(slide -> new SlideStatus(slide.number(), slide.hidden(),
-                            slide.speakerNotes() != null && !slide.speakerNotes().isBlank(), slide.body())).toList());
+                            slide.speakerNotes() != null && !slide.speakerNotes().isBlank(), slide.body(), slide.emptyBodyConfirmed())).toList());
         }
     }
 
-    private record SlideStatus(int number, boolean hidden, boolean hasSpeakerNotes, PptxSlideCoverage.Range body) {
+    private record SlideStatus(int number, boolean hidden, boolean hasSpeakerNotes,
+                               PptxSlideCoverage.Range body, boolean emptyBodyConfirmed) {
     }
 
     private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {

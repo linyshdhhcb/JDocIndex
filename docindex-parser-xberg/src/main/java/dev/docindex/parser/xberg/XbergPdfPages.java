@@ -76,7 +76,7 @@ final class XbergPdfPages {
                 continue;
             }
             String content = page.content();
-            if (content == null || content.isBlank() || content.strip().matches("(?s)(?:!\\[[^\\]]*\\]\\([^)]*\\)\\s*)+")) {
+            if (!XbergPageRanges.hasText(content)) {
                 // A missing text layer is insufficient evidence of an empty original page.
                 pages.put(number, new Page(number, State.EMPTY_OR_UNEXTRACTED, null));
                 continue;
