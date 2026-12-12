@@ -24,6 +24,23 @@ class LocalDocumentProcessorTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void retriesOnlyTransientPublicationDenials() throws Exception {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var staged = Files.createDirectory(root.resolve("staged"));
+        var output = root.resolve("published");
+        assertEquals(output, LocalDocumentProcessor.publish(() -> {
+            if (attempts.incrementAndGet() == 1) throw new java.nio.file.AccessDeniedException("busy");
+            return Files.move(staged, output, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        }));
+        assertEquals(2, attempts.get());
+        assertThrows(IOException.class, () -> LocalDocumentProcessor.publish(() -> {
+            attempts.incrementAndGet();
+            throw new IOException("unrelated");
+        }));
+        assertEquals(3, attempts.get());
+    }
+
+    @Test
     void publishesParseArtifactsWithoutChunks() throws Exception {
         String markdown = "# 设备\r\n\r\n额定值 001.50 bar。\r\n";
         Path input = Files.writeString(root.resolve("input.md"), markdown);

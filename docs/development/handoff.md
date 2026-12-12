@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · Windows ZIP 的 SDK 导出出现 AccessDeniedException。原子发布遇拒绝时最多重试五次，累计等待 620 ms，保留中断。LocalDocumentProcessorTest 7 项和重打包后的 CLI、SDK 导出通过。
+
 2026-12-13 · Windows ZIP 真实 Qdrant、Elasticsearch 验收通过，含部分写入后的重放及回滚。独立 docker-compose 可用，Milvus 原 MinIO 标签拉取被拒。
 
 2026-12-13 · 容器验收故障诊断。服务启动、就绪、测试和清理分别写入诊断。Compose、发行包校验及脱敏事件检查通过，当前会话没有 Docker 引擎权限，实际异常容器采集待验。

@@ -166,7 +166,7 @@ public final class LocalDocumentProcessor {
             if (scope != null) {
                 ChunkManifest.write(staged, document, chunks);
             }
-            return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
+            return publish(() -> Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE));
         } catch (IOException | RuntimeException failure) {
             try {
                 if (resources != null) {
@@ -182,6 +182,29 @@ public final class LocalDocumentProcessor {
                 failure.addSuppressed(cleanupFailure);
             }
             throw failure;
+        }
+    }
+
+    @FunctionalInterface
+    interface AtomicPublication {
+        Path move() throws IOException;
+    }
+
+    // Windows readers may briefly hold a staged file without FILE_SHARE_DELETE.
+    static Path publish(AtomicPublication operation) throws IOException {
+        for (int delay = 20; ; delay *= 2) {
+            try {
+                return operation.move();
+            } catch (java.nio.file.AccessDeniedException denied) {
+                if (delay > 320) throw denied;
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    denied.addSuppressed(interrupted);
+                    throw denied;
+                }
+            }
         }
     }
 
