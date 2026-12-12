@@ -1,8 +1,14 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。按下方标准，4 项已完成，46 项尚未完成。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **5 项**，未完成 **45 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
-**是否完成**按每行标题涉及的需求整体判断。已有可复现的解决办法或完整验收记录时填“是”。部分支持、待验证或尚未实现时填“否”，并在“当前情况”写明已支持的范围和剩余工作。此统计仅反映本清单的处理进度。
+| 优先级 | 总数 | 已完成 | 未完成 |
+| --- | ---: | ---: | ---: |
+| 🔴 P0 | 19 | 3 | 16 |
+| 🟠 P1 | 28 | 2 | 26 |
+| 🟡 P2 | 3 | 0 | 3 |
+
+**是否完成**按标题所问的范围判断。已交付可复现的操作步骤或通过对应验收时填“是”。涉及平台兼容性或具体故障时，需在目标环境验证后才能填“是”。例如，05 跟踪一键启动入口，20 跟踪实际容器端口转发。统计只反映本清单的处理进度。
 
 **优先级**沿用开源前评审建议。🔴 P0 建议正式开源前处理，🟠 P1 建议首个迭代处理，🟡 P2 用于后续增强，🟢 P3 根据社区反馈决定。这里的优先级与开发阶段 P0–P4 分开使用。
 
@@ -12,15 +18,15 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | 构建和运行验收使用 JDK 25，尚未提供 JDK 17/21 兼容版本。 | 🔴 P0 | 否 |
+| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | Xberg 1.5.4 的字节码要求 Java 25。JDK 17/21 项目可通过 [HTTP 接口](development/p4-release.md)调用独立服务，暂不能直接引入当前 SDK。 | 🔴 P0 | 否 |
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
-| 03 | Maven Wrapper 下载失败，国内网络无法构建 | 已用本机 Maven 和离线缓存完成构建。首次下载 Wrapper 和依赖的受限网络场景仍需验证。 | 🔴 P0 | 否 |
-| 04 | 有没有可以直接下载运行的 Release？ | 本地 SNAPSHOT ZIP 已通过 Windows 验收，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
-| 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)，自动准备模型、迁移、API 和 worker。配置与本机业务流程已验，待 Linux 容器冷启动和重建验收。 | 🔴 P0 | 否 |
-| 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | 已有诊断和 Linux CI 配置。Linux 实机验收待完成，尚未确认存在普遍启动故障。 | 🔴 P0 | 否 |
-| 07 | 为什么发行包接近 300 MB？ | [分平台打包](../README.md#构建独立发行包)产出 4 个精简包，实测 72.1–79.5 MB，保留 310.0 MB 完整版。Linux 体积不含可选打入的 ONNX Runtime。 | 🟠 P1 | 是 |
-| 08 | 能否支持 macOS Apple Silicon？ | 已生成 macOS ARM64 包并核对原生库字节，待 [macOS 验收](../.github/workflows/platform-packages.yml)实际运行 CLI 和 SDK。 | 🟠 P1 | 否 |
-| 09 | 能否支持 Linux ARM64、国产服务器？ | 已生成 Linux glibc ARM64 包并核对原生库及指纹，待原生 ARM64 运行验收。其他架构仍需单独验证。 | 🟠 P1 | 否 |
+| 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | 可用本机 Maven 替换构建命令中的 `./mvnw`。已用 Maven 3.9.6 和本地缓存完成[离线构建](development/handoff.md)。无缓存时仍需下载依赖，尚未确认失败与 VPN 或所在地区有关。 | 🔴 P0 | 否 |
+| 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
+| 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。配置校验和本机业务测试已通过，Linux 容器冷启动与重建仍待验证。 | 🔴 P0 | 是 |
+| 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |
+| 07 | 为什么发行包接近 300 MB？ | [分平台打包](../README.md#构建独立发行包)已将 310.04 MB 的完整版缩减至 72.11–79.51 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
+| 08 | 能否支持 macOS Apple Silicon？ | 已生成 macOS ARM64 包（76.05 MB），并核对原生库与上游文件一致。待核实 [Apple Silicon 上的 CLI 和 SDK 测试](../.github/workflows/platform-packages.yml)结果。 | 🟠 P1 | 否 |
+| 09 | 能否支持 Linux ARM64、国产服务器？ | 已生成 Linux glibc ARM64 包（72.11 MB）和 x64 包（75.67 MB），两者均通过原生库和索引指纹校验。待核实 [ARM64 实机测试](../.github/workflows/platform-packages.yml)结果，其他架构需单独验证。 | 🟠 P1 | 否 |
 | 10 | 内网环境如何一次性准备所有依赖和模型？ | 运行手册已有离线准备步骤，尚无一键汇集、转移并核验全部资源的工具。 | 🟠 P1 | 否 |
 
 ## Java SDK 与开发者接入
@@ -29,14 +35,14 @@
 | --- | --- | --- | --- | --- |
 | 11 | Maven Central 搜不到 JDocIndex，如何引入？ | 当前通过普通 JAR 和本地发行包接入，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
 | 12 | 有没有 Spring Boot Starter？ | 已有独立 Java SDK。若提供 Starter，建议以独立适配模块维护。 | 🟠 P1 | 否 |
-| 13 | 能否提供一个 5 分钟运行的完整 Demo？ | 已有[最小消费端示例](../examples/consumer/Consumer.java)和样例文件，尚未验证全新环境能否在 5 分钟内跑通完整索引。 | 🔴 P0 | 否 |
+| 13 | 能否提供一个 5 分钟运行的完整 Demo？ | 已有 [Java 示例](../examples/consumer/Consumer.java)和 [Compose 入库、复核、检索示例](development/compose-quickstart.md)。尚未验证全新环境能否在 5 分钟内完成全流程。 | 🔴 P0 | 否 |
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | [运行手册](development/p4-release.md)已给出无数据库、无模型的本地处理命令。对普通文字文档执行 `process` 即可得到 `document.md`。 | 🔴 P0 | 是 |
 | 15 | 如何只使用解析、清洗、分块中的某个模块？ | 已分模块并提供单独解析入口，清洗和分块仍缺独立接入示例。 | 🟠 P1 | 否 |
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | SDK 可借用宿主 DataSource 和 HttpClient，尚未提供通用的宿主线程池注入接口。 | 🟠 P1 | 否 |
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 已有[运行依赖锁](../distribution/runtime.lock)，还需验证宿主依赖组合并给出冲突排查示例。 | 🟠 P1 | 否 |
 | 18 | SDK 能否提供处理进度和事件回调？ | 可查询任务状态、阶段和分块进度，缺少事件订阅及回调接口。 | 🟠 P1 | 否 |
 | 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 运行手册列出 HTTP 请求示例，尚未提供 OpenAPI 契约和其他语言客户端。 | 🟠 P1 | 否 |
-| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [一键配置](../compose.quickstart.yaml)显式设置容器监听并发布到宿主机回环。两种监听模式均通过鉴权与索引测试，端口转发待真实容器验证。 | 🔴 P0 | 否 |
+| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。两种监听模式已通过本机鉴权和索引测试，待[容器端口转发验收](../scripts/check-quickstart.py)。 | 🔴 P0 | 否 |
 
 ## 文档解析与准确率
 
@@ -64,7 +70,7 @@
 | --- | --- | --- | --- | --- |
 | 36 | 为什么只能使用 PostgreSQL / pgvector？ | 当前持久化索引依赖 PostgreSQL 和 pgvector，离线处理可单独运行。 | 🟠 P1 | 否 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | 尚未提供这些存储后端的官方适配器。 | 🟠 P1 | 否 |
-| 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 本地解析无需 Ollama，完整向量索引当前使用 Ollama，尚未提供其他通用模型服务接入方式。 | 🔴 P0 | 否 |
+| 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 单独解析无需 Ollama。完整向量索引使用 Ollama，可通过[一键启动](development/compose-quickstart.md)自动部署并下载模型。通用模型 API 接入见 39。 | 🔴 P0 | 否 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 尚未提供兼容接口适配器及批量请求、维度校验和错误处理测试。 | 🔴 P0 | 否 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 已有结构化分块和长度配置，缺少公开的自定义策略接口与语义、父子分块示例。 | 🟠 P1 | 否 |
 | 41 | 能否支持 BM25、混合检索和 Rerank？ | 已有向量检索，尚未提供上述召回和重排组合。 | 🟡 P2 | 否 |
