@@ -210,3 +210,66 @@ Linux CI 在临时 runner 中执行 scripts/linux-offline-check.py。联网准�
 - POST /v1/index-jobs 使用二进制请求体，携带 X-Filename（ASCII 文件名）、X-Collection、X-Source-Key 和 Idempotency-Key，返回 jobId。
 - GET /v1/jobs/{id} 查状态，POST 同一路径追加 /review、/retry 或 /cancel 执行操作。复核携带 Idempotency-Key 和 `{"decision":"APPROVE","actor":"operator","reportHash":"报告哈希"}`。拒绝时 decision 用 REJECT 并补 reason。
 - POST /v1/search 提交 `{"collection":"docs","query":"pressure","limit":5}`。DELETE /v1/sources/{编码后的来源键} 携带 X-Collection 和 Idempotency-Key。
+
+## Python 和 Go 客户端
+
+两套客户端均覆盖以上 9 个接口，只依赖标准库。它们调用已启动的 HTTP 服务，客户端机器无需安装 JDK、PostgreSQL 或模型。使用可信服务地址，令牌从环境变量读取。示例查询已发布的 `docs` 集合。上传时用可打印的 ASCII 文件名和请求头，文件正文可含中文。
+
+### Python 3.9 及以上
+
+将 `sdk/python/jdocindex.py` 与调用脚本放在同一目录。HTTP 非成功响应抛出 `APIError`，可读取 `status` 和 `code`。
+
+```python
+import os
+from jdocindex import Client
+
+client = Client("http://127.0.0.1:8080", os.environ["DOCINDEX_HTTP_TOKEN"])
+for hit in client.search("docs", "pressure"):
+    print(hit["sourceKey"], hit["content"])
+```
+
+### Go 1.20 及以上
+
+在宿主 Go 模块中使用本地替换，路径改成解压后的实际位置。当前示例无需从远程仓库下载模块。
+
+```bash
+go mod edit -require=github.com/linyshdhhcb/JDocIndex/sdk/go@v0.0.0
+go mod edit -replace=github.com/linyshdhhcb/JDocIndex/sdk/go=./JDocIndex/sdk/go
+```
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+    "os"
+
+    sdk "github.com/linyshdhhcb/JDocIndex/sdk/go"
+)
+
+func main() {
+    client, err := sdk.New("http://127.0.0.1:8080", os.Getenv("DOCINDEX_HTTP_TOKEN"))
+    if err != nil { log.Fatal(err) }
+    hits, err := client.Search(context.Background(), "docs", "pressure", 5)
+    if err != nil { log.Fatal(err) }
+    for _, hit := range hits { fmt.Println(hit.SourceKey, hit.Content) }
+}
+```
+
+Go 调用的第一个参数是 `context.Context`。通过 `errors.As` 可提取 `*sdk.APIError` 的 `Status` 和 `Code`。
+
+| 操作 | Python | Go |
+| --- | --- | --- |
+| 健康检查 | `health` | `Health` |
+| 建集合 | `create_collection` | `CreateCollection` |
+| 提交原始文件字节 | `submit` | `Submit` |
+| 查询进度 | `get_job` | `GetJob` |
+| 复核 | `review` | `Review` |
+| 取消 | `cancel` | `Cancel` |
+| 重试 | `retry` | `Retry` |
+| 检索 | `search` | `Search` |
+| 删除来源 | `delete_source` | `DeleteSource` |
+
+提交、复核、重试和删除时由调用者提供幂等键。每次新操作用新键，同一请求重放时复用原键。来源键传原始字符串，客户端在删除时编码路径。提交返回 `ACCEPTED` 时根据 `jobId` 查询进度。返回 `UNCHANGED` 时任务 ID 为空，无需轮询。进入 `REVIEW_REQUIRED` 后须先核对文档和质量报告，再决定是否通过，发布完成后才能检索。

@@ -4,6 +4,9 @@
 docindex-*/target/
 docindex-*/src/test/
 !distribution/**
+!sdk/python/*.py
+!sdk/go/*.go
+!sdk/go/go.mod
 !scripts/package-release.py
 !examples/consumer/Consumer.java
 !examples/consumer/Stages.java

@@ -1,5 +1,10 @@
 # 当前交接
 
+2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
+
+- Windows x64 发行包执行 `python scripts/check-http-sdks.py <解压目录>`，使用 JDK 25、PostgreSQL 17、pgvector 和本机 Ollama all-minilm:22m。Python 验证鉴权、建集合、幂等提交、核对报告、复核和检索。Go 读取同一任务，验证未变更返回空任务 ID、不可重试任务的错误、取消和特殊来源键删除。Python 复查检索结果为空，临时数据库已清理。
+- `python scripts/package-release.py --platform all` 重建 5 个 ZIP，已验证包内契约、Swagger WebJar、两套 SDK、测试与手册。Windows CLI、SDK、原生库异常测试均通过。Linux x64、ARM64 和 macOS ARM64 通过静态检查。证据见 `.build/evidence/system-maven/http-sdks.log` 和 `http-packages.log`。
+
 2026-12-13 · 19 [OpenAPI 与 Swagger UI](p4-release.md#回环-http-示例)。服务匿名提供固定静态文档和健康检查，9 个接口中 8 个业务接口需要 Bearer。Swagger UI 5.27.1 来自已锁定的可选 WebJar。Windows x64、JDK 25、本地 Maven 3.9.6 双 profile 定向 verify 通过 14 个单测和 8 个集成测试。Chrome 阻止外部请求后加载了全部 9 个操作，通过 Try it out 调用 /health 返回 UP。源文件、Windows ZIP 和服务返回的契约字节一致。证据在 `.build/evidence/system-maven/http-contract-build.log` 和 `http-ui.log`。
 
 2026-12-13 · 18 [订阅索引进度](p4-release.md#订阅索引进度)。`DocumentIndexer.subscribe` 按命名空间读取已提交的快照，同一订阅串行通知，快照不变时跳过。复核期间保持订阅，终态、关闭或异常时结束。不需要迁移数据库。短暂状态可能合并，重试后需重新订阅。

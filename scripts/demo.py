@@ -87,7 +87,7 @@ def check_api(port, token, read_artifact, restart=None):
         print("Verified publication and retrieval after restart.")
 
 
-def local_demo(release):
+def local_demo(release, verify=check_api):
     """Use preinstalled loopback services. The temporary database owns its entire worker queue."""
     if not (release / "lib").is_dir() or not (release / "platform.json").is_file():
         raise ValueError("--local requires an extracted JDocIndex release directory")
@@ -139,7 +139,7 @@ def local_demo(release):
                             raise RuntimeError("Demo server exited before startup")
                         match = re.search(rb"127\.0\.0\.1:(\d+), worker=true", log.read_bytes())
                         if match:
-                            check_api(int(match[1]), token, read_artifact)
+                            verify(int(match[1]), token, read_artifact)
                             break
                         time.sleep(.1)
                     else:

@@ -61,6 +61,10 @@ docker compose -f compose.quickstart.yaml up -d --build --wait
 
 成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](docindex-app/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
 
+### 使用 Python 或 Go 调用 HTTP 服务
+
+发行包和源码目录均提供 [Python 客户端](sdk/python/jdocindex.py)和 [Go 客户端](sdk/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](docs/development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](docs/development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
+
 ### 内网部署
 
 在有网络和 Docker Buildx 的准备机上，按目标 Docker 引擎架构执行一次打包。下例面向 Linux x64，ARM64 改用 `--platform linux/arm64`。
@@ -91,11 +95,11 @@ python scripts/check-platform.py windows-x64
 
 | 平台参数 | 适用环境 | 本地 ZIP 大小 |
 | --- | --- | ---: |
-| `windows-x64` | Windows x64 | 79.5 MB |
-| `macos-arm64` | Apple Silicon，ARM64 JDK | 76.0 MB |
-| `linux-x64` | glibc，x86-64 | 75.7 MB |
-| `linux-arm64` | glibc，AArch64 | 72.1 MB |
-| `universal` | 保留 Xberg 原始多平台 JAR | 310.0 MB |
+| `windows-x64` | Windows x64 | 80.7 MB |
+| `macos-arm64` | Apple Silicon，ARM64 JDK | 77.2 MB |
+| `linux-x64` | glibc，x86-64 | 76.8 MB |
+| `linux-arm64` | glibc，AArch64 | 73.3 MB |
+| `universal` | 保留 Xberg 原始多平台 JAR | 311.2 MB |
 
 表中为 0.1.0-SNAPSHOT 实测值，不含 JDK 和 Linux ONNX Runtime。制作可离线运行的 Linux 包时，在联网构建机执行 `python scripts/package-release.py --platform all --bundle-onnx`。脚本下载对应架构的 ONNX Runtime 1.24.2，校验 SHA-256，连同许可证一起打包。已生成的 Linux 包可按[运行手册](docs/development/p4-release.md)补齐依赖。当前精简包不覆盖 Intel Mac 或 musl Linux。
 

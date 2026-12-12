@@ -116,6 +116,11 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         if compiled.read("http/openapi.json") != contract.read_bytes():
             raise ValueError("Stale OpenAPI in docindex-app, rebuild before packaging")
     shutil.copyfile(contract, dest / "openapi.json")
+    for name in ("python/jdocindex.py", "python/test_jdocindex.py", "go/go.mod", "go/types.go",
+                 "go/client.go", "go/client_test.go"):
+        target = dest / "sdk" / name
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "sdk" / name, target)
     inventory = ["Coordinate\tSHA256\tLicense\tFile"]
     locked = []
     manifest = {"platform": platform, "bundledOnnx": bundle_onnx}
