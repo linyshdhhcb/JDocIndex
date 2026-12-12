@@ -15,7 +15,9 @@
         <module>docindex-api</module>
         <module>docindex-core</module>
         <module>docindex-parser-xberg</module>
+        <module>docindex-rag</module>
         <module>docindex-embedding-ollama</module>
+        <module>docindex-rag-adapters</module>
         <module>docindex-store-postgres</module>
         <module>docindex-job-dbscheduler</module>
         <module>docindex-app</module>

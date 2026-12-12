@@ -13,6 +13,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-rag</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>

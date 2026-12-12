@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 独立模型 / Embedding models。JDK 25 离线 Maven verify，8 项通过。真实 all-minilm:22m 对比两套接口，含分批与错误维度。
+
 2026-12-13 · 36–43 [架构与验收计划](rag-plan.md)。完成源码走查和边界设计，按阶段记录实际验证
 
 2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
