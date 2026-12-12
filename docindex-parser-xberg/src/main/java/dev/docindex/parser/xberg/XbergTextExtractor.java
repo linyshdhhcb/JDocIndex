@@ -106,7 +106,7 @@ public final class XbergTextExtractor {
         var workbook = XlsxSheetCoverageCheck.check(snapshot, document);
         var diagnostics = XbergDiagnostics.map(document, workbook.warning());
         return new MarkdownExtraction(document.content(), XbergPdfPages.map(snapshot, document), diagnostics,
-                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets(), XbergStructure.map(document,
+                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets(), XbergStructure.map(snapshot, document,
                         attempt == null ? null : XbergResources.write(document, attempt)));
     }
 

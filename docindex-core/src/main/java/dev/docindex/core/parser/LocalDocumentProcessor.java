@@ -116,6 +116,9 @@ public final class LocalDocumentProcessor {
         if (tree != null && tree.attachmentCount() > 0) {
             warnings.add("ATTACHMENTS_NOT_INDEXED");
         }
+        if (tree != null && tree.wordSource() != null) {
+            warnings.addAll(tree.wordSource().reviewReasons());
+        }
         var coverage = document.pdfPageCoverage();
         var slides = document.pptxSlideCoverage();
         var sheets = document.xlsxSheets();

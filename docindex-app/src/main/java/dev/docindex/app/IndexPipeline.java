@@ -47,7 +47,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-v10-heading-"
+        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-word-v11-heading-"
                 + maxChunkCodePoints + "-table-groups-v2";
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {

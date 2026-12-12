@@ -14,11 +14,13 @@ import io.xberg.NodeContent;
 import io.xberg.TableGrid;
 
 import java.util.List;
+import java.io.IOException;
+import java.nio.file.Path;
 
 final class XbergStructure {
     private XbergStructure() {}
 
-    static DocumentStructure map(ExtractedDocument document, ParserResources resources) {
+    static DocumentStructure map(Path snapshot, ExtractedDocument document, ParserResources resources) throws IOException {
         var metadata = document.metadata();
         var tree = document.document();
         return new DocumentStructure(document.mimeType(), "xberg-1.5.4",
@@ -29,7 +31,8 @@ final class XbergStructure {
                         .map(table -> new Table(table.tableId(), table.pageNumber(), table.cells())).toList(),
                 document.formulas() == null ? List.of() : document.formulas().stream()
                         .map(formula -> new Formula(formula.latex(), formula.page())).toList(),
-                document.children() == null ? 0 : document.children().size(), resources);
+                document.children() == null ? 0 : document.children().size(), resources,
+                XbergDocxPages.DOCX.equals(document.mimeType()) ? DocxSource.read(snapshot) : null);
     }
 
     private static Node node(DocumentNode node) {

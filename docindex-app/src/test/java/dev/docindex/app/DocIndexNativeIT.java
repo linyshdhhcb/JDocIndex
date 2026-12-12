@@ -54,6 +54,10 @@ class DocIndexNativeIT {
         var raw = JSON.readTree(output.resolve("parser-result.json").toFile());
         var parsed = JSON.readTree(output.resolve("parsed.json").toFile());
         var hints = report.path("docxPageHints");
+        var merge = parsed.required("structure").required("wordSource").required("merges").get(0);
+        assertEquals("额定压力", merge.required("text").asText());
+        assertEquals(2, merge.required("colSpan").asInt());
+        assertTrue(report.required("warnings").toString().contains("DOCX_MERGE_REVIEW"));
         assertEquals(3, hints.size());
         assertEquals(hints, raw.path("docxPageHints"));
         assertEquals(hints, parsed.path("docxPageHints"));

@@ -6,7 +6,7 @@ import java.util.Objects;
 /** Native extraction order. Page labels here are parser observations, not verified source coordinates. */
 public record DocumentStructure(String mimeType, String parser, Metadata metadata, List<Node> nodes,
                                 List<Table> tables, List<Formula> formulas, int attachmentCount,
-                                ParserResources resources) {
+                                ParserResources resources, WordSource wordSource) {
     public DocumentStructure {
         Objects.requireNonNull(mimeType);
         Objects.requireNonNull(parser);
@@ -31,6 +31,16 @@ public record DocumentStructure(String mimeType, String parser, Metadata metadat
             }
         }
     }
+
+    /** Separate OOXML observations in main-document order, with zero-based table and cell coordinates. */
+    public record WordSource(List<Merge> merges, List<String> reviewReasons) {
+        public WordSource {
+            merges = List.copyOf(merges);
+            reviewReasons = List.copyOf(reviewReasons);
+        }
+    }
+
+    public record Merge(int table, int row, int column, int rowSpan, int colSpan, String text) {}
 
     public record Metadata(String title, List<String> authors, String language, Boolean ocrUsed) {
         public Metadata {

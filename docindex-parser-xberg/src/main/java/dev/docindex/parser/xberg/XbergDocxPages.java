@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class XbergDocxPages {
-    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     private XbergDocxPages() {
     }

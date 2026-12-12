@@ -125,7 +125,8 @@ public final class FrozenIndexDocument {
         for (var warning : report.path("warnings")) {
             reviewable &= switch (warning.asText()) {
                 case "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW",
-                        LocalDocumentProcessor.PDF_PAGES_UNMAPPED, LocalDocumentProcessor.PARSER_WARNING -> true;
+                        LocalDocumentProcessor.PDF_PAGES_UNMAPPED, LocalDocumentProcessor.PARSER_WARNING,
+                        "DOCX_MERGE_REVIEW", "DOCX_STRUCTURE_UNVERIFIED", "DOCX_CONTENT_POLICY_REVIEW" -> true;
                 default -> false;
             };
         }

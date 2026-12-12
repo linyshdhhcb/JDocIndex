@@ -96,6 +96,11 @@
 - 协议 v12。缺页记录 NOT_PROCESSED，只有图片引用的页面进入覆盖异常。可选 `-Ppdf-evidence` 使用 PDFBox 3.0.5 独立核对 PDF 页树与空白页面字典，Xberg 负责正文。未加载验证器、内容流存在、页码缺失、OCR 失败时不会以空白页放行。核验器版本进入流水线指纹。
 - 真实中文 PNG/JPEG、纯扫描 PDF、数字与扫描混合 PDF、夹空白页 PDF 和含矢量图形的反例都经过 CLI 验证。数字页命中 003.50 bar，扫描页命中 001.50 bar，空白中间页之后的内容仍归第 3 页。样本由仓库 PNG 合成。针对 page omission 的单测、双可选模块依赖检查通过。证据为 `verify-p1-pdf-evidence.log`、`pdf-evidence-dependencies.log` 和 `p1-effective.xml`。
 
+## P1 Word 原文表格证据
+
+- 解析协议 v13，流水线 pages-word-v11。独立保留同一快照的 Word 表格行列、跨列和纵向合并，保留 Xberg 自身的单元格，不凭文本强行对齐。无法核验的表格进入覆盖复核。
+- Windows JDK 25，Maven 3.9.6 离线定向 verify 和 test。真实 DOCX、流水线身份共 5 项通过，纵向合并和孤立续格用例 1 项通过。日志见 .build/evidence/system-maven/verify-p1-word-source.log 和 verify-p1-word-merges.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
