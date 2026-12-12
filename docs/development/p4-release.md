@@ -56,7 +56,7 @@ Linux CI 在临时 runner 中执行 scripts/linux-offline-check.py。联网准�
 
 ## 回环 HTTP 示例
 
-设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。仅绑定本地回环，GET /health 可匿名访问。其余请求使用 Authorization Bearer 令牌。禁止直接公开到公网。
+设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。默认绑定 127.0.0.1。容器内可显式设置 DOCINDEX_HTTP_BIND=0.0.0.0，并仅向宿主机 127.0.0.1 发布端口。GET /health 可匿名访问。其余请求使用 Authorization Bearer 令牌。禁止直接公开到公网。
 
 - POST /v1/collections 提交 `{"name":"docs"}`。
 - POST /v1/index-jobs 使用二进制请求体，携带 X-Filename（ASCII 文件名）、X-Collection、X-Source-Key 和 Idempotency-Key，返回 jobId。

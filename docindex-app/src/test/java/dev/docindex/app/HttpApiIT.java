@@ -2,7 +2,9 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,14 +27,19 @@ class HttpApiIT {
     private String base;
     private HttpClient http;
 
-    @Test void submitsWithoutWorkerThenReviewsSearchesAndDeletes(@TempDir Path data) throws Exception {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "0.0.0.0")
+    void submitsWithoutWorkerThenReviewsSearchesAndDeletes(String bind, @TempDir Path data) throws Exception {
         var db = PostgresIngestIT.testDatabase();
         JDocIndex.migrate(db);
         var config = new JDocIndex.Config("test-" + UUID.randomUUID(), data,
                 URI.create(System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL","http://127.0.0.1:11434")),
                 System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"), JDocIndex.Options.defaults());
         try (var client = HttpClient.newHttpClient(); var index = JDocIndex.open(config, db, client);
-             var worker = JDocIndex.worker(config, db, client); var api = new IndexHttpServer(index,0,token)) {
+             var worker = JDocIndex.worker(config, db, client); var api = new IndexHttpServer(index,0,token,bind)) {
+            if (bind == null) assertEquals("127.0.0.1", api.host());
+            else assertTrue(java.net.InetAddress.getByName(api.host()).isAnyLocalAddress());
             http = client;
             base = "http://127.0.0.1:" + api.port();
             api.start();

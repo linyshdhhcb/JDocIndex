@@ -20,7 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
-/** Loopback example. The namespace and model are fixed by the host process. */
+/** Loopback by default. Container port forwarding requires an explicit wildcard bind. */
 final class IndexHttpServer implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -33,18 +33,25 @@ final class IndexHttpServer implements AutoCloseable {
     private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
     private boolean closed;
 
-    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token) throws IOException {
+    static String bindAddress(String configured) {
+        if (configured == null || configured.equals("127.0.0.1")) return "127.0.0.1";
+        if (configured.equals("0.0.0.0")) return configured;
+        throw new IllegalArgumentException("DOCINDEX_HTTP_BIND must be 127.0.0.1 or 0.0.0.0");
+    }
+
+    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind) throws IOException {
         if (token == null || token.isBlank() || token.length() < 16) {
             throw new IllegalArgumentException("DOCINDEX_HTTP_TOKEN must contain at least 16 characters");
         }
         this.index = index;
         credential = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 32);
+        server = HttpServer.create(new InetSocketAddress(bindAddress(bind), port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
     }
 
     int port() { return server.getAddress().getPort(); }
+    String host() { return server.getAddress().getHostString(); }
     void start() { server.start(); }
 
     private void handle(HttpExchange x) throws IOException {

@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 容器 HTTP 入口。默认回环，显式开启容器监听仍强制鉴权。Windows 本机 Maven 3.9.6 离线双 profile 定向 verify（HttpBindTest、HttpApiIT）共 3 项通过，覆盖两种绑定下真实 PostgreSQL 和 Ollama 的提交、复核与检索。见 `.build/evidence/system-maven/compose-verify.log`。下一步验证 Compose 端口映射。
+
 | 项目 | 状态 |
 | --- | --- |
 | 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。[P2 清洗、分块与复核](p2-acceptance.md)涵盖清洗审计、特殊块、模型预算、冻结清单与复核策略。[P3 增量与恢复](p3-acceptance.md)覆盖版本生命周期、缓存、恢复、扫描和维护。[P4 评测](p4-report.md)记录 SDK、CLI 与 HTTP 的 Windows 实测，Linux 镜像和容器断网验收仍待执行 |

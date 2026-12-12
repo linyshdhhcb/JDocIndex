@@ -26,7 +26,7 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 python scripts/package-release.py
 ```
 
-解压 .build/release 下的 ZIP。脚本校验 [运行依赖锁](distribution/runtime.lock) 和 Spring 类，在包内生成 dependencies.tsv、许可证文本、原始 JAR、源码、SHA256SUMS 和操作手册。仅在审核过新增依赖的许可和哈希后使用 --update-lock。Linux x64 在干净的解压目录执行 `docker build -t jdocindex:local .`，可用 --build-arg BASE 指定已审核的 glibc JRE 25 镜像摘要。默认基础镜像标签可变。用 `docker run --rm --network none -v "$PWD/examples:/samples:ro" jdocindex:local process /samples/consumer/example.txt --out preview` 冒烟验证。正式运行要持久化 /var/lib/docindex，允许 UID 10001 写入，并为模型和数据库配置可达的内网地址。HTTP 只监听容器回环。
+解压 .build/release 下的 ZIP。脚本校验 [运行依赖锁](distribution/runtime.lock) 和 Spring 类，在包内生成 dependencies.tsv、许可证文本、原始 JAR、源码、SHA256SUMS 和操作手册。仅在审核过新增依赖的许可和哈希后使用 --update-lock。Linux x64 在干净的解压目录执行 `docker build -t jdocindex:local .`，可用 --build-arg BASE 指定已审核的 glibc JRE 25 镜像摘要。默认基础镜像标签可变。用 `docker run --rm --network none -v "$PWD/examples:/samples:ro" jdocindex:local process /samples/consumer/example.txt --out preview` 冒烟验证。正式运行要持久化 /var/lib/docindex，允许 UID 10001 写入，并为模型和数据库配置可达的内网地址。HTTP 默认监听回环地址。容器端口转发需要显式设置 `DOCINDEX_HTTP_BIND=0.0.0.0` 和随机的 `DOCINDEX_HTTP_TOKEN`，并限制宿主机发布地址为 `127.0.0.1`。
 
 启用 PostgreSQL 集成测试时，DOCINDEX_TEST_JDBC_URL 指向管理连接。测试账号需要 CREATEDB 权限，每个测试 JVM 创建随机数据库，测试计划正常结束时只删除本轮创建的库，避免不同 worker 消费彼此的调度任务。
 

@@ -281,14 +281,15 @@ final class IndexCommands {
         db.setSocketTimeout(30);
         try (var transport = transport(); var index = JDocIndex.open(config, db, transport);
              var worker = JDocIndex.worker(config, db, transport);
-             var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"))) {
+             var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
+                     System.getenv("DOCINDEX_HTTP_BIND"))) {
             if (startWorker) worker.start();
             api.start();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 api.close();
                 worker.close();
             }, "docindex-http-stop"));
-            System.err.println("JDocIndex HTTP listening on 127.0.0.1:" + api.port() + ", worker=" + startWorker);
+            System.err.println("JDocIndex HTTP listening on " + api.host() + ":" + api.port() + ", worker=" + startWorker);
             new java.util.concurrent.CountDownLatch(1).await();
         }
     }
