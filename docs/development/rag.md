@@ -145,3 +145,9 @@ For transient failures retry recover(). For rejected input call rollbackPending(
 JsonEndpoint 第六个参数是每秒请求数。CLI 兼容模型使用 DOCINDEX_EMBEDDING_RPS，默认 0 表示只限制并发。计量范围是共享端点实例。总超时包含等待并发额度、请求间隔、重试和响应体传输。超过剩余预算会提前失败。stats() 返回请求尝试、重试和准入拒绝数，不含密钥、输入和响应。建议将多个调用方绑定同一实例。跨进程共享配额应在网关配置。
 
 Pass requests per second as the sixth JsonEndpoint argument or set DOCINDEX_EMBEDDING_RPS for the compatible CLI provider. Zero disables pacing. Share an instance to share limits. The deadline covers admission, spacing, retries and response transfer. stats() exposes attempts, retries and rejected admissions. For distributed quotas use a gateway.
+
+## 可运行示例 / Executable example
+
+[发行包使用步骤](p4-release.md)与 [RagConsumer.java](../../examples/consumer/RagConsumer.java) 覆盖解析、父子分块、离线建库、向量与 BM25 融合、词组精排和可选 Dify 接口。解压 Windows x64 发行包后已验证原文数值及修订号。该示例使用文件名作为来源键，面对来自不同目录的同名文件时请由宿主分配稳定 ID。
+
+Follow the distribution guide to run the example against a sample file. The packaged Windows x64 consumer returned the expected value and revision over authenticated HTTP. Provide stable source IDs when filenames are not unique. End-to-end Dify application validation remains pending.

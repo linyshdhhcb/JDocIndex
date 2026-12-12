@@ -106,7 +106,8 @@ def smoke(home, target):
     if system == "Linux" and (home / "onnx").exists():
         env["LD_LIBRARY_PATH"] = str(home / "onnx")
     run("javac", "--enable-preview", "--release", "25", "-encoding", "UTF-8",
-        "-cp", "lib/*", "-d", "classes", "examples/consumer/Consumer.java", "examples/consumer/Stages.java")
+        "-cp", "lib/*", "-d", "classes", "examples/consumer/Consumer.java", "examples/consumer/Stages.java",
+        "examples/consumer/RagConsumer.java")
     for stage in ("parse", "clean", "chunk"):
         result = subprocess.run(["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
                                  "-cp", "classes" + os.pathsep + "lib/*", "Stages", stage, sample, "stage-work"],
@@ -114,6 +115,10 @@ def smoke(home, target):
         require(b"001.50 bar" in result.stdout, "Incorrect SDK output for " + stage)
     run("java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
         "-cp", "classes" + os.pathsep + "lib/*", "Consumer", sample, "sdk-test")
+    result = subprocess.run(["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+                             "-cp", "classes" + os.pathsep + "lib/*", "RagConsumer", sample, "rag-work",
+                             "1", "bar"], cwd=home, env=env, capture_output=True, check=True, timeout=120)
+    require(b"001.50 bar" in result.stdout, "Incorrect standalone RAG retrieval")
     for folder in ["cli", "sdk-test"]:
         doc, = (home / folder).rglob("document.md")
         require("001.50 bar" in doc.read_text(encoding="utf8"), "Missing pressure in " + folder)

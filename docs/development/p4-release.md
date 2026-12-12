@@ -1,5 +1,20 @@
 # JDocIndex 0.1.0-SNAPSHOT 运行手册
 
+## 独立检索与 Dify / Standalone retrieval and Dify
+
+在解压目录执行。Windows 使用分号分隔运行时 classpath。只用于允许自动索引的资料。同一文件若有变化需增加版本号。示例使用文件名作为来源键，请避免同名覆盖。
+
+Run from the extracted package. Use a semicolon between classes and lib/* on Windows. The example processes approved files, indexes Markdown locally, and performs hybrid retrieval. Filenames are source keys. Increment the revision when changing content.
+
+```sh
+javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/RagConsumer.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" RagConsumer examples/consumer/example.txt rag-work 1 bar
+```
+
+可选 Dify 模式使用环境变量 DIFY_KEY（至少 32 个随机字符），在最后追加端口 18081。服务只监听本机。用受控 HTTPS 代理转发 POST /retrieval，Dify 端登记代理根 URL、相同密钥和外部知识库 ID manual。仅在隔离测试环境下运行该示例。宿主应限制请求时长、请求频率和文档访问权限。
+
+For the optional Dify mode set a random DIFY_KEY of at least 32 characters and append 18081 after bar. Forward POST /retrieval to the loopback listener through a protected HTTPS proxy. Configure its base URL, the same token and knowledge ID manual in Dify. This example is for isolated tests. Enforce deadlines, quotas and document access in the deployment.
+
 ## 按需运行一个阶段
 
 只提取 Markdown 使用 `parse`。以下命令在解压目录运行，Windows 将 `./bin/docindex` 换为 `.\bin\docindex.cmd`。不需要 PostgreSQL、Ollama、HTTP 服务或 worker。扫描图片仍需 OCR 语言包。
