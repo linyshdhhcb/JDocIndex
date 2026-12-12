@@ -21,9 +21,21 @@
 
 ## 现状与边界 / Scope
 
-现有 process 能离线导出。IndexJobProcessor、集合配置及检索绑定 Ollama，PostgresIndexWork 同时负责任务租约、证据和发布。直接把数据库调用替换为向量库会丢失事务保障。保留原表、默认行为及复核链路。新 SDK 按能力组合，以已清洗文本为边界。宿主显式注入策略和资源，内核只用 JDK。网络协议与序列化归适配模块，框架依赖留在消费端。禁止隐式跨集合、模型或租户读写。
+process 能离线导出。任务链路通过 JobEmbeddings 绑定模型身份，支持 Ollama、本地字符向量、兼容 API 和自定义模型。PostgresIndexWork 负责任务租约、证据和发布。直接把数据库调用替换为向量库会丢失事务保障。保留原表、默认行为及复核链路。新 SDK 按能力组合，以已清洗文本为边界。宿主显式注入策略和资源，内核只用 JDK。网络协议与序列化归适配模块，框架依赖留在消费端。禁止隐式跨集合、模型或租户读写。
 
 The existing PG workflow owns leases, evidence, review and atomic publication. Keep its schema and defaults. Compose the standalone path from clean text, independent model, splitter, vector projection and retrieval ports. Frameworks belong to consumers. Do not emulate outbox transactions in an ANN service.
+
+## 2026-12-13 复核 / Architecture review
+
+| 范围 | 使用边界与复核结果 |
+| --- | --- |
+| 36–37 | 单机目录和任务数据库共享嵌入契约。向量 SPI 用于独立目录，不替换任务库。RemoteLifecycle 实测三种远端服务。更新时先写新向量再删除旧向量，回滚或重放完成前阻止读取。客户端中断测试不涵盖服务端断电、复制或备份恢复。 |
+| 38–39 | CLI 和 SDK 保留默认路径。RagPgIT 检查模型身份和激活结果。JsonEndpoint 在实例内限制并发、速率和重试。跨进程配额由部署环境统一实施。对外发送文档前需获得授权。 |
+| 40、43 | 独立策略对清洗文本使用 UTF-16 范围，调用 ChunkStrategy.checked 验证覆盖和边界。原任务继续冻结有证据的分块。自定义文本范围不能据此推断页码或表格来源。 |
+| 41 | 活动 ID 过滤先于精排。默认 BM25 写入后按需重建，内存随词项和候选数增长。目录串行调用模型与存储，慢请求会阻塞同目录操作。容量评测应包含冷启动、常见词和更新期间的尾延迟。 |
+| 42 | 每个授权范围独立绑定目录、SearchPort 和密钥。Dify 测试使用已认证的控制台外部检索路由。宿主负责用户授权、租户映射、连接关闭和日志脱敏。不能用请求中的知识库 ID 代替权限校验。 |
+
+The transactional worker and standalone index share embedding contracts. Only the worker owns publication leases and frozen evidence. Use the standalone index for a single writer with a bounded working set. Its monitor covers remote I/O, and its in-memory lexical index rebuilds after mutations. Keep deployment credentials, access control and resource ownership in the host. The live tests establish client recovery and interoperability for the listed versions. They do not measure distributed durability or concurrent production capacity.
 
 ## 实施与验收顺序 / Delivery gates
 

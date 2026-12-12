@@ -1,5 +1,12 @@
 # 当前交接
 
+2026-12-13 · 第 36–43 项按 [Issue 标题](../ISSUES.md) 的功能范围完成。参见[架构复核](rag-plan.md)和[使用指南](rag.md)。保留事务任务与独立目录的边界。Dify 1.9.1 通过控制台外部知识库路径，通用数据集 API 未通过。未覆盖分布式容灾、第三方云端精排、生产租户授权或 Dify 工作流。
+
+- JDK 25.0.2、Maven 3.9.6 离线 verify，复用两个缓存。独立 PostgreSQL 17 + pgvector 0.8.7、Qdrant、Ollama all-minilm:22m、OCR 中英文模型。152 项中 151 通过，1 跳过。补设 DOCINDEX_TEST_PG_BIN 指向 pg_dump 17.12 所在目录后单跑 PostgresWorkerIT#restoresAConsistentDatabaseAndArtifactSnapshotIntoANewDatabase 通过。日志 .build/all-real.log、.build/backup-live.log。
+- Windows ZIP 运行 scripts/check-vector-services.py --release 与 scripts/check-platform.py windows-x64 --dify-instance。三库及 Dify、CLI、SDK、负例均通过。Linux x64、Linux arm64、macOS arm64 只做 --inspect-only，通用 ZIP 核对 CRC 和 SHA-256。日志 .build/stores3.out、.build/instance.out、.build/rest.out。
+- BM25 合成 10,000 篇，500 次查询，首位命中 500，P50 1.255 ms、P95 2.213 ms。日志 .build/benchmark3.log。未测真实语料召回率和多租户并发。
+- 后续在升级 Dify 时重新核对通用检索路由，替换服务版本后复跑三库验收。历史记录按当时环境保留。
+
 2026-12-13 · Windows ZIP SHA-256 前缀 8f553357bc4a。check-platform.py windows-x64 --dify-instance 通过，独立 Dify 实例已清理。三库串行发行包回归通过。框架使用缓存 JAR 直接编译运行 FrameworkIT，文本、ID、分数一致。
 
 2026-12-13 · 第 42 项。Dify API 1.9.1、PostgreSQL 16、Redis 7 独立实例迁移、初始化、登录、注册和创建外部数据集通过。check_deployment.py --console 与 Windows ZIP 的真实返回一致。通用 /v1 路径在该版本走内部检索，返回 500/400，不能据此宣称通用 API 兼容。
