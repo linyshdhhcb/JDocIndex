@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import platform
 import re
+import secrets
+import time
 import subprocess
 import sys
 import tempfile
@@ -83,6 +85,38 @@ def inspect(home, target):
         require("onnx/LICENSE" in files and "onnx/ThirdPartyNotices.txt" in files, "Missing ONNX notices")
 
 
+def check_rag_provider(home, env, sample):
+    key = secrets.token_hex(32)
+    args = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+            "-cp", "classes" + os.pathsep + "lib/*", "RagConsumer", sample, "rag-work", "1", "bar", "0"]
+    log = home / "rag-consumer.log"
+    with log.open("wb") as out:
+        process = subprocess.Popen(args, cwd=home, env=dict(env, DIFY_KEY=key),
+                                   stdout=out, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 120
+            while True:
+                output = log.read_bytes()
+                match = re.search(rb"(?m)^Dify manual on loopback port ([0-9]+)\r?\n", output)
+                if match:
+                    break
+                require(process.poll() is None, "RagConsumer exited before serving")
+                require(time.monotonic() < deadline, "RagConsumer startup timeout")
+                time.sleep(0.2)
+            require(b"001.50 bar" in output, "Incorrect standalone RAG retrieval")
+            endpoint = "http://127.0.0.1:" + match.group(1).decode("ascii")
+            subprocess.run([sys.executable, str(ROOT / "integrations/dify/check_deployment.py"), "--direct-only"],
+                           env=dict(env, JDOCINDEX_DIFY_ENDPOINT=endpoint, DIFY_KEY=key), check=True, timeout=70)
+        finally:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+
+
 def smoke(home, target):
     system, arch, _ = TARGETS[target]
     settings = subprocess.run(["java", "-XshowSettings:properties", "-version"], check=True,
@@ -115,10 +149,7 @@ def smoke(home, target):
         require(b"001.50 bar" in result.stdout, "Incorrect SDK output for " + stage)
     run("java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
         "-cp", "classes" + os.pathsep + "lib/*", "Consumer", sample, "sdk-test")
-    result = subprocess.run(["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
-                             "-cp", "classes" + os.pathsep + "lib/*", "RagConsumer", sample, "rag-work",
-                             "1", "bar"], cwd=home, env=env, capture_output=True, check=True, timeout=120)
-    require(b"001.50 bar" in result.stdout, "Incorrect standalone RAG retrieval")
+    check_rag_provider(home, env, sample)
     for folder in ["cli", "sdk-test"]:
         doc, = (home / folder).rglob("document.md")
         require("001.50 bar" in doc.read_text(encoding="utf8"), "Missing pressure in " + folder)

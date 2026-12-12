@@ -165,3 +165,19 @@ To check the deployed gateway, start the packaged example on the supplied exampl
 在有 Linux Docker 引擎、Compose、Python 和 JDK 25 的主机上，从仓库根目录执行 `python scripts/check-vector-services.py`，默认优先使用已有 Maven。只跑一个后端可加 `--store qdrant`、`--store milvus` 或 `--store elastic`。使用独立随机 Compose 项目，结束后只清理该项目和临时卷。验收期间不要同时在同一工作区运行其他 Maven 测试。
 
 [The runner](../../scripts/check-vector-services.py) checks each disposable backend sequentially, waits for readiness, runs RemoteStoreIT, rejects missing or skipped results and removes its isolated Compose project. Use --wrapper to force the project wrapper. --validate checks configuration only. CI runs each service in its own checkout. Do not point these checks at a production Docker engine.
+
+## Dify 数据集对照 / Dify dataset comparison
+
+[部署对照脚本](../../integrations/dify/check_deployment.py)使用 Python 3.10+ 标准库，直接查询 Java 接口，再通过 Dify 已绑定的外部知识库查询同一份样本。对比块 UUID、正文、UTF-16 范围、修订号、标题及分数。只测试专用样本，Dify 可能记录测试查询。请勿将凭据提交到仓库。
+
+Start the packaged RagConsumer with the supplied example.txt, a fresh directory, revision 1 and a loopback port. Register it as manual through an authorized HTTPS proxy. Set the following in the test environment and run `python integrations/dify/check_deployment.py`. The two keys serve different purposes. The script refuses redirects and requires TLS outside loopback.
+
+| 变量 / Variable | 含义 / Value |
+| --- | --- |
+| JDOCINDEX_DIFY_ENDPOINT | Java 服务根地址，不含 /retrieval / Java base URL |
+| DIFY_KEY | Java 接口专用随机密钥 / dedicated provider token |
+| DIFY_DATASET_API_BASE | Dify API 根地址，含 /v1 / dataset service root including /v1 |
+| DIFY_DATASET_ID | Dify 分配的数据集 UUID / Dify dataset UUID, distinct from manual |
+| DIFY_DATASET_API_KEY | Dify 知识库 API 密钥 / Dify knowledge API token |
+
+加 --direct-only 只验证 Java 端，不能作为 Dify 应用验收。The platform smoke test runs only this provider mode. The full comparison uses the upstream [retrieval endpoint](https://github.com/langgenius/dify/blob/main/api/controllers/service_api/dataset/hit_testing.py) and [external response schema](https://github.com/langgenius/dify/blob/main/api/fields/hit_testing_fields.py). It still requires a configured Dify instance.
