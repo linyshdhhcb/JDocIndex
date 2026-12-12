@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!bin/
+!bin/docindex
+!lib/
+!lib/*.jar
+!licenses/
+!licenses/**
+!dependencies.tsv

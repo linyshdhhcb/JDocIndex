@@ -240,6 +240,11 @@
 - JDK HttpServer 默认仅监听 127.0.0.1，令牌鉴权，原始请求体上传，文件 50 MiB、JSON 64 KiB、并发 8、交换限时 60 秒。serve 仅在 --worker 时启动执行器。ingest --wait SECONDS 只等业务状态。
 - 定向 verify 5 项通过，含真实 HTTP 建集合、校验、幂等、审批、检索、取消及删除。临时数据库 CLI 实测 1 秒超时后任务仍为 ACCEPTED。见 .build/evidence/system-maven/p4-http.log。
 
+## P4 SDK 示例与独立分发
+
+- JDK 25、现有 Maven 3.9.6 离线缓存执行双 profile package 与 dependency:list，python scripts/package-release.py 重验运行依赖锁。41 个普通 JAR 含 32 个第三方依赖，无 Spring 类。包内附迁移、源码、校验值和原始通知。Windows x64 中文和空格路径解压，CLI 与独立 javac 示例均保留 001.50 bar。python scripts/check-harness.py 通过。
+- Docker Desktop 的 Linux 管道拒绝当前执行环境访问。已提供 Dockerfile、非 root 运行及 Linux CI 的 --network none 测试，等待实际执行。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

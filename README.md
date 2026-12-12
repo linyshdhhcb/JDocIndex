@@ -12,7 +12,21 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [P0 开工清单](docs/development/p0-kickoff.md) | 开工顺序、每批的完成标准和环境证据 |
 | [P2 清洗、分块与复核](docs/development/p2-acceptance.md) | 产物核对、长度限制、批准与拒绝、自动策略 |
 | [P3 增量与恢复](docs/development/p3-acceptance.md) | 更新与删除、重试、目录同步、回收、备份和恢复 |
+| [P4 SDK、CLI、HTTP 与运维手册](docs/development/p4-release.md) | 解压启动、迁移升级、模型准备、资源所有权与故障定位 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
+
+### 构建独立发行包
+
+在 JDK 25 和 Python 3.11+ 下运行，Windows 将 ./mvnw 换成 .\mvnw.cmd，并在 PowerShell 中用单引号括起每个 -D 参数。
+
+```bash
+./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+python scripts/package-release.py
+```
+
+解压 .build/release 下的 ZIP。脚本校验 [运行依赖锁](distribution/runtime.lock) 和 Spring 类，在包内生成 dependencies.tsv、许可证文本、原始 JAR、源码、SHA256SUMS 和操作手册。仅在审核过新增依赖的许可和哈希后使用 --update-lock。Linux x64 在干净的解压目录执行 `docker build -t jdocindex:local .`，可用 --build-arg BASE 指定已审核的 glibc JRE 25 镜像摘要。默认基础镜像标签可变。用 `docker run --rm --network none -v "$PWD/examples:/samples:ro" jdocindex:local process /samples/consumer/example.txt --out preview` 冒烟验证。正式运行要持久化 /var/lib/docindex，允许 UID 10001 写入，并为模型和数据库配置可达的内网地址。HTTP 只监听容器回环。
+
+### 开发环境
 
 在仓库根目录打开终端，检查本地环境与开发配置。PowerShell 7、Python 3.11+ 和 Node.js 用于这些准备工具。Java 运行只需遵循蓝图中的运行环境要求。
 

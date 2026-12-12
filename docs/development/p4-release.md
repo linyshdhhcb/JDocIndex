@@ -1,0 +1,53 @@
+# JDocIndex 0.1.0-SNAPSHOT 运行手册
+
+## 解压后首次运行
+
+使用 x64 JDK 25。Windows PowerShell 在解压目录执行以下命令。Linux glibc x64 用 ./bin/docindex，类路径分隔符用冒号。如果解压工具忽略执行位，先执行 `chmod +x bin/docindex`。
+
+```powershell
+chcp 65001
+java -version
+.\bin\docindex.cmd process .\examples\consumer\example.txt --out .\preview
+javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Consumer.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes;lib/*" Consumer examples/consumer/example.txt sdk-output
+```
+
+两条路径都不需要数据库、模型或网络。核对输出中的 document.md、parsed.json、chunks.jsonl 和 quality-report.json。输出目录建议每次新建。SDK 入口在 lib/docindex-app 普通 JAR，保留 lib 下原始文件，sdk/jdocindex-sources.jar 可以挂到 IDE。示例中的 submit 方法借用宿主连接池和 HttpClient，两者都由宿主关闭。Source.open 返回的流由 SDK 在快照后关闭。迁移需显式 JDocIndex.migrate(pool)。创建 JDocIndex.worker 后还要调用 start()，关闭时先关 worker 再关宿主资源。
+
+## 索引与复核
+
+准备 PostgreSQL 17、pgvector 0.8.7、Ollama。配置模板 docindex.env.example 仅供对照，程序从环境读取，密码和 HTTP 令牌由部署环境注入。默认库 docindex，端口 15432，用户名 docindex。先在联网准备机执行 `ollama pull all-minilm:22m`，再在同版本离线主机恢复整个模型目录（含 manifests 和 blobs）。通过 OLLAMA_MODELS 指向该目录后启动 Ollama。提前准备 chi_sim.traineddata 和 eng.traineddata，记录哈希并随部署文件核验。模型、语言文件及数据库均由部署方单独提供。用独立终端运行 worker，两端使用相同的绝对路径、命名空间和解析配置。
+
+```powershell
+$env:DOCINDEX_DATA_DIR = Join-Path $PWD 'data'
+$env:DOCINDEX_OLLAMA_MODEL = 'all-minilm:22m'
+$env:DOCINDEX_OCR_TESSDATA_DIR = 'C:\models\tessdata'
+$env:DOCINDEX_XLSX_CELLS = 'true'
+$cli = '.\bin\docindex.cmd'
+& $cli migrate
+& $cli doctor
+& $cli collection create docs
+# 在另一个配置相同的终端执行 .\bin\docindex.cmd worker
+& $cli ingest examples/consumer/example.txt --collection docs --source-key pump --idempotency-key pump-v1 --wait 90
+& $cli job get $id
+& $cli review approve $id --report-hash $hash
+& $cli job get $id
+& $cli search --collection docs --query pressure --limit 5
+```
+
+把返回的 jobId 赋给 $id。等待超时仍可继续查询。REVIEW_REQUIRED 时用 artifactRef 到 data/artifacts 下核对原件、Markdown 与质量报告，再将 qualityReportSha256 赋给 $hash。异常可执行 `review reject ID --report-hash HASH --reason TEXT`。PUBLISHED 后才能检索。重试使用 job retry，取消使用 job cancel，删除使用 source delete KEY --collection docs --idempotency-key NEW_KEY。使用新键提交更新。无参数启动可显示完整命令。
+
+## 迁移、诊断与隔离
+
+升级前停止写入及所有 worker，备份 PostgreSQL 与共享数据目录，保留原版本和配置。先在空目标恢复演练，使用具备 schema 与扩展权限的迁移账号执行 migrate。Flyway 从 app JAR 加载 V1 至 V10，包内 migrations 仅供核对。再次 migrate 应无新增迁移。校验失败时停止升级，保留日志并核对版本，禁止修改已执行的 SQL 或跳过校验。回退时同时恢复旧库、旧产物和旧程序。在 doctor 验证模型摘要、维度、迁移和 parser 后再恢复流量。模型变化使用新 collection 并重建索引。
+
+NATIVE_LOAD_FAILED 时检查 java -version、架构、lib/xberg-1.5.4.jar 的 SHA256、系统库、临时盘空间和执行权限。清除旧 XBERG_FFI_LIB_PATH 覆盖，确保从同一发行包加载 Java 和 native。只读镜像需要可写且允许动态加载的临时目录和数据卷。OCR 失败时另查语言文件及权限。可在完全断网环境先用 process 处理中文扫描件，再以同机回环地址运行 doctor、建集合、提交该样例、复核、检索并核对原页。不要在断网阶段执行 pull。限制出站时保留本地数据库与模型服务的访问。
+
+## 回环 HTTP 示例
+
+设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。仅绑定本地回环，GET /health 可匿名访问。其余请求使用 Authorization Bearer 令牌。禁止直接公开到公网。
+
+- POST /v1/collections 提交 `{"name":"docs"}`。
+- POST /v1/index-jobs 使用二进制请求体，携带 X-Filename（ASCII 文件名）、X-Collection、X-Source-Key 和 Idempotency-Key，返回 jobId。
+- GET /v1/jobs/{id} 查状态，POST 同一路径追加 /review、/retry 或 /cancel 执行操作。复核携带 Idempotency-Key 和 `{"decision":"APPROVE","actor":"operator","reportHash":"报告哈希"}`。拒绝时 decision 用 REJECT 并补 reason。
+- POST /v1/search 提交 `{"collection":"docs","query":"pressure","limit":5}`。DELETE /v1/sources/{编码后的来源键} 携带 X-Collection 和 Idempotency-Key。

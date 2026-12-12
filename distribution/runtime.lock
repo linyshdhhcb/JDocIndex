@@ -1,0 +1,32 @@
+com.fasterxml.jackson.core:jackson-annotations:2.23	e5b60c3088e0887b290ff9226394354589a1dad583743944b7f5538661056b4c	Apache-2.0
+com.fasterxml.jackson.core:jackson-core:2.23.0	449798beb4c4ec26de9cc25b39ca2198036883fb905ca968cbef7136d19a25d9	Apache-2.0
+com.fasterxml.jackson.core:jackson-databind:2.23.0	abd1edd2736c764da03fe6cb7a9de70d48dd0a198aed131604c564bff62f9cc1	Apache-2.0
+com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.23.0	90388031bbcc4b732e994085d3c8e7dcd5543a5c455ae6ac52137ab0f05a663b	Apache-2.0
+com.github.kagkarlsson:db-scheduler:16.12.0	2238bdad70014c41a762dd215d500a57a0bf22138df7dace1faf5c82eaeed545	Apache-2.0
+com.github.virtuald:curvesapi:1.08	ad95b08b8bbf9d7d17e5e00814898fa23324f32bc5b62f1a37801e6a56ce0079	BSD (POM)
+com.pgvector:pgvector:0.1.6	3ccd6a4114e9cbc9f811419bebf41df51d8963a742b7e495d51a7afc6c795504	MIT
+com.zaxxer:SparseBitSet:1.3	f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a	Apache-2.0
+commons-codec:commons-codec:1.18.0	ba005f304cef92a3dede24a38ad5ac9b8afccf0d8f75839d6c1338634cf7f6e4	Apache-2.0
+commons-io:commons-io:2.18.0	f3ca0f8d63c40e23a56d54101c60d5edee136b42d84bfb85bc7963093109cf8b	Apache-2.0
+commons-logging:commons-logging:1.3.5	6d7a744e4027649fbb50895df9497d109f98c766a637062fe8d2eabbb3140ba4	Apache-2.0
+io.xberg:xberg:1.5.4	a3865ea32795620184a163abb6bfb446f39196d5408dd3b41c18f6d0eb68849f	MIT + native (LGPL-3.0-or-later, MPL-2.0, Apache-2.0, BSD-3-Clause, MIT; see THIRD_PARTY_LICENSES.md)
+org.apache.commons:commons-collections4:4.4	1df8b9430b5c8ed143d7815e403e33ef5371b2400aadbe9bda0883762e0846d1	Apache-2.0
+org.apache.commons:commons-compress:1.27.1	293d80f54b536b74095dcd7ea3cf0a29bbfc3402519281332495f4420d370d16	Apache-2.0
+org.apache.commons:commons-lang3:3.16.0	08709dd74d602b705ce4017d26544210056a4ba583d5b20c09373406fe7a00f8	Apache-2.0
+org.apache.commons:commons-math3:3.6.1	1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308	Apache-2.0
+org.apache.logging.log4j:log4j-api:2.24.3	5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f	Apache-2.0
+org.apache.pdfbox:fontbox:3.0.5	e8a62be2df27a0d44191b6669c0b18df6efe5271232db8dcb8745d5d9774755b	Apache-2.0
+org.apache.pdfbox:pdfbox-io:3.0.5	6df3f3b4db4fd55ef502847ea4e4ebc58e28908800e86eab031345efe219b705	Apache-2.0
+org.apache.pdfbox:pdfbox:3.0.5	f0e5d3a1e573c707e4fbcc2ee8e42ea8ca1d5261bdcb3a05a08d2118553c1e5a	Apache-2.0
+org.apache.poi:poi-ooxml-lite:5.4.1	dc590461efdfcd4f27e2a892737979ab5e30b4132a7adfc7c9e56447b71a45b0	Apache-2.0
+org.apache.poi:poi-ooxml:5.4.1	fd200c9e6f74d704160a97e9d52041995ed87439454530001edd920688f19f53	Apache-2.0
+org.apache.poi:poi:5.4.1	da5abf42da4604c5a7bca38956af6e9d6f196d9b6d4cb7eabee4f480b580d505	Apache-2.0
+org.apache.xmlbeans:xmlbeans:5.3.0	6cc69da3b4d35b83c5e477cd4daba204e44109833e34af2b9a8a2c8788289917	Apache-2.0
+org.checkerframework:checker-qual:3.55.1	857658c8bdcbff794949a8d9922f88d63ee3751c203c7cd7d21ea97f9e745288	MIT
+org.commonmark:commonmark:0.28.0	f8b28e00f97c568329ee1b2496cfec5c3ef8664b565ea09cf8988894183b956d	BSD-2-Clause
+org.flywaydb:flyway-core:13.13.0	2b86eac1b6b5aeb7bc1f39aa487c5aea1d24b3b433875c3cea95b1d6bc4f9681	Apache-2.0
+org.flywaydb:flyway-database-cockroachdb:13.13.0	a4edcb3217c580e83e479e0d85df979399037a6357b387ad4c97347fdc4a3381	Apache-2.0
+org.flywaydb:flyway-database-postgresql:13.13.0	4eecce17133eb64f960014ee1c6606182730eba7836ce0c46342a348be32661c	Apache-2.0
+org.jspecify:jspecify:1.0.1	070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66	Apache-2.0
+org.postgresql:postgresql:42.7.15	9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881	BSD-2-Clause
+org.slf4j:slf4j-api:1.7.36	d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0	MIT

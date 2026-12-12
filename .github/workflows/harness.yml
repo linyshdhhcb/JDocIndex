@@ -40,3 +40,24 @@ jobs:
             )
           }
           ./scripts/verify-p0a.ps1
+      - name: Verify standalone release and Linux container
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -eu
+          ./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests package \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/runtime \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+          python scripts/package-release.py
+          cd .build/release
+          unzip -q JDocIndex-*.zip
+          cd JDocIndex-*/
+          sha256sum -c SHA256SUMS
+          javac --enable-preview --release 25 -encoding UTF-8 -cp 'lib/*' -d classes examples/consumer/Consumer.java
+          java --enable-preview --enable-native-access=ALL-UNNAMED -cp 'classes:lib/*' Consumer examples/consumer/example.txt sdk
+          grep -r -F '001.50 bar' sdk --include=document.md
+          docker build -t jdocindex:smoke .
+          docker run --rm --network none -v "$PWD/examples:/samples:ro" \
+            --entrypoint sh jdocindex:smoke -ec '
+              /opt/docindex/bin/docindex process /samples/consumer/example.txt --out result
+              grep -r -F "001.50 bar" result --include=document.md'
