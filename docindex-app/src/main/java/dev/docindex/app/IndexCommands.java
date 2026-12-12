@@ -182,6 +182,13 @@ final class IndexCommands {
                 DocIndexMain.MAX_INPUT_BYTES, IndexPipeline.fromEnvironment().version(), prune));
     }
 
+    static String backup(Path archive, boolean restore) throws IOException, SQLException, InterruptedException {
+        var db = IndexDatabase.openDataSource();
+        Path bin = Path.of(System.getenv().getOrDefault("DOCINDEX_PG_BIN", ""));
+        return JSON.writeValueAsString(restore ? IndexBackup.restore(db, dataRoot(), archive, bin)
+                : IndexBackup.backup(db, dataRoot(), archive, bin));
+    }
+
     static String gc(String name, int days, boolean apply) throws IOException, SQLException {
         var db = IndexDatabase.openDataSource();
         var collection = new PostgresCollections(db).require(namespace(), name);

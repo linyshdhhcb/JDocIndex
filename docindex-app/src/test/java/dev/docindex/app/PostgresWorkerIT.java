@@ -290,6 +290,95 @@ class PostgresWorkerIT {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_PG_BIN", matches = ".+")
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void restoresAConsistentDatabaseAndArtifactSnapshotIntoANewDatabase(@TempDir Path storage) throws Exception {
+        var admin = PostgresIngestIT.testDatabase();
+        String source = "p3_src_" + UUID.randomUUID().toString().replace("-", "");
+        String target = "p3_dst_" + UUID.randomUUID().toString().replace("-", "");
+        try (var connection = admin.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE DATABASE " + source);
+            try {
+                statement.execute("CREATE DATABASE " + target);
+                try {
+                    exerciseBackup(source, target, storage);
+                } finally {
+                    statement.execute("DROP DATABASE " + target);
+                }
+            } finally {
+                statement.execute("DROP DATABASE " + source);
+            }
+        }
+    }
+
+    private void exerciseBackup(String source, String target, Path storage) throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        db.setDatabaseName(source);
+        IndexDatabase.migrate(db);
+        var restored = PostgresIngestIT.testDatabase();
+        restored.setDatabaseName(target);
+        try (var conn = restored.getConnection(); var extension = conn.createStatement()) {
+            extension.execute("CREATE EXTENSION vector");
+        }
+        String ns = "test-" + UUID.randomUUID();
+        Path bin = Path.of(System.getenv("DOCINDEX_TEST_PG_BIN"));
+        Path archive = storage.resolve(source);
+        Path destination = storage.resolve(target);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var pipeline = IndexPipeline.DEFAULT;
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), pipeline);
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newHttpClient()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var profile = new PostgresCollections(db).create(ns, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, pipeline.version());
+            var file = Files.writeString(data.resolve("archive.txt"), "Original 001.50 bar");
+            var id = accept(requests, profile, file, "manual");
+            UUID pending;
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                var review = await(scheduler, requests, ns, id, "REVIEW_REQUIRED");
+                work.approve(ns, id, review.qualityReportSha256(), "reviewer");
+                await(scheduler, requests, ns, id, "PUBLISHED");
+                pending = accept(requests, profile, Files.writeString(file, "New 002.50 bar"), "manual");
+                await(scheduler, requests, ns, pending, "REVIEW_REQUIRED");
+                awaitQueueRemoval(db, pending + ":1");
+            }
+            var backup = IndexBackup.backup(db, data, archive, bin);
+            assertEquals(2, backup.generations());
+            requests.delete(profile, "manual", "delete");
+            assertEquals(2, GenerationGc.run(db, data, profile.id(), 0, true).purged());
+            var dump = archive.resolve("index.dump");
+            var bytes = Files.readAllBytes(dump);
+            Files.writeString(dump, "damaged");
+            assertThrows(IOException.class, () -> IndexBackup.restore(restored, destination, archive, bin));
+            assertFalse(Files.exists(destination));
+            Files.write(dump, bytes);
+            assertEquals(backup.files(), IndexBackup.restore(restored, destination, archive, bin).files());
+            assertEquals(0, IndexDatabase.migrate(restored));
+            var jobs = new PostgresIngestRequests(restored);
+            assertTrue(jobs.requireJob(ns, id).active());
+            var restoredWork = new PostgresIndexWork(restored);
+            assertEquals("reviewer", restoredWork.review(ns, id).actor());
+            var query = ollama.embed(model, List.of("bar")).getFirst();
+            var collections = new PostgresCollections(restored);
+            assertTrue(collections.search(profile, query, 1).getFirst().content().contains("001.50"));
+            var review = jobs.requireJob(ns, pending);
+            assertEquals("REVIEW_REQUIRED", review.status());
+            restoredWork.approve(ns, pending, review.qualityReportSha256(), "reviewer");
+            var resumed = new IndexJobProcessor(restoredWork, DocIndexMain.processor(destination.resolve("snapshots"),
+                    destination.resolve("attempts"), pipeline), ollama, destination, pipeline.version());
+            try (var scheduler = DbSchedulerWorker.start(restored, resumed::execute)) {
+                assertTrue(await(scheduler, jobs, ns, pending, "PUBLISHED").active());
+            }
+            assertTrue(collections.search(profile, query, 1).getFirst().content().contains("002.50"));
+            assertThrows(IOException.class, () -> IndexBackup.restore(restored, destination, archive, bin));
+        }
+    }
+
+    @Test
     void resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

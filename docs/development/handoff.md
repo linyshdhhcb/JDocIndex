@@ -213,6 +213,11 @@
 - V10 将快照和冻结引用统一为 di_artifact 视图。gc 按集合和保留天数预览，显式 --apply 后先登记回收意图，清理文件，再事务移除向量并登记完成。保留历史请求、复核和发布事实。活跃执行使用共享会话锁，维护操作互斥。
 - 定向 verify 11 项通过，覆盖在建版本、共享快照、保留期、执行中跳过、回收中断重入与旧请求重放，另复测真实模型缓存。仅在隔离测试集合与临时文件上执行回收。见 .build/evidence/system-maven/p3-gc.log。
 
+## P3 数据库与产物配套备份
+
+- backup 使用 PostgreSQL 只读导出快照，pg_dump 同一快照中的 docindex 与 docindex_queue，并按该快照的引用复制与验证输入和冻结文件。restore 校验 SHA-256，拒绝复用既有数据目录或覆盖既有项目 schema，使用单事务 pg_restore。
+- 临时源库与恢复库使用 PostgreSQL 17.12 / pgvector 0.8.7，真实 Xberg、Ollama 验证已发布和待复核两代。删除并回收测试源数据后，篡改归档先被拒绝，恢复完整归档后旧代可查，审批待复核版本后新代生效。定向 verify 5 项通过，见 .build/evidence/system-maven/p3-backup.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
