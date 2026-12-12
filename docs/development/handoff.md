@@ -218,6 +218,11 @@
 - backup 使用 PostgreSQL 只读导出快照，pg_dump 同一快照中的 docindex 与 docindex_queue，并按该快照的引用复制与验证输入和冻结文件。restore 校验 SHA-256，拒绝复用既有数据目录或覆盖既有项目 schema，使用单事务 pg_restore。
 - 临时源库与恢复库使用 PostgreSQL 17.12 / pgvector 0.8.7，真实 Xberg、Ollama 验证已发布和待复核两代。删除并回收测试源数据后，篡改归档先被拒绝，恢复完整归档后旧代可查，审批待复核版本后新代生效。定向 verify 5 项通过，见 .build/evidence/system-maven/p3-backup.log。
 
+## P3 发布回滚与审批竞争
+
+- 在独立恢复测试库注入只拒绝发布最后一步的约束，确认原 active、可见结果和向量阶段完整回滚。移除测试约束后沿用原游标发布。并发批准与删除仅允许先批准后撤回，或先删除后拒绝过期批准。
+- 定向 verify 6 项通过，见 .build/evidence/system-maven/p3-race.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

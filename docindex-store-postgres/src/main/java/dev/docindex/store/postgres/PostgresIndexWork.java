@@ -286,15 +286,15 @@ public final class PostgresIndexWork {
     }
 
     private static void redispatch(Connection connection, UUID jobId, long dispatch) throws SQLException {
-            String instance = jobId + ":" + dispatch;
-            update(connection, """
-                    UPDATE docindex.di_job SET dispatch_seq = ?, active_task_instance = ?, active_attempt_token = NULL,
-                        active_claim_version = NULL, active_picked_by = NULL, business_status = 'ACCEPTED', error_code = NULL,
-                        updated_at = now() WHERE id = ?
-                    """, dispatch, instance, jobId);
-            update(connection, """
-                    INSERT INTO docindex.di_outbox (job_id, dispatch_seq, task_instance) VALUES (?, ?, ?)
-                    """, jobId, dispatch, instance);
+        String instance = jobId + ":" + dispatch;
+        update(connection, """
+                UPDATE docindex.di_job SET dispatch_seq = ?, active_task_instance = ?, active_attempt_token = NULL,
+                    active_claim_version = NULL, active_picked_by = NULL, business_status = 'ACCEPTED', error_code = NULL,
+                    updated_at = now() WHERE id = ?
+                """, dispatch, instance, jobId);
+        update(connection, """
+                INSERT INTO docindex.di_outbox (job_id, dispatch_seq, task_instance) VALUES (?, ?, ?)
+                """, jobId, dispatch, instance);
     }
 
     public record Recovery(UUID jobId, long dispatchSeq, String reason, int remaining) {}

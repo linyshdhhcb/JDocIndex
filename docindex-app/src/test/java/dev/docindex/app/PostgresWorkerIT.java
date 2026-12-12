@@ -370,11 +370,95 @@ class PostgresWorkerIT {
             restoredWork.approve(ns, pending, review.qualityReportSha256(), "reviewer");
             var resumed = new IndexJobProcessor(restoredWork, DocIndexMain.processor(destination.resolve("snapshots"),
                     destination.resolve("attempts"), pipeline), ollama, destination, pipeline.version());
-            try (var scheduler = DbSchedulerWorker.start(restored, resumed::execute)) {
-                assertTrue(await(scheduler, jobs, ns, pending, "PUBLISHED").active());
+            // Fault injection in the isolated restore database only. Fail the last write of publish.
+            try (var conn = restored.getConnection(); var stmt = conn.createStatement()) {
+                stmt.execute("""
+                        ALTER TABLE docindex.di_job ADD CONSTRAINT test_publish_rollback
+                        CHECK (business_status <> 'PUBLISHED') NOT VALID
+                        """);
+                var rolledBack = new CountDownLatch(1);
+                var release = new CountDownLatch(1);
+                try (var scheduler = DbSchedulerWorker.start(restored, claim -> {
+                    try {
+                        resumed.execute(claim);
+                    } catch (java.sql.SQLException failure) {
+                        if ("23514".equals(failure.getSQLState())) {
+                            rolledBack.countDown();
+                            release.await(10, TimeUnit.SECONDS);
+                        }
+                        throw failure;
+                    }
+                })) {
+                    scheduler.dispatch(ns);
+                    try {
+                        assertTrue(rolledBack.await(15, TimeUnit.SECONDS));
+                        assertTrue(jobs.requireJob(ns, id).active());
+                        assertEquals("EMBEDDING", jobs.requireJob(ns, pending).stage());
+                        assertTrue(collections.search(profile, query, 1).getFirst().content().contains("001.50"));
+                        stmt.execute("ALTER TABLE docindex.di_job DROP CONSTRAINT test_publish_rollback");
+                    } finally {
+                        release.countDown();
+                    }
+                    assertTrue(await(scheduler, jobs, ns, pending, "PUBLISHED").active());
+                }
             }
             assertTrue(collections.search(profile, query, 1).getFirst().content().contains("002.50"));
             assertThrows(IOException.class, () -> IndexBackup.restore(restored, destination, archive, bin));
+        }
+    }
+
+    @Test
+    void reviewAndDeleteSerializeAndTheOriginalHandlerCannotReopenTheJob() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collection = new PostgresCollections(db).create(ns, "docs", "test", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        UUID id = accept(requests, collection, Files.writeString(data.resolve("race.md"), "race"), "race");
+        var release = new CountDownLatch(1);
+        var old = new AtomicReference<Attempt>();
+        String hash = "c".repeat(64);
+        try (var scheduler = DbSchedulerWorker.start(db, claim -> {
+            var attempt = work.begin(claim);
+            old.set(attempt);
+            work.prepare(attempt, "test", "b".repeat(64), hash, 1, true);
+            release.await(15, TimeUnit.SECONDS);
+        }); var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                await(scheduler, requests, ns, id, "REVIEW_REQUIRED");
+                var start = new CountDownLatch(1);
+                var approval = pool.submit(() -> {
+                    start.await();
+                    try {
+                        return work.approve(ns, id, hash, "reviewer");
+                    } catch (IllegalArgumentException stale) {
+                        return null;
+                    }
+                });
+                var deletion = pool.submit(() -> {
+                    start.await();
+                    return requests.delete(collection, "race", "delete");
+                });
+                start.countDown();
+                var result = approval.get(10, TimeUnit.SECONDS);
+                assertEquals(2, deletion.get(10, TimeUnit.SECONDS).revision());
+                assertFalse(work.current(old.get()));
+                var job = requests.requireJob(ns, id);
+                assertEquals("CANCELLED", job.status());
+                if (result == null) {
+                    assertEquals(1, job.dispatchSeq());
+                    assertThrows(IllegalArgumentException.class, () -> work.approve(ns, id, hash, "reviewer"));
+                } else {
+                    assertEquals(2, job.dispatchSeq());
+                    assertEquals(result, work.approve(ns, id, hash, "reviewer"));
+                    assertEquals("CLOSED", job.deliveryStatus());
+                }
+            } finally {
+                release.countDown();
+            }
+            awaitQueueRemoval(db, id + ":1");
+            assertFalse(requests.requireJob(ns, id).active());
         }
     }
 
