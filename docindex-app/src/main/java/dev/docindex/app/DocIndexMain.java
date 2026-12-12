@@ -28,6 +28,7 @@ public final class DocIndexMain {
                    docindex collection create NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
                    docindex scan DIR --collection NAME [--prune-missing]
+                   docindex gc --collection NAME --older-than-days N [--apply]
                    docindex worker
                    docindex source delete KEY --collection NAME --idempotency-key KEY
                    docindex job cancel ID
@@ -75,6 +76,9 @@ public final class DocIndexMain {
             } else if ((args.length == 4 || args.length == 5 && args[4].equals("--prune-missing"))
                     && args[0].equals("scan") && args[2].equals("--collection")) {
                 System.out.println(IndexCommands.scan(Path.of(args[1]), args[3], args.length == 5));
+            } else if ((args.length == 5 || args.length == 6 && args[5].equals("--apply"))
+                    && args[0].equals("gc") && args[1].equals("--collection") && args[3].equals("--older-than-days")) {
+                System.out.println(IndexCommands.gc(args[2], Integer.parseInt(args[4]), args.length == 6));
             } else if (args.length == 1 && args[0].equals("worker")) {
                 IndexCommands.worker();
             } else if (args.length >= 3 && args[0].equals("review")) {

@@ -239,6 +239,48 @@ final class PostgresIngestIT {
         }
     }
 
+    @Test
+    void gcRespectsReadersSharedSnapshotsAndBuildingVersionsAndResumes() throws Exception {
+        var db = testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var profile = new PostgresCollections(db).create(ns, "docs", "test", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new dev.docindex.store.postgres.PostgresIndexWork(db);
+        var maintenance = new dev.docindex.store.postgres.PostgresMaintenance(db);
+        Path root = snapshots.resolve("snapshots");
+        var store = new LocalInputSnapshotStore(root, 1024);
+        var a = store.capture(bytes("active"), "a.txt");
+        var b = store.capture(bytes("pending"), "b.txt");
+        var current = requests.accept(profile, "s", "a", root, a, "v").result();
+        seedActiveGeneration(db, current.sourceId(), current.jobId());
+        var pending = requests.accept(profile, "s", "b", root, b, "v").result();
+        var shared = requests.accept(profile, "other", "other", root, b, "v").result();
+        assertEquals(0, GenerationGc.run(db, snapshots, profile.id(), 0, true).candidates());
+        assertTrue(java.nio.file.Files.exists(a.path()));
+        work.cancel(ns, pending.jobId());
+        assertEquals(1, GenerationGc.run(db, snapshots, profile.id(), 0, false).candidates());
+        try (var guard = work.protect(pending.jobId())) {
+            assertEquals(0, GenerationGc.run(db, snapshots, profile.id(), 0, true).purged());
+        }
+        assertEquals(1, GenerationGc.run(db, snapshots, profile.id(), 0, true).purged());
+        assertTrue(java.nio.file.Files.exists(b.path()));
+        assertTrue(requests.requireJob(ns, current.jobId()).active());
+        requests.delete(profile, "s", "del");
+        assertEquals(0, GenerationGc.run(db, snapshots, profile.id(), 7, false).candidates());
+        assertEquals(a.path().getParent().getFileName() + "/document.txt",
+                maintenance.mark(profile.id(), current.jobId(), 0).snapshot());
+        java.nio.file.Files.delete(a.path());
+        assertEquals(1, GenerationGc.run(db, snapshots, profile.id(), 7, true).purged());
+        assertFalse(java.nio.file.Files.exists(a.path().getParent()));
+        assertEquals("PUBLISHED", requests.requireJob(ns, current.jobId()).status());
+        assertEquals(current, requests.accept(profile, "s", "a", root, a, "v").result());
+        work.cancel(ns, shared.jobId());
+        assertEquals(1, GenerationGc.run(db, snapshots, profile.id(), 0, true).purged());
+        assertFalse(java.nio.file.Files.exists(b.path()));
+        assertEquals(0, GenerationGc.run(db, snapshots, profile.id(), 0, true).purged());
+    }
+
     private static void seedActiveGeneration(PGSimpleDataSource db, UUID sourceId, UUID jobId) throws SQLException {
         try (var connection = db.getConnection()) {
             connection.setAutoCommit(false);

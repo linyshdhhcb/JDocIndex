@@ -48,6 +48,10 @@ final class IndexDatabase {
                             EXISTS (SELECT 1 FROM information_schema.columns
                                     WHERE table_schema = 'docindex' AND table_name = 'di_review' AND column_name = 'decision')
                               AND to_regclass('docindex.di_checkpoint') IS NOT NULL
+                              AND to_regclass('docindex.di_artifact') IS NOT NULL
+                              AND to_regclass('docindex.di_scan') IS NOT NULL
+                              AND to_regclass('docindex.di_embedding_cache') IS NOT NULL
+                              AND to_regclass('docindex.di_recovery') IS NOT NULL
                               AND to_regclass('docindex.di_chunk') IS NOT NULL
                               AND to_regclass('docindex_queue.scheduled_tasks') IS NOT NULL
                      """);

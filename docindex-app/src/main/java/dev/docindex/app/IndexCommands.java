@@ -182,6 +182,12 @@ final class IndexCommands {
                 DocIndexMain.MAX_INPUT_BYTES, IndexPipeline.fromEnvironment().version(), prune));
     }
 
+    static String gc(String name, int days, boolean apply) throws IOException, SQLException {
+        var db = IndexDatabase.openDataSource();
+        var collection = new PostgresCollections(db).require(namespace(), name);
+        return JSON.writeValueAsString(GenerationGc.run(db, dataRoot(), collection.id(), days, apply));
+    }
+
     static String delete(String source, String collection, String key) throws IOException, SQLException {
         var db = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(db).require(namespace(), collection);

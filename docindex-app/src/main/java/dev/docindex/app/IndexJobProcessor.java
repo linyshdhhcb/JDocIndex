@@ -45,6 +45,13 @@ final class IndexJobProcessor {
     }
 
     void execute(Claim claim) throws SQLException, IOException, InterruptedException {
+        try (var lease = work.protect(claim.jobId())) {
+            if (lease == null) throw new IOException("Generation under maintenance");
+            executeProtected(claim);
+        }
+    }
+
+    private void executeProtected(Claim claim) throws SQLException, IOException, InterruptedException {
         var attempt = work.begin(claim);
         if (attempt == null) {
             return;

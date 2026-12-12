@@ -57,6 +57,10 @@ public final class PostgresIndexWork {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
+    public PostgresMaintenance.Lease protect(UUID job) throws SQLException {
+        return PostgresMaintenance.lease(dataSource, job, true);
+    }
+
     public boolean current(Attempt attempt) throws SQLException {
         return transaction(connection -> guarded(connection, attempt) != null);
     }
@@ -349,7 +353,7 @@ public final class PostgresIndexWork {
             if (job.status().equals("FAILED")) {
                 update(connection, """
                         UPDATE docindex.di_generation SET state='BUILDING'
-                        WHERE source_id=? AND generation=? AND state='ABANDONED'
+                        WHERE source_id=? AND generation=? AND state='ABANDONED' AND gc_started_at IS NULL
                         """, job.source().id(), job.generation());
             }
             closePending(connection, id);

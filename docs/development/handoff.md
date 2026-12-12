@@ -208,6 +208,11 @@
 - V9 记录扫描根、路径规则、批次、每个文件受理结果和删除数。scan DIR --collection NAME 默认不删除。显式 --prune-missing 才在双遍清点一致且所有受理成功后按来源版本清理。跨目录、其他集合和后来手工更新的来源不受影响。
 - 定向 verify 9 项通过。实测中途文件超限后原任务仍存在，默认完整扫描不清理，显式清理仅撤销对应根目录的缺失来源，重复扫描无额外删除。见 .build/evidence/system-maven/p3-scan.log。
 
+## P3 版本回收
+
+- V10 将快照和冻结引用统一为 di_artifact 视图。gc 按集合和保留天数预览，显式 --apply 后先登记回收意图，清理文件，再事务移除向量并登记完成。保留历史请求、复核和发布事实。活跃执行使用共享会话锁，维护操作互斥。
+- 定向 verify 11 项通过，覆盖在建版本、共享快照、保留期、执行中跳过、回收中断重入与旧请求重放，另复测真实模型缓存。仅在隔离测试集合与临时文件上执行回收。见 .build/evidence/system-maven/p3-gc.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
