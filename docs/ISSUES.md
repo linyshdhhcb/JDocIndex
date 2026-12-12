@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **7 项**，未完成 **43 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **8 项**，未完成 **42 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 4 | 15 |
-| 🟠 P1 | 28 | 3 | 25 |
+| 🟠 P1 | 28 | 4 | 24 |
 | 🟡 P2 | 3 | 0 | 3 |
 
 **是否完成**按标题所问的范围判断。已交付可复现的操作步骤或通过对应验收时填“是”。涉及平台兼容性或具体故障时，需在目标环境验证后才能填“是”。例如，05 跟踪一键启动入口，20 跟踪实际容器端口转发。统计只反映本清单的处理进度。
@@ -38,7 +38,7 @@
 | 13 | 能否提供一个 5 分钟运行的完整 Demo？ | [完整 Demo](development/demo.md)支持 Compose、内网包或本机发行包。Windows 在数据库和模型就绪后，从解压到建库、索引、复核、检索及清理实测 11.61 秒。首次联网构建与下载耗时另计。 | 🔴 P0 | 是 |
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |
 | 15 | 如何只使用解析、清洗、分块中的某个模块？ | 可分别使用 `parse`、`clean`、`chunk`。[Java 示例](../examples/consumer/Stages.java)和[命令](development/p4-release.md#按需运行一个阶段)已通过 Windows 验证，后两项处理 Markdown 时无需 Xberg。 | 🟠 P1 | 是 |
-| 16 | 能否接入现有项目的 DataSource 和线程池？ | SDK 可借用宿主 DataSource 和 HttpClient，尚未提供通用的宿主线程池注入接口。 | 🟠 P1 | 否 |
+| 16 | 能否接入现有项目的 DataSource 和线程池？ | [Java SDK](development/p4-release.md#复用宿主连接池和线程池) 可借用 DataSource、HttpClient 和 Executor。已用真实 PostgreSQL 和 Ollama 验证宿主单线程池完成索引，关闭 worker 后三种资源均可继续使用。[接入示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 已有[运行依赖锁](../distribution/runtime.lock)，还需验证宿主依赖组合并给出冲突排查示例。 | 🟠 P1 | 否 |
 | 18 | SDK 能否提供处理进度和事件回调？ | 可查询任务状态、阶段和分块进度，缺少事件订阅及回调接口。 | 🟠 P1 | 否 |
 | 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 运行手册列出 HTTP 请求示例，尚未提供 OpenAPI 契约和其他语言客户端。 | 🟠 P1 | 否 |

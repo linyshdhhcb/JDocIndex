@@ -50,7 +50,32 @@ javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examp
 java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes;lib/*" Consumer examples/consumer/example.txt sdk-output
 ```
 
-两条路径都不需要数据库、模型或网络。核对输出中的 document.md、parsed.json、chunks.jsonl 和 quality-report.json。输出目录建议每次新建。SDK 入口在 lib/docindex-app 普通 JAR，保留 lib 下原始文件，sdk/jdocindex-sources.jar 可以挂到 IDE。示例中的 submit 方法借用宿主连接池和 HttpClient，两者都由宿主关闭。Source.open 返回的流由 SDK 在快照后关闭。迁移需显式 JDocIndex.migrate(pool)。创建 JDocIndex.worker 后还要调用 start()，关闭时先关 worker 再关宿主资源。
+两条路径都不需要数据库、模型或网络。核对输出中的 document.md、parsed.json、chunks.jsonl 和 quality-report.json。输出目录建议每次新建。SDK 入口在 lib/docindex-app 普通 JAR，保留 lib 下原始文件，sdk/jdocindex-sources.jar 可以挂到 IDE。Source.open 返回的流由 SDK 在快照后关闭。
+
+## 复用宿主连接池和线程池
+
+已有 `DataSource pool`、`HttpClient http` 和 `Executor jobs` 时，可直接传给 SDK。`ExecutorService` 也可使用。以下示例假设已显式执行 `JDocIndex.migrate(pool)`，且集合 `docs` 已创建。
+
+```java
+// 服务启动时
+var worker = JDocIndex.worker(config, pool, http, jobs);
+worker.start();
+
+// 请求处理中，提交成功只表示已受理
+try (var index = JDocIndex.open(config, pool, http)) {
+    var id = index.submit("docs", sourceKey, requestId, file).jobId();
+    System.out.println(index.getJob(id).status());
+}
+
+// 服务停机时
+worker.close();
+```
+
+在长驻服务中，可在启动时调用 `examples/consumer/Consumer.java` 的 `startWorker`，保存返回值，停机时调用其 `close()`。不需要为每个请求启动一个 worker。只提交文档或查询时，用 `JDocIndex.open` 即可。
+
+- 构造时不建表、不连接数据库、不提交任务。worker 只启动一次。先关闭 worker 和 index，再由宿主关闭线程池、HTTP 客户端和连接池。
+- 索引作业使用传入的线程池，每个 worker 同时处理一个作业。调度心跳、派发和解析监控独立运行。原有三参数 `worker(config, pool, http)` 保留默认执行方式。同步提交、查询仍在调用线程执行。
+- 为作业保留可用线程，避免让 HTTP 客户端的异步工作或等待作业完成的调用占用同一个单线程池。建议使用拒绝时抛出异常的策略。已关闭的 `ExecutorService` 无法启动 worker。运行中被拒绝或排队超过 30 秒还未开始的任务按原调度策略重试。30 秒不限制正文处理时长。
 
 ## 索引与复核
 

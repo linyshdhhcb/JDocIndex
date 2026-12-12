@@ -24,6 +24,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 
 /** Java 25 entry points. All injected resources remain owned by the caller. */
 public final class JDocIndex {
@@ -189,19 +191,30 @@ public final class JDocIndex {
     }
 
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http) {
-        return new WorkerRuntime(config, db, http);
+        return new WorkerRuntime(config, db, http, null);
+    }
+
+    /**
+     * Borrows the host executor for index jobs. Dispatch, scheduler heartbeats and parser supervision
+     * stay independent. Start explicitly and close the worker before shutting down host resources.
+     * The executor must run accepted tasks or throw on rejection.
+     */
+    public static WorkerRuntime worker(Config config, DataSource db, HttpClient http, Executor executor) {
+        return new WorkerRuntime(config, db, http, Objects.requireNonNull(executor, "executor"));
     }
 
     public static final class WorkerRuntime implements AutoCloseable {
         private final Config config;
         private final DataSource db;
         private final HttpClient http;
+        private final Executor executor;
         private DbSchedulerWorker scheduler;
         private Thread dispatcher;
         private volatile boolean stopped;
         private volatile String error;
 
-        private WorkerRuntime(Config config, DataSource db, HttpClient http) {
+        private WorkerRuntime(Config config, DataSource db, HttpClient http, Executor executor) {
+            this.executor = executor;
             this.config = Objects.requireNonNull(config);
             this.db = Objects.requireNonNull(db);
             this.http = Objects.requireNonNull(http);
@@ -209,12 +222,16 @@ public final class JDocIndex {
 
         public synchronized void start() throws IOException {
             if (stopped || scheduler != null) throw new IllegalStateException("Worker cannot be started twice");
+            if (executor instanceof ExecutorService service && service.isShutdown()) {
+                throw new IllegalStateException("Host executor already shut down");
+            }
             var root = config.directory();
             var pipeline = config.options().pipeline();
             var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
             var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, client(config, http),
                     root, pipeline.version());
-            scheduler = DbSchedulerWorker.start(db, handler::execute);
+            DbSchedulerWorker.Handler jobs = handler::execute;
+            scheduler = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
             dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
         }
 

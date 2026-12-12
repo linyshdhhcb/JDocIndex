@@ -43,6 +43,10 @@ python scripts/demo.py
 
 独立调用见 [Java 示例](examples/consumer/Stages.java)和[运行手册](docs/development/p4-release.md#按需运行一个阶段)。
 
+### 接入现有 Java 项目
+
+使用 `JDocIndex.open(config, dataSource, httpClient)` 提交和查询。后台索引可通过 `JDocIndex.worker(config, dataSource, httpClient, executor)` 复用宿主线程池。SDK 关闭时保留宿主资源。见[生命周期与线程池配置](docs/development/p4-release.md#复用宿主连接池和线程池)和 [Consumer.java](examples/consumer/Consumer.java)。
+
 ### Docker Compose 一键启动
 
 在仓库根目录运行以下命令。使用 Docker Compose v2 和 Linux 容器（目标为 x86-64），宿主机无需安装 JDK、Maven、PostgreSQL 或 Ollama。

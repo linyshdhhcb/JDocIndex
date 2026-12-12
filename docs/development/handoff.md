@@ -1,5 +1,10 @@
 # 当前交接
 
+2026-12-13 · 16 [复用宿主连接池和线程池](p4-release.md#复用宿主连接池和线程池)。新增 `JDocIndex.worker(config, db, http, executor)`，原三参数入口保持不变。宿主线程池执行索引作业，调度器等待执行结果再确认任务归属。拒绝或排队超过 30 秒交给调度器重试，调度中断只取消本次作业。
+
+- Windows x64、JDK 25、Maven 3.9.6 离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=HostJobExecutorTest,IndexPipelineTest -Dit.test=SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，9 个单元测试和 6 个集成测试通过，无跳过。真实 PostgreSQL 17、pgvector 和本地 Ollama all-minilm:22m 验证单线程池准备、发布、检索、删除，以及关闭后复用宿主资源。验收库已清理。
+- `python scripts/package-release.py --platform all` 重建五个 ZIP，均核对了 SDK、源码、示例及手册。`python scripts/check-platform.py windows-x64` 通过 CLI、SDK 与异常验证。其余三个目标以 `--inspect-only` 核对包和原生文件。证据见 `.build/evidence/system-maven/host-pool-verify.log` 和 `host-pool-packages.log`。
+
 2026-12-13 · 13 [五分钟索引 Demo](demo.md)。Windows x64 使用 JDK 25、PostgreSQL 17、pgvector 0.8.7 和已准备的 Ollama all-minilm:22m。两次从全新解压运行 `python scripts/demo.py --local <发行包目录>`，分别用时 14.92 秒和 11.61 秒，均完成临时建库、迁移、提交、复核、发布和检索。清理后临时库均为 0。最近一次证据见 `.build/evidence/system-maven/demo-local.log`。
 
 - `python scripts/test-demo.py -v` 4 项和 `python scripts/test-offline.py` 7 项通过。覆盖核验失败不批准、建库失败不删库、部署前选择 Compose 命令。
