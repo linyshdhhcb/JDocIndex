@@ -13,7 +13,7 @@ class IndexPipelineTest {
     @Test
     void keepsTheExistingDefaultIdentityAndSeparatesBudgetAndOcrChanges() {
         var off = OcrProfile.disabled();
-        assertEquals("xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-diagnostics-v7-heading-2048-table-groups-v2",
+        assertEquals("xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-v8-heading-2048-table-groups-v2",
                 IndexPipeline.configured(off, null).version());
         assertEquals(IndexPipeline.DEFAULT.version(), IndexPipeline.configured(off, "2048").version());
         var smaller = IndexPipeline.configured(off, "240");

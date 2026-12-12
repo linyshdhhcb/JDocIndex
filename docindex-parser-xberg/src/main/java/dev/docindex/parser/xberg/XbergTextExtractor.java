@@ -1,10 +1,13 @@
 package dev.docindex.parser.xberg;
 
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
+import io.xberg.ContentFilterConfig;
+import io.xberg.SecurityLimits;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
 import io.xberg.ExtractedDocument;
@@ -80,6 +83,11 @@ public final class XbergTextExtractor {
     public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages)
             throws IOException {
         var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
+                .withIncludeDocumentStructure(true)
+                .withContentFilter(ContentFilterConfig.builder().withIncludeFootnotes(true)
+                        .withIncludeHeaders(true).withIncludeFooters(true).withStripRepeatingText(false).build())
+                .withSecurityLimits(SecurityLimits.builder().withMaxPages(2000).withMaxTableCells(250_000L)
+                        .withMaxContentSize(8L * 1024 * 1024).build())
                 .withPages(PageConfig.builder().withExtractPages(true).build());
         if (tessdata == null) {
             config.withDisableOcr(true);
@@ -90,7 +98,7 @@ public final class XbergTextExtractor {
         var workbook = XlsxSheetCoverageCheck.check(snapshot, document);
         var diagnostics = XbergDiagnostics.map(document, workbook.warning());
         return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), diagnostics,
-                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets());
+                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets(), XbergStructure.map(document));
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
@@ -132,7 +140,12 @@ public final class XbergTextExtractor {
     }
 
     public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
+                                     List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+        public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
                                      List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+            this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets, null);
+        }
+
         public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
             this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());

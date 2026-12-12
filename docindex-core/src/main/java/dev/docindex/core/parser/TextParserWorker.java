@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
@@ -34,7 +35,7 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage(), content.xlsxSheets()));
+                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage(), content.xlsxSheets(), content.structure()));
     }
 
     @FunctionalInterface
@@ -48,7 +49,12 @@ public final class TextParserWorker {
     }
 
     public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
+                          List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+        public Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
                           List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+            this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets, null);
+        }
+
         public Content(String markdown, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
             this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());

@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
@@ -40,6 +41,12 @@ public final class MarkdownIrParser {
     ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
                          ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage slides,
                          List<XlsxSheet> sheets) {
+        return parse(snapshot, markdown, pdfPageCoverage, diagnostics, docxPageHints, slides, sheets, null);
+    }
+
+    ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
+                         ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage slides,
+                         List<XlsxSheet> sheets, DocumentStructure structure) {
         var headings = new ArrayList<Title>();
         var blocks = new ArrayList<Block>();
         List<PageRange> mappedPages;
@@ -101,7 +108,7 @@ public final class MarkdownIrParser {
                     sheets.isEmpty() || sourcePage == null ? null : sheets.get(sourcePage - 1).source()));
         }
         return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics,
-                docxPageHints, slides, sheets);
+                docxPageHints, slides, sheets, structure);
     }
 
     private record PageRange(int number, int start, int end) {

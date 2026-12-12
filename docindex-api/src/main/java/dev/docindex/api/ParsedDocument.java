@@ -6,7 +6,13 @@ import java.util.Objects;
 /** Minimal document IR whose block ranges refer to the parser's Markdown output. */
 public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
+                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
                              PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets, null);
+    }
+
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
         this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());

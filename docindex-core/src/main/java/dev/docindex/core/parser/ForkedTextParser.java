@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParserDiagnostics;
@@ -106,7 +107,7 @@ public final class ForkedTextParser {
                 sheetEnd = range.end();
             }
         }
-        return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides, sheets);
+        return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides, sheets, response.structure());
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {
@@ -145,7 +146,13 @@ public final class ForkedTextParser {
 
     public record Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
+                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+        public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
+                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
                              PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+            this(markdown, artifact, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets, null);
+        }
+
         public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
             this(markdown, artifact, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());

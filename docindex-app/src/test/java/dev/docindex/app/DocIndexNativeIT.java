@@ -341,6 +341,53 @@ class DocIndexNativeIT {
         assertEquals(47, next);
     }
 
+    @Test
+    void retainsHtmlTreeMergedCellsAndIndependentTableView() throws Exception {
+        Path html = Files.writeString(root.resolve("grid.html"), """
+                <html><head><meta charset="utf-8"><title>报告</title></head>
+                <body><h1>仪表</h1><p>核对原始读数。</p>
+                <table><tr><th colspan="2">压力</th></tr>
+                <tr><td rowspan="2">001.50</td><td>bar</td></tr>
+                <tr><td>备用</td></tr></table></body></html>
+                """);
+        var output = process(html);
+        var tree = JSON.readTree(output.resolve("parsed.json").toFile()).required("structure");
+        assertEquals("text/html", tree.required("mimeType").asText());
+        assertEquals(1, tree.required("tables").size());
+        var nodes = tree.required("nodes");
+        var grid = nodes.valueStream().filter(n -> n.required("type").asText().equals("Table"))
+                .findFirst().orElseThrow().required("grid");
+        assertEquals(3, grid.required("rows").asInt());
+        assertEquals(2, grid.required("columns").asInt());
+        var cells = grid.required("cells");
+        assertTrue(cells.get(0).required("header").asBoolean());
+        assertEquals(2, cells.get(0).required("colSpan").asInt());
+        assertEquals(2, cells.get(1).required("rowSpan").asInt());
+        assertEquals("001.50", cells.get(1).required("content").asText());
+        assertTrue(nodes.valueStream().anyMatch(n -> n.required("parent").isInt()));
+        assertEquals(tree, JSON.readTree(output.resolve("parser-result.json").toFile()).required("structure"));
+        assertTrue(reopen(output).reviewable());
+    }
+
+    @Test
+    void preservesMarkdownFormulasAndPlainTextAndCsvValues() throws Exception {
+        Path md = process(Files.writeString(root.resolve("formula.md"), "# 公式\n\n$$x^2+y^2$$\n\n验证 12.75%"));
+        var tree = JSON.readTree(md.resolve("parsed.json").toFile()).required("structure");
+        assertEquals("x^2+y^2", tree.required("formulas").get(0).required("latex").asText());
+        assertTrue(tree.required("nodes").valueStream().anyMatch(n -> "Formula".equals(n.path("type").asText())));
+        assertTrue(reopen(md).reviewable());
+        Path txt = process(Files.writeString(root.resolve("values.txt"), "温度记录 -003.50 °C\n"));
+        assertTrue(Files.readString(txt.resolve("document.md")).contains("-003.50 °C"));
+        assertTrue(reopen(txt).reviewable());
+        Path csv = process(Files.writeString(root.resolve("readings.csv"),
+                "编号,说明,结果\r\n0007,\"第一行\n第二行\",001.50 bar\r\n0008,备用,12.75%\r\n"));
+        String text = Files.readString(csv.resolve("document.md"));
+        for (String expected : List.of("0007", "第一行", "第二行", "001.50 bar", "12.75%")) {
+            assertTrue(text.contains(expected), text);
+        }
+        assertTrue(reopen(csv).reviewable());
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),

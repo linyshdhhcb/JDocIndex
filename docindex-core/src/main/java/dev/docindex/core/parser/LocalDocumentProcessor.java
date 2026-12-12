@@ -3,6 +3,7 @@ package dev.docindex.core.parser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
@@ -67,7 +68,7 @@ public final class LocalDocumentProcessor {
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets());
+                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -95,6 +96,10 @@ public final class LocalDocumentProcessor {
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha) {
         var warnings = new ArrayList<String>();
+        var tree = document.structure();
+        if (tree != null && tree.attachmentCount() > 0) {
+            warnings.add("ATTACHMENTS_NOT_INDEXED");
+        }
         var coverage = document.pdfPageCoverage();
         var slides = document.pptxSlideCoverage();
         var sheets = document.xlsxSheets();
@@ -158,7 +163,7 @@ public final class LocalDocumentProcessor {
         var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
-                sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest);
+                sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree));
     }
 
     private static void writeJson(Path file, Object value) throws IOException {
@@ -187,7 +192,17 @@ public final class LocalDocumentProcessor {
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
-                                 ChunkManifest chunks) {
+                                 ChunkManifest chunks, Capabilities capabilities) {
+    }
+
+    private record Capabilities(String parser, String mimeType, int nodes, long grids, int tableViews,
+                                int formulas, int attachments, Boolean ocrUsed) {
+        static Capabilities from(DocumentStructure tree) {
+            return tree == null ? null : new Capabilities(tree.parser(), tree.mimeType(), tree.nodes().size(),
+                    tree.nodes().stream().filter(node -> node.grid() != null).count(), tree.tables().size(),
+                    tree.formulas().size(), tree.attachmentCount(),
+                    tree.metadata() == null ? null : tree.metadata().ocrUsed());
+        }
     }
 
     private record SheetStatus(XlsxSheet.Reference source, boolean empty, XlsxSheet.Range body,

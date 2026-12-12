@@ -30,7 +30,7 @@ public final class XbergWorkerMain {
                 sheets = excel.enrich(source, extraction.markdown(), sheets);
             }
             return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage(),
-                    extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), sheets);
+                    extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), sheets, extraction.structure());
         });
     }
 

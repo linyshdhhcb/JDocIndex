@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.type.LogicalType;
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Objects;
 
 final class ParserFiles {
-    static final int VERSION = 9;
+    static final int VERSION = 10;
     static final int REQUEST_LIMIT = 64 * 1024;
     static final String REQUEST = "request.json";
     static final String RESULT = "result.json";
@@ -95,7 +96,13 @@ final class ParserFiles {
 
     record Response(int version, String inputSha256, String markdown, PdfPageCoverage pdfPageCoverage,
                     ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage,
+                    List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+        public Response(int version, String inputSha256, String markdown, PdfPageCoverage pdfPageCoverage,
+                    ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage,
                     List<XlsxSheet> xlsxSheets) {
+            this(version, inputSha256, markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets, null);
+        }
+
         Response {
             Objects.requireNonNull(diagnostics, "diagnostics");
             docxPageHints = List.copyOf(docxPageHints);

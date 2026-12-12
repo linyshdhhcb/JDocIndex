@@ -81,6 +81,11 @@
 - 对 Ollama 0.5.7 在 embed 接口返回的明确上下文长度错误，worker 校验当前领取和获批检查点，将本代记为 FAILED / EMBEDDING_INPUT_TOO_LONG，终止该任务。其他响应沿用既有异常路径。实际测试复核 3 代：已发布的第 1 代仍可搜索，缺失公式缓存的第 2 代质量失败，输入超限的第 3 代保持冻结文件逐字节不变，三个调度任务均已收尾。7 项定向测试通过，日志与 SQL 摘要分别为 `verify-p2-model-length-terminal.log`、`inspect-p2-model-length-terminal.log`。
 - 下一批按 §21.3 补充原生文档树、独立表格视图、公式和图片。
 
+## P1 原生文档结构
+
+- Worker 协议 v10 增加 `structure`，保留 Xberg 节点顺序、父子索引、节点类型和原生页标签。树中的 GridCell 跨行、跨列、表头按实际返回值保存，顶层字符串表与公式独立保留。附件仅统计，发现未纳入索引的附件会限制批准。解析器返回的页标签与已有经核实的区段出处分开存储。
+- JDK 25 + Maven 3.9.6 离线定向 verify 通过。新增 HTML 表头跨列、跨行、Markdown LaTeX、TXT 负数与 CSV 引号内换行验收，并复跑 DOCX、数字 PDF、PPTX 和 XLSX。日志 `.build/evidence/system-maven/verify-p1-structure.log`。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
