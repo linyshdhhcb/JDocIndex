@@ -117,6 +117,14 @@ class DocIndexNativeIT {
     }
 
     @Test
+    void preservesPdfFormulaWhenOcrIsConfigured() throws Exception {
+        var output = processFixture("p4-formula.pdf");
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.contains("V = I x R"), markdown);
+        assertTrue(markdown.contains("18 V"), markdown);
+    }
+
+    @Test
     void retainsStructuredParsingFallbackButBlocksApproval() throws Exception {
         Path input = Files.writeString(root.resolve("incomplete.json"), "{\"retained\":\"001.50 bar\",\"missing\":");
         Path output = process(input);

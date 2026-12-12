@@ -249,6 +249,11 @@
 
 - 本机批量评测发现已加载的 DLL 无法由子 JVM 退出钩子自行删除。解析及 doctor 探测改用父进程创建的独立临时目录，在子进程结束后回收，不跟随符号链接。ParserProcessRunnerTest 7 项和 DocIndexNativeIT 21 项通过。
 
+## P4 数字 PDF 文字层
+
+- 公式样例在全局 OCR 时误读字母。启用 OCR 且输入为 PDF 时先核对文字层，只有每页完整定位、非空且没有提取图片才直接保留文字层。其他 PDF 继续按配置执行 OCR。更新 OCR 指纹，升级前需排空旧任务。
+- 原生回归新样例首次因测试资源白名单遗漏无法读取。补齐 POM 后，从单独源码目录执行双 profile verify，IndexPipelineTest 和公式集成测试均通过。真实发布与检索已保留公式及电压。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

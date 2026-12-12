@@ -89,6 +89,30 @@ public final class XbergTextExtractor {
 
     public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages,
                                                        Path attempt) throws IOException {
+        ExtractedDocument document = null;
+        if (tessdata != null && snapshot.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            // Preserve the text layer when every page is accounted for and no image needs OCR.
+            // Empty scans and mixed pages still use the configured local OCR pipeline.
+            try {
+                var candidate = extract(snapshot, markdownConfig(null, List.of()), true);
+                var pages = XbergPdfPages.map(candidate);
+                if (pages != null && pages.expectedPages() > 0 && pages.pages().size() == pages.expectedPages()
+                        && pages.pages().stream().allMatch(p -> p.state() == PdfPageCoverage.State.PROCESSED_NONEMPTY
+                                && p.markdownRange() != null)
+                        && (candidate.images() == null || candidate.images().isEmpty())) {
+                    document = candidate;
+                }
+            } catch (EmptyTextException scan) {
+                // A scan without a text layer needs OCR.
+            }
+        }
+        if (document == null) {
+            document = extract(snapshot, markdownConfig(tessdata, languages), true);
+        }
+        return mapDocument(snapshot, attempt, document);
+    }
+
+    private static ExtractionConfig markdownConfig(Path tessdata, List<String> languages) {
         var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
                 .withImages(ImageExtractionConfig.builder().withExtractImages(true)
                         .withRunOcrOnImages(false).withIncludePageRasters(false).withMaxImagesPerPage(256).build())
@@ -103,7 +127,11 @@ public final class XbergTextExtractor {
         } else {
             config.withOcr(localOcr(tessdata, languages));
         }
-        var document = extract(snapshot, config.build(), true);
+        return config.build();
+    }
+
+    private static MarkdownExtraction mapDocument(Path snapshot, Path attempt, ExtractedDocument document)
+            throws IOException {
         var workbook = XlsxSheetCoverageCheck.check(snapshot, document);
         var diagnostics = XbergDiagnostics.map(document, workbook.warning());
         return new MarkdownExtraction(document.content(), XbergPdfPages.map(snapshot, document), diagnostics,
@@ -128,6 +156,10 @@ public final class XbergTextExtractor {
         var pipeline = OcrPipelineConfig.builder().withStages(List.of(tesseract)).build();
         return OcrConfig.builder().withBackend("tesseract").withTessdataPath(tessdata).withLanguage(languages)
                 .withPipeline(pipeline).build();
+    }
+
+    private static final class EmptyTextException extends IOException {
+        EmptyTextException(Path path) { super("Xberg returned empty text for " + path.getFileName()); }
     }
 
     private ExtractedDocument extract(Path snapshot, ExtractionConfig config, boolean retainPartialText) throws IOException {
@@ -162,7 +194,7 @@ public final class XbergTextExtractor {
         }
         String content = document.content();
         if (content == null || content.isBlank()) {
-            throw new IOException("Xberg returned empty text for " + localFile.getFileName());
+            throw new EmptyTextException(localFile);
         }
         return document;
     }
