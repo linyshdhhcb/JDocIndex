@@ -24,7 +24,7 @@ class IndexPipelineTest {
         assertNotEquals(IndexPipeline.DEFAULT.version(), smaller.version());
         var ocr = new OcrProfile(Path.of("data"), List.of("eng"), "a".repeat(64));
         assertEquals(IndexPipeline.DEFAULT.parserProfile(), smaller.parserProfile());
-        assertEquals(smaller.parserProfile() + "-pdf-text-first1-tesseract-" + ocr.digest(),
+        assertEquals(smaller.parserProfile() + "-pdf-text-first1-deskew1-tesseract-" + ocr.digest(),
                 IndexPipeline.configured(ocr, "240").parserProfile());
     }
 

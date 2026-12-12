@@ -9,6 +9,8 @@ import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
 import io.xberg.ContentFilterConfig;
 import io.xberg.ImageExtractionConfig;
+import io.xberg.ImagePreprocessingConfig;
+import io.xberg.TesseractConfig;
 import io.xberg.SecurityLimits;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
@@ -94,7 +96,7 @@ public final class XbergTextExtractor {
             // Preserve the text layer when every page is accounted for and no image needs OCR.
             // Empty scans and mixed pages still use the configured local OCR pipeline.
             try {
-                var candidate = extract(snapshot, markdownConfig(null, List.of()), true);
+                var candidate = extract(snapshot, markdownConfig(null, List.of(), false), true);
                 var pages = XbergPdfPages.map(candidate);
                 if (pages != null && pages.expectedPages() > 0 && pages.pages().size() == pages.expectedPages()
                         && pages.pages().stream().allMatch(p -> p.state() == PdfPageCoverage.State.PROCESSED_NONEMPTY
@@ -107,12 +109,18 @@ public final class XbergTextExtractor {
             }
         }
         if (document == null) {
-            document = extract(snapshot, markdownConfig(tessdata, languages), true);
+            boolean scan = tessdata != null && snapshot.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf");
+            document = extract(snapshot, markdownConfig(tessdata, languages, scan), true);
+            if (scan && document.content().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 8 * 1024 * 1024) {
+                throw new IOException("PDF Markdown exceeds the 8 MiB content limit");
+            }
         }
         return mapDocument(snapshot, attempt, document);
     }
 
-    private static ExtractionConfig markdownConfig(Path tessdata, List<String> languages) {
+    private static ExtractionConfig markdownConfig(Path tessdata, List<String> languages, boolean scan) {
+        // Xberg also charges rasterized OCR images against maxContentSize.
+        long workspaceBytes = (scan ? 16L : 8L) * 1024 * 1024;
         var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
                 .withImages(ImageExtractionConfig.builder().withExtractImages(true)
                         .withRunOcrOnImages(false).withIncludePageRasters(false).withMaxImagesPerPage(256).build())
@@ -120,7 +128,7 @@ public final class XbergTextExtractor {
                 .withContentFilter(ContentFilterConfig.builder().withIncludeFootnotes(true)
                         .withIncludeHeaders(true).withIncludeFooters(true).withStripRepeatingText(false).build())
                 .withSecurityLimits(SecurityLimits.builder().withMaxPages(2000).withMaxTableCells(250_000L)
-                        .withMaxContentSize(8L * 1024 * 1024).build())
+                        .withMaxContentSize(workspaceBytes).build())
                 .withPages(PageConfig.builder().withExtractPages(true).build());
         if (tessdata == null) {
             config.withDisableOcr(true);
@@ -152,10 +160,12 @@ public final class XbergTextExtractor {
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
-        var tesseract = OcrPipelineStage.builder().withBackend("tesseract").build();
+        var preprocessing = ImagePreprocessingConfig.builder().withDeskew(true).withAutoRotate(false).build();
+        var settings = TesseractConfig.builder().withPreprocessing(preprocessing).withUseCache(false).build();
+        var tesseract = OcrPipelineStage.builder().withBackend("tesseract").withTesseractConfig(settings).build();
         var pipeline = OcrPipelineConfig.builder().withStages(List.of(tesseract)).build();
         return OcrConfig.builder().withBackend("tesseract").withTessdataPath(tessdata).withLanguage(languages)
-                .withPipeline(pipeline).build();
+                .withTesseractConfig(settings).withPipeline(pipeline).build();
     }
 
     private static final class EmptyTextException extends IOException {

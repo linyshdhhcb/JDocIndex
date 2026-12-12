@@ -269,6 +269,11 @@
 - 业务 namespace 无法隔离调度表的任务领取。之前主目录与副本并行验证时复用同一库，另一次重跑出现游标恢复计数 2。改由 JUnit 根上下文为每个测试 JVM 建立独立库并在关闭时回收，不放宽故障注入和恢复计数断言。
 - 启用数据库、OCR、Ollama、Office 与 PDF 核验后，3 项 PostgresWorkerIT 和 1 项 SdkIT 定向验证均通过。
 
+## P4 倾斜扫描件
+
+- Tesseract 启用纠偏，PDF OCR 工作空间由 8 MiB 调到 16 MiB，保留 8 MiB Markdown 上限。倾斜测试原件从 93 ps 恢复为 93 psi，未替换或推测单位。OCR 指纹包含新策略。
+- 定向 verify 共 8 项通过，涵盖原页定位、数字公式、中文图片和真实混合 PDF 发布检索。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

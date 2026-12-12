@@ -117,6 +117,16 @@ class DocIndexNativeIT {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_OCR_TESSDATA_DIR", matches = ".+")
+    void retainsTheUnitOnAnInclinedScan() throws Exception {
+        var output = processFixture("p4-skew.pdf");
+        var markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.contains("Tilted gauge 93 psi"), markdown);
+        assertTrue(reopen(output).chunks().stream().anyMatch(chunk -> chunk.text().contains("93 psi")
+                && chunk.sourceRanges().stream().anyMatch(range -> Integer.valueOf(1).equals(range.pdfPage()))));
+    }
+
+    @Test
     void preservesPdfFormulaWhenOcrIsConfigured() throws Exception {
         var output = processFixture("p4-formula.pdf");
         String markdown = Files.readString(output.resolve("document.md"));

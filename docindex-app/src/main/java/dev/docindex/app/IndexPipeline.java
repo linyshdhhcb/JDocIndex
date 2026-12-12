@@ -175,6 +175,6 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         if (excelProvider != null) {
             base += "-" + excelProvider;
         }
-        return ocr.enabled() ? base + "-pdf-text-first1-tesseract-" + ocr.digest() : base;
+        return ocr.enabled() ? base + "-pdf-text-first1-deskew1-tesseract-" + ocr.digest() : base;
     }
 }
