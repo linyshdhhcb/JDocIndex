@@ -66,13 +66,20 @@
 - 对混合数据表逐个检查源单元格的公式与缓存，单表最多流式检查 64 MiB XML、工作簿累计 128 MiB，超限转覆盖失败。缺失结果或 Excel 错误缓存会阻止批准，报告保留源表名和单元格地址。空字符串需有显式字符串类型和缓存元素，数值 0 和布尔 false 均为有效结果。三份混合工作簿在“预算”的 B2 分别使用 27.5、无数值缓存和 Excel 错误，SHA-256 前 12 位为 `f65017bbbcea`、`034ac91f0a9e`、`44d0516ac40c`。公式使用文件内已有结果，缓存的新鲜度和公式重算仍未验证。
 - 精确 Excel 单元格坐标及公式表达式保留仍待独立实现和验收。
 
+## P1 可选 Excel 原始单元格
+
+- 通过 `-Poffice` 和 `DOCINDEX_XLSX_CELLS=true` 启用，默认构建保持现有依赖。固定使用本机可离线解析的 POI 5.4.1，蓝图目标 6.0.0 的兼容性仍需验证。对齐 POI 使用的 commons-codec 1.18.0、commons-io 2.18.0。协议 v9，启用时将适配器版本、区域与缓存策略写入流水线指纹。
+- 受控解析 JVM 从同一快照读取单元格、格式、公式和缓存，独立的原始记录与合并区域进入 IR。源表必须连续、没有合并区域且展示文本逐行相符才映射到检索区段。片段截在单行中间时仅给出表内行号。单元格证据受原有 16 MiB 解析结果上限约束。
+
+- JDK 25、Maven 3.9.6 离线运行 `-Poffice verify` 定向选取 16 项测试，全部通过。真实 CLI 解析、审批、发布和搜索返回“指标 😀” D4:E5、“审计” A1:B2。证据见 `.build/evidence/system-maven/` 下的 `verify-p1-office-reconnect.log`、`inspect-p1-office-cli.json`、`office-effective.xml` 和 `office-dependency-tree.log`。依赖树中 Spring 坐标数为 0。
+
 ## P2 长工作表按行分块
 
 - 对已核实的单表，超出分块预算后按连续数据行分组，重复原始列名、单位与 Markdown 分隔行。每块分别引用表头和实际数据区间，标题、表头、换行和数据全部计入 Unicode 代码点预算。超长单行按代码点切开，各片段沿用同一表内行号；表头本身占满预算时回退到原有分块路径。
 - 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。此为默认预算下的观测。
 - `DOCINDEX_CHUNK_MAX_CODE_POINTS` 已贯通本地处理、ingest 和 worker，默认 2048 保留已有默认指纹，切换数值会改变 pipeline hash。独立的 CLI 验收运行了 collection create、ingest、worker、job get、review approve 和 search。同一文件调为 240 代码点后新建第 2 代；45 行冻结为 23 块并写入 384 维向量，查询返回全部 23 块且含 ROW-045。按相同设置再次提交得到 UNCHANGED。3 项定向测试与实测证据分别见 `verify-p2-chunk-budget.log` 和 `inspect-p2-chunk-budget-cli.json`。
 - 对 Ollama 0.5.7 在 embed 接口返回的明确上下文长度错误，worker 校验当前领取和获批检查点，将本代记为 FAILED / EMBEDDING_INPUT_TOO_LONG，终止该任务。其他响应沿用既有异常路径。实际测试复核 3 代：已发布的第 1 代仍可搜索，缺失公式缓存的第 2 代质量失败，输入超限的第 3 代保持冻结文件逐字节不变，三个调度任务均已收尾。7 项定向测试通过，日志与 SQL 摘要分别为 `verify-p2-model-length-terminal.log`、`inspect-p2-model-length-terminal.log`。
-- 下一批 Windows 验收：按蓝图 §21.3 核对原始 Excel 坐标可用的专项适配依赖，使用数据起点偏离 A1 的样本验证定位精度。若该依赖不可用，推进其他 P1 格式的原生结构映射，继续独立的 P2–P4 工作。
+- 下一批按 §21.3 补充原生文档树、独立表格视图、公式和图片。
 
 ## Windows 测试数据库启动
 

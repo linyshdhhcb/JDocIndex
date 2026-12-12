@@ -67,6 +67,20 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>office</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.docindex</groupId>
+                    <artifactId>docindex-parser-office</artifactId>
+                    <version>${project.version}</version>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+
     <build>
         <testResources>
             <testResource>

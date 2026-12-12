@@ -191,11 +191,16 @@ public final class LocalDocumentProcessor {
     }
 
     private record SheetStatus(XlsxSheet.Reference source, boolean empty, XlsxSheet.Range body,
-                               Integer verifiedTableRows, Integer verifiedTableColumns) {
+                               Integer verifiedTableRows, Integer verifiedTableColumns,
+                               String cellProvider, Integer physicalCells, Boolean cellRangesVerified) {
         static SheetStatus from(XlsxSheet sheet) {
             var table = sheet.table();
+            var evidence = sheet.evidence();
             return new SheetStatus(sheet.source(), sheet.empty(), sheet.body(),
-                    table == null ? null : table.rows().size(), table == null ? null : table.columns());
+                    table == null ? null : table.rows().size(), table == null ? null : table.columns(),
+                    evidence == null ? null : evidence.provider(),
+                    evidence == null ? null : evidence.cells().size(),
+                    evidence == null ? null : evidence.aligned());
         }
     }
 

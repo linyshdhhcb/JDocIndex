@@ -4,19 +4,57 @@ import java.util.List;
 import java.util.Objects;
 
 /** A source worksheet, including confirmed empty sheets absent from the Markdown. */
-public record XlsxSheet(Reference source, boolean empty, Range body, Table table) {
+public record XlsxSheet(Reference source, boolean empty, Range body, Table table, Evidence evidence) {
+    public XlsxSheet(Reference source, boolean empty, Range body, Table table) {
+        this(source, empty, body, table, null);
+    }
+
     public XlsxSheet(Reference source, boolean empty, Range body) {
         this(source, empty, body, null);
     }
 
     public XlsxSheet {
         Objects.requireNonNull(source, "source");
+        if (evidence != null && evidence.aligned() && (table == null || empty
+                || (long) table.columns() * table.rows().size() != evidence.cells().size())) {
+            throw new IllegalArgumentException("Excel evidence does not cover the table");
+        }
         if (!empty && body == null) {
             throw new IllegalArgumentException("Missing nonempty worksheet body");
         }
         if (table != null && (empty || table.rows().getFirst().start() < body.start()
                 || table.rows().getLast().end() > body.end())) {
             throw new IllegalArgumentException("Table rows must belong to a nonempty worksheet");
+        }
+    }
+
+    /** Exact row-group coordinates only when the entire source rectangle was matched. */
+    public String cellRange(TableRows rows, int start, int end) {
+        if (rows == null || evidence == null || !evidence.aligned()
+                || start != table.rows().get(rows.firstRow() - 1).start()
+                || end < table.rows().get(rows.lastRow() - 1).end()) {
+            return null;
+        }
+        String first = evidence.cells().get((rows.firstRow() - 1) * table.columns()).address();
+        String last = evidence.cells().get(rows.lastRow() * table.columns() - 1).address();
+        return first.equals(last) ? first : first + ":" + last;
+    }
+
+    public record Evidence(String provider, boolean aligned, List<Cell> cells, List<String> mergedRanges) {
+        public Evidence {
+            Objects.requireNonNull(provider);
+            cells = List.copyOf(cells);
+            mergedRanges = List.copyOf(mergedRanges);
+        }
+    }
+
+    /** Raw values are from the stored XML. Formula results are cached by the source workbook. */
+    public record Cell(String address, String type, String raw, String display, String format, String formula,
+                       String cachedType, String cachedValue) {
+        public Cell {
+            Objects.requireNonNull(address);
+            Objects.requireNonNull(type);
+            Objects.requireNonNull(display);
         }
     }
 

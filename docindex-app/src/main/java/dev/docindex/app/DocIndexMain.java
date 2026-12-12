@@ -103,19 +103,24 @@ public final class DocIndexMain {
 
     static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
-        var parser = new ForkedTextParser(workerCommand(pipeline.ocr()), attemptRoot, Duration.ofMinutes(2),
+        var parser = new ForkedTextParser(workerCommand(pipeline), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints());
     }
 
-    private static List<String> workerCommand(OcrProfile ocr) {
+    private static List<String> workerCommand(IndexPipeline pipeline) {
+        var ocr = pipeline.ocr();
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
                 .collect(Collectors.joining(File.pathSeparator));
         var command = new ArrayList<>(List.of(java.toString(), "-Xmx512m", "--enable-preview",
-                "--enable-native-access=ALL-UNNAMED", "-cp", classPath, XBERG_WORKER_MAIN));
+                "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
+        if (pipeline.excelProvider() != null) {
+            command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
+        }
+        command.add(XBERG_WORKER_MAIN);
         if (ocr.enabled()) {
             command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
         }

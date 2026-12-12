@@ -57,14 +57,14 @@ public final class HeadingChunker {
         }
         var first = group.getFirst();
         var ref = first.xlsxSheet();
-        XlsxSheet.Table table = null;
+        XlsxSheet worksheet = null;
         if (ref != null && ref.position() <= sheets.size()) {
             var sheet = sheets.get(ref.position() - 1);
             if (ref.equals(sheet.source())) {
-                table = sheet.table();
+                worksheet = sheet;
             }
         }
-        var batch = new Batch(first.headingPath(), scope, chunks, table);
+        var batch = new Batch(first.headingPath(), scope, chunks, worksheet);
         int budget = maxCodePoints - points(batch.prefix);
         if (budget < 1) {
             throw new IllegalArgumentException("Heading prefix leaves no room for paragraph text");
@@ -191,13 +191,15 @@ public final class HeadingChunker {
         private final Scope scope;
         private final List<DocumentChunk> chunks;
         private final String prefix;
+        private final XlsxSheet worksheet;
         private final XlsxSheet.Table table;
         private final StringBuilder body = new StringBuilder();
         private final List<SourceRange> ranges = new ArrayList<>();
         private int bodyPoints;
 
-        private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks, XlsxSheet.Table table) {
-            this.table = table;
+        private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks, XlsxSheet worksheet) {
+            this.worksheet = worksheet;
+            this.table = worksheet == null ? null : worksheet.table();
             this.headings = headings;
             this.scope = scope;
             this.chunks = chunks;
@@ -226,8 +228,10 @@ public final class HeadingChunker {
             bodyPoints += length;
             int from = block.markdownStart() + start;
             int to = block.markdownStart() + end;
+            var rows = table == null ? null : table.rowsFor(from, to);
+            String cells = worksheet == null ? null : worksheet.cellRange(rows, from, to);
             ranges.add(new SourceRange(block.ordinal(), from, to, block.pdfPage(), block.docxPageHint(),
-                    block.pptxSlide(), block.xlsxSheet(), table == null ? null : table.rowsFor(from, to)));
+                    block.pptxSlide(), block.xlsxSheet(), rows, cells));
         }
 
         private void flush() {

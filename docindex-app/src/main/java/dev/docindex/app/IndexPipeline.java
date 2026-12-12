@@ -1,10 +1,17 @@
 package dev.docindex.app;
 
+import dev.docindex.api.WorkbookEvidenceReader;
+
 import java.io.IOException;
+import java.util.ServiceLoader;
 import java.util.Objects;
 
 /** Content-affecting settings shared by local processing, ingest identity and the worker. */
-record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
+record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
+    IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
+        this(ocr, maxChunkCodePoints, null);
+    }
+
     static final int DEFAULT_CHUNK_CODE_POINTS = 2048;
     static final IndexPipeline DEFAULT = new IndexPipeline(OcrProfile.disabled(), DEFAULT_CHUNK_CODE_POINTS);
     private static final String BUDGET_ENV = "DOCINDEX_CHUNK_MAX_CODE_POINTS";
@@ -17,7 +24,17 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
     }
 
     static IndexPipeline fromEnvironment() throws IOException {
-        return configured(OcrProfile.fromEnvironment(), System.getenv(BUDGET_ENV));
+        var pipeline = configured(OcrProfile.fromEnvironment(), System.getenv(BUDGET_ENV));
+        return switch (System.getenv().getOrDefault("DOCINDEX_XLSX_CELLS", "false")) {
+            case "false" -> pipeline;
+            case "true" -> new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), excelReader().version());
+            default -> throw new IllegalArgumentException("DOCINDEX_XLSX_CELLS must be true or false");
+        };
+    }
+
+    static WorkbookEvidenceReader excelReader() {
+        return ServiceLoader.load(WorkbookEvidenceReader.class).findFirst().orElseThrow(() ->
+                new IllegalArgumentException("DOCINDEX_XLSX_CELLS requires docindex-parser-office on the classpath"));
     }
 
     static IndexPipeline configured(OcrProfile ocr, String budget) {
@@ -31,6 +48,9 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
     String version() {
         String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-diagnostics-v7-heading-"
                 + maxChunkCodePoints + "-table-groups-v2";
+        if (excelProvider != null) {
+            base += "-" + excelProvider;
+        }
         return ocr.enabled() ? base + "-tesseract-" + ocr.digest() : base;
     }
 }

@@ -33,4 +33,6 @@ python scripts/check-harness.py
 
 `DOCINDEX_CHUNK_MAX_CODE_POINTS` 控制每个分块的 Unicode 代码点上限，默认 2048。标题和重复表头计入预算。提交端和 worker 使用相同设置。若任务返回 `EMBEDDING_INPUT_TOO_LONG`，可调小预算并使用新的幂等键重新提交同一文件，系统会建立新的 generation。代码点预算与模型 token 上限分别计量。
 
+如需 Excel 原始坐标，构建时加 `-Poffice` 并将 `docindex-parser-office` 及其运行依赖放入应用类路径。在解析、入库和 worker 终端统一设置 `DOCINDEX_XLSX_CELLS=true`。默认关闭。用 `parsed.json` 的 `xlsxSheets[].evidence` 查看原始地址、格式、显示值、公式、文件中的缓存结果与合并范围。显示格式使用 `Locale.US`，结果随文件保存，可能过期。质量报告里的 `cellRangesVerified` 表示是否能将原表逐行对应到 Markdown。只有完整匹配的数据行或表头会在检索出处中带 `xlsxCellRange`，如 `D4:E5`。
+
 数据库迁移后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。

@@ -234,6 +234,20 @@ class DocIndexNativeIT {
         assertTrue(frozen.reviewable());
         var sheets = JSON.readTree(output.resolve("quality-report.json").toFile()).required("xlsxSheets");
         assertEquals(3, sheets.size());
+        if ("true".equals(System.getenv("DOCINDEX_XLSX_CELLS"))) {
+            var ir = JSON.readTree(output.resolve("parsed.json").toFile()).required("xlsxSheets");
+            var evidence = ir.get(0).required("evidence");
+            assertTrue(sheets.get(0).required("cellRangesVerified").asBoolean());
+            assertEquals("D4", evidence.required("cells").get(0).required("address").asText());
+            assertEquals("001.50 bar", evidence.required("cells").get(3).required("display").asText());
+            assertEquals("D4:E5", frozen.chunks().getFirst().sourceRanges().getFirst().xlsxCellRange());
+            assertEquals("A1:B2", frozen.chunks().getLast().sourceRanges().getFirst().xlsxCellRange());
+            assertTrue(ir.get(1).required("evidence").required("cells").isEmpty());
+        } else {
+            assertTrue(sheets.get(0).required("cellProvider").isNull());
+            assertTrue(frozen.chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                    .allMatch(r -> r.xlsxCellRange() == null));
+        }
         assertTrue(sheets.get(1).required("empty").asBoolean());
         assertTrue(sheets.get(1).required("body").isNull());
         var refs = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream())
@@ -271,6 +285,14 @@ class DocIndexNativeIT {
         assertTrue(reopen(good).reviewable());
         String markdown = Files.readString(good.resolve("document.md"));
         assertTrue(markdown.contains("27.5"));
+        if ("true".equals(System.getenv("DOCINDEX_XLSX_CELLS"))) {
+            var cell = JSON.readTree(good.resolve("parsed.json").toFile()).required("xlsxSheets").get(0)
+                    .required("evidence").required("cells").get(3);
+            assertEquals("B2", cell.required("address").asText());
+            assertEquals("25*1.1", cell.required("formula").asText());
+            assertEquals("27.5", cell.required("cachedValue").asText());
+            assertEquals("NUMERIC", cell.required("cachedType").asText());
+        }
         assertTrue(markdown.contains("001.50"));
         for (String kind : List.of("uncached", "error")) {
             var output = processFixture("p1-sheets-mixed-formula-" + kind + ".xlsx");
@@ -301,6 +323,10 @@ class DocIndexNativeIT {
             assertEquals(1, header.xlsxTableRows().firstRow());
             assertEquals(1, header.xlsxTableRows().lastRow());
             assertEquals(next, data.xlsxTableRows().firstRow());
+            if ("true".equals(System.getenv("DOCINDEX_XLSX_CELLS"))) {
+                assertEquals("A1:C1", header.xlsxCellRange());
+                assertEquals("A" + next + ":C" + data.xlsxTableRows().lastRow(), data.xlsxCellRange());
+            }
             String heading = markdown.substring(header.markdownStart(), header.markdownEnd());
             assertTrue(heading.contains("压力 (bar)"));
             String body = markdown.substring(data.markdownStart(), data.markdownEnd());
