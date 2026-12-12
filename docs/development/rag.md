@@ -168,6 +168,16 @@ Dify 1.9.1 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外�
 
 ## Dify 数据集对照 / Dify dataset comparison
 
+本地 Docker Desktop、JDK 25 和已构建的 Windows ZIP 可运行：
+
+```powershell
+python scripts/check-platform.py windows-x64 --dify-instance
+```
+
+仅在可信的本地测试机使用。脚本启动发行包样本，创建随机 Compose 项目和凭据，启动 PostgreSQL 16、Redis 7、Dify API 1.9.1，初始化账号，注册接口和数据集，核对控制台外部检索结果，最后删除临时项目和卷。容器通过 host.docker.internal 访问宿主回环服务。默认使用 redis:7-alpine，可用 JDI_REDIS_IMAGE 指定可信缓存镜像。无需提供生产凭据。
+
+Use the command above on a trusted local Docker Desktop host with the Windows ZIP and JDK 25. The test creates a fresh Dify API installation, registers the external provider and dataset, compares the returned evidence and tears down its project. It requires host.docker.internal access to the loopback fixture. JDI_REDIS_IMAGE can select a cached Redis 7 Alpine image. No production credentials are required.
+
 [部署对照脚本](../../integrations/dify/check_deployment.py)使用 Python 3.10+ 标准库，直接查询 Java 接口，再通过 Dify 已绑定的外部知识库查询同一份样本。对比块 UUID、正文、UTF-16 范围、修订号、标题及分数。只测试专用样本，Dify 可能记录测试查询。请勿将凭据提交到仓库。
 
 Start the packaged RagConsumer with the supplied example.txt, a fresh directory, revision 1 and a loopback port. Register it as manual through an authorized HTTPS proxy. Set the following in the test environment and run `python integrations/dify/check_deployment.py`. The two keys serve different purposes. The script refuses redirects and requires TLS outside loopback.

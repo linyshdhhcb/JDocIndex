@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · Windows ZIP SHA-256 前缀 8f553357bc4a。check-platform.py windows-x64 --dify-instance 通过，独立 Dify 实例已清理。三库串行发行包回归通过。框架使用缓存 JAR 直接编译运行 FrameworkIT，文本、ID、分数一致。
+
 2026-12-13 · 第 42 项。Dify API 1.9.1、PostgreSQL 16、Redis 7 独立实例迁移、初始化、登录、注册和创建外部数据集通过。check_deployment.py --console 与 Windows ZIP 的真实返回一致。通用 /v1 路径在该版本走内部检索，返回 500/400，不能据此宣称通用 API 兼容。
 
 2026-12-13 · RagIndex 删除按 128 个 ID 生成，更新活动映射时逐个移除。离线 Maven verify（-pl docindex-rag-adapters -am）通过，含 257 块替换为 128 块后删除。

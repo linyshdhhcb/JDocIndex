@@ -85,7 +85,7 @@ def inspect(home, target):
         require("onnx/LICENSE" in files and "onnx/ThirdPartyNotices.txt" in files, "Missing ONNX notices")
 
 
-def check_rag_provider(home, env, sample):
+def check_rag_provider(home, env, sample, dify_instance):
     key = secrets.token_hex(32)
     args = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
             "-cp", "classes" + os.pathsep + "lib/*", "RagConsumer", sample, "rag-work", "1", "bar", "0"]
@@ -105,8 +105,13 @@ def check_rag_provider(home, env, sample):
                 time.sleep(0.2)
             require(b"001.50 bar" in output, "Incorrect standalone RAG retrieval")
             endpoint = "http://127.0.0.1:" + match.group(1).decode("ascii")
-            subprocess.run([sys.executable, str(ROOT / "integrations/dify/check_deployment.py"), "--direct-only"],
-                           env=dict(env, JDOCINDEX_DIFY_ENDPOINT=endpoint, DIFY_KEY=key), check=True, timeout=70)
+            fixture = dict(env, JDOCINDEX_DIFY_ENDPOINT=endpoint, DIFY_KEY=key)
+            if dify_instance:
+                subprocess.run([sys.executable, str(ROOT / "integrations/dify/check_instance.py")],
+                               env=fixture, check=True)
+            else:
+                subprocess.run([sys.executable, str(ROOT / "integrations/dify/check_deployment.py"), "--direct-only"],
+                               env=fixture, check=True, timeout=70)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -117,7 +122,7 @@ def check_rag_provider(home, env, sample):
                 process.wait(timeout=10)
 
 
-def smoke(home, target):
+def smoke(home, target, dify_instance):
     system, arch, _ = TARGETS[target]
     settings = subprocess.run(["java", "-XshowSettings:properties", "-version"], check=True,
                               capture_output=True, timeout=20)
@@ -149,7 +154,7 @@ def smoke(home, target):
         require(b"001.50 bar" in result.stdout, "Incorrect SDK output for " + stage)
     run("java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
         "-cp", "classes" + os.pathsep + "lib/*", "Consumer", sample, "sdk-test")
-    check_rag_provider(home, env, sample)
+    check_rag_provider(home, env, sample, dify_instance)
     for folder in ["cli", "sdk-test"]:
         doc, = (home / folder).rglob("document.md")
         require("001.50 bar" in doc.read_text(encoding="utf8"), "Missing pressure in " + folder)
@@ -159,7 +164,9 @@ def smoke(home, target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("platform", choices=TARGETS)
-    parser.add_argument("--inspect-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inspect-only", action="store_true")
+    mode.add_argument("--dify-instance", action="store_true", help="Test with disposable Dify on Docker Desktop")
     args = parser.parse_args()
     archive, = (ROOT / ".build/release").glob(f"JDocIndex-*-{args.platform}.zip")
     checksum = archive.with_suffix(".zip.sha256").read_text(encoding="ascii").strip()
@@ -172,5 +179,5 @@ if __name__ == "__main__":
         inspect(home, args.platform)
         print(args.platform, "archive and native bytes verified", flush=True)
         if not args.inspect_only:
-            smoke(home, args.platform)
+            smoke(home, args.platform, args.dify_instance)
             print(args.platform, "native CLI, SDK and negative checks passed")

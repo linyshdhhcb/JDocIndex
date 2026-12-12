@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "dify"]
+      interval: 2s
+      retries: 60
+    environment:
+      POSTGRES_PASSWORD: ${JDI_DB_PASSWORD:?}
+      POSTGRES_DB: dify
+  redis:
+    image: ${JDI_REDIS_IMAGE:-redis:7-alpine}
+  api:
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    image: langgenius/dify-api:1.9.1
+    environment:
+      MODE: api
+      MIGRATION_ENABLED: "true"
+      SECRET_KEY: ${JDI_SECRET:?}
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${JDI_DB_PASSWORD:?}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: dify
+      REDIS_HOST: redis
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_TYPE: opendal
+      OPENDAL_SCHEME: fs
+      OPENDAL_FS_ROOT: /app/api/storage
+      CHECK_UPDATE_URL: ""
+      SERVER_WORKER_AMOUNT: "1"
+      GUNICORN_TIMEOUT: "120"
+    ports: ["127.0.0.1::5001"]
