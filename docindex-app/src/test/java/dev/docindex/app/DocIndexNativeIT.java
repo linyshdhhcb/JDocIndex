@@ -227,6 +227,28 @@ class DocIndexNativeIT {
         assertTrue(frozen.chunks().stream().flatMap(c -> c.sourceRanges().stream()).allMatch(r -> r.pptxSlide() == null));
     }
 
+    @Test
+    void acceptsAConfirmedEmptyWorksheetWithoutDroppingLaterHiddenSheetText() throws Exception {
+        Path output = processFixture("p1-sheets-empty.xlsx");
+        var frozen = reopen(output);
+        assertTrue(frozen.reviewable());
+        var texts = frozen.chunks().stream().map(chunk -> chunk.text()).toList();
+        assertTrue(texts.stream().anyMatch(text -> text.contains("001.50 bar")));
+        assertTrue(texts.stream().anyMatch(text -> text.contains("002.70")));
+    }
+
+    @Test
+    void blocksAnUncachedFormulaSheetThatTheNativeParserTreatsAsEmpty() throws Exception {
+        Path output = processFixture("p1-sheets-formula-only.xlsx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var warning = report.required("diagnostics").required("warnings").valueStream()
+                .filter(w -> "xlsx-sheet-coverage".equals(w.required("source").asText())).findFirst().orElseThrow();
+        assertEquals("INCOMPLETE_CONTENT", warning.required("impact").asText());
+        assertTrue(warning.required("message").asText().contains("公式专页"));
+        assertTrue(report.required("warnings").toString().contains("PARSER_CONTENT_INCOMPLETE"));
+        assertFalse(reopen(output).reviewable());
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),

@@ -12,6 +12,7 @@ import io.xberg.Xberg;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -19,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class XbergDiagnosticsIT {
     @Test
@@ -33,6 +35,16 @@ class XbergDiagnosticsIT {
         assertEquals(2, diagnostics.warningCount());
         assertEquals(List.of(Impact.INCOMPLETE_CONTENT, Impact.TRUNCATED_CONTENT),
                 diagnostics.warnings().stream().map(warning -> warning.impact()).toList());
+    }
+
+    @Test
+    void standaloneMarkdownReportsAnOmittedWorksheet() throws Exception {
+        var extractor = new XbergTextExtractor();
+        Path valid = Path.of(getClass().getResource("/fixtures/p1-sheets-empty.xlsx").toURI());
+        assertTrue(extractor.extractMarkdown(valid).contains("002.70"));
+        Path incomplete = Path.of(getClass().getResource("/fixtures/p1-sheets-formula-only.xlsx").toURI());
+        assertTrue(assertThrows(IOException.class, () -> extractor.extractMarkdown(incomplete))
+                .getMessage().contains("公式专页"));
     }
 
     @Test

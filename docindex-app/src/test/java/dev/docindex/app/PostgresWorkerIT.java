@@ -168,6 +168,18 @@ class PostgresWorkerIT {
                 work.approve(namespace, updated, pending.qualityReportSha256(), "test");
                 assertTrue(await(scheduler, requests, namespace, updated, "PUBLISHED").active());
                 assertSlideHit(collections, collection, query, source, 3);
+
+                String workbook = "measurements.xlsx";
+                UUID accepted = acceptFixture(requests, collection, "p1-sheets-empty.xlsx", workbook);
+                var verified = await(scheduler, requests, namespace, accepted, "REVIEW_REQUIRED");
+                work.approve(namespace, accepted, verified.qualityReportSha256(), "test");
+                assertTrue(await(scheduler, requests, namespace, accepted, "PUBLISHED").active());
+                UUID incomplete = acceptFixture(requests, collection, "p1-sheets-formula-only.xlsx", workbook);
+                var failed = await(scheduler, requests, namespace, incomplete, "FAILED");
+                assertEquals("DOCUMENT_QUALITY_FAILED", failed.errorCode());
+                assertThrows(IllegalArgumentException.class,
+                        () -> work.approve(namespace, incomplete, failed.qualityReportSha256(), "test"));
+                assertTrue(requests.requireJob(namespace, accepted).active());
             }
         }
     }

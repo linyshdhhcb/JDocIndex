@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。P1 已接入 PDF 页级出处、DOCX 页码提示、PPTX 幻灯片出处与解析诊断门禁 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。P1 已接入 PDF 页级出处、DOCX 页码提示、PPTX 幻灯片出处、XLSX 工作表覆盖检查与解析诊断门禁 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -18,7 +18,7 @@
 | 复核与发布 | worker 从已接受的快照解析，冻结分块和报告，保持 `REVIEW_REQUIRED` 直至 `review approve` 按哈希批准。审查通过后按批提交向量与游标，完整后在同一事务切换 active generation，发布后重入仅收尾 |
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
-| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，57 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-slide-order.log` |
+| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，61 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-sheet-coverage-final.log` |
 | 中断恢复验收 | 真实 PostgreSQL 验证入库回滚与请求幂等、outbox ACK 丢失后重投、向量首批提交后按游标续写、未发布 generation 隔离及发布后重放收尾 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
@@ -54,6 +54,13 @@
 - 三份合成演示分别验证正常三页、空白中间页和调整播放顺序，SHA-256 前 12 位依次为 `42621e24b0e5`、`f47222de9493`、`6a778999e5c4`。正常样本覆盖中文、补充平面字符、前导零和百分号。文件位于 `docindex-parser-xberg/src/test/resources/fixtures/p1-slides-*.pptx`。真实数据库验收查询三段 384 维向量，逐段出处为 1、2、3。SQL 摘要见 `.build/evidence/system-maven/inspect-p1-pptx.log`。
 - 重排样本的部件顺序为 3、1、2（按播放列表读取部件号）。播放第 1 张保留演讲者备注，隐藏页位于播放第 3 张。真实数据库测试将同一份文档从普通版更新为重排版。待批准时命中旧版第 2 张，发布后同一查询命中新版第 3 张。重复目标样本 `p1-slides-ambiguous-target.pptx`（SHA-256 前 12 位 `c0f84b3b72e7`）覆盖阻止批准的路径。
 - 子进程协议 v6 允许原始结果的幻灯片编号按原生文本出现顺序排列，并更新流水线指纹。已冻结的分块仍使用原有出处字段。当前重排支持从 1 连续编号且一一对应的标准 slide 部件；图形页覆盖与非常规部件布局待验证。
+
+## P1 XLSX 工作表覆盖检查
+
+- 对照原工作簿的 sheet 名称、顺序和内部关系，把 Xberg 的逐表正文与最终 Markdown 从头到尾核对。遇到工作表缺失、顺序或正文不符、部件不明确时，质量报告带 `xlsx-sheet-coverage` 诊断，入库任务以 `DOCUMENT_QUALITY_FAILED` 结束。
+- Xberg 1.5.4 会把只有未缓存公式的工作表与真正的空表都标记为空，并从 Markdown 省略。若源 worksheet 的 `sheetData` 为空、其他元素只有已识别的布局信息且没有工作表关系，可通过此项检查。带单元格、绘图、外部关联或未知内容的空结果阻止批准。裸 Markdown 接口也会报告覆盖失败。
+- 两份合成样本都包含中文名称、`001.50 bar` 和隐藏工作表中的 `002.70`。空中间表样本 `p1-sheets-empty.xlsx` 的 SHA-256 前 12 位为 `65cad7eccfab`。中间表含未缓存公式 `D8=2+2` 的样本 `p1-sheets-formula-only.xlsx` 为 `2c9721c64f3c`。验收覆盖命令行导出、旧版保留以及缺失公式工作表无法批准。只读 SQL 复查旧版为 `PUBLISHED` 且继续生效，缺失公式的更新为 `FAILED / DOCUMENT_QUALITY_FAILED`。证据见 `.build/evidence/system-maven/inspect-p1-sheet-coverage.log`。
+- 此批检查工作表级遗漏。后续需把表名与原始位置写入各检索分块，并校验混合数据表内的公式、缓存值和单元格坐标。
 
 ## Windows 测试数据库启动
 

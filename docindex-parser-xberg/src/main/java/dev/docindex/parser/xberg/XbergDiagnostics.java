@@ -10,16 +10,23 @@ import io.xberg.ProcessingWarning;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 final class XbergDiagnostics {
     private XbergDiagnostics() {
     }
 
     static ParserDiagnostics map(ExtractedDocument document) {
+        return map(document, Optional.empty());
+    }
+
+    static ParserDiagnostics map(ExtractedDocument document, Optional<ProcessingWarning> coverageWarning) {
         var warnings = document.processingWarnings() == null ? List.<ProcessingWarning>of()
                 : document.processingWarnings();
         var failures = document.ocrPageFailures() == null ? List.<OcrPageFailure>of() : document.ocrPageFailures();
-        return new ParserDiagnostics(warnings.size(), warnings.stream().limit(ParserDiagnostics.MAX_ENTRIES)
+        return new ParserDiagnostics(warnings.size() + (coverageWarning.isPresent() ? 1 : 0),
+                Stream.concat(coverageWarning.stream(), warnings.stream()).limit(ParserDiagnostics.MAX_ENTRIES)
                 .map(XbergDiagnostics::warning).toList(), failures.size(),
                 failures.stream().limit(ParserDiagnostics.MAX_ENTRIES).map(XbergDiagnostics::ocrFailure).toList());
     }
@@ -42,6 +49,9 @@ final class XbergDiagnostics {
 
     private static Impact impact(String source, String message) {
         // These messages describe known losses in Xberg 1.5.4's lenient and worksheet budget paths.
+        if (source.equals(XlsxSheetCoverageCheck.SOURCE)) {
+            return Impact.INCOMPLETE_CONTENT;
+        }
         if (source.equals("parse-fallback")) {
             return message.startsWith("the plain-text content was truncated to ")
                     ? Impact.TRUNCATED_CONTENT : Impact.INCOMPLETE_CONTENT;

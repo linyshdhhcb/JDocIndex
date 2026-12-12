@@ -45,16 +45,24 @@ public final class XbergTextExtractor {
             config.withOcr(ocr);
         }
         var pages = PageConfig.builder().withExtractPages(true).build();
-        boolean requestedPages = snapshot.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pptx");
+        String name = snapshot.getFileName().toString().toLowerCase(Locale.ROOT);
+        boolean requestedPages = name.endsWith(".pptx") || name.endsWith(".xlsx");
         if (requestedPages) {
             config.withPages(pages);
         }
         var document = extract(snapshot, config.build(), false);
-        if (!XbergPptxSlides.isPresentation(document)) {
+        if (!XbergPptxSlides.isPresentation(document) && !XlsxSheetCoverageCheck.isWorkbook(document)) {
             return document.content();
         }
         if (!requestedPages) {
             document = extract(snapshot, config.withPages(pages).build(), false);
+        }
+        if (XlsxSheetCoverageCheck.isWorkbook(document)) {
+            var issue = XlsxSheetCoverageCheck.check(snapshot, document);
+            if (issue.isPresent()) {
+                throw new IOException(issue.get().message());
+            }
+            return document.content();
         }
         var result = XbergPptxSlides.map(snapshot, document).inPresentationOrder(document.content());
         if (!result.coverage().sourceOrderVerified()) {
@@ -78,7 +86,8 @@ public final class XbergTextExtractor {
             config.withOcr(localOcr(tessdata, languages));
         }
         var document = extract(snapshot, config.build(), true);
-        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), XbergDiagnostics.map(document),
+        var diagnostics = XbergDiagnostics.map(document, XlsxSheetCoverageCheck.check(snapshot, document));
+        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), diagnostics,
                 XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document));
     }
 
