@@ -21,11 +21,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
 
 /** Java 25 entry points. All injected resources remain owned by the caller. */
 public final class JDocIndex {
@@ -112,10 +115,36 @@ public final class JDocIndex {
         return new OllamaEmbeddingClient(config.ollama(), http, Duration.ofSeconds(30), 4 * 1024 * 1024, 16, 1);
     }
 
+    /** A committed job snapshot. Until preparation finishes, chunkCount may be zero. */
+    public record JobProgress(UUID jobId, long generation, long dispatchSeq, String status, String stage,
+                              int completedChunks, int chunkCount, String errorCode, String qualityReportSha256,
+                              boolean active) {
+        static JobProgress from(PostgresIngestRequests.JobInfo job) {
+            return new JobProgress(job.id(), job.generation(), job.dispatchSeq(), job.status(), job.stage(),
+                    job.completedChunks(), job.chunkCount(), job.errorCode(), job.qualityReportSha256(), job.active());
+        }
+
+        public boolean terminal() {
+            return switch (status) {
+                case "PUBLISHED", "FAILED", "CANCELLED", "SUPERSEDED" -> true;
+                default -> false;
+            };
+        }
+    }
+
+    public interface Subscription extends AutoCloseable {
+        /** Completes after observation stops. A failed query or callback completes this stage exceptionally. */
+        CompletionStage<Void> completion();
+
+        /** Stop observing without cancelling the job. An in-flight read or callback may finish. */
+        @Override void close();
+    }
+
     public static final class DocumentIndexer implements AutoCloseable {
         private final Config config;
         private final DataSource db;
         private final HttpClient http;
+        private final HashSet<ProgressSubscription> subscriptions = new HashSet<>();
         private volatile boolean closed;
 
         private DocumentIndexer(Config config, DataSource db, HttpClient http) {
@@ -164,6 +193,39 @@ public final class JDocIndex {
             return new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
         }
 
+        /** Observe the initial snapshot and subsequent changes at one-second intervals. */
+        public Subscription subscribe(UUID id, Consumer<? super JobProgress> listener) throws SQLException {
+            return subscribe(id, Duration.ofSeconds(1), listener);
+        }
+
+        /**
+         * Reads the initial snapshot synchronously in this indexer's namespace. Callbacks run serially
+         * on a dedicated virtual thread outside database transactions. Intermediate changes between
+         * reads may coalesce. Terminal snapshots end the subscription, REVIEW_REQUIRED does not.
+         */
+        public Subscription subscribe(UUID id, Duration interval, Consumer<? super JobProgress> listener)
+                throws SQLException {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(listener, "listener");
+            if (interval.compareTo(Duration.ofMillis(1)) < 0) {
+                throw new IllegalArgumentException("Progress interval must be at least one millisecond");
+            }
+            var jobs = new PostgresIngestRequests(database());
+            ProgressSubscription.Reader read = () -> JobProgress.from(jobs.requireJob(config.namespace(), id));
+            var initial = read.snapshot();
+            synchronized (subscriptions) {
+                database(); // close() may have raced the initial query.
+                var subscription = new ProgressSubscription(initial, interval, read, listener);
+                subscriptions.add(subscription);
+                subscription.completion().whenComplete((ignored, error) -> {
+                    synchronized (subscriptions) {
+                        subscriptions.remove(subscription);
+                    }
+                });
+                return subscription;
+            }
+        }
+
         public String cancel(UUID id) throws SQLException {
             return new PostgresIndexWork(database()).cancel(config.namespace(), id);
         }
@@ -187,7 +249,13 @@ public final class JDocIndex {
             return IndexCommands.search(database(), config.namespace(), collection, query, limit, client(config, http));
         }
 
-        @Override public void close() { closed = true; }
+        @Override public void close() {
+            synchronized (subscriptions) {
+                closed = true;
+                subscriptions.forEach(ProgressSubscription::close);
+                subscriptions.clear();
+            }
+        }
     }
 
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http) {

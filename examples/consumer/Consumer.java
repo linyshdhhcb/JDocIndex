@@ -2,6 +2,9 @@ import dev.docindex.app.JDocIndex;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import javax.sql.DataSource;
 
@@ -24,6 +27,21 @@ public final class Consumer {
             worker.close();
             throw failure;
         }
+    }
+
+    // Keep index open. Closing the returned subscription does not cancel the job.
+    public static JDocIndex.Subscription observe(JDocIndex.DocumentIndexer index, UUID jobId) throws SQLException {
+        var watch = index.subscribe(jobId, Duration.ofSeconds(1), progress -> {
+            String chunks = progress.chunkCount() == 0 ? "pending"
+                    : progress.completedChunks() + "/" + progress.chunkCount();
+            System.out.printf("%s %s %s chunks=%s%n",
+                    progress.jobId(), progress.status(), progress.stage(), chunks);
+            if (progress.errorCode() != null) System.err.println(progress.errorCode());
+        });
+        watch.completion().whenComplete((ignored, error) -> {
+            if (error != null) System.err.println("Job observation stopped: " + error.getClass().getSimpleName());
+        });
+        return watch;
     }
 
     // Host supplies a migrated pool, an existing collection and a long-lived HTTP client.

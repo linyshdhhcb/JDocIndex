@@ -49,6 +49,8 @@ python scripts/demo.py
 
 使用 `JDocIndex.open(config, dataSource, httpClient)` 提交和查询。后台索引可通过 `JDocIndex.worker(config, dataSource, httpClient, executor)` 复用宿主线程池。SDK 关闭时保留宿主资源。见[生命周期与线程池配置](docs/development/p4-release.md#复用宿主连接池和线程池)和 [Consumer.java](examples/consumer/Consumer.java)。
 
+需要显示索引进度时，使用 `index.subscribe(jobId, progress -> ...)` 接收当前状态、处理阶段和分块进度。支持跨进程观察，关闭订阅不会取消任务。参见[订阅索引进度](docs/development/p4-release.md#订阅索引进度)。
+
 ### Docker Compose 一键启动
 
 在仓库根目录运行以下命令。使用 Docker Compose v2 和 Linux 容器（目标为 x86-64），宿主机无需安装 JDK、Maven、PostgreSQL 或 Ollama。

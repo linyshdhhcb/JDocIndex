@@ -1,5 +1,11 @@
 # 当前交接
 
+2026-12-13 · 18 [订阅索引进度](p4-release.md#订阅索引进度)。`DocumentIndexer.subscribe` 按命名空间读取已提交的快照，同一订阅串行通知，快照不变时跳过。复核期间保持订阅，终态、关闭或异常时结束。不需要迁移数据库。短暂状态可能合并，重试后需重新订阅。
+
+- Windows x64、JDK 25、PostgreSQL 17、pgvector、Ollama all-minilm:22m 和本地 Maven 3.9.6。离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=ProgressSubscriptionTest,HostJobExecutorTest,IndexPipelineTest -Dit.test=ProgressIT,SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，13 个单测和 8 个集成测试通过，无跳过。覆盖独立客户端复核及发布、命名空间、取消、替代、回调异常、快照去重和关闭期间的查询。证据见 `.build/evidence/system-maven/progress-verify.log`。
+- Windows x64 解压发行包，用独立 JVM 分别运行 SDK 订阅和 CLI worker。临时库、65 段合成文本、分块上限 128、ALLOW_UNPAGED，订阅间隔 50 毫秒。实测依次收到 16、32、48、64、65 个分块完成，随后收到 PUBLISHED。证据见 `.build/evidence/system-maven/progress-cross.log`。
+- `python scripts/package-release.py --platform all` 重建五个 ZIP 并核对新接口、源码、示例与手册。Windows x64 的 CLI、SDK 和三项原生加载异常检查通过。Linux x64、Linux ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查，详见 `.build/evidence/system-maven/progress-packages.log`。
+
 2026-12-13 · 17 [宿主依赖冲突](p4-release.md#排查-jackson-与-poi-冲突)。新增独立 [docindex-bom](../../docindex-bom/pom.xml)、[宿主 POM](../../examples/maven-host/pom.xml) 和 [依赖检查](../../distribution/check-dependencies.py)。升级版本时同步核对 BOM、发行依赖锁和宿主测试。打包会核对版本和 JAR 摘要。
 
 - Windows x64、JDK 25、Maven 3.9.6 离线运行双 profile 的 `install -DskipTests`、宿主 `compile` 和 `dependency:build-classpath`，再运行 `python scripts/check-maven-host.py`。Jackson 配置往返、POI 工作簿 A1 证据和四个负向检查通过。移除 Excel 依赖后确认 BOM 不引入 POI。

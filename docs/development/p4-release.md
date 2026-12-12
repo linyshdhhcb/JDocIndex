@@ -134,6 +134,29 @@ worker.close();
 - 索引作业使用传入的线程池，每个 worker 同时处理一个作业。调度心跳、派发和解析监控独立运行。原有三参数 `worker(config, pool, http)` 保留默认执行方式。同步提交、查询仍在调用线程执行。
 - 为作业保留可用线程，避免让 HTTP 客户端的异步工作或等待作业完成的调用占用同一个单线程池。建议使用拒绝时抛出异常的策略。已关闭的 `ExecutorService` 无法启动 worker。运行中被拒绝或排队超过 30 秒还未开始的任务按原调度策略重试。30 秒不限制正文处理时长。
 
+## 订阅索引进度
+
+有任务 ID 后，可从同一命名空间的任意 `DocumentIndexer` 订阅，即使 worker 运行在别的进程。下面的代码打印当前状态和后续变化，最多等待两分钟。超时退出只停止订阅，任务可继续运行。常驻服务可参考 `examples/consumer/Consumer.java` 的 `observe` 方法保存订阅句柄。
+
+```java
+try (var watch = index.subscribe(jobId, progress -> {
+    System.out.printf("%s %s%n", progress.status(), progress.stage());
+    if (progress.chunkCount() > 0) {
+        System.out.printf("分块进度 %d/%d%n", progress.completedChunks(), progress.chunkCount());
+    }
+    if (progress.errorCode() != null) System.err.println(progress.errorCode());
+})) {
+    watch.completion().toCompletableFuture().get(2, java.util.concurrent.TimeUnit.MINUTES);
+}
+```
+
+- 首次读取在调用线程完成。任务不存在或不在当前命名空间时，`subscribe` 直接抛出 `IllegalArgumentException`。首次查询失败会抛出 `SQLException`。
+- 每个订阅用独立虚拟线程串行回调。首次推送当前快照，之后只通知变化。默认每次回调或读取结束后等待 1 秒，也可使用 `index.subscribe(jobId, Duration.ofSeconds(2), listener)` 自定义间隔，最短 1 毫秒。每个订阅每轮查询一次数据库，回调期间不占用连接。大量订阅时请按连接池容量调大间隔。
+- `JobProgress` 包含任务 ID、版本、派发序号、业务状态、阶段、已完成分块数、总分块数、错误码、质量报告哈希和当前生效标识。总数为零时不计算百分比。分块写完还需等待 `PUBLISHED` 才能认定发布成功。
+- `REVIEW_REQUIRED` 会继续等待复核。请按下文核查报告和正文后再决定。收到 `PUBLISHED`、`FAILED`、`CANCELLED` 或 `SUPERSEDED` 时，`terminal()` 返回 true，回调后自动停止。对已结束任务订阅会收到一次最终快照。重试后需要重新订阅。
+- `watch.close()` 只停止这项订阅，`index.close()` 停止其全部订阅。正在执行的查询或回调可能尚未返回。在回调外等待 `completion()` 可确认订阅已经结束。后续查询或回调抛错会使该订阅异常结束，不会修改任务或中断其他订阅。业务失败通过 `FAILED` 和 `errorCode()` 表达。
+- 订阅读取数据库中已提交的进度，两次读取之间的短暂变化可能合并。不提供历史事件回放或逐条送达保证。重新连接时可直接再次订阅或用 `index.getJob(jobId)` 查询当前状态。
+
 ## 索引与复核
 
 准备 PostgreSQL 17、pgvector 0.8.7、Ollama。配置模板 docindex.env.example 仅供对照，程序从环境读取，密码和 HTTP 令牌由部署环境注入。默认库 docindex，端口 15432，用户名 docindex。先在联网准备机执行 `ollama pull all-minilm:22m`，再在同版本离线主机恢复整个模型目录（含 manifests 和 blobs）。通过 OLLAMA_MODELS 指向该目录后启动 Ollama。提前准备 chi_sim.traineddata 和 eng.traineddata，记录哈希并随部署文件核验。模型、语言文件及数据库均由部署方单独提供。用独立终端运行 worker，两端使用相同的绝对路径、命名空间和解析配置。
