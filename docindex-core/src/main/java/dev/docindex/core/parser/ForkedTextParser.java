@@ -22,6 +22,8 @@ import java.util.Objects;
 
 /** Executes a configured text parser worker and validates its attempt-local result. */
 public final class ForkedTextParser {
+    private static final int MAX_PAGES = 2000;
+    private static final java.util.concurrent.Semaphore WORKERS = new java.util.concurrent.Semaphore(2, true);
     private final ParserProcessRunner runner = new ParserProcessRunner();
     private final List<String> command;
     private final Path attemptRoot;
@@ -45,6 +47,15 @@ public final class ForkedTextParser {
     }
 
     public Extraction extract(InputSnapshot snapshot) throws IOException, InterruptedException {
+        WORKERS.acquire();
+        try {
+            return extractIsolated(snapshot);
+        } finally {
+            WORKERS.release();
+        }
+    }
+
+    private Extraction extractIsolated(InputSnapshot snapshot) throws IOException, InterruptedException {
         verifySnapshot(snapshot.path(), snapshot.sizeBytes(), snapshot.sha256());
         Path attempt = Files.createTempDirectory(Files.createDirectories(attemptRoot), "parse-");
         ParserFiles.write(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
@@ -63,6 +74,19 @@ public final class ForkedTextParser {
             throw new IOException("Parser worker returned an invalid result for the input snapshot");
         }
         var coverage = response.pdfPageCoverage();
+        if (coverage != null && coverage.expectedPages() > MAX_PAGES
+                || response.pptxSlideCoverage() != null && response.pptxSlideCoverage().expectedSlides() > MAX_PAGES
+                || response.xlsxSheets().size() > MAX_PAGES || response.docxPageHints().size() > MAX_PAGES
+                || response.docxPageHints().stream().anyMatch(hint -> hint.page() > MAX_PAGES)) {
+            throw new IOException("Parser exceeded the page limit");
+        }
+        var tree = response.structure();
+        if (tree != null && tree.resources() != null) {
+            var nativeFile = tree.resources().nativeResult();
+            Path raw = attempt.resolve(nativeFile.name());
+            verifySnapshot(raw, nativeFile.bytes(), nativeFile.sha256());
+            ParserFiles.validateNativeContent(raw, response.markdown());
+        }
         if (coverage != null && coverage.pages().stream().anyMatch(page -> page.markdownRange() != null
                 && page.markdownRange().end() > response.markdown().length())) {
             throw new IOException("PDF page range exceeds the parser Markdown output");

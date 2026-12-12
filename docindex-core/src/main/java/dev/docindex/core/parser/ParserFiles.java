@@ -64,6 +64,31 @@ final class ParserFiles {
         }
     }
 
+    // Stream over base64 image fields without materializing another copy of the whole extraction.
+    static void validateNativeContent(Path file, String markdown) throws IOException {
+        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
+             var parser = MAPPER.createParser(input)) {
+            if (parser.nextToken() != com.fasterxml.jackson.core.JsonToken.START_OBJECT) {
+                throw new IOException("Missing native document");
+            }
+            boolean matches = false;
+            while (parser.nextToken() == com.fasterxml.jackson.core.JsonToken.FIELD_NAME) {
+                String name = parser.currentName();
+                var token = parser.nextToken();
+                if ("content".equals(name)) {
+                    matches = token == com.fasterxml.jackson.core.JsonToken.VALUE_STRING
+                            && markdown.equals(parser.getText());
+                } else {
+                    parser.skipChildren();
+                }
+            }
+            if (!matches || parser.currentToken() != com.fasterxml.jackson.core.JsonToken.END_OBJECT
+                    || parser.nextToken() != null) {
+                throw new IOException("Invalid native document or mismatched content");
+            }
+        }
+    }
+
     static void write(Path file, int limit, Object value) throws IOException {
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Parser file already exists: " + file.getFileName());

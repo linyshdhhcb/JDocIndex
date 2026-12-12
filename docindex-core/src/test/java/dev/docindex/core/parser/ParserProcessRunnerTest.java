@@ -39,16 +39,20 @@ class ParserProcessRunnerTest {
         assertEquals(argument, Files.readString(attempt.resolve("argument.txt")));
         assertEquals(argument, result.stdout().text());
         assertFalse(result.stdout().truncated());
-        assertEquals("diagnostic", result.stderr().text());
+        assertEquals("diagnostic", diagnostic(result.stderr().text()));
     }
 
     @Test
     void drainsBothPipesWithoutRetainingBytesBeyondTheLimit() throws Exception {
-        var result = runner.run(javaCommand("noisy"), attempt, NORMAL_TIMEOUT, 100);
+        int limit = 1024;
+        var result = runner.run(javaCommand("noisy"), attempt, NORMAL_TIMEOUT, limit);
 
         assertEquals(0, result.exitCode());
-        assertEquals("o".repeat(100), result.stdout().text());
-        assertEquals("e".repeat(100), result.stderr().text());
+        assertEquals("o".repeat(limit), result.stdout().text());
+        assertEquals(limit, result.stderr().text().getBytes(StandardCharsets.UTF_8).length);
+        String payload = diagnostic(result.stderr().text());
+        assertFalse(payload.isEmpty());
+        assertEquals("e".repeat(payload.length()), payload);
         assertTrue(result.stdout().truncated());
         assertTrue(result.stderr().truncated());
     }
@@ -58,7 +62,7 @@ class ParserProcessRunnerTest {
         var result = runner.run(javaCommand("fail"), attempt, NORMAL_TIMEOUT, 512);
 
         assertEquals(17, result.exitCode());
-        assertEquals("parser failed", result.stderr().text());
+        assertEquals("parser failed", diagnostic(result.stderr().text()));
         assertFalse(result.stderr().truncated());
     }
 
@@ -94,6 +98,11 @@ class ParserProcessRunnerTest {
         var failure = assertThrows(ExecutionException.class, () -> task.get(6, TimeUnit.SECONDS));
         assertInstanceOf(InterruptedException.class, failure.getCause());
         assertStopped(pid);
+    }
+
+    // The JVM itself writes an options banner before the fixture runs, including on managed build hosts.
+    static String diagnostic(String stderr) {
+        return stderr.replaceFirst("\\A(?:(?:NOTE: )?Picked up (?:JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS): [^\\r\\n]*\\R)+", "");
     }
 
     private long awaitPid() throws Exception {

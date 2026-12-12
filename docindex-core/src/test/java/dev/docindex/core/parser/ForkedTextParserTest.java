@@ -44,6 +44,18 @@ class ForkedTextParserTest {
     }
 
     @Test
+    void rejectsNativeContentMismatchDuplicatesAndTrailingDocuments() throws Exception {
+        var raw = root.resolve("native-result.json");
+        Files.writeString(raw, "{\"images\":[{}],\"content\":\"ok\"}");
+        ParserFiles.validateNativeContent(raw, "ok");
+        for (String value : List.of("{}", "{\"content\":\"wrong\"}", "{\"content\":\"ok\"}{}",
+                "{\"content\":\"wrong\",\"content\":\"ok\"}", "{\"content\":\"ok\",\"images\":[")) {
+            Files.writeString(raw, value);
+            assertThrows(IOException.class, () -> ParserFiles.validateNativeContent(raw, "ok"));
+        }
+    }
+
+    @Test
     void rejectsSnapshotChangesBeforeStartingAWorker() throws Exception {
         var snapshot = capture("ABC");
         Files.writeString(snapshot.path(), "XYZ");
@@ -62,6 +74,7 @@ class ForkedTextParserTest {
     @Test
     void rejectsMissingCorruptOversizedAndMismatchedResultsEvenAfterExitZero() throws Exception {
         var snapshot = capture("content");
+        assertThrows(IOException.class, () -> parser("too-many-pages", 4096).extract(snapshot));
         assertThrows(IOException.class, () -> parser("missing", 4096).extract(snapshot));
         assertThrows(IOException.class, () -> parser("corrupt", 4096).extract(snapshot));
         assertThrows(IOException.class, () -> parser("oversized", 256).extract(snapshot));
@@ -88,7 +101,7 @@ class ForkedTextParserTest {
         var failure = assertThrows(ParserWorkerException.class,
                 () -> parser("failed", 4096).extract(capture("content")));
         assertEquals(17, failure.process().exitCode());
-        assertEquals("worker failed", failure.process().stderr().text());
+        assertEquals("worker failed", ParserProcessRunnerTest.diagnostic(failure.process().stderr().text()));
     }
 
     private InputSnapshot capture(String content) throws IOException {
@@ -107,7 +120,7 @@ class ForkedTextParserTest {
                         System.getProperty("java.class.path")).split(Pattern.quote(File.pathSeparator)))
                 .map(path -> Path.of(path).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
         return new ForkedTextParser(List.of(java.toString(), "-cp", classPath, Worker.class.getName(), mode),
-                attempts, Duration.ofSeconds(15), 256, outputLimit);
+                attempts, Duration.ofSeconds(15), 1024, outputLimit);
     }
 
     public static final class Worker {
@@ -116,6 +129,8 @@ class ForkedTextParserTest {
             Path result = attempt.resolve(ParserFiles.RESULT);
             switch (args[0]) {
                 case "copy" -> TextParserWorker.run(attempt, Files::readString);
+                case "too-many-pages" -> TextParserWorker.runWithPageCoverage(attempt,
+                        input -> new TextParserWorker.Content("content", new dev.docindex.api.PdfPageCoverage(2001, List.of())));
                 case "missing" -> System.out.print("no file");
                 case "corrupt" -> Files.writeString(result, "{\"broken\":");
                 case "oversized" -> Files.writeString(result, "x".repeat(8192));

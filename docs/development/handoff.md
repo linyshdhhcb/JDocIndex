@@ -116,6 +116,11 @@
 - doctor 在隔离 JVM 通过 Xberg 查询格式和已配置的 OCR 后端。缺少 OCR 配置的 PNG/JPEG 明确返回 OCR_NOT_CONFIGURED，链接错误单独标识。MinerU 未进入支持矩阵，显式请求时报告 MINERU_NOT_CONFIGURED，不启动外部命令。
 - 离线定向 verify 4 项通过，0 跳过。实测本机 Tesseract 后端探测和关闭 OCR 的图片处理，见 .build/evidence/system-maven/verify-p1-doctor.log。
 
+## P1 解析进程与结果边界
+
+- 父进程独立限制同时解析数为 2，页、幻灯片和工作表上限 2000。验证原生 JSON 摘要、结构和 content 与原始传输文本的一致性，再重排幻灯片。测试识别 JVM 自动输出的选项横幅，仍核对诊断及实际截断字节数。
+- 离线定向 verify 通过 15 项，0 跳过，包括超时、进程树清理、中断、损坏与超限结果、非零退出、真实 DOCX 图片及 PPTX 重排。见 .build/evidence/system-maven/verify-p1-parent-logs.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
