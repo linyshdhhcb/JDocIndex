@@ -67,6 +67,7 @@ final class IndexHttpServer implements AutoCloseable {
                     reply(x, 200, Map.of("status","UP"));
                     return;
                 }
+                if (HttpDocumentation.serve(x, route)) return;
                 String auth = x.getRequestHeaders().getFirst("Authorization");
                 if (auth == null || !MessageDigest.isEqual(credential, auth.getBytes(StandardCharsets.UTF_8))) {
                     reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));

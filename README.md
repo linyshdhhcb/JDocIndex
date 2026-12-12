@@ -59,7 +59,7 @@ python scripts/demo.py
 docker compose -f compose.quickstart.yaml up -d --build --wait
 ```
 
-成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。这是 HTTP API，没有网页控制台。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
+成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](docindex-app/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
 
 ### 内网部署
 

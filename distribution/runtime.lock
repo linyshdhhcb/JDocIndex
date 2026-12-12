@@ -30,3 +30,4 @@ org.flywaydb:flyway-database-postgresql:13.13.0	4eecce17133eb64f960014ee1c660618
 org.jspecify:jspecify:1.0.1	070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66	Apache-2.0
 org.postgresql:postgresql:42.7.15	9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881	BSD-2-Clause
 org.slf4j:slf4j-api:1.7.36	d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0	MIT
+org.webjars:swagger-ui:5.27.1	a21491f18e9f34ed854e5f139beb1b44823d15f6f4699968a7a8bfc3a2885066	Apache-2.0

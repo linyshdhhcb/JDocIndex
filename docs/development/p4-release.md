@@ -201,7 +201,10 @@ Linux CI 在临时 runner 中执行 scripts/linux-offline-check.py。联网准�
 
 ## 回环 HTTP 示例
 
-设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。默认绑定 127.0.0.1。容器内可显式设置 DOCINDEX_HTTP_BIND=0.0.0.0，并仅向宿主机 127.0.0.1 发布端口。GET /health 可匿名访问。其余请求使用 Authorization Bearer 令牌。禁止直接公开到公网。
+设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。默认绑定 127.0.0.1。容器内可显式设置 DOCINDEX_HTTP_BIND=0.0.0.0，并仅向宿主机 127.0.0.1 发布端口。健康检查和静态接口文档可匿名读取。所有 `/v1/` 请求都需要 Authorization Bearer 令牌。禁止直接公开到公网。
+
+- [Swagger UI](http://127.0.0.1:8080/swagger-ui/) 随服务提供，使用本地静态资源。在 Authorize 中只输入令牌值。调试请求会操作当前实例的真实数据。请在测试集合中尝试上传、复核和删除。
+- [OpenAPI 3.0.3](http://127.0.0.1:8080/openapi.json) 与发行包根目录的 `openapi.json` 内容相同。端口可按实际部署调整。
 
 - POST /v1/collections 提交 `{"name":"docs"}`。
 - POST /v1/index-jobs 使用二进制请求体，携带 X-Filename（ASCII 文件名）、X-Collection、X-Source-Key 和 Idempotency-Key，返回 jobId。

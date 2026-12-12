@@ -1,0 +1,456 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "JDocIndex HTTP API",
+    "version": "1.0.0",
+    "description": "选择 Authorize 并仅输入服务令牌。调试请求会访问当前实例并修改实际数据。JSON 请求体上限 64 KiB。健康检查无需令牌。"
+  },
+  "servers": [{"url":"/"}],
+  "security": [{"bearerAuth":[]}],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["服务"],
+        "summary": "检查 HTTP 服务",
+        "operationId": "health",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "服务可访问。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}
+          },
+          "429": {"$ref":"#/components/responses/Http429"}
+        }
+      }
+    },
+    "/v1/collections": {
+      "post": {
+        "tags": ["索引"],
+        "summary": "创建集合",
+        "operationId": "createCollection",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CreateCollection"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "集合及模型配置。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Collection"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "413": {"$ref":"#/components/responses/Http413"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/index-jobs": {
+      "post": {
+        "tags": ["索引"],
+        "summary": "提交文档",
+        "operationId": "submit",
+        "description": "请求体直接发送文件字节，上限 50 MiB。不要使用 multipart/form-data。",
+        "parameters": [
+          {"$ref":"#/components/parameters/Collection"},
+          {"$ref":"#/components/parameters/Source"},
+          {"$ref":"#/components/parameters/Filename"},
+          {"$ref":"#/components/parameters/Key"}
+        ],
+        "requestBody": {"required":true,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},
+        "responses": {
+          "200": {
+            "description": "内容未变，jobId 为空。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}
+          },
+          "202": {
+            "description": "已受理，根据 jobId 查询处理进度。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "413": {"$ref":"#/components/responses/Http413"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/jobs/{id}": {
+      "get": {
+        "tags": ["任务"],
+        "summary": "查询任务进度",
+        "operationId": "getJob",
+        "parameters": [{"$ref":"#/components/parameters/JobId"}],
+        "responses": {
+          "200": {
+            "description": "任务状态和分块进度。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/jobs/{id}/review": {
+      "post": {
+        "tags": ["任务"],
+        "summary": "提交复核决定",
+        "operationId": "review",
+        "description": "先核对文档和质量报告，再用任务返回的 qualityReportSha256 作为 reportHash。拒绝时填写 reason。",
+        "parameters": [{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "已记录复核结果。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Review"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "413": {"$ref":"#/components/responses/Http413"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/jobs/{id}/cancel": {
+      "post": {
+        "tags": ["任务"],
+        "summary": "取消未完成的任务",
+        "operationId": "cancel",
+        "parameters": [{"$ref":"#/components/parameters/JobId"}],
+        "responses": {
+          "200": {
+            "description": "返回当前状态。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Cancellation"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/jobs/{id}/retry": {
+      "post": {
+        "tags": ["任务"],
+        "summary": "重新派发可恢复的任务",
+        "operationId": "retry",
+        "parameters": [{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
+        "responses": {
+          "202": {
+            "description": "已重新派发。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Recovery"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/search": {
+      "post": {
+        "tags": ["检索"],
+        "summary": "检索已发布的分块",
+        "operationId": "search",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SearchRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "按余弦距离排序。",
+            "content": {"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Hit"}}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "413": {"$ref":"#/components/responses/Http413"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
+    "/v1/sources/{sourceKey}": {
+      "delete": {
+        "tags": ["索引"],
+        "summary": "删除来源",
+        "operationId": "deleteSource",
+        "description": "操作会改变真实数据，请确认来源标识和集合。",
+        "parameters": [
+          {"$ref":"#/components/parameters/SourceKey"},
+          {"$ref":"#/components/parameters/Collection"},
+          {"$ref":"#/components/parameters/Key"}
+        ],
+        "responses": {
+          "200": {
+            "description": "来源已删除。",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Deletion"}}}
+          },
+          "400": {"$ref":"#/components/responses/Http400"},
+          "401": {"$ref":"#/components/responses/Http401"},
+          "404": {"$ref":"#/components/responses/Http404"},
+          "429": {"$ref":"#/components/responses/Http429"},
+          "503": {"$ref":"#/components/responses/Http503"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"bearerAuth":{"type":"http","scheme":"bearer"}},
+    "parameters": {
+      "Collection": {
+        "name": "X-Collection",
+        "in": "header",
+        "description": "已创建的集合名。",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256,"example":"docs"}
+      },
+      "Source": {
+        "name": "X-Source-Key",
+        "in": "header",
+        "description": "来源标识，使用 ASCII 字符。",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256,"example":"pump/manual"}
+      },
+      "Filename": {
+        "name": "X-Filename",
+        "in": "header",
+        "description": "带扩展名的 ASCII 文件名，不含路径。",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\:\\x00-\\x1F\\x7F]{1,240}\\.[A-Za-z0-9]{1,16}$",
+          "maxLength": 256,
+          "example": "pump.txt"
+        }
+      },
+      "Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "description": "每次新操作使用唯一值。重放相同请求时复用。",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256}
+      },
+      "JobId": {
+        "name": "id",
+        "in": "path",
+        "description": "索引任务 ID。",
+        "required": true,
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "SourceKey": {
+        "name": "sourceKey",
+        "in": "path",
+        "description": "单个路径段，斜线需编码为 %2F。",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256}
+      }
+    },
+    "responses": {
+      "Http400": {
+        "description": "参数、任务状态或幂等键无效。",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Http401": {
+        "description": "Bearer 令牌缺失或无效。",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Http404": {"description":"路由不存在。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http413": {"description":"请求体过大。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http429": {"description":"服务繁忙。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http503": {
+        "description": "依赖服务或 I/O 不可用。",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      }
+    },
+    "schemas": {
+      "Health": {"type":"object","required":["status"],"properties":{"status":{"type":"string","enum":["UP"]}}},
+      "Error": {
+        "type": "object",
+        "required": ["errorCode"],
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "enum": ["BUSY","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","NOT_FOUND"]
+          }
+        }
+      },
+      "CreateCollection": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name":{"type":"string","minLength":1,"pattern":"\\S","maxLength":256,"example":"docs"}}
+      },
+      "Collection": {
+        "type": "object",
+        "required": ["id","namespace","name","modelId","modelDigest","dimensions","profileHash","maxInputTokens"],
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "namespace": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256},
+          "name": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256},
+          "modelId": {"type":"string"},
+          "modelDigest": {"type":"string"},
+          "dimensions": {"type":"integer","format":"int32"},
+          "profileHash": {"type":"string"},
+          "maxInputTokens": {"type":"integer","format":"int32","nullable":true}
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "required": ["status","sourceId","generation","jobId"],
+        "properties": {
+          "status": {"type":"string","enum":["ACCEPTED","UNCHANGED"]},
+          "sourceId": {"type":"string","format":"uuid"},
+          "generation": {"type":"integer","format":"int64"},
+          "jobId": {"type":"string","format":"uuid","nullable":true}
+        }
+      },
+      "Job": {
+        "type": "object",
+        "required": [
+          "id",
+          "sourceId",
+          "sourceKey",
+          "collection",
+          "generation",
+          "dispatchSeq",
+          "status",
+          "businessStatus",
+          "errorCode",
+          "deliveryStatus",
+          "active",
+          "deliveryAttempts",
+          "lastDeliveryError",
+          "artifactRef",
+          "qualityReportSha256",
+          "completedChunks",
+          "chunkCount",
+          "stage",
+          "queueSnapshot",
+          "recoveries"
+        ],
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "sourceId": {"type":"string","format":"uuid"},
+          "sourceKey": {"type":"string"},
+          "collection": {"type":"string"},
+          "generation": {"type":"integer","format":"int64"},
+          "dispatchSeq": {"type":"integer","format":"int64"},
+          "status": {
+            "type": "string",
+            "enum": ["ACCEPTED","RUNNING","REVIEW_REQUIRED","PUBLISHED","FAILED","CANCELLED","SUPERSEDED"]
+          },
+          "businessStatus": {
+            "type": "string",
+            "enum": ["ACCEPTED","RUNNING","REVIEW_REQUIRED","PUBLISHED","FAILED","CANCELLED","SUPERSEDED"]
+          },
+          "errorCode": {"type":"string","nullable":true},
+          "deliveryStatus": {"type":"string","enum":["PENDING","DELIVERED","CLOSED"],"nullable":true},
+          "active": {"type":"boolean"},
+          "deliveryAttempts": {"type":"integer","format":"int32"},
+          "lastDeliveryError": {"type":"string","nullable":true},
+          "artifactRef": {"type":"string","nullable":true},
+          "qualityReportSha256": {"type":"string","pattern":"^[0-9a-f]{64}$","nullable":true},
+          "completedChunks": {"type":"integer","format":"int32"},
+          "chunkCount": {"type":"integer","format":"int32"},
+          "stage": {"type":"string"},
+          "queueSnapshot": {"type":"string","enum":["ABSENT","PICKED","WAITING"]},
+          "recoveries": {"type":"integer","format":"int32"}
+        }
+      },
+      "ReviewRequest": {
+        "type": "object",
+        "required": ["decision","reportHash","actor"],
+        "properties": {
+          "decision": {"type":"string","enum":["APPROVE","REJECT"]},
+          "reportHash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "actor": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256},
+          "reason": {"type":"string","minLength":1,"pattern":"\\S","maxLength":1024,"description":"拒绝时必填。"}
+        }
+      },
+      "Review": {
+        "type": "object",
+        "required": [
+          "jobId",
+          "generation",
+          "qualityReportSha256",
+          "decision",
+          "actor",
+          "requestKey",
+          "reason",
+          "dispatchSeq",
+          "createdAt"
+        ],
+        "properties": {
+          "jobId": {"type":"string","format":"uuid"},
+          "generation": {"type":"integer","format":"int64"},
+          "qualityReportSha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "decision": {"type":"string","enum":["APPROVE","REJECT"]},
+          "actor": {"type":"string"},
+          "requestKey": {"type":"string"},
+          "reason": {"type":"string","nullable":true},
+          "dispatchSeq": {"type":"integer","format":"int64","nullable":true},
+          "createdAt": {"type":"string"}
+        }
+      },
+      "Cancellation": {
+        "type": "object",
+        "required": ["id","status"],
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "status": {
+            "type": "string",
+            "enum": ["ACCEPTED","RUNNING","REVIEW_REQUIRED","PUBLISHED","FAILED","CANCELLED","SUPERSEDED"]
+          }
+        }
+      },
+      "Recovery": {
+        "type": "object",
+        "required": ["jobId","dispatchSeq","reason","remaining"],
+        "properties": {
+          "jobId": {"type":"string","format":"uuid"},
+          "dispatchSeq": {"type":"integer","format":"int64"},
+          "reason": {"type":"string"},
+          "remaining": {"type":"integer","format":"int32"}
+        }
+      },
+      "SearchRequest": {
+        "type": "object",
+        "required": ["collection","query"],
+        "properties": {
+          "collection": {"type":"string","minLength":1,"pattern":"\\S","maxLength":256,"example":"docs"},
+          "query": {"type":"string","minLength":1,"pattern":"\\S","example":"pressure"},
+          "limit": {"type":"integer","format":"int32","minimum":1,"maximum":100,"default":5}
+        }
+      },
+      "Hit": {
+        "type": "object",
+        "required": ["chunkId","sourceKey","generation","ordinal","content","provenance","cosineDistance"],
+        "properties": {
+          "chunkId": {"type":"string"},
+          "sourceKey": {"type":"string"},
+          "generation": {"type":"integer","format":"int64"},
+          "ordinal": {"type":"integer","format":"int32"},
+          "content": {"type":"string"},
+          "provenance": {"type":"object","additionalProperties":true},
+          "cosineDistance": {"type":"number","format":"double"}
+        }
+      },
+      "Deletion": {
+        "type": "object",
+        "required": ["status","sourceId","revision"],
+        "properties": {
+          "status": {"type":"string","enum":["DELETED"]},
+          "sourceId": {"type":"string","format":"uuid"},
+          "revision": {"type":"integer","format":"int64"}
+        }
+      }
+    }
+  }
+}

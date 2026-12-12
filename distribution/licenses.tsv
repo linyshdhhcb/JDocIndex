@@ -30,3 +30,4 @@ org.flywaydb:flyway-database-postgresql	Apache-2.0
 org.jspecify:jspecify	Apache-2.0
 org.postgresql:postgresql	BSD-2-Clause
 org.slf4j:slf4j-api	MIT
+org.webjars:swagger-ui	Apache-2.0

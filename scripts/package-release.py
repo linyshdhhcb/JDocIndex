@@ -100,7 +100,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     for line in (TARGET / "runtime.list").read_text(encoding="utf8").splitlines():
         if ":jar:" not in line:
             continue
-        entry = re.fullmatch(r"\s*([^:]+):([^:]+):jar:([^:]+):(compile|runtime):(.+?\.jar)(?: -- .*)?\s*", line)
+        entry = re.fullmatch(r"\s*([^:]+):([^:]+):jar:([^:]+):(compile|runtime):(.+?\.jar)(?: \(optional\))?(?: -- .*)?\s*", line)
         if not entry:
             raise ValueError(line)
         group, name, version, _, path = entry.groups()
@@ -111,6 +111,11 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             raise ValueError(f"Missing {jar}, run package and dependency:list together")
         jars[f"{group}:{name}:{version}"] = jar
     copy_bom(dest, jars)
+    contract = ROOT / "docindex-app/src/main/resources/http/openapi.json"
+    with ZipFile(app) as compiled:
+        if compiled.read("http/openapi.json") != contract.read_bytes():
+            raise ValueError("Stale OpenAPI in docindex-app, rebuild before packaging")
+    shutil.copyfile(contract, dest / "openapi.json")
     inventory = ["Coordinate\tSHA256\tLicense\tFile"]
     locked = []
     manifest = {"platform": platform, "bundledOnnx": bundle_onnx}

@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 19 [OpenAPI 与 Swagger UI](p4-release.md#回环-http-示例)。服务匿名提供固定静态文档和健康检查，9 个接口中 8 个业务接口需要 Bearer。Swagger UI 5.27.1 来自已锁定的可选 WebJar。Windows x64、JDK 25、本地 Maven 3.9.6 双 profile 定向 verify 通过 14 个单测和 8 个集成测试。Chrome 阻止外部请求后加载了全部 9 个操作，通过 Try it out 调用 /health 返回 UP。源文件、Windows ZIP 和服务返回的契约字节一致。证据在 `.build/evidence/system-maven/http-contract-build.log` 和 `http-ui.log`。
+
 2026-12-13 · 18 [订阅索引进度](p4-release.md#订阅索引进度)。`DocumentIndexer.subscribe` 按命名空间读取已提交的快照，同一订阅串行通知，快照不变时跳过。复核期间保持订阅，终态、关闭或异常时结束。不需要迁移数据库。短暂状态可能合并，重试后需重新订阅。
 
 - Windows x64、JDK 25、PostgreSQL 17、pgvector、Ollama all-minilm:22m 和本地 Maven 3.9.6。离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=ProgressSubscriptionTest,HostJobExecutorTest,IndexPipelineTest -Dit.test=ProgressIT,SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，13 个单测和 8 个集成测试通过，无跳过。覆盖独立客户端复核及发布、命名空间、取消、替代、回调异常、快照去重和关闭期间的查询。证据见 `.build/evidence/system-maven/progress-verify.log`。
