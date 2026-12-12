@@ -100,6 +100,41 @@ class PostgresWorkerIT {
     }
 
     @Test
+    void recoversApprovedCheckpointAfterExhaustionWithoutChangingTheDecision() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collection = new PostgresCollections(db).create(ns, "docs", "test", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        UUID id = accept(requests, collection, Files.writeString(data.resolve("a.md"), "a"), "manual");
+        var attempts = new AtomicInteger();
+        String hash = "b".repeat(64);
+        try (var scheduler = DbSchedulerWorker.start(db, claim -> {
+            var attempt = work.begin(claim);
+            if (attempt == null) return;
+            if (attempt.checkpoint() == null) {
+                work.prepare(attempt, "test", "c".repeat(64), hash, 1, true);
+            } else if (attempts.incrementAndGet() <= 3) {
+                throw new IOException("temporary failure");
+            } else {
+                work.append(attempt, 0, List.of(new IndexedChunk("x", "a", "{}", List.of(1f, 0f, 0f))));
+                work.publish(attempt);
+            }
+        })) {
+            assertEquals("FROZEN", await(scheduler, requests, ns, id, "REVIEW_REQUIRED").stage());
+            assertThrows(IllegalArgumentException.class, () -> work.retry(ns, id, "bad", "alice"));
+            var approval = work.approve(ns, id, hash, "alice");
+            assertEquals("INDEX_EXECUTION_FAILED", await(scheduler, requests, ns, id, "FAILED").errorCode());
+            awaitQueueRemoval(db, id + ":2");
+            assertEquals(3, work.retry(ns, id, "ok", "alice").dispatchSeq());
+            assertEquals("PUBLISHED", await(scheduler, requests, ns, id, "PUBLISHED").stage());
+            assertEquals(approval, work.approve(ns, id, hash, "alice"));
+            assertEquals(4, attempts.get());
+        }
+    }
+
+    @Test
     void resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

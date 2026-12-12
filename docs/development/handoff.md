@@ -188,6 +188,11 @@
 - V6 迁移统一撤回已失效的构建，新增 job cancel ID 与 source delete KEY --collection NAME --idempotency-key KEY。更新、取消、逻辑删除持有来源锁并关闭待投递记录，删除退役当前版本，DELETE 与 UNCHANGED 支持跨重建重放。
 - PostgreSQL 17.12 实测 A→B→A、误取消旧任务、取消后保留旧版、删除后不可见、同键恢复后重放、过期复核。离线定向 verify 8 项通过，见 .build/evidence/system-maven/p3-intents.log。
 
+## P3 持久恢复与投递收敛
+
+- V7 为冻结检查点补齐版本、流水线和阶段。job get 同时报告队列和恢复次数。投递失败指数退避，第 5 次先确认真实队列表，再决定标记失败。job retry 仅允许当前版本执行耗尽、投递耗尽或已投递但队列丢失的情况。每个任务最多 3 次显式恢复，原审批和游标保留。
+- PostgreSQL 与 db-scheduler 实测重试耗尽、队列清理、三次恢复预算、等待复核时禁止重投、恢复后原审批重放。定向 verify 9 项通过，见 .build/evidence/system-maven/p3-recovery.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

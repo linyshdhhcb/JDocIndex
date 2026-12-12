@@ -105,6 +105,10 @@ public final class PostgresOutbox {
     }
 
     private Outcome retry(Lease claim) throws SQLException {
+        if (claim.attempts() >= 5) {
+            return new PostgresIndexWork(dataSource).finishExhaustedDelivery(
+                    claim.jobId(), claim.dispatchSeq(), claim.token());
+        }
         try (var db = dataSource.getConnection(); var statement = db.prepareStatement(RETRY)) {
             statement.setDouble(1, 1 << Math.min(8, claim.attempts()));
             statement.setObject(2, claim.jobId());
@@ -118,6 +122,6 @@ public final class PostgresOutbox {
     }
 
     public enum Outcome {
-        IDLE, DELIVERED, CLOSED, RETRY_PENDING, CLAIM_LOST
+        IDLE, DELIVERED, CLOSED, RETRY_PENDING, CLAIM_LOST, EXHAUSTED
     }
 }

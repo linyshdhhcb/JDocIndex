@@ -29,14 +29,15 @@ public final class PostgresIndexWork {
                    (c.embedding_profile->>'maxInputTokens')::integer,
                    c.embedding_profile->>'documentTemplateVersion', c.embedding_profile->>'queryTemplateVersion',
                    (c.embedding_profile->>'profileVersion')::integer, c.embedding_profile->>'tokenizer',
-                   c.embedding_profile->>'normalization', c.embedding_profile->>'provider', c.embedding_profile->>'distanceMetric'
+                   c.embedding_profile->>'normalization', c.embedding_profile->>'provider', c.embedding_profile->>'distanceMetric', p.generation, p.pipeline_hash, p.manifest_version
             FROM docindex.di_job j
             JOIN docindex.di_generation g ON g.source_id = j.source_id AND g.generation = j.generation
             JOIN docindex.di_collection c ON c.id = g.collection_id
             LEFT JOIN docindex.di_checkpoint p ON p.job_id = j.id
             LEFT JOIN docindex.di_review r ON r.job_id = p.job_id AND r.quality_hash = p.quality_hash
                 AND r.generation = j.generation AND r.namespace = c.namespace AND r.decision = 'APPROVE'
-                AND r.dispatch_seq = j.dispatch_seq
+                AND (r.dispatch_seq = j.dispatch_seq OR (r.dispatch_seq < j.dispatch_seq AND EXISTS
+                    (SELECT FROM docindex.di_recovery h WHERE h.job_id = j.id AND h.dispatch_seq = j.dispatch_seq)))
             WHERE j.id = ? FOR UPDATE OF j
             """;
     private static final String LOCK_QUEUE = """
@@ -153,9 +154,10 @@ public final class PostgresIndexWork {
             }
             update(connection, """
                     INSERT INTO docindex.di_checkpoint
-                        (job_id, artifact_ref, manifest_hash, quality_hash, chunk_count, reviewable)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """, attempt.claim().jobId(), artifactRef, manifestHash, qualityHash, chunks, reviewable);
+                        (job_id, artifact_ref, manifest_hash, quality_hash, chunk_count, reviewable, generation, pipeline_hash)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, attempt.claim().jobId(), artifactRef, manifestHash, qualityHash, chunks, reviewable,
+                    job.generation(), job.pipelineHash());
             if (automaticPolicy != null) {
                 var id = attempt.claim().jobId();
                 recordDecision(connection, job.collection().namespace(), id, job.generation(), job.dispatchSeq(),
@@ -262,16 +264,124 @@ public final class PostgresIndexWork {
             }
         }
         if (decision == Decision.APPROVE) {
+            update(connection, "UPDATE docindex.di_checkpoint SET stage = 'APPROVED' WHERE job_id = ?", jobId);
+            redispatch(connection, jobId, dispatch);
+        }
+    }
+
+    private static void redispatch(Connection connection, UUID jobId, long dispatch) throws SQLException {
             String instance = jobId + ":" + dispatch;
             update(connection, """
                     UPDATE docindex.di_job SET dispatch_seq = ?, active_task_instance = ?, active_attempt_token = NULL,
-                        active_claim_version = NULL, active_picked_by = NULL, business_status = 'ACCEPTED',
+                        active_claim_version = NULL, active_picked_by = NULL, business_status = 'ACCEPTED', error_code = NULL,
                         updated_at = now() WHERE id = ?
                     """, dispatch, instance, jobId);
             update(connection, """
                     INSERT INTO docindex.di_outbox (job_id, dispatch_seq, task_instance) VALUES (?, ?, ?)
                     """, jobId, dispatch, instance);
+    }
+
+    public record Recovery(UUID jobId, long dispatchSeq, String reason, int remaining) {}
+
+    public Recovery retry(String namespace, UUID id, String key, String actor) throws SQLException {
+        PostgresCollections.requireName(key, "Recovery key");
+        PostgresCollections.requireName(actor, "Recovery actor");
+        return transaction(connection -> {
+            PostgresIngestRequests.lockRequest(connection, "RETRY", namespace, key);
+            var job = locked(connection, id);
+            if (!job.collection().namespace().equals(namespace)) {
+                throw new IllegalArgumentException("Job does not exist in this namespace");
+            }
+            try (var query = connection.prepareStatement("""
+                    SELECT job_id, actor, dispatch_seq, reason, remaining FROM docindex.di_recovery
+                    WHERE namespace = ? AND request_key = ?
+                    """)) {
+                bind(query, namespace, key);
+                try (var row = query.executeQuery()) {
+                    if (row.next()) {
+                        if (!id.equals(row.getObject(1)) || !actor.equals(row.getString(2))) {
+                            throw new IllegalArgumentException("Recovery request key conflict");
+                        }
+                        return new Recovery(id, row.getLong(3), row.getString(4), row.getInt(5));
+                    }
+                }
+            }
+            if (!job.currentRevision() || job.published() || (job.checkpoint() != null && !job.checkpoint().approved())) {
+                throw new IllegalArgumentException("Generation cannot be recovered");
+            }
+            String reason;
+            int remaining;
+            try (var query = connection.prepareStatement("""
+                    SELECT j.error_code, o.delivery_status, (SELECT count(*) FROM docindex.di_recovery WHERE job_id=j.id)
+                    FROM docindex.di_job j JOIN docindex.di_outbox o ON o.job_id=j.id AND o.dispatch_seq=j.dispatch_seq
+                    WHERE j.id = ? FOR UPDATE OF o
+                    """)) {
+                bind(query, id);
+                try (var row = query.executeQuery()) {
+                    if (!row.next() || row.getInt(3) >= 3) {
+                        throw new IllegalArgumentException("No recovery budget available");
+                    }
+                    remaining = 2 - row.getInt(3);
+                    if (job.status().equals("FAILED") && ("INDEX_EXECUTION_FAILED".equals(row.getString(1))
+                            || "DELIVERY_EXHAUSTED".equals(row.getString(1)))) {
+                        reason = row.getString(1);
+                    } else if (job.runnable() && row.getString(2).equals("DELIVERED")
+                            && !queued(connection, job.taskInstance())) {
+                        reason = "QUEUE_MISSING";
+                    } else {
+                        throw new IllegalArgumentException("Only exhausted or missing executions can be recovered");
+                    }
+                }
+            }
+            long dispatch = Math.incrementExact(job.dispatchSeq());
+            if (job.status().equals("FAILED")) {
+                update(connection, """
+                        UPDATE docindex.di_generation SET state='BUILDING'
+                        WHERE source_id=? AND generation=? AND state='ABANDONED'
+                        """, job.source().id(), job.generation());
+            }
+            closePending(connection, id);
+            update(connection, """
+                    INSERT INTO docindex.di_recovery(namespace,request_key,job_id,actor,reason,dispatch_seq,remaining)
+                    VALUES (?,?,?,?,?,?,?)
+                    """, namespace, key, id, actor, reason, dispatch, remaining);
+            redispatch(connection, id, dispatch);
+            return new Recovery(id, dispatch, reason, remaining);
+        });
+    }
+
+    private static boolean queued(Connection connection, String instance) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT 1 FROM docindex_queue.scheduled_tasks WHERE task_name = ? AND task_instance = ? FOR UPDATE
+                """)) {
+            bind(query, TASK_NAME, instance);
+            try (var row = query.executeQuery()) {
+                return row.next();
+            }
         }
+    }
+
+    PostgresOutbox.Outcome finishExhaustedDelivery(UUID id, long dispatch, UUID token) throws SQLException {
+        return transaction(connection -> {
+            var job = locked(connection, id);
+            boolean current = job.dispatchSeq() == dispatch && job.runnable() && job.currentRevision();
+            boolean delivered = current && queued(connection, job.taskInstance());
+            try (var finish = connection.prepareStatement("""
+                    UPDATE docindex.di_outbox SET delivery_status=?, last_error=?, claim_until=NULL, delivery_token=NULL
+                    WHERE job_id=? AND dispatch_seq=? AND delivery_token=? AND delivery_status='PENDING'
+                    """)) {
+                bind(finish, delivered ? "DELIVERED" : "CLOSED", current && !delivered ? "DELIVERY_EXHAUSTED" : null,
+                        id, dispatch, token);
+                if (finish.executeUpdate() != 1) {
+                    return PostgresOutbox.Outcome.CLAIM_LOST;
+                }
+            }
+            if (current && !delivered) {
+                abandon(connection, job, id, "FAILED", "DELIVERY_EXHAUSTED");
+                return PostgresOutbox.Outcome.EXHAUSTED;
+            }
+            return delivered ? PostgresOutbox.Outcome.DELIVERED : PostgresOutbox.Outcome.CLOSED;
+        });
     }
 
     /** Stores one contiguous batch and advances its durable cursor in the same transaction. */
@@ -303,7 +413,7 @@ public final class PostgresIndexWork {
                 }
                 insert.executeBatch();
             }
-            update(connection, "UPDATE docindex.di_checkpoint SET completed_chunks = ? WHERE job_id = ?",
+            update(connection, "UPDATE docindex.di_checkpoint SET stage = 'EMBEDDING', completed_chunks = ? WHERE job_id = ?",
                     end, attempt.claim().jobId());
             return true;
         });
@@ -358,6 +468,8 @@ public final class PostgresIndexWork {
                     """, checkpoint.manifestHash(), job.source().id(), job.generation());
             update(connection, "UPDATE docindex.di_source SET active_generation = ? WHERE id = ?",
                     job.generation(), job.source().id());
+            update(connection, "UPDATE docindex.di_checkpoint SET stage = 'PUBLISHED' WHERE job_id = ?",
+                    attempt.claim().jobId());
             setStatus(connection, attempt.claim().jobId(), "PUBLISHED", null);
             return null;
         });
@@ -465,6 +577,10 @@ public final class PostgresIndexWork {
                         row.getString(35), row.getString(36), row.getString(37));
                 var input = new StoredInput(row.getString(16), row.getString(17), row.getLong(18), row.getString(19));
                 String artifact = row.getString(20);
+                if (artifact != null && (row.getLong(38) != row.getLong(1)
+                        || !row.getString(29).equals(row.getString(39)) || row.getInt(40) != 1)) {
+                    throw new SQLException("Checkpoint generation or pipeline mismatch");
+                }
                 String reviewActor = row.getString(26);
                 var checkpoint = artifact == null ? null : new Checkpoint(artifact, row.getString(21),
                         row.getString(22), row.getInt(23), row.getInt(24), row.getBoolean(25), reviewActor != null);

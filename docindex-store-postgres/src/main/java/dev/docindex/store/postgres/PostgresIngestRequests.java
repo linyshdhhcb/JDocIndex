@@ -60,12 +60,16 @@ public final class PostgresIngestRequests {
             SELECT j.id, j.source_id, s.source_key, c.name, j.generation, j.dispatch_seq, j.business_status,
                    j.error_code, o.delivery_status, s.active_generation = j.generation AND s.deleted_at IS NULL,
                    COALESCE(o.attempts, 0), o.last_error, p.artifact_ref, p.quality_hash,
-                   COALESCE(p.completed_chunks, 0), COALESCE(p.chunk_count, 0)
+                   COALESCE(p.completed_chunks, 0), COALESCE(p.chunk_count, 0), COALESCE(p.stage, 'SNAPSHOT'),
+                   CASE WHEN q.task_instance IS NULL THEN 'ABSENT' WHEN q.picked THEN 'PICKED' ELSE 'WAITING' END,
+                   (SELECT count(*) FROM docindex.di_recovery h WHERE h.job_id = j.id)
             FROM docindex.di_job j
             JOIN docindex.di_source s ON s.id = j.source_id
             JOIN docindex.di_collection c ON c.id = s.collection_id
             LEFT JOIN docindex.di_outbox o ON o.job_id = j.id AND o.dispatch_seq = j.dispatch_seq
             LEFT JOIN docindex.di_checkpoint p ON p.job_id = j.id
+            LEFT JOIN docindex_queue.scheduled_tasks q ON q.task_name='docindex-index'
+                AND q.task_instance=j.active_task_instance
             WHERE c.namespace = ? AND j.id = ?
             """;
 
@@ -179,7 +183,8 @@ public final class PostgresIngestRequests {
                 return new JobInfo(row.getObject(1, UUID.class), row.getObject(2, UUID.class), row.getString(3),
                         row.getString(4), row.getLong(5), row.getLong(6), row.getString(7), row.getString(8),
                         row.getString(9), row.getBoolean(10), row.getInt(11), row.getString(12),
-                        row.getString(13), row.getString(14), row.getInt(15), row.getInt(16));
+                        row.getString(13), row.getString(14), row.getInt(15), row.getInt(16),
+                        row.getString(17), row.getString(18), row.getInt(19));
             }
         }
     }
@@ -333,6 +338,6 @@ public final class PostgresIngestRequests {
     public record JobInfo(UUID id, UUID sourceId, String sourceKey, String collection, long generation,
                           long dispatchSeq, String status, String errorCode, String deliveryStatus, boolean active,
                           int deliveryAttempts, String lastDeliveryError, String artifactRef, String qualityReportSha256,
-                          int completedChunks, int chunkCount) {
+                          int completedChunks, int chunkCount, String stage, String queueSnapshot, int recoveries) {
     }
 }

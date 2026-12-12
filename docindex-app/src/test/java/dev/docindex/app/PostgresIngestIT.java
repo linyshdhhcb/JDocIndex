@@ -150,6 +150,47 @@ final class PostgresIngestIT {
         assertThrows(IllegalArgumentException.class, () -> requests.delete(profile, "another", "same"));
     }
 
+    @Test
+    void boundsDeliveryFailuresAndRecoversMissingDispatchOnlyOnRequest() throws Exception {
+        var db = testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var profile = new PostgresCollections(db).create(ns, "docs", "test-model", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new dev.docindex.store.postgres.PostgresIndexWork(db);
+        var snapshot = new LocalInputSnapshotStore(snapshots, 1024).capture(bytes("content"), "file.txt");
+        UUID job = requests.accept(profile, "s", "k", snapshots, snapshot, "v").result().jobId();
+        var outbox = new PostgresOutbox(db);
+        for (int i = 1; i <= 5; i++) {
+            assertEquals(i < 5 ? Outcome.RETRY_PENDING : Outcome.EXHAUSTED,
+                    outbox.dispatchNext(ns, ignored -> { throw new IllegalStateException(); }));
+            assertEquals(Outcome.IDLE, outbox.dispatchNext(ns, ignored -> {}));
+            if (i < 5) {
+                try (var conn = db.getConnection(); var ready = conn.prepareStatement("""
+                        UPDATE docindex.di_outbox SET next_attempt_at=now() WHERE job_id=? AND next_attempt_at > now()
+                        """)) {
+                    ready.setObject(1, job);
+                    assertEquals(1, ready.executeUpdate());
+                }
+            }
+        }
+        var failed = requests.requireJob(ns, job);
+        assertEquals("FAILED", failed.status());
+        assertEquals("DELIVERY_EXHAUSTED", failed.errorCode());
+        assertEquals("ABSENT", failed.queueSnapshot());
+        for (int i = 1; i <= 3; i++) {
+            var recovery = work.retry(ns, job, "key-" + i, "operator");
+            assertEquals(i + 1, recovery.dispatchSeq());
+            assertEquals(3 - i, recovery.remaining());
+            assertEquals(recovery, work.retry(ns, job, "key-" + i, "operator"));
+            assertThrows(IllegalArgumentException.class, () -> work.retry(ns, job, "pending", "operator"));
+            assertEquals(Outcome.DELIVERED, outbox.dispatchNext(ns, ignored -> {}));
+        }
+        assertThrows(IllegalArgumentException.class, () -> work.retry(ns, job, "four", "operator"));
+        assertEquals(3, requests.requireJob(ns, job).recoveries());
+        work.cancel(ns, job);
+    }
+
     private static void seedActiveGeneration(PGSimpleDataSource db, UUID sourceId, UUID jobId) throws SQLException {
         try (var connection = db.getConnection()) {
             connection.setAutoCommit(false);

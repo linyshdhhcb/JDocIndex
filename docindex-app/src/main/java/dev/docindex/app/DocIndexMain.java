@@ -30,6 +30,7 @@ public final class DocIndexMain {
                    docindex worker
                    docindex source delete KEY --collection NAME --idempotency-key KEY
                    docindex job cancel ID
+                   docindex job retry ID [--idempotency-key KEY]
                    docindex job get ID
                    docindex review approve ID --report-hash HASH [--actor NAME] [--idempotency-key KEY]
                    docindex review reject ID --report-hash HASH --reason TEXT [--actor NAME] [--idempotency-key KEY]
@@ -65,6 +66,9 @@ public final class DocIndexMain {
                 System.out.println(IndexCommands.delete(args[2], args[4], args[6]));
             } else if (args.length == 3 && args[0].equals("job") && args[1].equals("cancel")) {
                 System.out.println(IndexCommands.cancel(args[2]));
+            } else if ((args.length == 3 || args.length == 5 && args[3].equals("--idempotency-key"))
+                    && args[0].equals("job") && args[1].equals("retry")) {
+                System.out.println(IndexCommands.retry(args[2], args.length == 5 ? args[4] : UUID.randomUUID().toString()));
             } else if (args.length == 3 && args[0].equals("job") && args[1].equals("get")) {
                 System.out.println(IndexCommands.job(args[2]));
             } else if (args.length == 1 && args[0].equals("worker")) {

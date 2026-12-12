@@ -167,6 +167,12 @@ final class IndexCommands {
         return JSON.writeValueAsString(java.util.Map.of("id", id, "status", status));
     }
 
+    static String retry(String id, String key) throws IOException, SQLException {
+        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
+        return JSON.writeValueAsString(work.retry(namespace(), UUID.fromString(id), key,
+                System.getProperty("user.name", "local")));
+    }
+
     static String job(String id) throws IOException, SQLException {
         UUID jobId = UUID.fromString(id);
         var requests = new PostgresIngestRequests(IndexDatabase.openDataSource());
