@@ -29,8 +29,8 @@ def extract(wheel, dest, expected):
 
 
 if __name__ == "__main__":
-    arch = platform.machine()
-    if sys.platform != "linux" or arch not in HASHES:
+    arch = sys.argv[2] if len(sys.argv) == 3 else platform.machine()
+    if arch not in HASHES or (len(sys.argv) != 3 and sys.platform != "linux"):
         raise SystemExit("Expected glibc Linux x86_64 or aarch64")
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run([sys.executable, "-m", "pip", "download", "--disable-pip-version-check",

@@ -1,5 +1,11 @@
 # 当前交接
 
+2026-12-13 · [分平台发行](../../README.md#构建独立发行包)。`python scripts/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
+
+- Windows x64、JDK 25.0.2、本机 Maven 3.9.6 离线双 profile 定向 verify 通过 5 项 IndexPipelineTest 和 2 项 DocIndexNativeIT，含真实 DOCX / PDF 解析。Enforcer、依赖树和有效 POM 见 `.build/evidence/system-maven/platform-verify.log`、`platform-effective.xml`。
+- `python scripts/check-platform.py windows-x64` 在解压目录验证 CLI、SDK、三个原生错误分支。其他三个包用 `--inspect-only` 校验每个保留条目，完整版的 Xberg 哈希与原锁一致。见同目录 `platform-package.log` 和各 `platform-<平台>.log`。
+- 当前环境无法从 PyPI 下载 Linux ONNX Runtime 文件，本机 Linux ZIP 需按手册补齐。GitHub 连接器读仓库返回 404，CLI 未认证。下一步由推送触发 [Platform packages](../../.github/workflows/platform-packages.yml)，Linux 任务附带哈希固定的 ONNX Runtime。待三个非 Windows 任务完成才能确认实机运行。
+
 2026-12-13 · 容器 HTTP 入口。默认回环，显式开启容器监听仍强制鉴权。Windows 本机 Maven 3.9.6 离线双 profile 定向 verify（HttpBindTest、HttpApiIT）共 3 项通过，覆盖两种绑定下真实 PostgreSQL 和 Ollama 的提交、复核与检索。见 `.build/evidence/system-maven/compose-verify.log`。
 
 2026-12-13 · [Compose 本地启动](compose-quickstart.md)。源码构建、模型初始化、数据库迁移、`docs` 集合与 `serve --worker` 使用独立项目和持久卷。Linux glibc 的 Xberg 1.5.4 原生库依赖 `libonnxruntime.so.1`，ELF 符号版本为 `VERS_1.24.2`。两种镜像及 Linux CI 增加哈希固定的运行库准备步骤。

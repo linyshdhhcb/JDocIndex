@@ -2,7 +2,11 @@
 
 ## 解压后首次运行
 
-使用 x64 JDK 25。Windows PowerShell 在解压目录执行以下命令。Linux glibc x64 用 ./bin/docindex，类路径分隔符用冒号。如果解压工具忽略执行位，先执行 `chmod +x bin/docindex`。
+使用与 CPU 架构匹配的 JDK 25。先查看 `platform.json`，`universal` 保留原始 JAR，精简版只适用于标注的系统和架构。不要混用两个发行包的 lib 目录。Windows 用 x64，macOS 用 Apple Silicon 和 ARM64 JDK，Linux 用 glibc x64 或 ARM64。精简版不含 musl。Docker 相关文件仅放在 Linux 版及完整版。
+
+Linux 的 `bundledOnnx` 为 false 时，联网准备机先执行 `python3 prepare-onnx.py ./onnx`，再将整个目录复制到同架构目标机。CLI 自动读取 onnx 目录，直接使用 SDK 时需设置 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`。在 macOS 上无需此步骤。
+
+Windows PowerShell 在解压目录执行以下命令。Linux 和 macOS 用 ./bin/docindex，类路径分隔符用冒号。如果解压工具忽略执行位，先执行 `chmod +x bin/docindex`。
 
 ```powershell
 chcp 65001
@@ -45,7 +49,7 @@ NATIVE_LOAD_FAILED 时检查 java -version、架构、lib/xberg-1.5.4.jar 的 SH
 
 ## Linux 镜像与隔离验收
 
-Linux glibc 上的 Xberg 1.5.4 需要 ONNX Runtime 1.24.2。直接使用 ZIP 时，联网准备机执行 `python3 prepare-onnx.py ./onnx`（需 pip），在同架构主机设置 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`。Docker 构建阶段会自动下载、校验并复制原生库与许可文件。
+Linux glibc 上的 Xberg 1.5.4 需要 ONNX Runtime 1.24.2。Docker 构建阶段会自动下载、校验并复制原生库与许可文件。
 
 准备阶段在解压目录运行 `docker build -t jdocindex:local .`。默认镜像基于 eclipse-temurin:25-jre-noble，正式打包可用 --build-arg BASE 传入审核过的摘要。事先准备 pgvector/pgvector:0.8.7-pg17-bookworm 和 ollama/ollama:0.5.7 镜像。用 docker save 和 docker load 将三者转入验收机。设置 OFFLINE_MODELS 为 Ollama 模型目录的独立可写副本，OFFLINE_TESSDATA 为只读语言目录，均为绝对路径。不要使用生产目录。Linux 需要 Docker Compose v2 和 Python 3.11+。
 

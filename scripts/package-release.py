@@ -1,6 +1,9 @@
-"""Assemble a standalone zip from Maven's runtime list, without modifying jars."""
+"""Build a universal distribution or derive platform ZIPs from the same locked inputs."""
 import argparse
 import hashlib
+import json
+import subprocess
+import sys
 from pathlib import Path
 import re
 import shutil
@@ -19,7 +22,36 @@ def sha(path):
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def assemble(dest, app, update):
+PLATFORMS = {
+    "windows-x64": "windows-x86_64/xberg_ffi.dll",
+    "linux-x64": "linux-x86_64/libxberg_ffi.so",
+    "linux-arm64": "linux-aarch64/libxberg_ffi.so",
+    "macos-arm64": "macos-arm64/libxberg_ffi.dylib",
+}
+
+
+def slim_jar(source, target, platform):
+    native = "natives/" + PLATFORMS[platform]
+    with ZipFile(source) as original, ZipFile(target, "x", ZIP_DEFLATED) as slim:
+        names = original.namelist()
+        if len(set(names)) != len(names) or native not in names:
+            raise ValueError(f"Missing {native} or duplicate JAR entry")
+        if any(re.fullmatch(r"META-INF/(?:[^/]+[.](SF|RSA|DSA|EC)|SIG-[^/]+)", n, re.I) for n in names):
+            raise ValueError("Cannot trim a signed JAR")
+        for item in original.infolist():
+            if item.filename.startswith("natives/") and item.filename != native:
+                continue
+            data = original.read(item)
+            if item.filename == native:
+                native_sha = hashlib.sha256(data).hexdigest()
+            slim.writestr(item, data)
+        if platform.startswith("linux-"):
+            slim.writestr("META-INF/jdocindex/" + native.split("/")[1], b"glibc")
+    return {"resource": native, "nativeSha256": native_sha, "upstreamSha256": sha(source),
+            "file": target.name, "sha256": sha(target)}
+
+
+def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     for name in ("bin", "lib", "licenses", "sdk"):
         (dest / name).mkdir()
     for name in ("docindex", "docindex.cmd"):
@@ -27,7 +59,10 @@ def assemble(dest, app, update):
         script.write_text((DIST / "bin" / name).read_text(), encoding="utf8",
                           newline="\r\n" if name.endswith(".cmd") else "\n")
         script.chmod(0o755)
-    for name in ("Dockerfile", ".dockerignore", "docindex.env.example", "compose.offline.yaml", "smoke-isolated.py", "prepare-onnx.py"):
+    files = ["docindex.env.example"]
+    if platform == "universal" or platform.startswith("linux-"):
+        files.extend(["Dockerfile", ".dockerignore", "compose.offline.yaml", "smoke-isolated.py", "prepare-onnx.py"])
+    for name in files:
         shutil.copyfile(DIST / name, dest / name)
     shutil.copytree(ROOT / "examples/consumer", dest / "examples/consumer",
                     ignore=shutil.ignore_patterns("*.class", "target"))
@@ -54,6 +89,7 @@ def assemble(dest, app, update):
         jars[f"{group}:{name}:{version}"] = jar
     inventory = ["Coordinate\tSHA256\tLicense\tFile"]
     locked = []
+    manifest = {"platform": platform, "bundledOnnx": bundle_onnx}
     with ZipFile(dest / "sdk/jdocindex-sources.jar", "w", ZIP_DEFLATED) as sources:
         for coord, jar in sorted(jars.items()):
             group, name, _ = coord.split(":")
@@ -70,8 +106,14 @@ def assemble(dest, app, update):
             target = dest / "lib" / jar.name
             if target.exists():
                 raise ValueError("Duplicate jar name: " + target.name)
-            shutil.copyfile(jar, target)
-            inventory.append(f"{coord}\t{digest}\t{license_id}\t{jar.name}")
+            if platform != "universal" and coord == "io.xberg:xberg:1.5.4":
+                target = target.with_name(jar.stem + "-" + platform + ".jar")
+                manifest["xberg"] = slim_jar(jar, target, platform)
+                digest = manifest["xberg"]["sha256"]
+                coord += ":" + platform
+            else:
+                shutil.copyfile(jar, target)
+            inventory.append(f"{coord}\t{digest}\t{license_id}\t{target.name}")
             with ZipFile(target) as z:
                 for item in z.namelist():
                     if item.startswith("org/springframework/"):
@@ -90,6 +132,12 @@ def assemble(dest, app, update):
         LOCK.write_text("".join(locked), encoding="utf8", newline="\n")
     if LOCK.read_text(encoding="utf8") != "".join(locked):
         raise ValueError("Runtime lock mismatch. Review coordinates, licenses and SHA-256 first.")
+    if platform != "universal" and "xberg" not in manifest:
+        raise ValueError("No locked Xberg dependency to trim")
+    if bundle_onnx:
+        arch = PLATFORMS[platform].split("/")[0].removeprefix("linux-")
+        subprocess.run([sys.executable, str(DIST / "prepare-onnx.py"), str(dest / "onnx"), arch], check=True)
+    (dest / "platform.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
     (dest / "dependencies.tsv").write_text("\n".join(inventory) + "\n", encoding="utf8")
     (dest / "SHA256SUMS").write_text("".join(
         f"{sha(p)}  {p.relative_to(dest).as_posix()}\n" for p in sorted(dest.rglob("*")) if p.is_file()
@@ -99,14 +147,28 @@ def assemble(dest, app, update):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--update-lock", action="store_true")
+    parser.add_argument("--platform", choices=["universal", "all", *PLATFORMS], default="universal")
+    parser.add_argument("--bundle-onnx", action="store_true", help="Download pinned ONNX Runtime for Linux packages")
     args = parser.parse_args()
+    if args.update_lock and args.platform != "universal":
+        parser.error("Update the original dependency lock in a separate universal build")
+    if args.bundle_onnx and args.platform not in ("all", "linux-x64", "linux-arm64"):
+        parser.error("--bundle-onnx requires a Linux platform or all")
     app, = [p for p in TARGET.glob("docindex-app-*.jar") if not p.stem.endswith(("-sources", "-javadoc", "-tests"))]
-    name = app.stem.replace("docindex-app", "JDocIndex")
     OUT.mkdir(parents=True, exist_ok=True)
+    targets = ["universal", *PLATFORMS] if args.platform == "all" else [args.platform]
+    for platform in targets:
+        package(app, platform, args.update_lock, args.bundle_onnx and platform.startswith("linux-"))
+
+
+def package(app, platform, update, bundle_onnx):
+    name = app.stem.replace("docindex-app", "JDocIndex")
+    if platform != "universal":
+        name += "-" + platform
     with tempfile.TemporaryDirectory(dir=OUT) as temp:
         dest = Path(temp) / name
         dest.mkdir()
-        assemble(dest, app, args.update_lock)
+        assemble(dest, app, update, platform, bundle_onnx)
         archive = Path(temp) / (name + ".zip")
         with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=3) as z:
             for file in sorted(dest.rglob("*")):
@@ -117,7 +179,11 @@ def main():
                         entry.create_system = 3
                         entry.external_attr = 0o100755 << 16
         archive = archive.replace(OUT / archive.name)
-        print(archive, sha(archive))
+        digest = sha(archive)
+        checksum = Path(temp) / (archive.name + ".sha256")
+        checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii", newline="\n")
+        checksum.replace(OUT / checksum.name)
+        print(archive, archive.stat().st_size, digest, flush=True)
 
 
 if __name__ == "__main__":

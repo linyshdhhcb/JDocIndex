@@ -11,6 +11,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IndexPipelineTest {
     @Test
+    void slimGlibcBuildsRetainBothOriginalLinuxFingerprints() throws Exception {
+        for (var arch : List.of("x86_64", "aarch64")) {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var hex = java.util.HexFormat.of();
+            String slim = null;
+            for (var build : List.of("linux", "linux-musl")) {
+                var path = "/natives/" + build + "-" + arch + "/libxberg_ffi.so";
+                try (var in = IndexPipelineTest.class.getResourceAsStream(path)) {
+                    new java.security.DigestInputStream(in, digest).transferTo(java.io.OutputStream.nullOutputStream());
+                }
+                if (build.equals("linux")) {
+                    var copy = (java.security.MessageDigest) digest.clone();
+                    slim = IndexPipeline.slimLinuxDigest(arch, hex.formatHex(copy.digest()));
+                }
+            }
+            assertEquals(hex.formatHex(digest.digest()), slim);
+            assertThrows(IllegalArgumentException.class, () -> IndexPipeline.slimLinuxDigest(arch, "0".repeat(64)));
+        }
+    }
+
+    @Test
     void keepsTheExistingDefaultIdentityAndSeparatesBudgetAndOcrChanges() {
         var off = OcrProfile.disabled();
         String verifier = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)

@@ -85,6 +85,16 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         }
     }
 
+    // The original Linux profile hashes glibc followed by musl. A glibc-only distribution
+    // can reuse that identity only for the exact bytes from the locked Xberg 1.5.4 JAR.
+    static String slimLinuxDigest(String arch, String sha256) {
+        if (arch.equals("x86_64") && sha256.equals("84be533c963fd6a0c31339c959e5bdb2df6c2323d13b73387df9094b898d8320"))
+            return "03e02d7e9f9baec5b74b4c2fae440ad3da9e087d91d08e25b42dc7fb69bbe331";
+        if (arch.equals("aarch64") && sha256.equals("be6355a4185936823f9700d62fbed5eb65f3e5f3f102dcca8d6974c94cf25969"))
+            return "428d70401e4225043718e6954513d15ac8b24694b1bd943b67abab33e844052a";
+        throw new IllegalArgumentException("NATIVE_LOAD_FAILED: unexpected Xberg Linux library for " + arch);
+    }
+
     // Hash the packaged native binaries for this platform once, without loading them in the parent JVM.
     private static final class NativeBuild {
         private static String id;
@@ -132,7 +142,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
                     var properties = new java.util.Properties();
                     if (metadata != null) properties.load(metadata);
                     if (!"1.5.4".equals(properties.getProperty("version"))) {
-                        throw new IllegalArgumentException("NATIVE_LOAD_FAILED: expected the original Xberg 1.5.4 JAR");
+                        throw new IllegalArgumentException("NATIVE_LOAD_FAILED: expected Xberg 1.5.4 metadata");
                     }
                 }
                 var digest = java.security.MessageDigest.getInstance("SHA-256");
@@ -141,6 +151,11 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
                 for (var build : builds) {
                     String path = "/natives/" + build + "-" + suffix + "/" + filename;
                     try (var input = IndexPipeline.class.getResourceAsStream(path)) {
+                        if (input == null && build.equals("linux-musl")
+                                && IndexPipeline.class.getResource("/META-INF/jdocindex/linux-" + arch) != null) {
+                            return "linux-" + arch + "-" + slimLinuxDigest(arch,
+                                    java.util.HexFormat.of().formatHex(digest.digest()));
+                        }
                         if (input == null) {
                             throw new IllegalArgumentException("NATIVE_LOAD_FAILED: missing bundled Xberg native build for " + build);
                         }
