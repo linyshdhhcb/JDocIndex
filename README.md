@@ -4,6 +4,8 @@ JDocIndex 是一个独立 Java 离线文档索引项目。它使用 Xberg 提取
 
 Windows 本机已跑通文档受理、后台解析、人工复核、向量入库和检索，[P1 格式验收](docs/development/p1-acceptance.md)列出每种输入的定位精度、验收样本与失败处理方式。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
+[36–43 架构与验收计划](docs/development/rag-plan.md)
+
 | 入口 | 用途 |
 | --- | --- |
 | [设计蓝图](docs/DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) | 架构、模块、运行环境及 P0–P4 验收契约 |

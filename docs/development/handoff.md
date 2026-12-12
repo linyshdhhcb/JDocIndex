@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 36–43 [架构与验收计划](rag-plan.md)。完成源码走查和边界设计，按阶段记录实际验证
+
 2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
 
 - Windows x64 发行包执行 `python scripts/check-http-sdks.py <解压目录>`，使用 JDK 25、PostgreSQL 17、pgvector 和本机 Ollama all-minilm:22m。Python 验证鉴权、建集合、幂等提交、核对报告、复核和检索。Go 读取同一任务，验证未变更返回空任务 ID、不可重试任务的错误、取消和特殊来源键删除。Python 复查检索结果为空，临时数据库已清理。
