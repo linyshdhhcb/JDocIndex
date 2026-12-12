@@ -67,17 +67,26 @@ public final class DifyKnowledge implements HttpHandler {
         if (!MessageDigest.isEqual(bearer, auth.getFirst().getBytes(UTF_8))) return error(401, 1002, "Unauthorized");
         var body = exchange.getRequestBody().readNBytes(65537);
         if (body.length > 65536) return error(413, 3005, "Request too large");
+        // Older clients probe with an empty POST. Never run a query for a registration probe.
+        if (body.length == 0) return new Response(200, Map.of("records", List.of()));
         JsonNode input;
         try {
             input = JsonEndpoint.JSON.readTree(body);
         } catch (IOException e) {
             return error(400, 3006, "Invalid JSON");
         }
-        if (!knowledgeId.equals(input.path("knowledge_id").textValue())) return error(404, 2001, "Not found");
+        String requestedId = input.path("knowledge_id").textValue();
         var query = input.path("query").textValue();
         var settings = input.path("retrieval_setting");
         var k = settings.path("top_k");
         var threshold = settings.path("score_threshold");
+        // Dify's gateway checks the endpoint before assigning a knowledge ID.
+        if ("".equals(requestedId) && "".equals(query) && k.isIntegralNumber() && k.canConvertToInt()
+                && k.intValue() == 1 && threshold.isNumber() && threshold.doubleValue() == 0
+                && !input.hasNonNull("metadata_condition")) {
+            return new Response(200, Map.of("records", List.of()));
+        }
+        if (!knowledgeId.equals(requestedId)) return error(404, 2001, "Not found");
         if (query == null || query.isBlank() || query.length() > 8192 || !k.isIntegralNumber()
                 || !k.canConvertToInt() || k.intValue() < 1 || k.intValue() > 100 || !threshold.isNumber()
                 || !(threshold.doubleValue() >= 0 && threshold.doubleValue() <= 1)) {

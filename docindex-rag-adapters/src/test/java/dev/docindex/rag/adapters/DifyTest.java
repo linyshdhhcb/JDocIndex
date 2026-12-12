@@ -29,6 +29,17 @@ class DifyTest {
                 var req = HttpRequest.newBuilder(url).POST(HttpRequest.BodyPublishers.ofString(VALID));
                 assertEquals(401, client.send(req.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
                 var endpoint = new JsonEndpoint(url.resolve("/"), client, "test", java.time.Duration.ofSeconds(5), 1);
+                var probe = """
+                        {"knowledge_id":"","query":"","retrieval_setting":{"top_k":1,"score_threshold":0.0}}
+                        """;
+                for (var body : java.util.List.of("", probe)) {
+                    var request = HttpRequest.newBuilder(url).POST(HttpRequest.BodyPublishers.ofString(body));
+                    assertEquals(401, client.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+                    var response = client.send(request.header("Authorization", "Bearer test").build(),
+                            HttpResponse.BodyHandlers.ofString());
+                    assertEquals(200, response.statusCode());
+                    assertEquals("{\"records\":[]}", response.body());
+                }
                 var row = endpoint.call("POST", "retrieval", JsonEndpoint.JSON.readTree(VALID), "Bearer")
                         .path("records").get(0);
                 assertEquals("建立索引", row.get("content").textValue());

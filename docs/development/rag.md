@@ -151,3 +151,11 @@ Pass requests per second as the sixth JsonEndpoint argument or set DOCINDEX_EMBE
 [发行包使用步骤](p4-release.md)与 [RagConsumer.java](../../examples/consumer/RagConsumer.java) 覆盖解析、父子分块、离线建库、向量与 BM25 融合、词组精排和可选 Dify 接口。解压 Windows x64 发行包后已验证原文数值及修订号。该示例使用文件名作为来源键，面对来自不同目录的同名文件时请由宿主分配稳定 ID。
 
 Follow the distribution guide to run the example against a sample file. The packaged Windows x64 consumer returned the expected value and revision over authenticated HTTP. Provide stable source IDs when filenames are not unique. End-to-end Dify application validation remains pending.
+
+## Dify 注册验证 / Registration checks
+
+对照 [Dify 网关源码](https://github.com/langgenius/dify/blob/main/api/services/knowledge/external/adapters.py)（blob 75245aac75）和 [1.6.0 客户端](https://github.com/langgenius/dify/blob/1.6.0/api/services/external_knowledge_service.py)，注册时兼容已鉴权的空 POST 和空 ID、空查询的标准探测。均返回空 records，错误密钥仍然拒绝。真实查询的知识库与过滤校验不变。
+
+To check the deployed gateway, start the packaged example on the supplied example.txt with revision 1 and an empty private work directory. Configure a dedicated HTTPS base endpoint permitted by the Dify network policy. In the Dify API Python environment with the API package root on PYTHONPATH, set JDOCINDEX_DIFY_ENDPOINT and a dedicated DIFY_KEY and run [check_gateway.py](../../integrations/dify/check_gateway.py). This imports the upstream gateway with its original transport, requiring the services.knowledge.external layout. Never use production credentials for fixture checks.
+
+本机只运行了 Dify 网关的组包、注册与响应解析代码，回环传输使用 HTTPX，未测试 Dify 部署的代理、数据库、工作流或界面。上述部署检查脚本仅做语法检查。Local checks used gateway source with a loopback HTTPX transport. The deployment script was syntax checked only.
