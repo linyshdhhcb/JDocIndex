@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **16 项**，未完成 **34 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **17 项**，未完成 **33 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 6 | 13 |
-| 🟠 P1 | 28 | 9 | 19 |
+| 🟠 P1 | 28 | 10 | 18 |
 | 🟡 P2 | 3 | 1 | 2 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -71,7 +71,7 @@
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
 | 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。原任务调度及审计使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
-| 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4、Elasticsearch 8.17.3 已通过真实写入、重放和回滚。Milvus 待验。 [指南](development/rag.md) | 🟠 P1 | 否 |
+| 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过真实写入、检索、更新、删除、重放和回滚。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。真实本机兼容端点经 Xberg、PG 发布和查询通过，未调用云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
