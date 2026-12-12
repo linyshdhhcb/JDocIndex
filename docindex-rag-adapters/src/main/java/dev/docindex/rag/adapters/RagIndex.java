@@ -178,9 +178,11 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private void remove(Source source) throws IOException, InterruptedException {
-        var ids = ids(source);
-        for (int i = 0; i < ids.size(); i += 128) {
-            store.delete(ids.subList(i, Math.min(i + 128, ids.size())));
+        for (int i = 0; i < source.spans.size();) {
+            int count = Math.min(128, source.spans.size() - i);
+            var batch = new ArrayList<UUID>(count);
+            for (int j = 0; j < count; j++) batch.add(id(source, i++));
+            store.delete(List.copyOf(batch));
         }
     }
 
@@ -206,17 +208,13 @@ public final class RagIndex implements AutoCloseable {
     private void activate(Source source) {
         lexical = null;
         var old = sources.put(source.key, source);
-        if (old != null) ids(old).forEach(active::remove);
+        if (old != null) {
+            for (int i = 0; i < old.spans.size(); i++) active.remove(id(old, i));
+        }
         for (int i = 0; i < source.spans.size(); i++) {
             var id = id(source, i);
             active.put(id, new Passage(id, source.key, source.revision, source.spans.get(i), source.text));
         }
-    }
-
-    private List<UUID> ids(Source source) {
-        var result = new ArrayList<UUID>(source.spans.size());
-        for (int i = 0; i < source.spans.size(); i++) result.add(id(source, i));
-        return result;
     }
 
     private UUID id(Source source, int ordinal) {

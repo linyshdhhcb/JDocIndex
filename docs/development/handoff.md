@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · RagIndex 删除按 128 个 ID 生成，更新活动映射时逐个移除。离线 Maven verify（-pl docindex-rag-adapters -am）通过，含 257 块替换为 128 块后删除。
+
 2026-12-13 · 第 37 项通过。Milvus 2.5.4 使用内嵌 etcd 及本地存储，真实服务重放、回滚和清理通过。新版 Windows ZIP 的 check-platform 全部通过，Dify 仅直连。
 
 2026-12-13 · Windows ZIP 的 SDK 导出出现 AccessDeniedException。原子发布遇拒绝时最多重试五次，累计等待 620 ms，保留中断。LocalDocumentProcessorTest 7 项和重打包后的 CLI、SDK 导出通过。

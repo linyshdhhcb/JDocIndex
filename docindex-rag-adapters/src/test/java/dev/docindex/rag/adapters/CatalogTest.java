@@ -12,6 +12,23 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void replaceAndDeleteAcrossBatchBoundaries(@TempDir Path root) throws Exception {
+        var model = EmbeddingModel.characterNgrams(64);
+        var vectors = new MemoryVectors("test", 64);
+        var query = model.embed(java.util.List.of("abc")).getFirst();
+        try (var index = RagIndex.open(root, "tenant", model, (name, dimensions) -> vectors)) {
+            var split = Splitters.recursive(3);
+            index.put("a", 1, "abc".repeat(257), split);
+            assertEquals(257, vectors.search(query, 300).size());
+            index.put("a", 2, "xyz".repeat(128), split);
+            assertEquals(128, vectors.search(query, 300).size());
+            assertEquals(128, index.stats().passages());
+            index.delete("a", 3);
+            assertTrue(vectors.search(query, 300).isEmpty());
+            assertEquals(0, index.stats().passages());
+        }
+    }
+
     @Test void compensatePoisonedBatchEvenAfterInterruptedRollback(@TempDir Path root) throws Exception {
         var local = EmbeddingModel.characterNgrams(64);
         var failCompensation = new java.util.concurrent.atomic.AtomicBoolean();
