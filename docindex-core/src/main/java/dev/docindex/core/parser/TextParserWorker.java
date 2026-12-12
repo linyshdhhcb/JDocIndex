@@ -4,6 +4,7 @@ import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -33,7 +34,7 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage()));
+                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage(), content.xlsxSheets()));
     }
 
     @FunctionalInterface
@@ -47,7 +48,12 @@ public final class TextParserWorker {
     }
 
     public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
-                          List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+                          List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+        public Content(String markdown, PdfPageCoverage pdfPageCoverage,
+                ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+            this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());
+        }
+
         public Content(String markdown, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
             this(markdown, pdfPageCoverage, diagnostics, docxPageHints, null);

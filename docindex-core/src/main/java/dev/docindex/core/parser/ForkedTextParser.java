@@ -5,6 +5,7 @@ import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -66,7 +68,9 @@ public final class ForkedTextParser {
         }
         var hints = response.docxPageHints();
         var slides = response.pptxSlideCoverage();
-        if (coverage != null && !hints.isEmpty() || slides != null && (coverage != null || !hints.isEmpty())) {
+        var sheets = response.xlsxSheets();
+        if (coverage != null && !hints.isEmpty() || slides != null && (coverage != null || !hints.isEmpty())
+                || !sheets.isEmpty() && (slides != null || coverage != null || !hints.isEmpty())) {
             throw new IOException("Parser returned conflicting source formats");
         }
         int previousPage = 0;
@@ -89,7 +93,20 @@ public final class ForkedTextParser {
                 throw new IOException("Invalid slide range in parser Markdown output", e);
             }
         }
-        return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides);
+        int sheetEnd = 0;
+        var sheetNames = new HashSet<String>();
+        for (int i = 0; i < sheets.size(); i++) {
+            var sheet = sheets.get(i);
+            var range = sheet.body();
+            if (sheet.source().position() != i + 1 || !sheetNames.add(sheet.source().name())
+                    || range != null && (range.start() < sheetEnd || range.end() > markdown.length())) {
+                throw new IOException("Invalid workbook sheet order or Markdown range");
+            }
+            if (range != null) {
+                sheetEnd = range.end();
+            }
+        }
+        return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides, sheets);
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {
@@ -128,7 +145,12 @@ public final class ForkedTextParser {
 
     public record Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
-                             PptxSlideCoverage pptxSlideCoverage) {
+                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+        public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
+                ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+            this(markdown, artifact, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());
+        }
+
         public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
             this(markdown, artifact, pdfPageCoverage, diagnostics, docxPageHints, null);

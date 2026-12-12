@@ -309,7 +309,7 @@ Xberg DOCX解析器读取 `w:br` 与 `w:lastRenderedPageBreak`，并对表格内
 
 PDF逐页记录 `PROCESSED_NONEMPTY`、`PROCESSED_EMPTY_CONFIRMED`、`EMPTY_OR_UNEXTRACTED`、`FAILED`、`NOT_PROCESSED`。Xberg的 `isBlank` 是输入证据之一；空字符串、缺页或没有OCR结果不能自行推导为合法空白。结合预期页数、实际页集合、`processingWarnings` 与 `ocrPageFailures`核对，发现截断或漏页进入复核或失败。
 
-当前 XLSX 路径按原工作簿的表名与顺序核对逐表 Markdown。Xberg 标为空表时，只有源部件能证实表体为空才允许略过，含未缓存公式的整表缺失会阻止发布。
+当前 XLSX 路径按原工作簿的表名、顺序与可见性核对逐表 Markdown。通过核对的工作表以 `xlsxSheet` 出现在分块来源区段，表级信息保存在解析产物和质量报告中。Xberg 标为空表时，只有源部件能证实表体为空才允许略过，含未缓存公式的整表缺失会阻止发布。
 
 工作表与slide也保留预期序号、实际覆盖和隐藏标记的来源。合法空表/空slide与解析失败分开。未知覆盖不能计入“完整成功”。
 

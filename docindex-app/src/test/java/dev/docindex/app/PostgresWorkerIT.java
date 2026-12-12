@@ -174,6 +174,15 @@ class PostgresWorkerIT {
                 var verified = await(scheduler, requests, namespace, accepted, "REVIEW_REQUIRED");
                 work.approve(namespace, accepted, verified.qualityReportSha256(), "test");
                 assertTrue(await(scheduler, requests, namespace, accepted, "PUBLISHED").active());
+                var sheetQuery = ollama.embed(model, List.of("复核码 002.70")).getFirst();
+                var sheetHit = collections.search(collection, sheetQuery, 10).stream()
+                        .filter(hit -> workbook.equals(hit.sourceKey()) && hit.content().contains("002.70"))
+                        .findFirst().orElseThrow();
+                var sheetRef = new ObjectMapper().readTree(sheetHit.provenanceJson())
+                        .required("sourceRanges").get(0).required("xlsxSheet");
+                assertEquals("审计", sheetRef.required("name").asText());
+                assertEquals(3, sheetRef.required("position").asInt());
+                assertEquals("HIDDEN", sheetRef.required("visibility").asText());
                 UUID incomplete = acceptFixture(requests, collection, "p1-sheets-formula-only.xlsx", workbook);
                 var failed = await(scheduler, requests, namespace, incomplete, "FAILED");
                 assertEquals("DOCUMENT_QUALITY_FAILED", failed.errorCode());

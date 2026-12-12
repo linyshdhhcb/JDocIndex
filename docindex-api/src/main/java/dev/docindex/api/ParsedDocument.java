@@ -6,7 +6,12 @@ import java.util.Objects;
 /** Minimal document IR whose block ranges refer to the parser's Markdown output. */
 public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
-                             PptxSlideCoverage pptxSlideCoverage) {
+                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+            ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());
+    }
+
     public static final int SCHEMA_VERSION = 1;
 
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
@@ -35,6 +40,7 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         blocks = List.copyOf(blocks);
         diagnostics = Objects.requireNonNullElse(diagnostics, ParserDiagnostics.EMPTY);
         docxPageHints = docxPageHints == null ? List.of() : List.copyOf(docxPageHints);
+        xlsxSheets = xlsxSheets == null ? List.of() : List.copyOf(xlsxSheets);
         int previousEnd = 0;
         for (int ordinal = 0; ordinal < blocks.size(); ordinal++) {
             var block = blocks.get(ordinal);
@@ -49,7 +55,12 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
 
     /** Half-open UTF-16 range in the Markdown artifact, with the exact text at that range. */
     public record Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
-                        int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint, Integer pptxSlide) {
+                        int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint, Integer pptxSlide, XlsxSheet.Reference xlsxSheet) {
+        public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
+                     int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint, Integer pptxSlide) {
+            this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, pdfPage, docxPageHint, pptxSlide, null);
+        }
+
         public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
                      int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint) {
             this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, pdfPage, docxPageHint, null);
@@ -73,7 +84,8 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
                     || markdownEnd - markdownStart != rawContent.length()
                     || pdfPage != null && (pdfPage < 1 || docxPageHint != null)
                     || docxPageHint != null && docxPageHint < 1
-                    || pptxSlide != null && (pptxSlide < 1 || pdfPage != null || docxPageHint != null)) {
+                    || pptxSlide != null && (pptxSlide < 1 || pdfPage != null || docxPageHint != null)
+                    || xlsxSheet != null && (pdfPage != null || docxPageHint != null || pptxSlide != null)) {
                 throw new IllegalArgumentException("Invalid document block range");
             }
         }

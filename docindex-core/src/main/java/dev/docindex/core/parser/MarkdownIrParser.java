@@ -8,6 +8,7 @@ import dev.docindex.api.ParsedDocument.Kind;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 import org.commonmark.node.Heading;
 import org.commonmark.node.Node;
 import org.commonmark.node.Paragraph;
@@ -33,10 +34,19 @@ public final class MarkdownIrParser {
 
     ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
                          ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage slides) {
+        return parse(snapshot, markdown, pdfPageCoverage, diagnostics, docxPageHints, slides, List.of());
+    }
+
+    ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
+                         ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage slides,
+                         List<XlsxSheet> sheets) {
         var headings = new ArrayList<Title>();
         var blocks = new ArrayList<Block>();
         List<PageRange> mappedPages;
-        if (slides != null) {
+        if (!sheets.isEmpty()) {
+            mappedPages = sheets.stream().filter(sheet -> sheet.body() != null)
+                    .map(sheet -> new PageRange(sheet.source().position(), sheet.body().start(), sheet.body().end())).toList();
+        } else if (slides != null) {
             mappedPages = slides.slides().stream().filter(slide -> slide.body() != null)
                     .map(slide -> new PageRange(slide.number(), slide.body().start(), slide.body().end())).toList();
         } else if (pdfPageCoverage != null) {
@@ -48,7 +58,7 @@ public final class MarkdownIrParser {
                     .map(hint -> new PageRange(hint.page(), hint.markdownStart(), hint.markdownEnd())).toList();
         }
         int pageIndex = 0;
-        Integer previousSlide = null;
+        Integer previousUnit = null;
         Node root = parser.parse(markdown);
         for (Node node = root.getFirstChild(); node != null; node = node.getNext()) {
             var spans = node.getSourceSpans();
@@ -68,10 +78,10 @@ public final class MarkdownIrParser {
                     sourcePage = page.number();
                 }
             }
-            if (slides != null && (sourcePage == null || !sourcePage.equals(previousSlide))) {
+            if ((slides != null || !sheets.isEmpty()) && (sourcePage == null || !sourcePage.equals(previousUnit))) {
                 headings.clear();
             }
-            previousSlide = sourcePage;
+            previousUnit = sourcePage;
             Kind kind;
             if (node instanceof Heading heading) {
                 kind = Kind.HEADING;
@@ -87,10 +97,11 @@ public final class MarkdownIrParser {
 
             blocks.add(new Block(blocks.size(), kind, headings.stream().map(Title::text).toList(),
                     markdown.substring(start, end), start, end, pdfPageCoverage == null ? null : sourcePage,
-                    !docxPageHints.isEmpty() ? sourcePage : null, slides == null ? null : sourcePage));
+                    !docxPageHints.isEmpty() ? sourcePage : null, slides == null ? null : sourcePage,
+                    sheets.isEmpty() || sourcePage == null ? null : sheets.get(sourcePage - 1).source()));
         }
         return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics,
-                docxPageHints, slides);
+                docxPageHints, slides, sheets);
     }
 
     private record PageRange(int number, int start, int end) {

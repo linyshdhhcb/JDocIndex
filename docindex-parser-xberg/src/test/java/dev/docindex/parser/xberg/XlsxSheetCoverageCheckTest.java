@@ -20,7 +20,7 @@ class XlsxSheetCoverageCheckTest {
         var document = ExtractedDocument.builder()
                 .withMimeType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .withPages(pages).withContent("First\n").build();
-        var warning = XlsxSheetCoverageCheck.check(source, document).orElseThrow();
+        var warning = XlsxSheetCoverageCheck.check(source, document).warning().orElseThrow();
         assertTrue(warning.message().contains("3 '审计'"));
     }
 }

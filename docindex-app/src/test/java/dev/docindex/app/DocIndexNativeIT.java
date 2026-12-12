@@ -232,6 +232,15 @@ class DocIndexNativeIT {
         Path output = processFixture("p1-sheets-empty.xlsx");
         var frozen = reopen(output);
         assertTrue(frozen.reviewable());
+        var sheets = JSON.readTree(output.resolve("quality-report.json").toFile()).required("xlsxSheets");
+        assertEquals(3, sheets.size());
+        assertTrue(sheets.get(1).required("empty").asBoolean());
+        assertTrue(sheets.get(1).required("body").isNull());
+        var refs = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream())
+                .map(range -> range.xlsxSheet()).distinct().toList();
+        assertEquals(List.of(1, 3), refs.stream().map(ref -> ref.position()).toList());
+        assertEquals(List.of("指标 😀", "审计"), refs.stream().map(ref -> ref.name()).toList());
+        assertEquals(List.of("VISIBLE", "HIDDEN"), refs.stream().map(ref -> ref.visibility().name()).toList());
         var texts = frozen.chunks().stream().map(chunk -> chunk.text()).toList();
         assertTrue(texts.stream().anyMatch(text -> text.contains("001.50 bar")));
         assertTrue(texts.stream().anyMatch(text -> text.contains("002.70")));

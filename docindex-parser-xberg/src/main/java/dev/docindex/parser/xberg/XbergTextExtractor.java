@@ -4,6 +4,7 @@ import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
 import io.xberg.ExtractedDocument;
@@ -58,7 +59,7 @@ public final class XbergTextExtractor {
             document = extract(snapshot, config.withPages(pages).build(), false);
         }
         if (XlsxSheetCoverageCheck.isWorkbook(document)) {
-            var issue = XlsxSheetCoverageCheck.check(snapshot, document);
+            var issue = XlsxSheetCoverageCheck.check(snapshot, document).warning();
             if (issue.isPresent()) {
                 throw new IOException(issue.get().message());
             }
@@ -86,9 +87,10 @@ public final class XbergTextExtractor {
             config.withOcr(localOcr(tessdata, languages));
         }
         var document = extract(snapshot, config.build(), true);
-        var diagnostics = XbergDiagnostics.map(document, XlsxSheetCoverageCheck.check(snapshot, document));
+        var workbook = XlsxSheetCoverageCheck.check(snapshot, document);
+        var diagnostics = XbergDiagnostics.map(document, workbook.warning());
         return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), diagnostics,
-                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document));
+                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets());
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
@@ -130,7 +132,12 @@ public final class XbergTextExtractor {
     }
 
     public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
-                                     List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+                                     List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
+        public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage,
+                ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+            this(markdown, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());
+        }
+
         public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage,
                 ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
             this(markdown, pdfPageCoverage, diagnostics, docxPageHints, null);

@@ -12,6 +12,7 @@ import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.Objects;
 
 final class ParserFiles {
-    static final int VERSION = 6;
+    static final int VERSION = 7;
     static final int REQUEST_LIMIT = 64 * 1024;
     static final String REQUEST = "request.json";
     static final String RESULT = "result.json";
@@ -93,10 +94,12 @@ final class ParserFiles {
     }
 
     record Response(int version, String inputSha256, String markdown, PdfPageCoverage pdfPageCoverage,
-                    ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+                    ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage,
+                    List<XlsxSheet> xlsxSheets) {
         Response {
             Objects.requireNonNull(diagnostics, "diagnostics");
             docxPageHints = List.copyOf(docxPageHints);
+            xlsxSheets = List.copyOf(xlsxSheets);
         }
     }
 

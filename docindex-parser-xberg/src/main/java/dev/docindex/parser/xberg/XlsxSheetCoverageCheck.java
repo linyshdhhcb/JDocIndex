@@ -1,6 +1,7 @@
 package dev.docindex.parser.xberg;
 
 import dev.docindex.parser.xberg.OfficeXmlParts.UnsupportedPart;
+import dev.docindex.api.XlsxSheet;
 import io.xberg.ExtractedDocument;
 import io.xberg.ProcessingWarning;
 import org.w3c.dom.Element;
@@ -8,7 +9,9 @@ import org.xml.sax.SAXException;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -28,9 +31,9 @@ final class XlsxSheetCoverageCheck {
         return XLSX.equals(document.mimeType());
     }
 
-    static Optional<ProcessingWarning> check(Path snapshot, ExtractedDocument document) throws IOException {
+    static Result check(Path snapshot, ExtractedDocument document) throws IOException {
         if (!isWorkbook(document)) {
-            return Optional.empty();
+            return new Result(List.of(), Optional.empty());
         }
         try (var zip = new ZipFile(snapshot.toFile())) {
             var xml = new OfficeXmlParts(zip);
@@ -47,6 +50,7 @@ final class XlsxSheetCoverageCheck {
             if (pages == null || pages.size() != sheets.getLength() || targets.size() != sheets.getLength()) {
                 return warning("Source and extracted worksheet inventories differ");
             }
+            var verified = new ArrayList<XlsxSheet>();
             var names = new HashSet<String>();
             var parts = new HashSet<String>();
             String markdown = document.content();
@@ -68,7 +72,14 @@ final class XlsxSheetCoverageCheck {
                 if (zip.getEntry(part) == null) {
                     throw new UnsupportedPart();
                 }
+                var visibility = switch (sheet.hasAttribute("state") ? sheet.getAttribute("state") : "visible") {
+                    case "visible" -> XlsxSheet.Visibility.VISIBLE;
+                    case "hidden" -> XlsxSheet.Visibility.HIDDEN;
+                    case "veryHidden" -> XlsxSheet.Visibility.VERY_HIDDEN;
+                    default -> throw new UnsupportedPart();
+                };
                 String body = page.content();
+                XlsxSheet.Range range = null;
                 boolean empty = Boolean.TRUE.equals(page.isBlank()) || body == null || body.isBlank();
                 if (empty && (zip.getEntry("xl/worksheets/_rels/" + match.group(1) + ".rels") != null
                         || !emptySheet(xml.element(part, XML, "worksheet")))) {
@@ -79,12 +90,14 @@ final class XlsxSheetCoverageCheck {
                     int start = markdown.startsWith(body, cursor) ? cursor : skipLineBreaks(markdown, cursor);
                     if (markdown.startsWith(body, start)) {
                         cursor = start + body.length();
+                        range = new XlsxSheet.Range(start, cursor);
                     } else if (!empty) {
                         return warning("Body of worksheet " + (i + 1) + " '" + name + "' does not match exported Markdown");
                     }
                 }
+                verified.add(new XlsxSheet(new XlsxSheet.Reference(i + 1, name, visibility), empty, range));
             }
-            return skipLineBreaks(markdown, cursor) == markdown.length() ? Optional.empty()
+            return skipLineBreaks(markdown, cursor) == markdown.length() ? new Result(List.copyOf(verified), Optional.empty())
                     : warning("Exported Markdown contains text outside the verified worksheets");
         } catch (UnsupportedPart | SAXException e) {
             return warning("Could not verify source worksheet parts within supported OOXML limits");
@@ -120,7 +133,9 @@ final class XlsxSheetCoverageCheck {
         return cursor;
     }
 
-    private static Optional<ProcessingWarning> warning(String message) {
-        return Optional.of(new ProcessingWarning(SOURCE, message));
+    record Result(List<XlsxSheet> sheets, Optional<ProcessingWarning> warning) {}
+
+    private static Result warning(String message) {
+        return new Result(List.of(), Optional.of(new ProcessingWarning(SOURCE, message)));
     }
 }

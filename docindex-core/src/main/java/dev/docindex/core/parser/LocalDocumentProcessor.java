@@ -10,6 +10,7 @@ import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.ParserDiagnostics.Impact;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.api.XlsxSheet;
 import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 
@@ -66,7 +67,7 @@ public final class LocalDocumentProcessor {
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage());
+                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -96,7 +97,18 @@ public final class LocalDocumentProcessor {
         var warnings = new ArrayList<String>();
         var coverage = document.pdfPageCoverage();
         var slides = document.pptxSlideCoverage();
-        if (slides != null) {
+        var sheets = document.xlsxSheets();
+        if (!sheets.isEmpty()) {
+            if (document.blocks().stream().anyMatch(block -> block.xlsxSheet() == null)) {
+                warnings.add("XLSX_SHEET_RANGES_INCOMPLETE");
+            } else if (scope != null) {
+                var indexedSheets = chunks.stream().flatMap(chunk -> chunk.sourceRanges().stream())
+                        .map(DocumentChunk.SourceRange::xlsxSheet).collect(java.util.stream.Collectors.toSet());
+                if (sheets.stream().anyMatch(sheet -> !sheet.empty() && !indexedSheets.contains(sheet.source()))) {
+                    warnings.add("XLSX_SHEET_WITHOUT_INDEXED_TEXT");
+                }
+            }
+        } else if (slides != null) {
             if (!slides.sourceOrderVerified()) {
                 warnings.add("PPTX_SOURCE_ORDER_UNVERIFIED");
             } else if (slides.slides().size() != slides.expectedSlides()
@@ -145,7 +157,7 @@ public final class LocalDocumentProcessor {
         }
         var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                coverage, document.docxPageHints(), SlideSummary.from(slides), diagnostics, warnings, otherBlocks, manifest);
+                coverage, document.docxPageHints(), SlideSummary.from(slides), sheets, diagnostics, warnings, otherBlocks, manifest);
     }
 
     private static void writeJson(Path file, Object value) throws IOException {
@@ -172,7 +184,7 @@ public final class LocalDocumentProcessor {
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
-                                 SlideSummary pptxSlideCoverage, ParserDiagnostics diagnostics, List<String> warnings,
+                                 SlideSummary pptxSlideCoverage, List<XlsxSheet> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
                                  ChunkManifest chunks) {
     }
