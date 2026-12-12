@@ -175,6 +175,13 @@ final class IndexCommands {
         return JSON.writeValueAsString(submission.result());
     }
 
+    static String scan(Path root, String name, boolean prune) throws IOException, SQLException {
+        var db = IndexDatabase.openDataSource();
+        var collection = new PostgresCollections(db).require(namespace(), name);
+        return JSON.writeValueAsString(DirectoryScan.run(db, collection, root, dataRoot().resolve("snapshots"),
+                DocIndexMain.MAX_INPUT_BYTES, IndexPipeline.fromEnvironment().version(), prune));
+    }
+
     static String delete(String source, String collection, String key) throws IOException, SQLException {
         var db = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(db).require(namespace(), collection);

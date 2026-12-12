@@ -203,6 +203,11 @@
 - 解析期间每秒核对原领取版本和业务 token。任务失效时中断解析并由现有监管器终止子进程。每批推理前核对资格，handler 返回前再验证原队列版本。
 - 真实 PostgreSQL 注入过期心跳，由第二个 db-scheduler 接管。旧 handler 保存结果、写失败、正常返回都不能覆盖新执行或移除新队列行。另在向量暂存后暂停发布，分别执行删除、取消、替换，再恢复发布，均无错误可见结果。定向 verify 13 项通过，含原生子进程退出及旧版保留。见 .build/evidence/system-maven/p3-ownership.log。
 
+## P3 目录扫描
+
+- V9 记录扫描根、路径规则、批次、每个文件受理结果和删除数。scan DIR --collection NAME 默认不删除。显式 --prune-missing 才在双遍清点一致且所有受理成功后按来源版本清理。跨目录、其他集合和后来手工更新的来源不受影响。
+- 定向 verify 9 项通过。实测中途文件超限后原任务仍存在，默认完整扫描不清理，显式清理仅撤销对应根目录的缺失来源，重复扫描无额外删除。见 .build/evidence/system-maven/p3-scan.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

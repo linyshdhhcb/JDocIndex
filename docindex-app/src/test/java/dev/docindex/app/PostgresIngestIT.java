@@ -191,6 +191,54 @@ final class PostgresIngestIT {
         work.cancel(ns, job);
     }
 
+    @Test
+    void prunesOnlyAfterCompleteStableScansAndOnlyInTheScannedRoot() throws Exception {
+        var db = testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var profile = new PostgresCollections(db).create(ns, "docs", "test", "a".repeat(64), 3);
+        Path root = java.nio.file.Files.createDirectory(snapshots.resolve("source"));
+        Path other = java.nio.file.Files.createDirectory(snapshots.resolve("other"));
+        Path store = snapshots.resolve("data/snapshots");
+        var file = java.nio.file.Files.writeString(root.resolve("gone.txt"), "first");
+        java.nio.file.Files.writeString(other.resolve("gone.txt"), "other");
+        var initial = DirectoryScan.run(db, profile, root, store, 16, "v", true);
+        DirectoryScan.run(db, profile, other, store, 16, "v", true);
+        var requests = new PostgresIngestRequests(db);
+        UUID original;
+        try (var conn = db.getConnection(); var query = conn.prepareStatement(
+                "SELECT job_id FROM docindex.di_scan_file WHERE scan_id=?")) {
+            query.setObject(1, initial.scanId());
+            try (var row = query.executeQuery()) {
+                assertTrue(row.next());
+                original = row.getObject(1, UUID.class);
+            }
+        }
+        java.nio.file.Files.delete(file);
+        java.nio.file.Files.writeString(root.resolve("a.txt"), "normal");
+        var bad = java.nio.file.Files.writeString(root.resolve("z.txt"), "x".repeat(40));
+        assertThrows(java.io.IOException.class, () -> DirectoryScan.run(db, profile, root, store, 16, "v", true));
+        assertEquals("ACCEPTED", requests.requireJob(ns, original).status());
+        java.nio.file.Files.delete(bad);
+        assertEquals(0, DirectoryScan.run(db, profile, root, store, 16, "v", false).pruned());
+        assertEquals("ACCEPTED", requests.requireJob(ns, original).status());
+        assertEquals(1, DirectoryScan.run(db, profile, root, store, 16, "v", true).pruned());
+        assertEquals("CANCELLED", requests.requireJob(ns, original).status());
+        assertEquals(0, DirectoryScan.run(db, profile, root, store, 16, "v", true).pruned());
+        try (var conn = db.getConnection(); var query = conn.prepareStatement("""
+                SELECT (SELECT count(*) FROM docindex.di_source WHERE collection_id=? AND deleted_at IS NULL),
+                       (SELECT count(*) FROM docindex.di_scan WHERE collection_id=? AND status='INCOMPLETE')
+                """)) {
+            query.setObject(1, profile.id());
+            query.setObject(2, profile.id());
+            try (var row = query.executeQuery()) {
+                assertTrue(row.next());
+                assertEquals(2, row.getInt(1));
+                assertEquals(1, row.getInt(2));
+            }
+        }
+    }
+
     private static void seedActiveGeneration(PGSimpleDataSource db, UUID sourceId, UUID jobId) throws SQLException {
         try (var connection = db.getConnection()) {
             connection.setAutoCommit(false);

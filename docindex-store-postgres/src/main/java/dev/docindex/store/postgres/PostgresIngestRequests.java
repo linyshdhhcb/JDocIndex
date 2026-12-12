@@ -81,6 +81,12 @@ public final class PostgresIngestRequests {
 
     public Submission accept(CollectionProfile collection, String sourceKey, String idempotencyKey,
                              Path snapshotRoot, InputSnapshot snapshot, String pipelineVersion) throws SQLException {
+        return accept(collection, sourceKey, idempotencyKey, snapshotRoot, snapshot, pipelineVersion, null);
+    }
+
+    Submission accept(CollectionProfile collection, String sourceKey, String idempotencyKey,
+                      Path snapshotRoot, InputSnapshot snapshot, String pipelineVersion,
+                      PostgresScan.FileRecord entry) throws SQLException {
         requireName(sourceKey, "Source key");
         requireName(idempotencyKey, "Idempotency key");
         requireName(pipelineVersion, "Pipeline version");
@@ -109,6 +115,9 @@ public final class PostgresIngestRequests {
                 boolean retained = result == null;
                 if (retained) {
                     result = createJob(connection, collection.id(), source, ref, snapshot, identity);
+                }
+                if (entry != null) {
+                    entry.record(connection, sourceKey, result, retained ? result.generation() : source.revision());
                 }
                 insertRequest(connection, collection.namespace(), idempotencyKey, requestHash, result);
                 connection.commit();
