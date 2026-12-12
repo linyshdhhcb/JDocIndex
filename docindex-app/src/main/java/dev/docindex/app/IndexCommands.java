@@ -161,9 +161,27 @@ final class IndexCommands {
         return JSON.writeValueAsString(requests.requireJob(namespace(), jobId));
     }
 
-    static String approve(String id, String hash, String actor) throws IOException, SQLException {
+    static String review(String[] args) throws IOException, SQLException {
+        UUID id = UUID.fromString(args[2]);
         var work = new PostgresIndexWork(IndexDatabase.openDataSource());
-        return JSON.writeValueAsString(work.approve(namespace(), UUID.fromString(id), hash, actor));
+        if (args.length == 3 && args[1].equals("get")) {
+            return JSON.writeValueAsString(work.review(namespace(), id));
+        }
+        var decision = switch (args[1]) {
+            case "approve" -> PostgresIndexWork.Decision.APPROVE;
+            case "reject" -> PostgresIndexWork.Decision.REJECT;
+            default -> throw new IllegalArgumentException("Expected review approve, reject or get");
+        };
+        var options = new java.util.HashMap<String, String>();
+        for (int i = 3; i < args.length; i += 2) {
+            if (i + 1 >= args.length || !List.of("--actor", "--reason", "--idempotency-key", "--report-hash").contains(args[i])
+                    || options.putIfAbsent(args[i], args[i + 1]) != null) {
+                throw new IllegalArgumentException("Invalid or repeated review option");
+            }
+        }
+        return JSON.writeValueAsString(work.decide(namespace(), id, options.get("--report-hash"),
+                options.getOrDefault("--actor", System.getProperty("user.name", "local")),
+                options.getOrDefault("--idempotency-key", "job:" + id), decision, options.get("--reason")));
     }
 
     static void worker() throws IOException, InterruptedException {

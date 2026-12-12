@@ -9,6 +9,7 @@ import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIndexWork.Attempt;
 import dev.docindex.store.postgres.PostgresIndexWork.Claim;
+import dev.docindex.store.postgres.PostgresIndexWork.Decision;
 import dev.docindex.store.postgres.PostgresIndexWork.ClaimLost;
 import dev.docindex.store.postgres.PostgresIndexWork.IndexedChunk;
 import dev.docindex.store.postgres.PostgresIngestRequests;
@@ -39,6 +40,64 @@ import static org.junit.jupiter.api.Assertions.fail;
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
 class PostgresWorkerIT {
     @TempDir Path data;
+
+    @Test
+    void recordsImmutableRejectionsWithoutDispatchOrEmbeddingAndRejectsStaleReviews() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var requests = new PostgresIngestRequests(db);
+        var collection = new PostgresCollections(db).create(ns, "docs", "test-model", "d".repeat(64), 3);
+        var work = new PostgresIndexWork(db);
+        var input = Files.writeString(data.resolve("manual.md"), "edition one");
+        String hash = "a".repeat(64);
+        var resumed = new AtomicInteger();
+        try (var scheduler = DbSchedulerWorker.start(db, claim -> {
+            var attempt = work.begin(claim);
+            if (attempt == null) {
+                return;
+            }
+            if (attempt.checkpoint() == null) {
+                work.prepare(attempt, "fixture", "c".repeat(64), hash, 1, true);
+                return;
+            }
+            resumed.incrementAndGet();
+            work.append(attempt, 0, List.of(new IndexedChunk("first", "edition one", "{}", List.of(1f, 0f, 0f))));
+            work.publish(attempt);
+        })) {
+            var first = accept(requests, collection, input, "manual");
+            await(scheduler, requests, ns, first, "REVIEW_REQUIRED");
+            awaitQueueRemoval(db, first + ":1");
+            assertEquals(0, resumed.get());
+            var approved = work.decide(ns, first, hash, "alice", "ok", Decision.APPROVE, null);
+            assertEquals(approved, work.decide(ns, first, hash, "alice", "ok", Decision.APPROVE, null));
+            assertTrue(await(scheduler, requests, ns, first, "PUBLISHED").active());
+
+            UUID second = accept(requests, collection, Files.writeString(input, "edition two"), "manual");
+            await(scheduler, requests, ns, second, "REVIEW_REQUIRED");
+            assertThrows(IllegalArgumentException.class, () -> work.decide(ns, second, hash, "alice", "ok", Decision.REJECT, "wrong"));
+            assertThrows(IllegalArgumentException.class, () -> work.decide(ns, second, hash, "alice", "no", Decision.REJECT, " "));
+            var rejected = work.decide(ns, second, hash, "alice", "no", Decision.REJECT, "missing annex");
+            assertEquals(2, rejected.generation());
+            assertEquals(rejected, work.review(ns, second));
+            assertEquals(rejected, work.decide(ns, second, hash, "alice", "no", Decision.REJECT, "missing annex"));
+            assertThrows(IllegalArgumentException.class, () -> work.review(ns + "-other", second));
+            assertThrows(IllegalArgumentException.class, () -> work.approve(ns, second, hash, "alice"));
+            var failed = requests.requireJob(ns, second);
+            assertEquals("REVIEW_REJECTED", failed.errorCode());
+            assertEquals(1, failed.dispatchSeq());
+            assertTrue(requests.requireJob(ns, first).active());
+            assertEquals(1, resumed.get());
+
+            UUID stale = accept(requests, collection, Files.writeString(input, "edition three"), "manual");
+            await(scheduler, requests, ns, stale, "REVIEW_REQUIRED");
+            UUID next = accept(requests, collection, Files.writeString(input, "edition four"), "manual");
+            await(scheduler, requests, ns, next, "REVIEW_REQUIRED");
+            assertThrows(IllegalArgumentException.class, () -> work.approve(ns, stale, hash, "alice"));
+            assertThrows(IllegalArgumentException.class, () -> work.decide(ns, stale, hash, "alice", "old", Decision.REJECT, "stale"));
+            work.decide(ns, next, hash, "alice", "new", Decision.REJECT, "incomplete");
+        }
+    }
 
     @Test
     void resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution() throws Exception {

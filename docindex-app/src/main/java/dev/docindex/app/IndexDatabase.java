@@ -45,7 +45,9 @@ final class IndexDatabase {
              var statement = connection.prepareStatement("""
                      SELECT current_setting('server_version'), current_setting('server_version_num')::integer,
                             (SELECT extversion FROM pg_extension WHERE extname = 'vector'),
-                            to_regclass('docindex.di_checkpoint') IS NOT NULL
+                            EXISTS (SELECT 1 FROM information_schema.columns
+                                    WHERE table_schema = 'docindex' AND table_name = 'di_review' AND column_name = 'decision')
+                              AND to_regclass('docindex.di_checkpoint') IS NOT NULL
                               AND to_regclass('docindex.di_chunk') IS NOT NULL
                               AND to_regclass('docindex_queue.scheduled_tasks') IS NOT NULL
                      """);

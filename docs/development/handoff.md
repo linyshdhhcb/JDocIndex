@@ -161,6 +161,11 @@
 - manifest.json 以固定顺序记录输入、scope、解析指纹、各产物摘要和每块的身份、正文、实际向量输入、来源摘要及估算用量。重开校验清单原始字节、ID、模板和质量结论。检查点保存清单文件的 SHA-256。旧 P1 产物仍可核对原协议。
 - 硬错误直接报告 FAILED，超长标题、不可拆公式均保留报告并阻止批准。JDK 25 离线定向 verify 共 12 项通过，含清单、正文、传输文件和报告篡改、图片资源、图形页和真实发布。见 .build/evidence/system-maven/p2-freeze.log。
 
+## P2 复核决定与拒绝
+
+- Flyway V5 为原批准记录补齐 namespace、generation 与幂等键。review approve、reject 和 get 绑定版本、报告、人员和决定。相同请求返回同一记录，冲突、跨命名空间、过期和覆盖不完整的请求不能通过。拒绝保留原因，当前代 FAILED / REVIEW_REJECTED，旧版继续生效，无新的 outbox。
+- 本机 PostgreSQL 17.12 已从 V4 迁移到 V5。JDK 25 离线定向 verify 8 项通过。真实 CLI 核对两次提交、相同决定重放、查询审计、第一代批准及第二代拒绝，第一代 2 个分块仍可检索，Java 代码缩进保留。见 .build/evidence/system-maven/p2-reviews.log 和 p2-cli-review.json。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

@@ -29,7 +29,9 @@ public final class DocIndexMain {
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
                    docindex worker
                    docindex job get ID
-                   docindex review approve ID --report-hash HASH [--actor NAME]
+                   docindex review approve ID --report-hash HASH [--actor NAME] [--idempotency-key KEY]
+                   docindex review reject ID --report-hash HASH --reason TEXT [--actor NAME] [--idempotency-key KEY]
+                   docindex review get ID
                    docindex search --collection NAME --query TEXT [--limit N]""";
     private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
     static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
@@ -60,10 +62,8 @@ public final class DocIndexMain {
                 System.out.println(IndexCommands.job(args[2]));
             } else if (args.length == 1 && args[0].equals("worker")) {
                 IndexCommands.worker();
-            } else if ((args.length == 5 || args.length == 7) && args[0].equals("review") && args[1].equals("approve")
-                    && args[3].equals("--report-hash") && (args.length == 5 || args[5].equals("--actor"))) {
-                String actor = args.length == 5 ? System.getProperty("user.name", "local") : args[6];
-                System.out.println(IndexCommands.approve(args[2], args[4], actor));
+            } else if (args.length >= 3 && args[0].equals("review")) {
+                System.out.println(IndexCommands.review(args));
             } else if ((args.length == 5 || args.length == 7) && args[0].equals("search")
                     && args[1].equals("--collection") && args[3].equals("--query")
                     && (args.length == 5 || args[5].equals("--limit"))) {

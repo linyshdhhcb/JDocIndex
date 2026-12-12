@@ -35,6 +35,8 @@ public final class PostgresIndexWork {
             JOIN docindex.di_collection c ON c.id = g.collection_id
             LEFT JOIN docindex.di_checkpoint p ON p.job_id = j.id
             LEFT JOIN docindex.di_review r ON r.job_id = p.job_id AND r.quality_hash = p.quality_hash
+                AND r.generation = j.generation AND r.namespace = c.namespace AND r.decision = 'APPROVE'
+                AND r.dispatch_seq = j.dispatch_seq
             WHERE j.id = ? FOR UPDATE OF j
             """;
     private static final String LOCK_QUEUE = """
@@ -105,8 +107,49 @@ public final class PostgresIndexWork {
     }
 
     public Approval approve(String namespace, UUID jobId, String reportHash, String actor) throws SQLException {
+        var result = decide(namespace, jobId, reportHash, actor, "job:" + jobId, Decision.APPROVE, null);
+        return new Approval(jobId, result.dispatchSeq(), reportHash);
+    }
+
+    public enum Decision { APPROVE, REJECT }
+
+    public record Review(UUID jobId, long generation, String qualityReportSha256, Decision decision, String actor,
+                         String requestKey, String reason, Long dispatchSeq, String createdAt) {}
+
+    public Review review(String namespace, UUID jobId) throws SQLException {
+        PostgresCollections.requireName(namespace, "Namespace");
+        try (var connection = dataSource.getConnection()) {
+            var review = findReview(connection, namespace, jobId);
+            if (review == null) {
+                throw new IllegalArgumentException("No review decision in this namespace");
+            }
+            return review;
+        }
+    }
+
+    private static Review findReview(Connection connection, String namespace, UUID jobId) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT generation, quality_hash, decision, actor, request_key, reason, dispatch_seq, created_at
+                FROM docindex.di_review WHERE namespace = ? AND job_id = ?
+                """)) {
+            bind(query, namespace, jobId);
+            try (var row = query.executeQuery()) {
+                return row.next() ? new Review(jobId, row.getLong(1), row.getString(2), Decision.valueOf(row.getString(3)),
+                        row.getString(4), row.getString(5), row.getString(6), row.getObject(7, Long.class),
+                        row.getTimestamp(8).toInstant().toString()) : null;
+            }
+        }
+    }
+
+    public Review decide(String namespace, UUID jobId, String reportHash, String actor, String key,
+                         Decision decision, String reason) throws SQLException {
         PostgresCollections.requireName(namespace, "Namespace");
         PostgresCollections.requireName(actor, "Review actor");
+        PostgresCollections.requireName(key, "Review request key");
+        if (decision == null || decision == Decision.REJECT && reason == null
+                || reason != null && (reason.isBlank() || reason.length() > 1024 || reason.indexOf(0) >= 0)) {
+            throw new IllegalArgumentException("A rejection requires a reason of 1 to 1024 characters");
+        }
         if (reportHash == null || !reportHash.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException("Invalid quality report SHA-256");
         }
@@ -119,20 +162,44 @@ public final class PostgresIndexWork {
             if (checkpoint == null || !checkpoint.qualityHash().equals(reportHash) || !checkpoint.reviewable()) {
                 throw new IllegalArgumentException("Quality report does not match a reviewable generation");
             }
-            if (checkpoint.approved()) {
-                if (!job.reviewActor().equals(actor)) {
-                    throw new IllegalArgumentException("This quality report has already been approved");
+            var existing = findReview(connection, namespace, jobId);
+            if (existing != null) {
+                if (existing.decision() != decision || !existing.requestKey().equals(key)
+                        || !existing.actor().equals(actor) || !Objects.equals(existing.reason(), reason)
+                        || existing.generation() != job.generation() || !existing.qualityReportSha256().equals(reportHash)) {
+                    throw new IllegalArgumentException("Review conflicts with an existing decision");
                 }
-                return new Approval(jobId, job.reviewDispatch(), reportHash);
+                return existing;
             }
             if (!job.status().equals("REVIEW_REQUIRED") || !job.currentRevision()) {
                 throw new IllegalArgumentException("This generation is no longer eligible for review");
             }
-            long dispatch = Math.incrementExact(job.dispatchSeq());
+            recordDecision(connection, namespace, jobId, job.generation(), job.dispatchSeq(), reportHash,
+                    actor, key, decision, reason);
+            if (decision == Decision.REJECT) {
+                abandon(connection, job, jobId, "FAILED", "REVIEW_REJECTED");
+            }
+            return findReview(connection, namespace, jobId);
+        });
+    }
+
+    private static void recordDecision(Connection connection, String namespace, UUID jobId, long generation, long previous,
+                                       String reportHash, String actor, String key, Decision decision, String reason)
+            throws SQLException {
+        Long dispatch = decision == Decision.APPROVE ? Math.incrementExact(previous) : null;
+        try (var insert = connection.prepareStatement("""
+                INSERT INTO docindex.di_review
+                    (job_id, namespace, generation, quality_hash, actor, request_key, decision, reason, dispatch_seq)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (namespace, request_key) DO NOTHING
+                """)) {
+            bind(insert, jobId, namespace, generation, reportHash, actor, key, decision.name(), reason, dispatch);
+            if (insert.executeUpdate() != 1) {
+                throw new IllegalArgumentException("Review idempotency key already used in this namespace");
+            }
+        }
+        if (decision == Decision.APPROVE) {
             String instance = jobId + ":" + dispatch;
-            update(connection, """
-                    INSERT INTO docindex.di_review (job_id, quality_hash, actor, dispatch_seq) VALUES (?, ?, ?, ?)
-                    """, jobId, reportHash, actor, dispatch);
             update(connection, """
                     UPDATE docindex.di_job SET dispatch_seq = ?, active_task_instance = ?, active_attempt_token = NULL,
                         active_claim_version = NULL, active_picked_by = NULL, business_status = 'ACCEPTED',
@@ -141,8 +208,7 @@ public final class PostgresIndexWork {
             update(connection, """
                     INSERT INTO docindex.di_outbox (job_id, dispatch_seq, task_instance) VALUES (?, ?, ?)
                     """, jobId, dispatch, instance);
-            return new Approval(jobId, dispatch, reportHash);
-        });
+        }
     }
 
     /** Stores one contiguous batch and advances its durable cursor in the same transaction. */
