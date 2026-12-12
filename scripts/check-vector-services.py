@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,26 @@ SERVICES = {
     "elastic": (19200, "19200/_cluster/health"),
 }
 REPORT = ROOT / "docindex-rag-adapters/target/failsafe-reports/TEST-dev.docindex.rag.adapters.RemoteStoreIT.xml"
+
+
+def java_environment():
+    """Prefer an explicit JDK, then PATH and the standard Windows installation. Never mutate host settings."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("DOCINDEX_", "COMPOSE_"))}
+    candidates = [Path(env[k]) for k in ("JAVA_HOME", "JAVA_HOME_25_X64", "JAVA_HOME_25_ARM64") if env.get(k)]
+    javac = shutil.which("javac")
+    if javac:
+        candidates.append(Path(javac).resolve().parents[1])
+    if os.name == "nt" and os.environ.get("ProgramFiles"):
+        candidates.extend(sorted((Path(os.environ["ProgramFiles"]) / "Java").glob("jdk-25*"), reverse=True))
+    for home in candidates:
+        release = home / "release"
+        compiler = home / "bin" / ("javac.exe" if os.name == "nt" else "javac")
+        if (release.is_file() and compiler.is_file()
+                and re.search(r'^JAVA_VERSION="25[.+"-]', release.read_text(encoding="utf8"), re.MULTILINE)):
+            env["JAVA_HOME"] = str(home)
+            env["PATH"] = str(home / "bin") + os.pathsep + env.get("PATH", "")
+            return env
+    raise SystemExit("Set JAVA_HOME to JDK 25 before starting service tests")
 
 
 def compose_command():
@@ -54,11 +75,11 @@ def verify_report(path):
         raise RuntimeError("RemoteStoreIT did not complete successfully")
 
 
-def check(store, compose, maven):
+def check(store, compose, maven, base_env):
     port, path = SERVICES[store]
     project = "jdi-test-" + uuid.uuid4().hex
     prefix = [*compose, "-p", project, "-f", str(COMPOSE)]
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("DOCINDEX_", "COMPOSE_"))}
+    env = base_env.copy()
     env.update(DOCINDEX_TEST_STORE=store, DOCINDEX_TEST_STORE_URL=f"http://127.0.0.1:{port}")
     try:
         subprocess.run([*prefix, "up", "-d", store], cwd=ROOT, env=env, check=True, timeout=900)
@@ -88,6 +109,7 @@ def main():
     if args.validate:
         print("Compose configuration valid. No service tests executed.")
         return
+    env = java_environment()
     engine = subprocess.run(["docker", "version", "--format", "{{.Server.Os}}"],
                             capture_output=True, text=True, errors="replace")
     if engine.returncode or engine.stdout.strip() != "linux":
@@ -102,7 +124,7 @@ def main():
     failed = []
     for name in [args.store] if args.store else SERVICES:
         try:
-            check(name, compose, maven)
+            check(name, compose, maven, env)
         except (OSError, RuntimeError, ElementTree.ParseError, subprocess.SubprocessError) as error:
             print(f"{name}: {error}", file=sys.stderr)
             failed.append(name)

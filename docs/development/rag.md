@@ -181,3 +181,9 @@ Start the packaged RagConsumer with the supplied example.txt, a fresh directory,
 | DIFY_DATASET_API_KEY | Dify 知识库 API 密钥 / Dify knowledge API token |
 
 加 --direct-only 只验证 Java 端，不能作为 Dify 应用验收。The platform smoke test runs only this provider mode. The full comparison uses the upstream [retrieval endpoint](https://github.com/langgenius/dify/blob/main/api/controllers/service_api/dataset/hit_testing.py) and [external response schema](https://github.com/langgenius/dify/blob/main/api/fields/hit_testing_fields.py). It still requires a configured Dify instance.
+
+## 本地 JDK / Test JDK
+
+服务脚本在启动测试前依次查找 JAVA_HOME、CI 配置、PATH 以及 Windows 标准 Java 安装目录的 JDK 25。只改变测试进程环境。如果默认 javac 是其他版本，仍优先使用找到的 JDK 25。未找到时应把 JAVA_HOME 指向已安装的 JDK 25。
+
+The service runner selects JDK 25 for child processes without changing system settings. Qdrant 1.13.4 passed the actual RemoteStoreIT.remoteLifecycle method against a disposable collection on loopback. This was an independent invocation of the compiled test, separate from the previously skipped Failsafe report.

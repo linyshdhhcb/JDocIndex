@@ -71,7 +71,7 @@
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
 | 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。原任务调度及审计使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
-| 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | 三个 REST 适配器已有本机和 CI 共用的真实服务生命周期测试，当前 Docker 引擎拒绝访问，仍待实测。 [指南](development/rag.md) | 🟠 P1 | 否 |
+| 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4 已通过真实写入、召回、重开、替换和删除测试。Milvus 和 Elasticsearch 待实测。 [指南](development/rag.md) | 🟠 P1 | 否 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。真实本机兼容端点经 Xberg、PG 发布和查询通过，未调用云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
