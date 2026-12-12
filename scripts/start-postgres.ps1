@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 5.1
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)]
@@ -14,16 +14,24 @@ $passwordFile = Join-Path $passwordDirectory 'postgres-password'
 $docker = (Get-Command docker -CommandType Application -TotalCount 1 -ErrorAction Stop).Source
 $compose = $docker
 $composePrefix = @('compose')
-& $docker compose version *> $null
-if ($LASTEXITCODE -ne 0) {
+$hasComposePlugin = & {
+    $ErrorActionPreference = 'SilentlyContinue'
+    & $docker compose version *> $null
+    $LASTEXITCODE -eq 0
+}
+if (-not $hasComposePlugin) {
     $compose = (Get-Command docker-compose -CommandType Application -TotalCount 1 -ErrorAction Stop).Source
     $composePrefix = @()
 }
 
 function Invoke-DocIndexCompose {
-    param([string[]]$Arguments)
+    param([string[]]$Arguments, [string]$InputText)
 
-    & $compose @composePrefix --project-directory $projectRoot -f $composeFile @Arguments
+    if ($PSBoundParameters.ContainsKey('InputText')) {
+        $InputText | & $compose @composePrefix --project-directory $projectRoot -f $composeFile @Arguments
+    } else {
+        & $compose @composePrefix --project-directory $projectRoot -f $composeFile @Arguments
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "Docker Compose exited with code $LASTEXITCODE while running $($Arguments[0])."
     }
@@ -41,7 +49,14 @@ New-Item -ItemType Directory -Path $passwordDirectory -Force | Out-Null
 if (-not (Test-Path -LiteralPath $passwordFile -PathType Leaf)) {
     $temporary = Join-Path $passwordDirectory ('pg-password-' + [Guid]::NewGuid().ToString('N'))
     try {
-        $password = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+        $passwordBytes = New-Object byte[] 24
+        $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try {
+            $random.GetBytes($passwordBytes)
+        } finally {
+            $random.Dispose()
+        }
+        $password = [BitConverter]::ToString($passwordBytes).Replace('-', '')
         [IO.File]::WriteAllText($temporary, $password)
         try {
             [IO.File]::Move($temporary, $passwordFile)
@@ -71,9 +86,8 @@ SELECT current_setting('server_version_num') || '|' ||
         FROM (VALUES ('near', '[1,0]'::vector), ('far', '[0,1]'::vector)) AS items(label, embedding)
         ORDER BY embedding <=> '[1,0]'::vector LIMIT 1);
 '@
-    $authenticatedPsql = 'export PGPASSWORD="$(cat /run/secrets/postgres_password)"; exec psql "$@"'
-    $result = Invoke-DocIndexCompose @('exec', '-T', 'postgres', 'sh', '-ec', $authenticatedPsql, 'psql',
-        '-h', '127.0.0.1', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-U', 'docindex', '-d', 'docindex', '-c', $sql)
+    $authenticatedPsql = 'PGPASSWORD=$(cat /run/secrets/postgres_password) exec psql -h 127.0.0.1 -X -At -v ON_ERROR_STOP=1 -U docindex -d docindex'
+    $result = Invoke-DocIndexCompose @('exec', '-T', 'postgres', 'sh', '-ec', $authenticatedPsql) -InputText $sql
     if ($result -notmatch '^17[0-9]{4}\|0\.8\.7\|near$') {
         throw "Unexpected PostgreSQL/pgvector verification result: $result"
     }

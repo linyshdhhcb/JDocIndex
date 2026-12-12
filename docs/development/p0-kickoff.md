@@ -14,10 +14,10 @@ P0 的目标是用 Xberg 解析实际文档，经 Ollama 向量化和 PostgreSQL
 启动 Docker Desktop 的 Linux 引擎后，在仓库根目录运行以下命令。
 
 ```powershell
-pwsh -NoProfile -File scripts/start-postgres.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\start-postgres.ps1
 ```
 
-脚本启动固定镜像 `pgvector/pgvector:0.8.7-pg17-bookworm`，随后用 SQL 验证 PostgreSQL 17、pgvector 0.8.7 及余弦距离排序。Windows 上可使用 `docker compose` 或 Docker Desktop 随附的 `docker-compose`。
+脚本兼容 Windows PowerShell 5.1 和 PowerShell 7。在 PowerShell 7 中也可以运行 `pwsh -NoProfile -File scripts/start-postgres.ps1`。脚本启动固定镜像 `pgvector/pgvector:0.8.7-pg17-bookworm`，随后用 SQL 验证 PostgreSQL 17、pgvector 0.8.7 及余弦距离排序。Windows 上可使用 `docker compose` 或 Docker Desktop 随附的 `docker-compose`。
 
 | 连接项 | 默认值 |
 | --- | --- |

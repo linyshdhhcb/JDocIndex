@@ -10,7 +10,7 @@
 | 分块 | 段落按标题合并，长段落优先按句子边界切分。每块带 Markdown 区间、世代内稳定 ID 和实际输入哈希。PDF 页码按每个来源区段保存，覆盖多个段落的分块可以引用多个页码。分块预算使用 Unicode 代码点，表格等其他块保留在 IR |
 | 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、最小 IR、原始传输结果和质量报告。`process` 额外冻结 JSONL 分块。PDF 质量报告记录预期页数、逐页证据和覆盖警告 |
 | Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移。Windows 的 Ollama 0.5.7 与 `all-minilm:22m` 通过真实 Java 适配器验收，生成 384 维向量。证据为 `.build/evidence/system-maven/verify-live-ollama.log` |
-| 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7。Compose 配置已校验。Docker Linux 引擎启动后运行 `pwsh -NoProfile -File scripts/start-postgres.ps1`，验证实际版本及余弦距离排序。默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
+| 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7，Compose 配置已校验。按 [P0 启动方式](p0-kickoff.md#本地-postgresql-与-pgvector) 从宿主机终端运行 `scripts/start-postgres.ps1`。脚本验证实际版本及余弦距离排序，默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
 | 数据库迁移 | `docindex migrate` 显式运行 Flyway。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0。迁移入口已按固定版本编译，真实 PostgreSQL 17 / pgvector 迁移待验收 |
 | Collection 与查询 | `collection create` 探测并保存模型摘要、维度和 profile 哈希。`search` 使用已保存的模型，按 namespace、collection 和 active generation 隔离候选，返回余弦距离和出处。JDK 25 离线编译及 CLI 参数检查通过。待真实 pgvector 与 Ollama 联调 |
 | 入库请求 | `ingest` 先捕获不可变输入。事务内锁定幂等键及 source，再写 generation、业务 job、请求结果和 outbox。重放返回原结果，相同内容只复用当前有效意图或生效版本。`job get` 读取 namespace 内的业务及投递状态。数据库集成测试使用专用 `DOCINDEX_TEST_JDBC_URL`，覆盖回滚、幂等、重新提交旧内容和已发布版本查询 |
@@ -21,7 +21,7 @@
 | 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行完整 `mvn -o verify`，8 个模块成功，44 项通过，包含真实 Xberg 回退与截断、DOCX 分页提示、PDF 页码、中文 PNG 识别和 Ollama 向量请求。4 项数据库验收跳过。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-word-page-hints.log` |
 | 中断恢复验收 | 已增加向量首批提交后重放、游标接续、中间代不可见及发布后重放断言。本次用例通过编译，等待接入 PostgreSQL 17 / pgvector 0.8.7 执行 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。本轮带 OCR 的 `verify` 有 36 项通过、4 项数据库测试跳过，日志为 `.build/evidence/system-maven/verify-ocr.log` |
-| 当前待验收 | Maven Wrapper 3.10.3 与目标 Linux 的原生构建，真实 PostgreSQL/pgvector、db-scheduler 与 Ollama 的索引闭环。Windows 的 Docker 引擎访问被拒绝，独立 PostgreSQL 17 初始化停在共享内存探测阶段 |
+| 当前待验收 | Maven Wrapper 3.10.3 与目标 Linux 的原生构建，真实 PostgreSQL/pgvector、db-scheduler 与 Ollama 的索引闭环。宿主机 PowerShell 可以连接 Docker Desktop 4.38.0 的 Linux 引擎，Codex 沙箱打开管道时仍被拒绝。沙箱内探测 `127.0.0.1:15432` 暂无响应 |
 | 下一条验证 | 在可访问 Maven Central 和 Docker 引擎的环境，启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
 ## P1 PDF 定位与覆盖
@@ -45,5 +45,10 @@
 - 冻结分块、IR 和检索出处使用独立的 `docxPageHint` 字段。该字段表示来自显式分页或缓存分页的线索，Word 当前排版和原文覆盖仍未知。
 - 合成样本 `p1-word-pagination-hints.docx` 同时包含显式分页与缓存分页，预期得到 1、2、3 三个提示，并保留中文和 `001.50`。SHA-256 为 `0d8271a16a2fdc23229a0be743183eed304bf127760348e5d8e12885ab603491`。
 - 对同一样本探查 Xberg 文档树时，原始 DOCX 的横向合并单元格返回了 `colSpan=1`，因此该样本的合并关系仍待专项验证和补充。
+
+## Windows 测试数据库启动
+
+- `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
+- Windows 两个 PowerShell 版本分别用测试替身验证了两条 Compose 路径、密码文件格式和 SQL 参数。真实 Compose 配置检查通过。沙箱内执行到 Docker 引擎版本检查时，管道仍返回拒绝访问，真实容器启动待在宿主机执行。
 
 批次推进时更新本页的已完成行为、验证命令及结果、证据位置、未决事项和下一条可执行命令。
