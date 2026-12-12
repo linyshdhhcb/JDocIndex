@@ -20,7 +20,7 @@ import java.util.zip.ZipFile;
 /** Detects sheets that disappear between the source workbook, native pages and exported Markdown. */
 final class XlsxSheetCoverageCheck {
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private static final String XML = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    static final String XML = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static final Pattern TARGET = Pattern.compile("(?:/xl/)?worksheets/([A-Za-z0-9_-]+\\.xml)");
     private static final Set<String> LAYOUT = Set.of("sheetPr", "dimension", "sheetViews", "sheetFormatPr", "pageMargins");
     static final String SOURCE = "xlsx-sheet-coverage";
@@ -51,6 +51,7 @@ final class XlsxSheetCoverageCheck {
                 return warning("Source and extracted worksheet inventories differ");
             }
             var verified = new ArrayList<XlsxSheet>();
+            var formulas = new XlsxFormulaCacheCheck();
             var names = new HashSet<String>();
             var parts = new HashSet<String>();
             String markdown = document.content();
@@ -81,6 +82,10 @@ final class XlsxSheetCoverageCheck {
                 String body = page.content();
                 XlsxSheet.Range range = null;
                 boolean empty = Boolean.TRUE.equals(page.isBlank()) || body == null || body.isBlank();
+                var formulaIssue = formulas.inspect(zip, part);
+                if (formulaIssue.isPresent()) {
+                    return warning("Worksheet " + (i + 1) + " '" + name + "': " + formulaIssue.get());
+                }
                 if (empty && (zip.getEntry("xl/worksheets/_rels/" + match.group(1) + ".rels") != null
                         || !emptySheet(xml.element(part, XML, "worksheet")))) {
                     return warning("Worksheet " + (i + 1) + " '" + name + "' has no extracted body and its source contains cell data or unverified content");

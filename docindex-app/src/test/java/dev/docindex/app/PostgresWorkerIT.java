@@ -195,6 +195,42 @@ class PostgresWorkerIT {
         }
     }
 
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void preservesPublishedValuesWhenAFormulaUpdateHasNoCache() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), OcrProfile.disabled());
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                String budget = "budget.xlsx";
+                UUID cached = acceptFixture(requests, collection, "p1-sheets-mixed-formula-cached.xlsx", budget);
+                var cachedReview = await(scheduler, requests, namespace, cached, "REVIEW_REQUIRED");
+                work.approve(namespace, cached, cachedReview.qualityReportSha256(), "test");
+                assertTrue(await(scheduler, requests, namespace, cached, "PUBLISHED").active());
+                UUID uncached = acceptFixture(requests, collection, "p1-sheets-mixed-formula-uncached.xlsx", budget);
+                var missing = await(scheduler, requests, namespace, uncached, "FAILED");
+                assertEquals("DOCUMENT_QUALITY_FAILED", missing.errorCode());
+                assertThrows(IllegalArgumentException.class,
+                        () -> work.approve(namespace, uncached, missing.qualityReportSha256(), "test"));
+                assertTrue(requests.requireJob(namespace, cached).active());
+                var costQuery = ollama.embed(model, List.of("含税价")).getFirst();
+                assertTrue(collections.search(collection, costQuery, 16).stream()
+                        .anyMatch(hit -> budget.equals(hit.sourceKey()) && hit.content().contains("27.5")));
+            }
+        }
+    }
+
     private static void assertSlideHit(PostgresCollections collections, CollectionProfile collection,
                                        List<Float> query, String source, int slide) throws Exception {
         var hits = collections.search(collection, query, 5).stream()

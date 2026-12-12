@@ -265,6 +265,26 @@ class DocIndexNativeIT {
         assertFalse(reopen(output).reviewable());
     }
 
+    @Test
+    void checksFormulaCachesEvenWhenTheRestOfTheWorksheetParses() throws Exception {
+        var good = processFixture("p1-sheets-mixed-formula-cached.xlsx");
+        assertTrue(reopen(good).reviewable());
+        String markdown = Files.readString(good.resolve("document.md"));
+        assertTrue(markdown.contains("27.5"));
+        assertTrue(markdown.contains("001.50"));
+        for (String kind : List.of("uncached", "error")) {
+            var output = processFixture("p1-sheets-mixed-formula-" + kind + ".xlsx");
+            var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+            var warning = report.required("diagnostics").required("warnings").valueStream()
+                    .filter(w -> "xlsx-sheet-coverage".equals(w.required("source").asText())).findFirst().orElseThrow();
+            assertEquals("INCOMPLETE_CONTENT", warning.required("impact").asText());
+            String reason = "error".equals(kind) ? "has a cached Excel error" : "has no cached result";
+            assertEquals("Worksheet 1 '预算': formula cell B2 " + reason, warning.required("message").asText());
+            assertTrue(Files.readString(output.resolve("document.md")).contains("001.50"));
+            assertFalse(reopen(output).reviewable());
+        }
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),

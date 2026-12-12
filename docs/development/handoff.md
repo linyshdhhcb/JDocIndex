@@ -19,6 +19,7 @@
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
 | 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，63 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-xlsx-table-rows.log` |
+| 本批增量验收 | 混合公式表的单元测试、原生 CLI 与真实 PostgreSQL/Ollama 集成测试共 3 项通过，0 跳过。离线定向日志为 `.build/evidence/system-maven/verify-p1-mixed-formula-targeted.log`。只读 SQL 核对 `budget.xlsx` 第 1 版仍为生效的 PUBLISHED，第 2 版为 FAILED / DOCUMENT_QUALITY_FAILED，证据为 `inspect-p1-mixed-formula.log`。本批全量运行在应用测试阶段因外部遥测连接被中止，上行 63 项是表内行号批次的全量结果。 |
 | 中断恢复验收 | 真实 PostgreSQL 验证入库回滚与请求幂等、outbox ACK 丢失后重投、向量首批提交后按游标续写、未发布 generation 隔离及发布后重放收尾 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
@@ -62,7 +63,8 @@
 - 两份合成样本都包含中文名称、`001.50 bar` 和隐藏工作表中的 `002.70`。空中间表样本 `p1-sheets-empty.xlsx` 的 SHA-256 前 12 位为 `65cad7eccfab`。中间表含未缓存公式 `D8=2+2` 的样本 `p1-sheets-formula-only.xlsx` 为 `2c9721c64f3c`。验收覆盖命令行导出、旧版保留以及缺失公式工作表无法批准。只读 SQL 复查旧版为 `PUBLISHED` 且继续生效，缺失公式的更新为 `FAILED / DOCUMENT_QUALITY_FAILED`。证据见 `.build/evidence/system-maven/inspect-p1-sheet-coverage.log`。
 - worker 协议 v7 将已核实的整份工作表清单写入原始结果、IR 和质量报告。每个有归属的分块区段带 `xlsxSheet`，含原始表名、从 1 开始的工作簿序号及 `VISIBLE/HIDDEN/VERY_HIDDEN`。空白中间表保留序号。不同工作表的段落独立分块。旧冻结分块仍可读取。真实检索命中隐藏表“审计”的 `002.70`，出处为第 3 张。只读数据库摘要在 `.build/evidence/system-maven/inspect-p1-xlsx-sources.log`。
 - 协议 v8 在单张工作表的原生二维单元格与逐行 Markdown 完全对应时记录每行的 UTF-16 区间。检索区段的 `xlsxTableRows.firstRow/lastRow` 为包含端点的表内行号，表头从 1 开始。Markdown 表格分隔行没有来源行号。多表、转义或行内容不匹配时保留工作表级出处。报告记录已核实的行列数。真实入库样本起点为 Excel D4，检索区段返回表内第 1–2 行；全量 63 项通过。
-- 后续需核验混合数据表内的公式、缓存值和原始单元格坐标。
+- 对混合数据表逐个检查源单元格的公式与缓存，单表最多流式检查 64 MiB XML、工作簿累计 128 MiB，超限转覆盖失败。缺失结果或 Excel 错误缓存会阻止批准，报告保留源表名和单元格地址。空字符串需有显式字符串类型和缓存元素，数值 0 和布尔 false 均为有效结果。三份混合工作簿在“预算”的 B2 分别使用 27.5、无数值缓存和 Excel 错误，SHA-256 前 12 位为 `f65017bbbcea`、`034ac91f0a9e`、`44d0516ac40c`。公式使用文件内已有结果，缓存的新鲜度和公式重算仍未验证。
+- 下一项为核对表格分块的行边界与表头，并为精确 Excel 坐标建立独立来源证据。
 
 ## Windows 测试数据库启动
 
