@@ -58,7 +58,18 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        return parserProfile() + "-heading-" + maxChunkCodePoints + "-table-groups-v2";
+        String identity = parserProfile() + "-heading-" + maxChunkCodePoints + "-table-groups-v2";
+        // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
+        if (identity.length() <= 256) {
+            return identity;
+        }
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            return "pipeline-sha256-" + java.util.HexFormat.of().formatHex(
+                    digest.digest(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
     }
 
     // Hash the packaged native binaries for this platform once, without loading them in the parent JVM.

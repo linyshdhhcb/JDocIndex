@@ -29,6 +29,23 @@ class IndexPipelineTest {
     }
 
     @Test
+    void compactsLongProfilesWithoutDroppingOcrProviderOrBudgetIdentity() {
+        var ocr = new OcrProfile(Path.of("data"), List.of("eng"), "a".repeat(64));
+        var other = new OcrProfile(Path.of("data"), List.of("eng"), "b".repeat(64));
+        String provider = "provider-" + "x".repeat(128);
+        var pipeline = new IndexPipeline(ocr, 2048, provider);
+        String version = pipeline.version();
+        org.junit.jupiter.api.Assertions.assertTrue(version.matches("pipeline-sha256-[a-f0-9]{64}"));
+        org.junit.jupiter.api.Assertions.assertTrue(pipeline.parserProfile().contains(provider));
+        assertEquals(version, new IndexPipeline(ocr, 2048, provider).version());
+        assertNotEquals(version, new IndexPipeline(other, 2048, provider).version());
+        assertNotEquals(version, new IndexPipeline(ocr, 2048, provider + "2").version());
+        assertNotEquals(version, new IndexPipeline(ocr, 512, provider).version());
+        assertEquals(IndexPipeline.DEFAULT.parserProfile() + "-heading-2048-table-groups-v2",
+                IndexPipeline.DEFAULT.version());
+    }
+
+    @Test
     void refusesToSilentlyIgnoreRequestedEnhancement() {
         IndexPipeline.checkEnhancement("false");
         var failure = assertThrows(IllegalArgumentException.class, () -> IndexPipeline.checkEnhancement("true"));

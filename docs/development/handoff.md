@@ -22,6 +22,8 @@
 | 早期增量验收 | 混合公式表的单元测试、原生 CLI 与真实 PostgreSQL/Ollama 集成测试共 3 项通过，0 跳过。离线定向日志为 `.build/evidence/system-maven/verify-p1-mixed-formula-targeted.log`。只读 SQL 核对 `budget.xlsx` 第 1 版仍为生效的 PUBLISHED，第 2 版为 FAILED / DOCUMENT_QUALITY_FAILED，证据为 `inspect-p1-mixed-formula.log`。该批次全量曾因外部遥测连接中止，后续采用本地回环服务和离线 Maven 复验。 |
 | 中断恢复验收 | 真实 PostgreSQL 验证入库回滚与请求幂等、outbox ACK 丢失后重投、向量首批提交后按游标续写、未发布 generation 隔离及发布后重放收尾 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
+| P1 最新全量 | Windows x64、Oracle JDK 25.0.2、本机 Maven 3.9.6 离线执行 `mvn -o -Poffice,pdf-evidence verify`，同时启用 Excel 原始坐标与 chi_sim+eng OCR。10 个模块成功，87 项通过，0 失败、0 错误、0 跳过。证据为 `.build/evidence/system-maven/verify-p1-final.log`。日志中可选模块的 Log4j 和调度器的 SLF4J 提示未配置日志提供者。 |
+| P1 发布核对 | PostgreSQL 17.12 / pgvector 0.8.7、Ollama all-minilm:22m，独立只读 SQL 核对 22 条测试版本记录。7 个预期失败版本全部为 ABANDONED 且分块数为 0，旧版继续生效。扫描、混合 PDF 和 PNG、JPEG 已发布。队列剩余 0 条。见 `inspect-p1-final.json`。 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
 | 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
@@ -130,7 +132,13 @@
 ## P1 明确输入失败原因
 
 - 已验证 Xberg 1.5.4 对截断 PDF 和加密 PDF 返回同一异常类型。按明确的加密提示区分 PDF_PASSWORD_REQUIRED 和 DOCUMENT_PARSE_FAILED。未配置 OCR 的图片返回 OCR_NOT_CONFIGURED。只对明确的输入错误终止当前尝试，其他非零退出仍按既有重试策略处理。
-- 本机真实 CLI 和 PostgresWorkerIT.indexesRealDocxPdfAndSlidesAfterReview 通过。只读 SQL 确认上述三个失败版本均无分块且旧版有效。加密样本由仓库数字 PDF 生成，SHA-256 前缀 5382871e972d。验证日志 verify-p1-full.log 中 86 项有 1 项独立组合配置错误，下一项修复流水线版本超过 256 字符的上限。
+- 本机真实 CLI 和 PostgresWorkerIT.indexesRealDocxPdfAndSlidesAfterReview 通过。只读 SQL 确认上述三个失败版本均无分块且旧版有效。加密样本由仓库数字 PDF 生成，SHA-256 前缀 5382871e972d。验证日志 verify-p1-full.log 中 86 项有 1 项独立组合配置错误，下节已修复流水线版本过长，最新全量结果见页首。
+
+## P1 组合配置的流水线身份
+
+- 版本串超过入库合同的 256 字符时改用完整版本串的 SHA-256，未超限时保留既有表示。IR 和质量报告仍保存可读配置。单测核对预算、语言包和适配器变更后的身份。
+- 同时启用 POI、PDFBox 与 Tesseract 的真实 CLI 已通过 doctor、受理、复核、发布及 Top 5 检索，混合 PDF 页码为 1 和 2，工作表区段为 D4:E5 和 A1:B2。见 .build/evidence/system-maven/inspect-p1-combined-cli.json、p1-live-doctor.json。
+- 另从运行类路径移除两个证据模块及 POI、PDFBox，真实 CLI 再验 4 份输入。未输出 Excel 原始坐标，无法独立核实的 PDF 空页进入覆盖异常，纯图形与已确认空正文的 PPTX 处理符合预期。见 inspect-p1-standard-cli.json。
 
 ## Windows 测试数据库启动
 
