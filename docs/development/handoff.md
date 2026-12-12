@@ -17,6 +17,7 @@
 | Outbox 投递 | `worker` 将待投递记录交给 db-scheduler 16.12.0 的 `scheduleIfNotExists`。任务仅携带稳定的 instance ID，同一领取版本绑定一个业务 token。重试耗尽时先保存业务失败，再清理队列 |
 | 复核与发布 | worker 从已接受的快照解析，冻结分块和报告，保持 `REVIEW_REQUIRED` 直至 `review approve` 按哈希批准。审查通过后按批提交向量与游标，完整后在同一事务切换 active generation，发布后重入仅收尾 |
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
+| CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
 | 已验证 | Windows JDK 25 用缓存依赖和 db-scheduler v16.12.0 上游源码中的实际调度子集编译新增 worker、CLI 与集成测试。32 个核心和 Ollama 协议测试通过，日志为 `.build/p0c-worker/junit.log`。真实 PostgreSQL/db-scheduler 与 Xberg/Ollama 集成用例已经添加，待环境执行 |
 | 验收样本 | DOCX、数字 PDF 和中文 OCR PNG 已准备。PDF 已按文本层和渲染校验，PNG 已检查尺寸与文字。真实 CLI 冒烟覆盖 DOCX、PDF，中文图片待 OCR 资源 |
 | 当前阻塞 | Maven Wrapper 下载 3.10.3 时无法连接 Maven Central，固定依赖与全量构建待验证。Ollama 默认端口未连通，Docker Linux 引擎拒绝当前会话的访问。Maven 日志见 `.build/evidence/p0a/20261212T032654204Z-25956/maven-version.log` |

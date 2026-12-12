@@ -38,7 +38,7 @@ Context7 在项目配置中可选且默认关闭。需要文档检索时，可�
 | 改依赖、构建或分发 | 保存 `help:effective-pom`、完整 `dependency:tree`、无 Spring 检查与普通 Java consumer 输出 |
 | 改关键运行路径 | 运行蓝图 §21、§23 对应的真实组件验收，记录固定版本、平台、命令、退出码和证据 |
 
-准备阶段的 GitHub Actions 在 Windows 和 Linux 上运行配置与 Hook 检查。P0 将 Maven Wrapper 门禁、平台 native 实跑和真实索引验收接到相应开发验证中。大型可重放证据存本机忽略目录 `.build/evidence/`。评审摘要保留命令、样本哈希、环境、主要结论与未覆盖项。
+GitHub Actions 在 Windows 和 Linux 上运行配置、Hook、Maven Wrapper 与原生样本验证。Linux 另用固定 Compose 镜像运行 PostgreSQL、pgvector 和 db-scheduler 的生命周期测试。真实 Ollama 索引验收需要配置本地模型，见 [P0 开工清单](p0-kickoff.md#运行索引集成验收)。大型可重放证据存本机忽略目录 `.build/evidence/`。评审摘要保留命令、样本哈希、环境、主要结论与未覆盖项。
 
 ## ECC 来源
 
