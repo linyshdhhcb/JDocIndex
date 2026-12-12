@@ -1,6 +1,6 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-12，共整理 50 个潜在问题和功能建议。按下方标准，3 项已完成，47 项尚未完成。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。按下方标准，3 项已完成，47 项尚未完成。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 **是否完成**按每行标题涉及的需求整体判断。已有可复现的解决办法或完整验收记录时填“是”。部分支持、待验证或尚未实现时填“否”，并在“当前情况”写明已支持的范围和剩余工作。此统计仅反映本清单的处理进度。
 
@@ -16,7 +16,7 @@
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
 | 03 | Maven Wrapper 下载失败，国内网络无法构建 | 已用本机 Maven 和离线缓存完成构建。首次下载 Wrapper 和依赖的受限网络场景仍需验证。 | 🔴 P0 | 否 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地 SNAPSHOT ZIP 已通过 Windows 验收，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
-| 05 | 能否提供 Docker Compose 一键启动？ | 已有[隔离验收配置](../distribution/compose.offline.yaml)，仍需准备镜像和模型，缺少面向日常部署的一键启动方案。 | 🔴 P0 | 否 |
+| 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)，自动准备模型、迁移、API 和 worker。配置与本机业务流程已验，待 Linux 容器冷启动和重建验收。 | 🔴 P0 | 否 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | 已有诊断和 Linux CI 配置。Linux 实机验收待完成，尚未确认存在普遍启动故障。 | 🔴 P0 | 否 |
 | 07 | 为什么发行包接近 300 MB？ | 分发包保留含多平台原生资源的 Xberg 原始 JAR，尚无分平台精简包。 | 🟠 P1 | 否 |
 | 08 | 能否支持 macOS Apple Silicon？ | 尚未在 macOS ARM64 上验证原生加载、解析和进程清理。 | 🟠 P1 | 否 |
@@ -36,7 +36,7 @@
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 已有[运行依赖锁](../distribution/runtime.lock)，还需验证宿主依赖组合并给出冲突排查示例。 | 🟠 P1 | 否 |
 | 18 | SDK 能否提供处理进度和事件回调？ | 可查询任务状态、阶段和分块进度，缺少事件订阅及回调接口。 | 🟠 P1 | 否 |
 | 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 运行手册列出 HTTP 请求示例，尚未提供 OpenAPI 契约和其他语言客户端。 | 🟠 P1 | 否 |
-| 20 | Docker 映射了端口，为什么外部无法访问 API？ | 可显式设置 `DOCINDEX_HTTP_BIND=0.0.0.0`，保留 Bearer 鉴权。端口转发仍待真实容器验证。 | 🔴 P0 | 否 |
+| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [一键配置](../compose.quickstart.yaml)显式设置容器监听并发布到宿主机回环。两种监听模式均通过鉴权与索引测试，端口转发待真实容器验证。 | 🔴 P0 | 否 |
 
 ## 文档解析与准确率
 

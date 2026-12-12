@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!prepare-onnx.py
 !bin/
 !bin/docindex
 !lib/

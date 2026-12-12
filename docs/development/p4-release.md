@@ -45,6 +45,8 @@ NATIVE_LOAD_FAILED 时检查 java -version、架构、lib/xberg-1.5.4.jar 的 SH
 
 ## Linux 镜像与隔离验收
 
+Linux glibc 上的 Xberg 1.5.4 需要 ONNX Runtime 1.24.2。直接使用 ZIP 时，联网准备机执行 `python3 prepare-onnx.py ./onnx`（需 pip），在同架构主机设置 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`。Docker 构建阶段会自动下载、校验并复制原生库与许可文件。
+
 准备阶段在解压目录运行 `docker build -t jdocindex:local .`。默认镜像基于 eclipse-temurin:25-jre-noble，正式打包可用 --build-arg BASE 传入审核过的摘要。事先准备 pgvector/pgvector:0.8.7-pg17-bookworm 和 ollama/ollama:0.5.7 镜像。用 docker save 和 docker load 将三者转入验收机。设置 OFFLINE_MODELS 为 Ollama 模型目录的独立可写副本，OFFLINE_TESSDATA 为只读语言目录，均为绝对路径。不要使用生产目录。Linux 需要 Docker Compose v2 和 Python 3.11+。
 
 在解压目录执行 `python smoke-isolated.py`。脚本使用随机项目名、新库和独立卷。Compose 禁止拉取镜像，数据库使用 network_mode none，Ollama 和 CLI 共享它的回环接口。脚本只对内置中文扫描测试件核对哈希和关键值后自动审批，检索必须定位到第 1 页。退出时删除该临时项目的容器和卷，保留挂载的模型副本。当前 Windows 会话无法连接 Docker 管道，此项需在 Linux 验证后才能认定通过。

@@ -27,7 +27,7 @@ def assemble(dest, app, update):
         script.write_text((DIST / "bin" / name).read_text(), encoding="utf8",
                           newline="\r\n" if name.endswith(".cmd") else "\n")
         script.chmod(0o755)
-    for name in ("Dockerfile", ".dockerignore", "docindex.env.example", "compose.offline.yaml", "smoke-isolated.py"):
+    for name in ("Dockerfile", ".dockerignore", "docindex.env.example", "compose.offline.yaml", "smoke-isolated.py", "prepare-onnx.py"):
         shutil.copyfile(DIST / name, dest / name)
     shutil.copytree(ROOT / "examples/consumer", dest / "examples/consumer",
                     ignore=shutil.ignore_patterns("*.class", "target"))

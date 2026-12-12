@@ -17,6 +17,16 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [开源 Issue 跟踪表](docs/ISSUES.md) | 50 个潜在问题和功能建议的当前情况、优先级与完成状态 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
 
+### Docker Compose 一键启动
+
+在仓库根目录运行以下命令。使用 Docker Compose v2 和 Linux 容器（目标为 x86-64），宿主机无需安装 JDK、Maven、PostgreSQL 或 Ollama。
+
+```bash
+docker compose -f compose.quickstart.yaml up -d --build --wait
+```
+
+成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。这是 HTTP API，没有网页控制台。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
+
 ### 构建独立发行包
 
 在 JDK 25 和 Python 3.11+ 下运行，Windows 将 ./mvnw 换成 .\mvnw.cmd，并在 PowerShell 中用单引号括起每个 -D 参数。

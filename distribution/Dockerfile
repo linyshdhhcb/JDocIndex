@@ -1,5 +1,11 @@
 ARG BASE=eclipse-temurin:25-jre-noble
+FROM python:3.12-slim AS native
+COPY prepare-onnx.py /prepare-onnx.py
+RUN python /prepare-onnx.py /onnx
+
 FROM ${BASE}
+COPY --from=native /onnx/ /opt/onnx/
+ENV LD_LIBRARY_PATH=/opt/onnx
 WORKDIR /opt/docindex
 COPY lib/ ./lib/
 COPY --chmod=755 bin/docindex ./bin/docindex

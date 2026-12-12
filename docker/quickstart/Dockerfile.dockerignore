@@ -1,0 +1,14 @@
+**
+!pom.xml
+!docindex-*/
+docindex-*/target/
+docindex-*/src/test/
+!distribution/**
+!scripts/package-release.py
+!examples/consumer/Consumer.java
+!examples/consumer/example.txt
+!evaluation/zh.pdf
+!docs/licenses/**
+!docs/development/p4-release.md
+!docker/quickstart/start.sh
+!docker/quickstart/health.sh

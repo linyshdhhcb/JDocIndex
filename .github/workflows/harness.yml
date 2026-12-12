@@ -25,6 +25,11 @@ jobs:
           distribution: oracle
           java-version: '25.0.2'
           cache: maven
+      - name: Prepare Linux Xberg runtime
+        if: runner.os == 'Linux'
+        run: |
+          python distribution/prepare-onnx.py "$RUNNER_TEMP/onnx"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - name: Start PostgreSQL and pgvector
         if: runner.os == 'Linux'
         shell: pwsh
@@ -63,3 +68,13 @@ jobs:
               /opt/docindex/bin/docindex process /samples/consumer/example.txt --out result
               grep -r -F "001.50 bar" result --include=document.md'
           python ../../../scripts/linux-offline-check.py
+
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build, start and re-create the local Compose stack
+        run: python scripts/check-quickstart.py

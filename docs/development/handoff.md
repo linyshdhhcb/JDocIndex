@@ -1,6 +1,13 @@
 # 当前交接
 
-2026-12-13 · 容器 HTTP 入口。默认回环，显式开启容器监听仍强制鉴权。Windows 本机 Maven 3.9.6 离线双 profile 定向 verify（HttpBindTest、HttpApiIT）共 3 项通过，覆盖两种绑定下真实 PostgreSQL 和 Ollama 的提交、复核与检索。见 `.build/evidence/system-maven/compose-verify.log`。下一步验证 Compose 端口映射。
+2026-12-13 · 容器 HTTP 入口。默认回环，显式开启容器监听仍强制鉴权。Windows 本机 Maven 3.9.6 离线双 profile 定向 verify（HttpBindTest、HttpApiIT）共 3 项通过，覆盖两种绑定下真实 PostgreSQL 和 Ollama 的提交、复核与检索。见 `.build/evidence/system-maven/compose-verify.log`。
+
+2026-12-13 · [Compose 本地启动](compose-quickstart.md)。源码构建、模型初始化、数据库迁移、`docs` 集合与 `serve --worker` 使用独立项目和持久卷。Linux glibc 的 Xberg 1.5.4 原生库依赖 `libonnxruntime.so.1`，ELF 符号版本为 `VERS_1.24.2`。两种镜像及 Linux CI 增加哈希固定的运行库准备步骤。
+
+- Windows x64，Compose 2.32.4 的 `-f compose.quickstart.yaml config` 在默认、18080 和动态端口均通过，旧开发库配置也通过。见 `.build/evidence/system-maven/compose-config.json`。
+- 双 profile 的有效 POM、依赖树、Enforcer、发行包及普通 Java consumer 验证通过。见同目录 `compose-effective.xml`、`compose-deps.log` 和 `compose-consumer.log`。执行 `python scripts/package-release.py` 后逐项核对 ZIP 清单。ONNX 校验与提取逻辑用本地合成包验证，未实际下载 Linux wheel。
+- 在临时 PostgreSQL 库和本机 Ollama 上用发行 JAR 按启动顺序执行两次，迁移数 10 → 0。复用 `scripts/check-quickstart.py` 的 HTTP 验收，令牌鉴权、提交、报告哈希核对、人工复核、重启后检索与保留报告均通过。见 `compose-smoke.log`。临时库已清理。
+- Docker Desktop Linux 引擎管道返回 Access is denied，未实际构建或启动容器。下一步在 Linux 上执行 `python scripts/check-quickstart.py` 或查看 quickstart CI 任务，确认冷启动和容器重建后再更新 Issue 05、20。
 
 | 项目 | 状态 |
 | --- | --- |

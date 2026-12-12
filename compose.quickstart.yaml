@@ -1,0 +1,84 @@
+name: jdocindex-quickstart
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    entrypoint: ["/bin/bash", "/bootstrap/postgres.sh"]
+    command: ["postgres"]
+    environment:
+      POSTGRES_DB: docindex
+      POSTGRES_USER: docindex
+      POSTGRES_PASSWORD_FILE: /credentials/postgres-password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-credentials:/credentials
+      - ./docker/quickstart/postgres.sh:/bootstrap/postgres.sh:ro
+      - ./docker/postgres/01-vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "docindex", "-d", "docindex"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  ollama:
+    image: ollama/ollama:0.5.7
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 10s
+      retries: 30
+
+  model-init:
+    image: ollama/ollama:0.5.7
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - ollama show all-minilm:22m >/dev/null 2>&1 || exec ollama pull all-minilm:22m
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/quickstart/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      model-init:
+        condition: service_completed_successfully
+    environment:
+      DOCINDEX_JDBC_URL: jdbc:postgresql://db:5432/docindex
+      DOCINDEX_JDBC_USER: docindex
+      DOCINDEX_OLLAMA_URL: http://ollama:11434
+      DOCINDEX_OLLAMA_MODEL: all-minilm:22m
+      DOCINDEX_OCR_TESSDATA_DIR: /opt/docindex/tessdata
+      DOCINDEX_OCR_LANGUAGES: chi_sim+eng
+      DOCINDEX_XLSX_CELLS: "true"
+      DOCINDEX_REVIEW_POLICY: MANUAL
+      DOCINDEX_CHUNK_MAX_CODE_POINTS: "192"
+      DOCINDEX_HTTP_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:${DOCINDEX_HTTP_PORT:-8080}:8080"
+    volumes:
+      - db-credentials:/credentials:ro
+      - documents:/var/lib/docindex
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "bash", "/opt/docindex/bin/health.sh"]
+      interval: 5s
+      timeout: 4s
+      start_period: 90s
+      retries: 12
+
+volumes:
+  db-data:
+  db-credentials:
+  models:
+  documents:
