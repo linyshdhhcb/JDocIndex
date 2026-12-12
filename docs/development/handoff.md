@@ -274,6 +274,11 @@
 - Tesseract 启用纠偏，PDF OCR 工作空间由 8 MiB 调到 16 MiB，保留 8 MiB Markdown 上限。倾斜测试原件从 93 ps 恢复为 93 psi，未替换或推测单位。OCR 指纹包含新策略。
 - 定向 verify 共 8 项通过，涵盖原页定位、数字公式、中文图片和真实混合 PDF 发布检索。
 
+## P4 PDF 分栏核对
+
+- 协议 v15 传递逐行分栏空格位置，原生内容仍按原顺序保留。PDFBox 只为文字逐字吻合、两个起点稳定且有足够间距的行提供证据，表格、缺行和歧义页保持原样。父进程复核空格与页区间，保持后续页 UTF-16 起止不变。
+- 双 profile 定向 verify 共 15 项通过，含真实双栏和公式 PDF、未知页、无效断点及跨页位置。升级前需排空旧队列。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

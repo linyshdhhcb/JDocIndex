@@ -9,11 +9,17 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Strict positive proof for empty page dictionaries. Never attempts text extraction. */
+/** Positive blank-page evidence and optional two-column geometry in the parser JVM. */
 public final class PdfBoxBlankPageVerifier implements PdfBlankPageVerifier {
     @Override
     public String version() {
-        return "pdfbox-3.0.5-empty-page-v1";
+        return "pdfbox-3.0.5-empty1-columns1";
+    }
+
+    @Override
+    public java.util.Map<Integer, java.util.List<Integer>> columnBreaks(Path snapshot, String markdown,
+            dev.docindex.api.PdfPageCoverage pages) throws IOException {
+        return PdfColumns.detect(snapshot, markdown, pages);
     }
 
     @Override

@@ -108,7 +108,7 @@ public final class ForkedTextParser {
             previousPage = hint.page();
             previousEnd = hint.markdownEnd();
         }
-        String markdown = response.markdown();
+        String markdown = PdfColumnOrder.apply(response.markdown(), coverage, response.columnBreaks());
         if (slides != null) {
             try {
                 var presentation = slides.inPresentationOrder(markdown);

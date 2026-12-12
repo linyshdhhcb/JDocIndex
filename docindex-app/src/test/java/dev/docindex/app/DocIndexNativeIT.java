@@ -127,6 +127,22 @@ class DocIndexNativeIT {
     }
 
     @Test
+    void appliesVerifiedColumnsWithoutChangingTheNativeDocument() throws Exception {
+        var output = processFixture("p4-columns.pdf");
+        var nativeText = JSON.readTree(output.resolve("native-result.json").toFile()).required("content").asText();
+        var markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(nativeText.indexOf("Beta turbine") < nativeText.indexOf("Fuel capacity"));
+        if (java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class).findFirst().isPresent()) {
+            assertTrue(markdown.indexOf("Fuel capacity") < markdown.indexOf("Beta turbine"), markdown);
+            assertEquals(nativeText.length(), markdown.length());
+        } else {
+            assertEquals(nativeText, markdown);
+        }
+        assertTrue(reopen(output).chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                .allMatch(range -> Integer.valueOf(1).equals(range.pdfPage())));
+    }
+
+    @Test
     void preservesPdfFormulaWhenOcrIsConfigured() throws Exception {
         var output = processFixture("p4-formula.pdf");
         String markdown = Files.readString(output.resolve("document.md"));

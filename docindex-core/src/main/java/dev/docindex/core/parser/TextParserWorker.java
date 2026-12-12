@@ -35,7 +35,20 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage(), content.xlsxSheets(), content.structure()));
+                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage(), content.xlsxSheets(), content.structure(),
+                        columnBreaks(input, content)));
+    }
+
+    private static java.util.Map<Integer, List<Integer>> columnBreaks(Path input, Content content) {
+        if (content.pdfPageCoverage() == null) return java.util.Map.of();
+        var provider = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class).findFirst();
+        if (provider.isEmpty()) return java.util.Map.of();
+        try {
+            return provider.get().columnBreaks(input, content.markdown(), content.pdfPageCoverage());
+        } catch (IOException unavailable) {
+            // Optional geometry must not replace or invalidate otherwise usable Xberg evidence.
+            return java.util.Map.of();
+        }
     }
 
     @FunctionalInterface

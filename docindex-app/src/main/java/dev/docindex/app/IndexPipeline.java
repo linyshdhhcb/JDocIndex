@@ -167,7 +167,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         } catch (java.nio.file.InvalidPathException failure) {
             throw new IllegalArgumentException("NATIVE_LOAD_FAILED: invalid java.io.tmpdir", failure);
         }
-        String base = "xberg-1.5.4-markdown-ir2-v14-" + NativeBuild.id();
+        String base = "xberg-1.5.4-markdown-ir2-v15-" + NativeBuild.id();
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {
             base += "-" + verifier.get().version();

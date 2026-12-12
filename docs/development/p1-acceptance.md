@@ -11,7 +11,7 @@
 | `parsed.json` | IR v2 的输入快照、业务 scope、解析指纹、块、原生树、表格、公式与逐页信息 |
 | `document.md` | 核实播放顺序后的正文。块的 `markdownStart` 和 `markdownEnd` 是这份文件的 UTF-16 左闭右开区间 |
 | `native-result.json` | Xberg Java 绑定返回的原始主文档，保留原生顺序 |
-| `parser-result.json` | 子 JVM 传输结果，协议 v14。PPTX 在此仍按原生部件顺序排列 |
+| `parser-result.json` | 子 JVM 传输结果，协议 v15，PDF 的 columnBreaks 记录逐行分栏位置。PPTX 在此仍按原生部件顺序排列 |
 | `assets.json` | 原生结果与图片的相对文件名、大小、SHA-256，图片关联实际返回的节点 |
 | `quality-report.json` | 各格式的覆盖证据、警告、OCR 失败、解析指纹与产物摘要 |
 | `chunks.jsonl` | 冻结文本、向量输入和逐段来源。经批准后索引端复用这份内容 |
