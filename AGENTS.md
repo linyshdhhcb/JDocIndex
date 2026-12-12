@@ -1,6 +1,6 @@
 # JDocIndex 开发约定
 
-- 项目定位为离线文档索引，交付普通 Java SDK、CLI 和可选 JDK HTTP 示例。使用 Java 25、Maven Wrapper 3.10.3、Xberg 1.5.5、PostgreSQL 17 / pgvector 0.8.7、db-scheduler core 和 Ollama。版本调整需要记录依据和兼容性验证。
+- 项目定位为离线文档索引，交付普通 Java SDK、CLI 和可选 JDK HTTP 示例。使用 Java 25、Maven Wrapper 3.10.3、Xberg 1.5.4、PostgreSQL 17 / pgvector 0.8.7、db-scheduler core 和 Ollama。版本调整需要记录依据和兼容性验证。
 - 从 [当前交接](docs/development/handoff.md) 确定开发批次。实现契约以 [设计蓝图](docs/DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) 为准。跨模块计划和验证方法见 [开发工作流](docs/development/workflow.md)。只读当前任务涉及的章节。
 - 从最小可运行的 P0 闭环开始。每批说明入口、变更范围、验收和证据。测试替身可覆盖错误分支，真实解析、真实向量、数据库与调度语义用真实组件验收。
 - 每个可独立验证的功能点或修复完成后，运行相关验证并主动做一次本地 Git 提交，然后再开始下一项。按 [提交规则](docs/development/workflow.md#提交规则) 检查暂存范围。

@@ -24,8 +24,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>25</maven.compiler.release>
-        <xberg.version>1.5.5</xberg.version>
+        <xberg.version>1.5.4</xberg.version>
         <jackson.version>2.23.0</jackson.version>
+        <jspecify.version>1.0.1</jspecify.version>
         <commonmark.version>0.28.0</commonmark.version>
         <postgresql.version>42.7.15</postgresql.version>
         <pgvector-java.version>0.1.6</pgvector-java.version>
@@ -37,6 +38,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.jspecify</groupId>
+                <artifactId>jspecify</artifactId>
+                <version>${jspecify.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.postgresql</groupId>
                 <artifactId>postgresql</artifactId>

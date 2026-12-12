@@ -3,7 +3,7 @@
 > 版本：v1.0  
 > 核实日期：2026-12-11  
 > 定位：独立 Java SDK + CLI + 可选 HTTP 服务；不依赖 Spring、Spring Boot、Spring Batch 或 Spring AI。  
-> 主要解析引擎：Xberg 1.5.5，Java 25。项目名称、包名和 Maven 坐标为工作名，发布前核查。  
+> 主要解析引擎：Xberg 1.5.4，Java 25。项目名称、包名和 Maven 坐标为工作名，发布前核查。  
 > 本文是待实施方案。JDocIndex 的类、命令、表结构和配置属于拟实现契约；第三方 API 与关键源码已核查，完整项目尚未构建或实测。
 
 **阅读顺序：**第 1–5 节确定产品和接入；第 6–10 节实现文档处理核心；第 11–15 节实现可靠索引；第 16–20 节用于运行和交付；第 21–25 节指导分批开发与验收。第 26 节列官方依据。
@@ -29,7 +29,7 @@
 | 部分 | 首版方案 |
 |---|---|
 | 语言与构建 | Java 25、Maven Wrapper、多模块普通 JAR |
-| 主解析 | Xberg 1.5.5 官方 Java 绑定 |
+| 主解析 | Xberg 1.5.4 官方 Java 绑定 |
 | 精确 Office 补充 | 按需启用 POI；首个用途是 Excel 原单元格/公式/合并范围定位 |
 | 复杂 PDF/OCR 增强 | 可选 MinerU 本地 CLI，按质量策略触发 |
 | 事实数据 | 自有 ParsedDocument IR，保留 Xberg 原始结构化结果 |
@@ -94,13 +94,13 @@ namespace 是数据作用域，不是完整认证授权系统。嵌入应用从�
 
 ### 3.1 固定的开发基线
 
-主程序与解析 worker 统一采用 **Java 25**。Xberg 1.5.5 的 Java POM 明确以 Java 25 编译，并使用 FFM 调用原生引擎；这决定了本版不再沿用 Java 21 基线。构建与运行固定同一受维护 JDK 25 发行版及补丁版本，镜像同时记录摘要。[Xberg 固定版本 POM](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/pom.xml)
+主程序与解析 worker 统一采用 **Java 25**。Xberg 1.5.4 的 Java POM 明确以 Java 25 编译，并使用 FFM 调用原生引擎；这决定了本版不再沿用 Java 21 基线。构建与运行固定同一受维护 JDK 25 发行版及补丁版本，镜像同时记录摘要。[Xberg 固定版本 POM](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/pom.xml)
 
 | 组件 | 本版基线 | 用途 / 边界 |
 |---|---|---|
 | JDK | 25，补丁与发行商在 P0 固定 | 主程序、SDK 与解析子 JVM |
 | Maven | 3.10.3，通过 Wrapper 固定 | 多模块构建，不使用 Spring Boot parent |
-| Xberg | `io.xberg:xberg:1.5.5` | 主解析引擎，固定正式发布标签 |
+| Xberg | `io.xberg:xberg:1.5.4` | 主解析引擎，固定正式发布标签 |
 | POI（可选） | `org.apache.poi:poi-ooxml:6.0.0` | 只用于明确的Office精确来源补充 |
 | MinerU（可选） | 4.4.3，DocVortex固定0.8.6 | 独立Python运行环境；增强路径启用时验证 |
 | Jackson | 2.23.0，对齐 Xberg 的 databind / jdk8 依赖 | 自有 JSON 协议与解析结果转换 |
@@ -116,7 +116,7 @@ namespace 是数据作用域，不是完整认证授权系统。嵌入应用从�
 
 版本表是实施基线，不能理解为该组合已经完成构建或性能验证。P0 必须保存可复现的 effective POM、完整依赖树与构建结果。可选 MinerU、POI adapter 在启用时单独固定版本；默认依赖中不加入全量 Tika 或整个 AI 框架。
 
-Xberg 的 `main` 分支已出现 1.6.0，当前本方案仍锁定正式 release 1.5.5。不要从 main 复制示例后默认它适用于固定版本，也不要为了沿用旧 BOM 将 Xberg 所需的 Jackson 2.23.0 强制降为 2.21.x。[发布页](https://github.com/xberg-io/xberg/releases/tag/v1.5.5)
+2026-12-12 核查 Maven Central 时，`io.xberg:xberg:1.5.5` 的 POM 和 JAR 均无法解析，Central 元数据列出的最新 Java 版本为 1.5.4。项目锁定已发布的 1.5.4 Java 制品，保留 Java 25 和 Jackson 2.23.0，并将 Xberg 与 db-scheduler 共用的 JSpecify 统一为 1.0.1。解析器版本计入 pipeline 指纹，工作进程只执行与当前指纹匹配的请求。 [Central 元数据](https://repo.maven.apache.org/maven2/io/xberg/xberg/maven-metadata.xml) · [Xberg 1.5.4 Java POM](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/pom.xml)
 
 其余基线来源：[Maven](https://maven.apache.org/download.cgi)、[pgJDBC](https://jdbc.postgresql.org/)、[pgvector Java](https://github.com/pgvector/pgvector-java)、[db-scheduler POM](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/pom.xml)、[HikariCP](https://github.com/brettwooldridge/HikariCP)、[picocli](https://picocli.info/)、[Flyway Java API](https://documentation.red-gate.com/flyway/reference/usage/api-java)。
 
@@ -282,7 +282,7 @@ Xberg 的结果先映射到本项目版本化的 `ParsedDocument`，随后生成
 | Asset | 内部资源路径、媒体类型、大小、sha256、原始关联块 |
 | QualityReport | 页面/工作表覆盖、失败与截断、关键内容缺失、门禁结论、规则版本 |
 
-Xberg 1.5.5 的 `ExtractedDocument` 已提供 `content`、`metadata`、`tables`、`pages`、`elements`、`document`、`images`、`formulas`、`processingWarnings` 和 `ocrPageFailures` 等字段。`document` 中的节点具有父子关系、内容类型、可选页码、bbox及注释，可用于恢复层级；这些字段有些允许为空，适配器必须根据实际返回数据声明能力。[S2][S2]
+Xberg 1.5.4 的 `ExtractedDocument` 已提供 `content`、`metadata`、`tables`、`pages`、`elements`、`document`、`images`、`formulas`、`processingWarnings` 和 `ocrPageFailures` 等字段。`document` 中的节点具有父子关系、内容类型、可选页码、bbox及注释，可用于恢复层级；这些字段有些允许为空，适配器必须根据实际返回数据声明能力。[S2][S2]
 
 **表格优先读取 `document` 树中的 `NodeContent.Table.grid`。** `TableGrid` 包含行列数与 `GridCell`；后者有 row、col、rowSpan、colSpan、isHeader 等信息。顶层 `Table.cells` 是二维字符串视图，单独使用它会丢失合并关系。树中未填充的属性不能靠文本形状猜出来；两种表格视图之间没有可靠关联时保留各自原始引用，避免按列表序号强行配对。[S4]
 
@@ -313,7 +313,7 @@ PDF逐页记录 `PROCESSED_NONEMPTY`、`PROCESSED_EMPTY_CONFIRMED`、`EMPTY_OR_U
 
 ### 7.1 固定依赖和输出配置
 
-首版锁定 `io.xberg:xberg:1.5.5`，Java25。官方Java包使用FFM，带平台native库，其POM使用Jackson2.23.0；运行组合按固定版本要求配置native access与preview参数，再在P0构建验证。不要采用main分支已经变化的版本号或示例作为1.5.5合同。[S1]
+首版锁定 `io.xberg:xberg:1.5.4`，Java25。官方Java包使用FFM，带平台native库，其POM使用Jackson2.23.0；运行组合按固定版本要求配置native access与preview参数，再在P0构建验证。不要采用main分支已经变化的版本号或示例作为1.5.4合同。[S1]
 
 真实API的最小形态如下；文件快照、超时和结果验证由外层负责：
 
@@ -786,7 +786,7 @@ HTTP handler只完成上传落盘和提交，不在请求线程完成整个OCR/�
   },
   "parser": {
     "engine": "xberg",
-    "version": "1.5.5",
+    "version": "1.5.4",
     "mode": "child-jvm",
     "javaExecutable": "/opt/java/bin/java",
     "classpathEntries": ["./lib/*"],
@@ -880,7 +880,7 @@ java --enable-preview --enable-native-access=ALL-UNNAMED \
 
 上述类名是拟实现入口。参数依据固定 Xberg Java 绑定的 README / POM；不是因为 FFM 在所有 JDK 中都属于 preview。对该绑定使用 JDK 25 做构建与运行验收，不承诺带 preview 的 Java 25 构建物可以直接在 Java 26 / 27 上运行。
 
-Xberg 会将选中的 native 目录解压到临时目录并加载，因此该目录要可写且允许动态库加载。只读镜像应挂载专门工作目录。也可配置 `-Dxberg_ffi.library.path` 或 `XBERG_FFI_LIB_PATH` 指向明确的动态库；Java 绑定与 native 必须来自匹配发布物。[NativeLib 源码](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/NativeLib.java)
+Xberg 会将选中的 native 目录解压到临时目录并加载，因此该目录要可写且允许动态库加载。只读镜像应挂载专门工作目录。也可配置 `-Dxberg_ffi.library.path` 或 `XBERG_FFI_LIB_PATH` 指向明确的动态库；Java 绑定与 native 必须来自匹配发布物。[NativeLib 源码](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/NativeLib.java)
 
 ### 18.2 平台范围
 
@@ -892,7 +892,7 @@ Xberg 会将选中的 native 目录解压到临时目录并加载，因此该目
 | macOS | 后续单独验证，不由其他平台通过结果推导 |
 | Alpine / musl | 后置；不默认承诺 JAR 自动识别成功 |
 
-固定版本的平台表、native 构建与 Java 自动选择逻辑并非每处完全一致：平台表列出了 musl，发布流程也构建 musl，但该版 Java RID 选择未检测 libc；因此不能只看“支持平台”表就声明 Alpine 开箱即用。P0 必须在计划发行的平台上真实加载 native 并解析样例，覆盖缺库、错误架构、ABI 不匹配与不可加载临时目录。[平台表](https://github.com/xberg-io/xberg/blob/v1.5.5/PLATFORM_SUPPORT.md)、[发布流程](https://github.com/xberg-io/xberg/blob/v1.5.5/.github/workflows/publish.yaml)
+固定版本的平台表、native 构建与 Java 自动选择逻辑并非每处完全一致：平台表列出了 musl，发布流程也构建 musl，但该版 Java RID 选择未检测 libc；因此不能只看“支持平台”表就声明 Alpine 开箱即用。P0 必须在计划发行的平台上真实加载 native 并解析样例，覆盖缺库、错误架构、ABI 不匹配与不可加载临时目录。[平台表](https://github.com/xberg-io/xberg/blob/v1.5.4/PLATFORM_SUPPORT.md)、[发布流程](https://github.com/xberg-io/xberg/blob/v1.5.4/.github/workflows/publish.yaml)
 
 ### 18.3 完整离线部署
 
@@ -971,7 +971,7 @@ UNSUPPORTED_FORMAT、NATIVE_LOAD_FAILED、PARSER_TIMEOUT、OCR_MODEL_MISSING、P
 
 实现内容：
 
-1. 固定Java25、Maven、Xberg1.5.5与平台native制品；普通classpath启动，禁止依赖main分支示例。
+1. 固定Java25、Maven、Xberg1.5.4与平台native制品；普通classpath启动，禁止依赖main分支示例。
 2. 先在Windows x64开发环境、目标Linux glibc镜像验证加载；检查临时目录、native symbols及动态库匹配。
 3. 用一份DOCX、一份数字PDF和一张中文图片验证Java绑定、结构树和OCR配置；其中DOCX与PDF完成索引闭环。
 4. 映射最小IR、标题/段落分块；真实Ollama embedding、PostgreSQL/pgvector写入及受控查询。
@@ -1153,10 +1153,10 @@ P0不宣称生产可用。Xberg native加载失败或核心结构不可读，必
 
 | 编号 | 资料 | 用途 |
 |---|---|---|
-| S1 | [Xberg v1.5.5](https://github.com/xberg-io/xberg/releases/tag/v1.5.5)、[Java README](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/README.md)、[Java POM](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/pom.xml) | 稳定版本、Java25、FFM与Jackson基线 |
-| S2 | [ExtractedDocument](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/ExtractedDocument.java)、[ExtractionConfig](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/ExtractionConfig.java)、[DocumentNode](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/DocumentNode.java) | 结构化输出、配置和可空字段 |
-| S3 | [NativeLib](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/NativeLib.java)、[publish workflow](https://github.com/xberg-io/xberg/blob/v1.5.5/.github/workflows/publish.yaml)、[平台矩阵](https://github.com/xberg-io/xberg/blob/v1.5.5/PLATFORM_SUPPORT.md) | native加载与平台制品 |
-| S4 | [DOCX解析](https://github.com/xberg-io/xberg/blob/v1.5.5/crates/xberg/src/extraction/docx/parser.rs)、[Excel输出](https://github.com/xberg-io/xberg/blob/v1.5.5/crates/xberg/src/extractors/excel.rs)、[PPTX输出](https://github.com/xberg-io/xberg/blob/v1.5.5/crates/xberg/src/extractors/pptx.rs)、[GridCell](https://github.com/xberg-io/xberg/blob/v1.5.5/packages/java/io/xberg/GridCell.java) | 页/工作表/表格来源边界 |
+| S1 | [Xberg v1.5.4](https://github.com/xberg-io/xberg/releases/tag/v1.5.4)、[Java README](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/README.md)、[Java POM](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/pom.xml) | 稳定版本、Java25、FFM与Jackson基线 |
+| S2 | [ExtractedDocument](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/ExtractedDocument.java)、[ExtractionConfig](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/ExtractionConfig.java)、[DocumentNode](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/DocumentNode.java) | 结构化输出、配置和可空字段 |
+| S3 | [NativeLib](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/NativeLib.java)、[publish workflow](https://github.com/xberg-io/xberg/blob/v1.5.4/.github/workflows/publish.yaml)、[平台矩阵](https://github.com/xberg-io/xberg/blob/v1.5.4/PLATFORM_SUPPORT.md) | native加载与平台制品 |
+| S4 | [DOCX解析](https://github.com/xberg-io/xberg/blob/v1.5.4/crates/xberg/src/extraction/docx/parser.rs)、[Excel输出](https://github.com/xberg-io/xberg/blob/v1.5.4/crates/xberg/src/extractors/excel.rs)、[PPTX输出](https://github.com/xberg-io/xberg/blob/v1.5.4/crates/xberg/src/extractors/pptx.rs)、[GridCell](https://github.com/xberg-io/xberg/blob/v1.5.4/packages/java/io/xberg/GridCell.java) | 页/工作表/表格来源边界 |
 | S5 | [db-scheduler v16.12.0 README](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/README.md)、[SchedulerClient](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/SchedulerClient.java) | 独立Java启动、事务边界、投递API |
 | S6 | [PostgreSQL领取实现](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/jdbc/PostgreSqlJdbcCustomization.java)、[JdbcTaskRepository](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/jdbc/JdbcTaskRepository.java)、[ExecutionUpdate](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/jdbc/ExecutionUpdate.java) | version、心跳和完成条件 |
 | S7 | [FailureHandler](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/task/FailureHandler.java)、[CompletionHandler](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/task/CompletionHandler.java)、[JavaSerializer](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/main/java/com/github/kagkarlsson/scheduler/serializer/JavaSerializer.java) | 终态顺序、任务清理与空payload |
@@ -1167,7 +1167,7 @@ P0不宣称生产可用。Xberg native加载失败或核心结构不可读，必
 | S12 | [Flyway core 13.13.0](https://github.com/flyway/flyway/blob/flyway-13.13.0/flyway-core/pom.xml)、[PostgreSQL模块](https://github.com/flyway/flyway/blob/flyway-13.13.0/flyway-database/flyway-database-postgresql/pom.xml)、[HikariCP](https://github.com/brettwooldridge/HikariCP) | 独立迁移与app连接池 |
 | S13 | [MinerU tiers](https://opendatalab.github.io/MinerU/usage/tiers/)、[输出协议](https://opendatalab.github.io/MinerU/reference/output_files/)、[固定依赖](https://github.com/opendatalab/MinerU/blob/mineru-4.4.3-released/pyproject.toml) | 可选增强器路由与协议 |
 | S14 | [POI发布](https://poi.apache.org/download.html)、[DataFormatter 6.0](https://github.com/apache/poi/blob/REL_6_0_0/poi/src/main/java/org/apache/poi/ss/usermodel/DataFormatter.java) | 可选Excel精确来源与公式策略 |
-| S15 | [Xberg LICENSE](https://github.com/xberg-io/xberg/blob/v1.5.5/LICENSE)、[第三方清单](https://github.com/xberg-io/xberg/blob/v1.5.5/THIRD_PARTY_LICENSES.md)、[MinerU固定LICENSE](https://github.com/opendatalab/MinerU/blob/mineru-4.4.3-released/LICENSE.md) | 发布制品和模型的分发说明 |
+| S15 | [Xberg LICENSE](https://github.com/xberg-io/xberg/blob/v1.5.4/LICENSE)、[第三方清单](https://github.com/xberg-io/xberg/blob/v1.5.4/THIRD_PARTY_LICENSES.md)、[MinerU固定LICENSE](https://github.com/opendatalab/MinerU/blob/mineru-4.4.3-released/LICENSE.md) | 发布制品和模型的分发说明 |
 | S16 | [PostgreSQL17事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html) | 读快照与删除可见性 |
 | S17 | [Xberg issue 3801](https://github.com/xberg-io/xberg/issues/3801)、[issue 3854](https://github.com/xberg-io/xberg/issues/3854) | native加载与FFI后处理风险的针对性验收依据 |
 
