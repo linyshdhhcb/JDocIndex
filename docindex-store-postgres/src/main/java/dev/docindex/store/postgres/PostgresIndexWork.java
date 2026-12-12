@@ -57,6 +57,18 @@ public final class PostgresIndexWork {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
+    public boolean current(Attempt attempt) throws SQLException {
+        return transaction(connection -> guarded(connection, attempt) != null);
+    }
+
+    /** Also check the original queue version before a successful handler is allowed to return. */
+    public void confirmOwnership(Claim claim) throws SQLException {
+        transaction(connection -> {
+            lockQueue(connection, claim);
+            return null;
+        });
+    }
+
     public String cancel(String namespace, UUID jobId) throws SQLException {
         return transaction(connection -> {
             var job = locked(connection, jobId);

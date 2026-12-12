@@ -27,6 +27,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -175,6 +178,113 @@ class PostgresWorkerIT {
                 assertTrue(work.cache().lookup(collection, query, List.of(hash)).isEmpty());
                 work.cache().rememberQuery(collection, hash, value);
                 assertEquals(value, work.cache().lookup(collection, query, List.of(hash)).get(hash));
+            }
+        }
+    }
+
+    @Test
+    void deadHeartbeatRecoveryFencesTheOldHandlerAndItsQueueCompletion() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collection = new PostgresCollections(db).create(ns, "docs", "test", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        UUID id = accept(requests, collection, Files.writeString(data.resolve("dead.md"), "a"), "dead");
+        var old = new AtomicReference<Attempt>();
+        var replacement = new AtomicReference<Attempt>();
+        var start = new CountDownLatch(1);
+        var takeOver = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var first = DbSchedulerWorker.start(db, claim -> {
+            old.set(work.begin(claim));
+            start.countDown();
+            release.await(25, TimeUnit.SECONDS);
+        })) {
+            first.dispatch(ns);
+            assertTrue(start.await(8, TimeUnit.SECONDS));
+            // Fault injection only: age the heartbeat. The actual scheduler performs recovery and repick.
+            try (var conn = db.getConnection(); var stmt = conn.prepareStatement("""
+                    UPDATE docindex_queue.scheduled_tasks SET last_heartbeat=now()-interval '10 minutes'
+                    WHERE task_instance=? AND picked AND version=?
+                    """)) {
+                stmt.setString(1, id + ":1");
+                stmt.setLong(2, old.get().claim().version());
+                assertEquals(1, stmt.executeUpdate());
+            }
+            try (var second = DbSchedulerWorker.start(db, claim -> {
+                var attempt = work.begin(claim);
+                replacement.set(attempt);
+                takeOver.countDown();
+                finish.await(20, TimeUnit.SECONDS);
+                work.prepare(attempt, "new", "b".repeat(64), "c".repeat(64), 1, true);
+            })) {
+                try {
+                    assertTrue(takeOver.await(10, TimeUnit.SECONDS));
+                    assertTrue(replacement.get().claim().version() > old.get().claim().version());
+                    assertThrows(ClaimLost.class, () -> work.prepare(old.get(), "old", "a".repeat(64),
+                            "d".repeat(64), 1, true));
+                    assertThrows(ClaimLost.class, () -> work.failExhausted(old.get().claim()));
+                    release.countDown();
+                    first.close();
+                    assertTrue(work.current(replacement.get()));
+                    assertEquals("PICKED", requests.requireJob(ns, id).queueSnapshot());
+                } finally {
+                    finish.countDown();
+                }
+                assertEquals("new", await(second, requests, ns, id, "REVIEW_REQUIRED").artifactRef());
+                awaitQueueRemoval(db, id + ":1");
+                work.cancel(ns, id);
+            }
+        } finally {
+            release.countDown();
+            finish.countDown();
+        }
+    }
+
+    @Test
+    void invalidatesAlreadyStagedPublicationsOnDeleteCancelAndReplacement() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var profile = collections.create(ns, "docs", "test", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        for (String action : List.of("delete", "cancel", "update")) {
+            var input = Files.writeString(data.resolve(action + ".md"), "version one");
+            var job = accept(requests, profile, input, action);
+            var staged = new CountDownLatch(1);
+            var resume = new CountDownLatch(1);
+            try (var worker = DbSchedulerWorker.start(db, claim -> {
+                var attempt = work.begin(claim);
+                if (attempt == null) return;
+                if (attempt.checkpoint() == null) {
+                    work.prepare(attempt, "staged", "b".repeat(64), "c".repeat(64), 1, true);
+                } else {
+                    work.append(attempt, 0, List.of(new IndexedChunk("x", "staged", "{}", List.of(1f, 0f, 0f))));
+                    staged.countDown();
+                    resume.await(15, TimeUnit.SECONDS);
+                    work.publish(attempt);
+                }
+            })) {
+                await(worker, requests, ns, job, "REVIEW_REQUIRED");
+                work.approve(ns, job, "c".repeat(64), "test");
+                worker.dispatch(ns);
+                try {
+                    assertTrue(staged.await(8, TimeUnit.SECONDS));
+                    switch (action) {
+                        case "delete" -> requests.delete(profile, action, "del");
+                        case "cancel" -> work.cancel(ns, job);
+                        case "update" -> accept(requests, profile, Files.writeString(input, "two"), action);
+                    }
+                } finally {
+                    resume.countDown();
+                }
+                awaitQueueRemoval(db, job + ":2");
+                assertEquals(action.equals("update") ? "SUPERSEDED" : "CANCELLED", requests.requireJob(ns, job).status());
+                assertTrue(collections.search(profile, List.of(1f, 0f, 0f), 1).isEmpty());
             }
         }
     }

@@ -61,7 +61,8 @@ final class IndexJobProcessor {
                     input.bytes(), input.hash());
             Path output;
             try {
-                output = processor.processSnapshot(snapshot, artifactRoot, scope, collection.maxInputTokens());
+                output = parseWhileOwned(attempt, snapshot, scope);
+                if (output == null) return;
             } catch (ParserWorkerException failure) {
                 var rejection = failure.rejection();
                 if (rejection.isEmpty()) {
@@ -83,6 +84,7 @@ final class IndexJobProcessor {
         var chunks = prepared.chunks();
         var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
+            if (!work.current(attempt)) return;
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
             var cached = work.cache().lookup(collection, Purpose.DOCUMENT,
                     batch.stream().map(DocumentChunk::embeddingInputSha256).toList());
@@ -143,6 +145,32 @@ final class IndexJobProcessor {
         FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(), input.bytes(), input.hash());
         embedding.verifyProfile(profile);
         work.publish(attempt);
+    }
+
+    private Path parseWhileOwned(Attempt attempt, dev.docindex.api.InputSnapshot snapshot, Scope scope)
+            throws IOException, InterruptedException, SQLException {
+        // Interrupting this task also stops the supervised native child and its descendants.
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var parse = executor.submit(() ->
+                    processor.processSnapshot(snapshot, artifactRoot, scope, attempt.collection().maxInputTokens()));
+            try {
+                while (true) {
+                    try {
+                        return parse.get(1, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (java.util.concurrent.TimeoutException pending) {
+                        if (!work.current(attempt)) return null;
+                    }
+                }
+            } catch (java.util.concurrent.ExecutionException failure) {
+                if (failure.getCause() instanceof IOException io) throw io;
+                if (failure.getCause() instanceof InterruptedException stop) throw stop;
+                if (failure.getCause() instanceof RuntimeException problem) throw problem;
+                if (failure.getCause() instanceof Error error) throw error;
+                throw new IOException("Parser execution failed", failure.getCause());
+            } finally {
+                parse.cancel(true);
+            }
+        }
     }
 
     private Prepared approvedArtifacts(Attempt attempt, Scope scope) throws IOException {

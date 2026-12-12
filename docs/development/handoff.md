@@ -198,6 +198,11 @@
 - V8 以集合、完整 profile、DOCUMENT/QUERY、实际向量输入 SHA-256 隔离缓存。单批内合并重复推理，正文缓存与分块及游标同事务。即使命中也验证模型摘要，保留每个来源的独立出处和 cacheHit。
 - 定向 verify 6 项通过。真实 Ollama、pgvector 验证跨来源复用、集合和用途隔离、游标续写与发布重放，见 .build/evidence/system-maven/p3-cache.log。
 
+## P3 失效领取与发布竞争
+
+- 解析期间每秒核对原领取版本和业务 token。任务失效时中断解析并由现有监管器终止子进程。每批推理前核对资格，handler 返回前再验证原队列版本。
+- 真实 PostgreSQL 注入过期心跳，由第二个 db-scheduler 接管。旧 handler 保存结果、写失败、正常返回都不能覆盖新执行或移除新队列行。另在向量暂存后暂停发布，分别执行删除、取消、替换，再恢复发布，均无错误可见结果。定向 verify 13 项通过，含原生子进程退出及旧版保留。见 .build/evidence/system-maven/p3-ownership.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

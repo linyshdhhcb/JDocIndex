@@ -42,7 +42,9 @@ public final class DbSchedulerWorker implements AutoCloseable {
                 .onFailure((failed, operations) -> onFailure(work, failed, operations))
                 .execute((instance, context) -> {
                     try {
-                        handler.execute(claim(context.getExecution()));
+                        var original = claim(context.getExecution());
+                        handler.execute(original);
+                        work.confirmOwnership(original);
                     } catch (InterruptedException failure) {
                         Thread.currentThread().interrupt();
                         throw new WorkerFailure(failure);
