@@ -1,5 +1,8 @@
 """Run isolated real-service contract tests on Windows, macOS or Linux."""
 import argparse
+import hashlib
+import tempfile
+from zipfile import ZipFile
 from pathlib import Path
 import os
 import re
@@ -75,7 +78,31 @@ def verify_report(path):
         raise RuntimeError("RemoteStoreIT did not complete successfully")
 
 
-def check(store, compose, maven, base_env):
+def prepare_release(archive, directory, env):
+    digest = hashlib.sha256()
+    with archive.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    expected = archive.with_suffix(".zip.sha256").read_text(encoding="ascii").strip()
+    if expected != f"{digest.hexdigest()}  {archive.name}":
+        raise ValueError("Release checksum mismatch")
+    # Extract only the projection modules and their Jackson runtime, never arbitrary archive paths.
+    with ZipFile(archive) as package:
+        for prefix in ("docindex-rag", "docindex-rag-adapters", "jackson-core", "jackson-annotations",
+                       "jackson-databind"):
+            pattern = re.compile(re.escape(archive.stem + "/lib/" + prefix) + r"-[0-9][A-Za-z0-9._+-]*\.jar")
+            member, = [entry for entry in package.namelist() if pattern.fullmatch(entry)]
+            (directory / Path(member).name).write_bytes(package.read(member))
+    source = ROOT / "docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java"
+    jdk = Path(env["JAVA_HOME"]) / "bin"
+    classes = str(directory / "*")
+    subprocess.run([jdk / "javac", "--release", "25", "--enable-preview", "-encoding", "UTF-8",
+                    "-proc:none", "-cp", classes, "-d", directory, source], check=True, timeout=90, env=env)
+    return [jdk / "java", "--enable-preview", "-cp", str(directory) + os.pathsep + classes,
+            "dev.docindex.rag.adapters.RemoteLifecycle"]
+
+
+def check(store, compose, maven, base_env, release):
     port, path = SERVICES[store]
     project = "jdi-test-" + uuid.uuid4().hex
     prefix = [*compose, "-p", project, "-f", str(COMPOSE)]
@@ -84,11 +111,15 @@ def check(store, compose, maven, base_env):
     try:
         subprocess.run([*prefix, "up", "-d", store], cwd=ROOT, env=env, check=True, timeout=900)
         wait_for_service(path)
-        # A missing or skipped report must never reuse a successful run from a different backend.
-        REPORT.unlink(missing_ok=True)
-        subprocess.run([*maven, "-B", "-ntp", "-pl", "docindex-rag-adapters", "-am", "verify"],
-                       cwd=ROOT, env=env, check=True, timeout=900)
-        verify_report(REPORT)
+        if release:
+            with tempfile.TemporaryDirectory() as temp:
+                subprocess.run([*release, Path(temp) / "catalog"], cwd=ROOT, env=env, check=True, timeout=300)
+        else:
+            # A missing or skipped report must never reuse a successful run from a different backend.
+            REPORT.unlink(missing_ok=True)
+            subprocess.run([*maven, "-B", "-ntp", "-pl", "docindex-rag-adapters", "-am", "verify"],
+                           cwd=ROOT, env=env, check=True, timeout=900)
+            verify_report(REPORT)
         evidence = ROOT / ".build/evidence/rag-services"
         evidence.mkdir(parents=True, exist_ok=True)
         # Failsafe XML can contain system properties. Persist only the non-sensitive verdict.
@@ -102,14 +133,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", choices=list(SERVICES))
     parser.add_argument("--validate", action="store_true", help="Check Compose configuration without starting services")
-    parser.add_argument("--wrapper", action="store_true", help="Use the project wrapper instead of installed Maven")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--release", type=Path, help="Test a trusted local ZIP with its SHA-256 sidecar, without Maven")
+    mode.add_argument("--wrapper", action="store_true", help="Use the project wrapper instead of installed Maven")
     args = parser.parse_args()
     compose = compose_command()
     subprocess.run([*compose, "-f", str(COMPOSE), "config", "--quiet"], cwd=ROOT, check=True)
-    if args.validate:
-        print("Compose configuration valid. No service tests executed.")
-        return
-    env = java_environment()
+    env = java_environment() if args.release or not args.validate else None
+    with tempfile.TemporaryDirectory() as temp:
+        release = prepare_release(args.release, Path(temp), env) if args.release else None
+        if args.validate:
+            print("Configuration valid. No service tests executed.")
+            return
+        run_services(args, compose, env, release)
+
+
+def run_services(args, compose, env, release):
     engine = subprocess.run(["docker", "version", "--format", "{{.Server.Os}}"],
                             capture_output=True, text=True, errors="replace")
     if engine.returncode or engine.stdout.strip() != "linux":
@@ -124,7 +163,7 @@ def main():
     failed = []
     for name in [args.store] if args.store else SERVICES:
         try:
-            check(name, compose, maven, env)
+            check(name, compose, maven, env, release)
         except (OSError, RuntimeError, ElementTree.ParseError, subprocess.SubprocessError) as error:
             print(f"{name}: {error}", file=sys.stderr)
             failed.append(name)

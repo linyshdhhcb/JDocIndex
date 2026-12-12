@@ -187,3 +187,13 @@ Start the packaged RagConsumer with the supplied example.txt, a fresh directory,
 服务脚本在启动测试前依次查找 JAVA_HOME、CI 配置、PATH 以及 Windows 标准 Java 安装目录的 JDK 25。只改变测试进程环境。如果默认 javac 是其他版本，仍优先使用找到的 JDK 25。未找到时应把 JAVA_HOME 指向已安装的 JDK 25。
 
 The service runner selects JDK 25 for child processes without changing system settings. Qdrant 1.13.4 passed the actual RemoteStoreIT.remoteLifecycle method against a disposable collection on loopback. This was an independent invocation of the compiled test, separate from the previously skipped Failsafe report.
+
+## 使用本地发行包验收 / Test a local ZIP
+
+```powershell
+python scripts/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
+```
+
+此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
+
+Use a trusted local archive and its adjacent SHA-256 sidecar. This mode compiles the shared service contract against the packaged libraries without invoking Maven. It still needs Docker images for live checks. Add --validate to check the Compose file, archive and compilation without starting services.
