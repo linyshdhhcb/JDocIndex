@@ -279,6 +279,11 @@
 - 协议 v15 传递逐行分栏空格位置，原生内容仍按原顺序保留。PDFBox 只为文字逐字吻合、两个起点稳定且有足够间距的行提供证据，表格、缺行和歧义页保持原样。父进程复核空格与页区间，保持后续页 UTF-16 起止不变。
 - 双 profile 定向 verify 共 15 项通过，含真实双栏和公式 PDF、未知页、无效断点及跨页位置。升级前需排空旧队列。
 
+## P4 Linux CI 断网场景
+
+- Linux CI 增加准备及隔离两阶段。准备阶段下载并核对两份语言数据、准备数据库与模型镜像。断网阶段重新起模型服务，再检查模型摘要和检索原页。
+- docker-compose config --quiet 通过，Python 模拟执行准备、正常验收及摘要不匹配分支。当前 Windows 环境无法访问 Docker Engine，未将模拟执行计入真实验收。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

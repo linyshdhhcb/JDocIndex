@@ -37,8 +37,11 @@ def main():
     try:
         run(*compose, "up", "--wait", "-d", "db", "model", timeout=180)
         print(cli("migrate"))
-        if not json.loads(cli("doctor"))["ready"]:
-            raise RuntimeError("Offline preflight failed")
+        doctor = json.loads(cli("doctor"))
+        if not doctor["ready"] or doctor["ollama"]["profile"]["digest"] != (
+            "1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef"
+        ):
+            raise RuntimeError("Check offline services and the pinned all-minilm:22m digest")
         cli("collection", "create", "docs")
         worker = run(*compose, "run", "--rm", "-d", "--name", project + "-worker", "cli", "worker")
         submission = json.loads(cli("ingest", "/examples/zh.pdf", "--collection", "docs",
@@ -65,10 +68,12 @@ def main():
             raise RuntimeError("Missing evidence on page 1")
         print("Offline OCR, publication and retrieval passed.")
     finally:
-        if worker:
-            subprocess.run(["docker", "stop", project + "-worker"], cwd=HOME, env=env, check=False, timeout=45)
-        # Only the randomly named test project owns these disposable volumes.
-        run(*compose, "down", "--volumes")
+        try:
+            if worker:
+                subprocess.run(["docker", "stop", project + "-worker"], cwd=HOME, env=env, check=False, timeout=45)
+        finally:
+            # Only the randomly named test project owns these disposable volumes.
+            run(*compose, "down", "--volumes")
 
 
 if __name__ == "__main__":

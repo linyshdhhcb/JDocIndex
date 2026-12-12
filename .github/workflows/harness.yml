@@ -62,3 +62,4 @@ jobs:
             --entrypoint sh jdocindex:smoke -ec '
               /opt/docindex/bin/docindex process /samples/consumer/example.txt --out result
               grep -r -F "001.50 bar" result --include=document.md'
+          python ../../../scripts/linux-offline-check.py

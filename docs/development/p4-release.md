@@ -52,6 +52,8 @@ NATIVE_LOAD_FAILED 时检查 java -version、架构、lib/xberg-1.5.4.jar 的 SH
 升级本版本前先排空旧版 OCR 任务。启用 OCR 的 PDF 会优先保留每页有可靠文字区间且未检测到图片的文字层，处理指纹已变。若使用外部 XBERG_FFI_LIB_PATH 或 xberg_ffi.library.path，需提供与发行包对应平台二进制逐字节一致的绝对路径。通常保留默认的内置库即可。
 
 
+Linux CI 在临时 runner 中执行 scripts/linux-offline-check.py。联网准备阶段检查 tessdata_fast 4.1.0 文件哈希，离线运行时要求 all-minilm:22m 摘要为 1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef。镜像或模型缺失时应在准备阶段补齐并重新验收。
+
 ## 回环 HTTP 示例
 
 设置随机的 DOCINDEX_HTTP_TOKEN（至少 16 字符），执行 `serve --port 8080 --worker`。省略 --worker 可独立运行受理端。仅绑定本地回环，GET /health 可匿名访问。其余请求使用 Authorization Bearer 令牌。禁止直接公开到公网。
