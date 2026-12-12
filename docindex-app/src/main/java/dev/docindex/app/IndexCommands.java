@@ -64,7 +64,8 @@ final class IndexCommands {
                     Path.of("").toAbsolutePath(), Duration.ofSeconds(45), 4096);
             error = result.exitCode() == 0 ? null : ParserWorkerException.description(result.exitCode());
         } catch (IOException failure) {
-            error = "PARSER_PROBE_FAILED: check the child JVM and Xberg runtime";
+            error = failure.getMessage() != null && failure.getMessage().startsWith("NATIVE_LOAD_FAILED:")
+                    ? failure.getMessage() : "PARSER_PROBE_FAILED: check the child JVM and Xberg runtime";
         }
         return new ParserHealth(error == null, profile, pipeline.ocr().languages(), "DISABLED", error);
     }

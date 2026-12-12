@@ -52,6 +52,7 @@ jobs:
           cd .build/release
           unzip -q JDocIndex-*.zip
           cd JDocIndex-*/
+          python ../../../scripts/check-native.py .
           sha256sum -c SHA256SUMS
           javac --enable-preview --release 25 -encoding UTF-8 -cp 'lib/*' -d classes examples/consumer/Consumer.java
           java --enable-preview --enable-native-access=ALL-UNNAMED -cp 'classes:lib/*' Consumer examples/consumer/example.txt sdk

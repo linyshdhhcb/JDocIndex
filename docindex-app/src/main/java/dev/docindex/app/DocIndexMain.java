@@ -155,6 +155,8 @@ public final class DocIndexMain {
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
         }
+        String override = System.getProperty("xberg_ffi.library.path");
+        if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
         command.add("-Ddocindex.parser.probe=" + probe);
         command.add(XBERG_WORKER_MAIN);
         if (ocr.enabled()) {

@@ -96,17 +96,45 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
             return id;
         }
 
+        private static void verifyOverride(String resource, String override) throws IOException {
+            if (override == null || override.isBlank()) return;
+            var file = java.nio.file.Path.of(override);
+            if (!file.isAbsolute() || !java.nio.file.Files.isRegularFile(file)) {
+                throw new IOException("Absolute Xberg native library file required");
+            }
+            try (var expected = IndexPipeline.class.getResourceAsStream(resource);
+                 var actual = java.nio.file.Files.newInputStream(file)) {
+                byte[] buffer = new byte[65536];
+                byte[] other = new byte[buffer.length];
+                int count;
+                while ((count = expected.readNBytes(buffer, 0, buffer.length)) != 0) {
+                    if (actual.readNBytes(other, 0, count) != count
+                            || !java.util.Arrays.equals(buffer, 0, count, other, 0, count)) {
+                        throw new IOException("Mismatched Xberg native library");
+                    }
+                }
+                if (actual.read() != -1) throw new IOException("Mismatched Xberg native library");
+            }
+        }
+
         private static String identify() {
             String arch = switch (System.getProperty("os.arch")) {
                 case "amd64", "x86_64" -> "x86_64";
                 case "aarch64", "arm64" -> "aarch64";
-                default -> throw new IllegalArgumentException("Unsupported Xberg architecture");
+                default -> throw new IllegalArgumentException("NATIVE_LOAD_FAILED: unsupported Xberg architecture");
             };
             String os = System.getProperty("os.name");
             String platform = os.startsWith("Windows") ? "windows" : os.startsWith("Mac") ? "macos" : "linux";
             String suffix = platform.equals("macos") && arch.equals("aarch64") ? "arm64" : arch;
             String filename = System.mapLibraryName("xberg_ffi");
             try {
+                try (var metadata = IndexPipeline.class.getResourceAsStream("/META-INF/maven/io.xberg/xberg/pom.properties")) {
+                    var properties = new java.util.Properties();
+                    if (metadata != null) properties.load(metadata);
+                    if (!"1.5.4".equals(properties.getProperty("version"))) {
+                        throw new IllegalArgumentException("NATIVE_LOAD_FAILED: expected the original Xberg 1.5.4 JAR");
+                    }
+                }
                 var digest = java.security.MessageDigest.getInstance("SHA-256");
                 var builds = platform.equals("linux") ? java.util.List.of("linux", "linux-musl")
                         : java.util.List.of(platform);
@@ -114,19 +142,31 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
                     String path = "/natives/" + build + "-" + suffix + "/" + filename;
                     try (var input = IndexPipeline.class.getResourceAsStream(path)) {
                         if (input == null) {
-                            throw new IllegalArgumentException("Missing bundled Xberg native build for " + build);
+                            throw new IllegalArgumentException("NATIVE_LOAD_FAILED: missing bundled Xberg native build for " + build);
+                        }
+                        if (build.equals(platform)) {
+                            verifyOverride(path, System.getenv("XBERG_FFI_LIB_PATH"));
+                            verifyOverride(path, System.getProperty("xberg_ffi.library.path"));
                         }
                         new java.security.DigestInputStream(input, digest).transferTo(java.io.OutputStream.nullOutputStream());
                     }
                 }
                 return platform + "-" + arch + "-" + java.util.HexFormat.of().formatHex(digest.digest());
             } catch (IOException | java.security.NoSuchAlgorithmException ex) {
-                throw new IllegalArgumentException("Cannot identify the bundled Xberg native build", ex);
+                throw new IllegalArgumentException("NATIVE_LOAD_FAILED: cannot identify the bundled Xberg native build", ex);
             }
         }
     }
 
     String parserProfile() {
+        try {
+            var temp = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));
+            if (!java.nio.file.Files.isDirectory(temp)) {
+                throw new IllegalArgumentException("NATIVE_LOAD_FAILED: java.io.tmpdir must be a writable directory");
+            }
+        } catch (java.nio.file.InvalidPathException failure) {
+            throw new IllegalArgumentException("NATIVE_LOAD_FAILED: invalid java.io.tmpdir", failure);
+        }
         String base = "xberg-1.5.4-markdown-ir2-v14-" + NativeBuild.id();
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {

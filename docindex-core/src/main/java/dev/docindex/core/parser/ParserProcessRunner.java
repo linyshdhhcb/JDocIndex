@@ -38,7 +38,12 @@ public final class ParserProcessRunner {
             return launch(args, attemptDirectory, timeout, maxLogBytes);
         }
         // A loaded DLL cannot be deleted in a Windows shutdown hook of the loading JVM.
-        Path temporary = Files.createTempDirectory("jdocindex-worker-").toAbsolutePath();
+        Path temporary;
+        try {
+            temporary = Files.createTempDirectory("jdocindex-worker-").toAbsolutePath();
+        } catch (IOException failure) {
+            throw new IOException("NATIVE_LOAD_FAILED: cannot create the parser temporary directory", failure);
+        }
         try (var cleanup = (java.io.Closeable) () -> removeTemporaryTree(temporary)) {
             var isolated = new java.util.ArrayList<>(args);
             isolated.set(1, "-Djava.io.tmpdir=" + temporary);
