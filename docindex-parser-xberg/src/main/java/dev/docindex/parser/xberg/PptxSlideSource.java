@@ -11,15 +11,19 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
 
 /** Compares the source slide list with the numbered parts traversed by Xberg 1.5.4. */
-record PptxSlideSource(int expectedSlides, List<Boolean> hidden) {
+record PptxSlideSource(int expectedSlides, List<Part> parts) {
+    /** Indexed by native part number minus one; position is its one-based source slide number. */
+    record Part(int position, boolean hidden) {}
+
+    private static final Pattern SLIDE_TARGET = Pattern.compile("(?:/ppt/)?slides/slide([1-9][0-9]{0,8})\\.xml");
     private static final String P = "http://schemas.openxmlformats.org/presentationml/2006/main";
     private static final String R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String RELS = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -48,22 +52,32 @@ record PptxSlideSource(int expectedSlides, List<Boolean> hidden) {
             if (expected != nativeCount || expected != slideParts || expected != targets.size()) {
                 throw new UnsupportedPart();
             }
-            var hidden = new ArrayList<Boolean>();
+            var parts = new Part[expected];
+            var slideIds = new HashSet<String>();
             for (int i = 0; i < expected; i++) {
                 var id = (Element) ids.item(i);
                 String target = targets.get(id.getAttributeNS(R, "id"));
-                String slide = "slides/slide" + (i + 1) + ".xml";
-                if (id.getParentNode() != list || !(slide.equals(target) || ("/ppt/" + slide).equals(target))) {
+                if (id.getParentNode() != list || target == null || id.getAttribute("id").isEmpty()
+                        || !slideIds.add(id.getAttribute("id"))) {
                     throw new UnsupportedPart();
                 }
-                var root = xml.element("ppt/" + slide, P, "sld");
-                hidden.add(switch (root.hasAttribute("show") ? root.getAttribute("show") : "true") {
+                var match = SLIDE_TARGET.matcher(target);
+                if (!match.matches()) {
+                    throw new UnsupportedPart();
+                }
+                int part = Integer.parseInt(match.group(1));
+                if (part > expected || parts[part - 1] != null) {
+                    throw new UnsupportedPart();
+                }
+                var root = xml.element("ppt/slides/slide" + part + ".xml", P, "sld");
+                boolean hidden = switch (root.hasAttribute("show") ? root.getAttribute("show") : "true") {
                     case "1", "true" -> false;
                     case "0", "false" -> true;
                     default -> throw new UnsupportedPart();
-                });
+                };
+                parts[part - 1] = new Part(i + 1, hidden);
             }
-            return new PptxSlideSource(expected, List.copyOf(hidden));
+            return new PptxSlideSource(expected, List.of(parts));
         } catch (SAXException | UnsupportedPart e) {
             return new PptxSlideSource(expected, List.of());
         }

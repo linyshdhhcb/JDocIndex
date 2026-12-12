@@ -17,15 +17,19 @@ final class XbergPptxSlides {
     private XbergPptxSlides() {
     }
 
+    static boolean isPresentation(ExtractedDocument document) {
+        return PPTX.equals(document.mimeType());
+    }
+
     static PptxSlideCoverage map(Path snapshot, ExtractedDocument document) throws IOException {
-        if (!PPTX.equals(document.mimeType())) {
+        if (!isPresentation(document)) {
             return null;
         }
         var structure = document.metadata() == null ? null : document.metadata().pages();
         int nativeCount = structure == null || structure.unitType() != PageUnitType.SLIDE ? 0 : structure.totalCount();
         var source = PptxSlideSource.read(snapshot, nativeCount);
         int expected = source.expectedSlides();
-        if (expected == 0 || source.hidden().size() != expected || document.pages() == null) {
+        if (expected == 0 || source.parts().size() != expected || document.pages() == null) {
             return new PptxSlideCoverage(expected, false, List.of());
         }
         var ranges = new XbergPageRanges(document.content(), structure.boundaries());
@@ -38,7 +42,8 @@ final class XbergPptxSlides {
             }
             previous = number;
             var range = page.content() == null || page.content().isBlank() ? null : ranges.match(number, page.content());
-            slides.add(new Slide(number, source.hidden().get(number - 1), page.speakerNotes(),
+            var part = source.parts().get(number - 1);
+            slides.add(new Slide(part.position(), part.hidden(), page.speakerNotes(),
                     range == null ? null : new Range(range.start(), range.end())));
         }
         return new PptxSlideCoverage(expected, true, slides);

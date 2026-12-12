@@ -301,7 +301,7 @@ Xberg 1.5.4 的 `ExtractedDocument` 已提供 `content`、`metadata`、`tables`�
 
 Xberg DOCX解析器读取 `w:br` 与 `w:lastRenderedPageBreak`，并对表格内分页作延后处理；它没有执行Word完整排版。Excel统一输出逐sheet提供页面和sheetName，但当前表格输出路径没有完整承诺原Excel范围起点。因此默认允许BLOCK/SHEET等较粗精度；来源不足应降低精度并报告，不应补造精确位置。[S4][S4]
 
-当前 PPTX 实现以原始播放列表与常规编号部件的对应关系校验 Xberg 1.5.4 的输出顺序。原生页内容与 Markdown 字节区间匹配后，按原始幻灯片编号记录 `pptxSlide`。默认索引包含隐藏页，隐藏状态写入逐页报告。演讲者备注单独保存在解析产物中。源顺序不匹配或页正文覆盖不足时阻止发布。验收样本与协议版本见[当前交接](development/handoff.md)。
+当前 PPTX 实现以原始播放列表与常规编号部件的对应关系校验 Xberg 1.5.4 的输出顺序。原生页内容与 Markdown 字节区间匹配后，按原始幻灯片编号记录 `pptxSlide`。默认索引包含隐藏页，隐藏状态写入逐页报告。演讲者备注单独保存在解析产物中。逐页正文和来源一一对应时按原始播放列表重排，保留原生顺序的解析产物。对应关系有歧义、重排会遗失文本或逐页正文覆盖不足时阻止发布。验收样本与协议版本见[当前交接](development/handoff.md)。
 
 所有定位都绑定原文件哈希与generation。文档更新后，旧块位置仍指向旧快照。节点ID只在该次解析与固定版本内使用，业务sourceID不由上游节点ID生成。
 

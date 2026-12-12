@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 final class ParserFiles {
-    static final int VERSION = 5;
+    static final int VERSION = 6;
     static final int REQUEST_LIMIT = 64 * 1024;
     static final String REQUEST = "request.json";
     static final String RESULT = "result.json";

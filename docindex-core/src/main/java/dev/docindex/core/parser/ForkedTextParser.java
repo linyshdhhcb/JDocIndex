@@ -79,11 +79,17 @@ public final class ForkedTextParser {
             previousPage = hint.page();
             previousEnd = hint.markdownEnd();
         }
-        if (slides != null && slides.slides().stream().anyMatch(slide -> slide.body() != null
-                && slide.body().end() > response.markdown().length())) {
-            throw new IOException("Slide range exceeds the parser Markdown output");
+        String markdown = response.markdown();
+        if (slides != null) {
+            try {
+                var presentation = slides.inPresentationOrder(markdown);
+                markdown = presentation.text();
+                slides = presentation.coverage();
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid slide range in parser Markdown output", e);
+            }
         }
-        return new Extraction(response.markdown(), file, coverage, response.diagnostics(), hints, slides);
+        return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides);
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {

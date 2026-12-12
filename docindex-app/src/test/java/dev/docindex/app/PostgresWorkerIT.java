@@ -143,14 +143,7 @@ class PostgresWorkerIT {
             var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
                 for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf", "p1-slides-ordered.pptx")) {
-                    Path input = data.resolve(fixture);
-                    try (var original = getClass().getResourceAsStream("/fixtures/" + fixture)) {
-                        if (original == null) {
-                            throw new IOException("Missing real document fixture");
-                        }
-                        Files.copy(original, input);
-                    }
-                    UUID job = accept(requests, collection, input, fixture);
+                    UUID job = acceptFixture(requests, collection, fixture, fixture);
                     var review = await(scheduler, requests, namespace, job, "REVIEW_REQUIRED");
                     assertTrue(review.chunkCount() > 0);
                     assertTrue(Files.isRegularFile(data.resolve("artifacts").resolve(review.artifactRef())
@@ -168,13 +161,36 @@ class PostgresWorkerIT {
                     assertEvidence(collections, collection, ollama, model, item);
                 }
                 var query = ollama.embed(model, List.of("隐藏页的校验值")).getFirst();
-                var hit = collections.search(collection, query, 5).stream()
-                        .filter(row -> row.sourceKey().equals("p1-slides-ordered.pptx") && row.content().contains("12.75%"))
-                        .findFirst().orElseThrow();
-                var provenance = new ObjectMapper().readTree(hit.provenanceJson());
-                assertEquals(2, provenance.required("sourceRanges").get(0).required("pptxSlide").asInt());
+                String source = "p1-slides-ordered.pptx";
+                UUID updated = acceptFixture(requests, collection, "p1-slides-reordered.pptx", source);
+                var pending = await(scheduler, requests, namespace, updated, "REVIEW_REQUIRED");
+                assertSlideHit(collections, collection, query, source, 2);
+                work.approve(namespace, updated, pending.qualityReportSha256(), "test");
+                assertTrue(await(scheduler, requests, namespace, updated, "PUBLISHED").active());
+                assertSlideHit(collections, collection, query, source, 3);
             }
         }
+    }
+
+    private static void assertSlideHit(PostgresCollections collections, CollectionProfile collection,
+                                       List<Float> query, String source, int slide) throws Exception {
+        var hits = collections.search(collection, query, 5).stream()
+                .filter(row -> row.sourceKey().equals(source) && row.content().contains("12.75%")).toList();
+        assertEquals(1, hits.size());
+        var provenance = new ObjectMapper().readTree(hits.getFirst().provenanceJson());
+        assertEquals(slide, provenance.required("sourceRanges").get(0).required("pptxSlide").asInt());
+    }
+
+    private UUID acceptFixture(PostgresIngestRequests requests, CollectionProfile collection, String fixture,
+                               String key) throws Exception {
+        Path input = data.resolve(fixture);
+        try (var original = getClass().getResourceAsStream("/fixtures/" + fixture)) {
+            if (original == null) {
+                throw new IOException("Missing real document fixture: " + fixture);
+            }
+            Files.copy(original, input);
+        }
+        return accept(requests, collection, input, key);
     }
 
     private UUID accept(PostgresIngestRequests requests, CollectionProfile collection, Path input, String key)

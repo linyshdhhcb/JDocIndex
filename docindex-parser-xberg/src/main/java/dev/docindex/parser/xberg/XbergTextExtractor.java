@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Extracts the text of a single local snapshot using the Xberg Java binding.
@@ -31,15 +32,38 @@ public final class XbergTextExtractor {
     }
 
     public String extractMarkdown(Path snapshot) throws IOException {
-        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
-                .build(), false).content();
+        return extractMarkdown(snapshot, null);
     }
 
     public String extractMarkdown(Path snapshot, Path tessdata, List<String> languages) throws IOException {
-        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
-                .withOcr(localOcr(tessdata, languages)).build(), false).content();
+        return extractMarkdown(snapshot, localOcr(tessdata, languages));
     }
 
+    private String extractMarkdown(Path snapshot, OcrConfig ocr) throws IOException {
+        var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown());
+        if (ocr != null) {
+            config.withOcr(ocr);
+        }
+        var pages = PageConfig.builder().withExtractPages(true).build();
+        boolean requestedPages = snapshot.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pptx");
+        if (requestedPages) {
+            config.withPages(pages);
+        }
+        var document = extract(snapshot, config.build(), false);
+        if (!XbergPptxSlides.isPresentation(document)) {
+            return document.content();
+        }
+        if (!requestedPages) {
+            document = extract(snapshot, config.withPages(pages).build(), false);
+        }
+        var result = XbergPptxSlides.map(snapshot, document).inPresentationOrder(document.content());
+        if (!result.coverage().sourceOrderVerified()) {
+            throw new IOException("Could not verify PPTX presentation order");
+        }
+        return result.text();
+    }
+
+    /** Returns the native Markdown and ranges in that artifact for offline review and projection. */
     public MarkdownExtraction extractWithPageCoverage(Path snapshot) throws IOException {
         return extractWithPageCoverage(snapshot, null, List.of());
     }

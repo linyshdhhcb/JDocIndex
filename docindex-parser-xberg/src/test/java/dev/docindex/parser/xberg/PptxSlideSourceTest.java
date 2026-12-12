@@ -13,6 +13,6 @@ class PptxSlideSourceTest {
         var fixture = Path.of(getClass().getResource("/fixtures/p1-slides-ordered.pptx").toURI());
         var source = PptxSlideSource.read(fixture, 2);
         assertEquals(3, source.expectedSlides());
-        assertTrue(source.hidden().isEmpty());
+        assertTrue(source.parts().isEmpty());
     }
 }

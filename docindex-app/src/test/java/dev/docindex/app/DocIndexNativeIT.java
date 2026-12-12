@@ -185,8 +185,40 @@ class DocIndexNativeIT {
     }
 
     @Test
-    void blocksApprovalWhenPresentationOrderDiffersFromNativePartOrder() throws Exception {
+    void indexesSlidesInPlaybackOrderAndPreservesTheNativeArtifact() throws Exception {
         Path output = processFixture("p1-slides-reordered.pptx");
+        var raw = JSON.readTree(output.resolve("parser-result.json").toFile());
+        var nativeSlides = raw.required("pptxSlideCoverage").required("slides");
+        assertEquals(List.of(2, 3, 1), nativeSlides.valueStream().map(s -> s.required("number").asInt()).toList());
+        assertTrue(raw.required("markdown").asText().startsWith("## 规格"));
+
+        var parsed = JSON.readTree(output.resolve("parsed.json").toFile()).required("pptxSlideCoverage");
+        var slides = parsed.required("slides");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile()).required("pptxSlideCoverage");
+        assertTrue(report.required("sourceOrderVerified").asBoolean());
+        assertTrue(report.required("slides").get(2).required("hidden").asBoolean());
+        assertTrue(slides.get(0).required("speakerNotes").asText().contains("NOTE-792"));
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.startsWith("## 验收 😀"));
+        assertFalse(markdown.contains("NOTE-792"));
+        var frozen = reopen(output);
+        assertTrue(frozen.reviewable());
+        var evidence = List.of("Résumé", "001.50 bar", "12.75%");
+        assertEquals(evidence.size(), frozen.chunks().size());
+        for (int i = 0; i < evidence.size(); i++) {
+            var chunk = frozen.chunks().get(i);
+            assertEquals(i + 1, slides.get(i).required("number").asInt());
+            assertEquals(i + 1, chunk.sourceRanges().getFirst().pptxSlide());
+            var range = chunk.sourceRanges().getFirst();
+            assertEquals(chunk.text(), markdown.substring(range.markdownStart(), range.markdownEnd()));
+            assertTrue(chunk.text().contains(evidence.get(i)));
+            assertFalse(chunk.embeddingInput().contains("NOTE-792"));
+        }
+    }
+
+    @Test
+    void blocksApprovalWhenMultipleSourceSlidesReferToTheSamePart() throws Exception {
+        Path output = processFixture("p1-slides-ambiguous-target.pptx");
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         assertFalse(report.required("pptxSlideCoverage").required("sourceOrderVerified").asBoolean());
         assertTrue(report.required("warnings").toString().contains("PPTX_SOURCE_ORDER_UNVERIFIED"));
