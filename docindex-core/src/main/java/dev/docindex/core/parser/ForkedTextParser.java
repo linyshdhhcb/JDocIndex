@@ -1,6 +1,7 @@
 package dev.docindex.core.parser;
 
 import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.PdfPageCoverage;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -55,7 +56,12 @@ public final class ForkedTextParser {
                 || response.markdown() == null || response.markdown().isBlank()) {
             throw new IOException("Parser worker returned an invalid result for the input snapshot");
         }
-        return new Extraction(response.markdown(), file);
+        var coverage = response.pdfPageCoverage();
+        if (coverage != null && coverage.pages().stream().anyMatch(page -> page.markdownRange() != null
+                && page.markdownRange().end() > response.markdown().length())) {
+            throw new IOException("PDF page range exceeds the parser Markdown output");
+        }
+        return new Extraction(response.markdown(), file, coverage);
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {
@@ -92,6 +98,9 @@ public final class ForkedTextParser {
         }
     }
 
-    public record Extraction(String markdown, Path artifact) {
+    public record Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage) {
+        public Extraction(String markdown, Path artifact) {
+            this(markdown, artifact, null);
+        }
     }
 }

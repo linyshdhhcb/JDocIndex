@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.core.parser.ParserProcessRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -16,9 +19,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DocIndexNativeIT {
+    private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path root;
 
     @Test
@@ -28,7 +33,9 @@ class DocIndexNativeIT {
         assertTrue(markdown.contains("JDocIndex P0A Native Smoke"));
         assertTrue(markdown.contains("原生文档解析验证"));
         assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("原生文档解析验证"));
-        assertTrue(Files.readString(output.resolve("quality-report.json")).contains("REVIEW_REQUIRED"));
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        assertEquals("REVIEW_REQUIRED", report.path("conclusion").asText());
+        assertTrue(report.path("pdfPageCoverage").isNull());
     }
 
     @Test
@@ -39,6 +46,47 @@ class DocIndexNativeIT {
     }
 
     @Test
+    void mapsUtf8PageBoundariesToFrozenUtf16SourceRanges() throws Exception {
+        Path output = processFixture("p1-pdf-pages.pdf");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var coverage = report.path("pdfPageCoverage");
+        var parsed = JSON.readTree(output.resolve("parsed.json").toFile());
+        var raw = JSON.readTree(output.resolve("parser-result.json").toFile());
+        assertEquals(2, coverage.path("expectedPages").asInt());
+        assertEquals(coverage, parsed.path("pdfPageCoverage"));
+        assertEquals(coverage, raw.path("pdfPageCoverage"));
+        assertTrue(report.path("warnings").isEmpty());
+
+        var frozen = reopen(output);
+        assertTrue(frozen.reviewable());
+        var ranges = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream()).toList();
+        assertEquals(List.of(1, 2), ranges.stream().map(range -> range.pdfPage()).toList());
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.substring(ranges.getFirst().markdownStart(), ranges.getFirst().markdownEnd())
+                .endsWith("Café"));
+        assertTrue(markdown.substring(ranges.getLast().markdownStart(), ranges.getLast().markdownEnd())
+                .endsWith("Résumé"));
+    }
+
+    @Test
+    void blocksApprovalForAnUnextractedPdfPageWithoutRenumberingLaterPages() throws Exception {
+        Path output = processFixture("p1-pdf-page-without-text.pdf");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var coverage = report.path("pdfPageCoverage");
+        assertEquals(3, coverage.path("expectedPages").asInt());
+        var unextractedPage = coverage.path("pages").path(1);
+        assertEquals(2, unextractedPage.path("number").asInt());
+        assertTrue(List.of("EMPTY_OR_UNEXTRACTED", "OCR_FAILED").contains(unextractedPage.path("state").asText()));
+        assertTrue(unextractedPage.path("markdownRange").isNull());
+        assertTrue(report.path("warnings").toString().contains("PDF_PAGE_COVERAGE_INCOMPLETE"));
+        var frozen = reopen(output);
+        assertFalse(frozen.reviewable());
+        var pages = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream())
+                .map(range -> range.pdfPage()).toList();
+        assertEquals(List.of(1, 3), pages);
+    }
+
+    @Test
     @EnabledIfEnvironmentVariable(named = "DOCINDEX_OCR_TESSDATA_DIR", matches = ".+")
     void recognizesChineseAndPreservesNumericPrecisionThroughTheCli() throws Exception {
         Path output = processFixture("p0b-ocr-zh.png");
@@ -46,6 +94,13 @@ class DocIndexNativeIT {
         assertTrue(markdown.replaceAll("\\s+", "").contains("原生文档解析验证"), markdown);
         assertTrue(markdown.contains("001.50 bar"), markdown);
         assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
+    }
+
+    private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),
+                JSON.treeToValue(report.path("chunks").path("scope"), Scope.class),
+                report.path("inputSha256").asText());
     }
 
     private Path processFixture(String name) throws Exception {

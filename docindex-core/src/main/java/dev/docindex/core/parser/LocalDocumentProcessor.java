@@ -5,6 +5,7 @@ import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
+import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 
@@ -28,6 +29,7 @@ public final class LocalDocumentProcessor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> ARTIFACT_NAMES = List.of(
             "parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
+    static final String PDF_PAGES_UNMAPPED = "PDF_MARKDOWN_PAGE_RANGES_INCOMPLETE";
 
     private final LocalInputSnapshotStore snapshots;
     private final ForkedTextParser parser;
@@ -58,7 +60,7 @@ public final class LocalDocumentProcessor {
 
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
-        var document = irParser.parse(snapshot, extraction.markdown());
+        var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -85,7 +87,19 @@ public final class LocalDocumentProcessor {
     }
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha) {
-        var warnings = new ArrayList<>(List.of("ORIGINAL_PAGE_COVERAGE_UNKNOWN"));
+        var warnings = new ArrayList<String>();
+        var coverage = document.pdfPageCoverage();
+        if (coverage == null) {
+            warnings.add("ORIGINAL_PAGE_COVERAGE_UNKNOWN");
+        } else {
+            if (coverage.expectedPages() == 0 || coverage.pages().size() != coverage.expectedPages()
+                    || coverage.pages().stream().anyMatch(page -> page.state() != PdfPageCoverage.State.PROCESSED_NONEMPTY)) {
+                warnings.add("PDF_PAGE_COVERAGE_INCOMPLETE");
+            }
+            if (document.blocks().stream().anyMatch(block -> block.pdfPage() == null)) {
+                warnings.add(PDF_PAGES_UNMAPPED);
+            }
+        }
         var otherBlocks = document.blocks().stream().filter(block -> block.kind() == ParsedDocument.Kind.OTHER)
                 .map(ParsedDocument.Block::ordinal).toList();
         if (!otherBlocks.isEmpty()) {
@@ -95,7 +109,7 @@ public final class LocalDocumentProcessor {
             warnings.add("NO_INDEXABLE_PARAGRAPHS");
         }
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                warnings, otherBlocks, scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints,
+                coverage, warnings, otherBlocks, scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints,
                         chunks.size(), chunksSha));
     }
 
@@ -122,7 +136,8 @@ public final class LocalDocumentProcessor {
     }
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
-                                 List<String> warnings, List<Integer> otherBlocks, ChunkManifest chunks) {
+                                 PdfPageCoverage pdfPageCoverage, List<String> warnings, List<Integer> otherBlocks,
+                                 ChunkManifest chunks) {
     }
 
     private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {

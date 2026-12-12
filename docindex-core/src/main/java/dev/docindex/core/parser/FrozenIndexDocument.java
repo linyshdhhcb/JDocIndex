@@ -112,7 +112,8 @@ public final class FrozenIndexDocument {
         boolean reviewable = !chunks.isEmpty() && report.path("warnings").isArray();
         for (var warning : report.path("warnings")) {
             reviewable &= switch (warning.asText()) {
-                case "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW" -> true;
+                case "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW",
+                        LocalDocumentProcessor.PDF_PAGES_UNMAPPED -> true;
                 default -> false;
             };
         }

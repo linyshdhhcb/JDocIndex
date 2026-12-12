@@ -4,6 +4,7 @@ import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
 import dev.docindex.api.ParsedDocument.Block;
 import dev.docindex.api.ParsedDocument.Kind;
+import dev.docindex.api.PdfPageCoverage;
 import org.commonmark.node.Heading;
 import org.commonmark.node.Node;
 import org.commonmark.node.Paragraph;
@@ -12,6 +13,7 @@ import org.commonmark.parser.Parser;
 import org.commonmark.renderer.text.TextContentRenderer;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /** Maps the top-level blocks in Xberg Markdown to the P0 document IR. */
 public final class MarkdownIrParser {
@@ -19,8 +21,15 @@ public final class MarkdownIrParser {
     private final TextContentRenderer textRenderer = TextContentRenderer.builder().build();
 
     public ParsedDocument parse(InputSnapshot snapshot, String markdown) {
+        return parse(snapshot, markdown, null);
+    }
+
+    public ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage) {
         var headings = new ArrayList<Title>();
         var blocks = new ArrayList<Block>();
+        List<PdfPageCoverage.Page> mappedPages = pdfPageCoverage == null ? List.of() : pdfPageCoverage.pages().stream()
+                .filter(page -> page.markdownRange() != null).toList();
+        int pageIndex = 0;
         Node root = parser.parse(markdown);
         for (Node node = root.getFirstChild(); node != null; node = node.getNext()) {
             Kind kind;
@@ -43,10 +52,20 @@ public final class MarkdownIrParser {
             int start = spans.getFirst().getInputIndex();
             var last = spans.getLast();
             int end = last.getInputIndex() + last.getLength();
+            while (pageIndex < mappedPages.size() && mappedPages.get(pageIndex).markdownRange().end() <= start) {
+                pageIndex++;
+            }
+            Integer pdfPage = null;
+            if (pageIndex < mappedPages.size()) {
+                var page = mappedPages.get(pageIndex);
+                if (page.markdownRange().start() <= start && end <= page.markdownRange().end()) {
+                    pdfPage = page.number();
+                }
+            }
             blocks.add(new Block(blocks.size(), kind, headings.stream().map(Title::text).toList(),
-                    markdown.substring(start, end), start, end));
+                    markdown.substring(start, end), start, end, pdfPage));
         }
-        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks);
+        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage);
     }
 
     private record Title(int level, String text) {

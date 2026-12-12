@@ -116,17 +116,17 @@ class ForkedTextParserTest {
                 case "corrupt" -> Files.writeString(result, "{\"broken\":");
                 case "oversized" -> Files.writeString(result, "x".repeat(8192));
                 case "mismatch" -> ParserFiles.write(result, 4096,
-                        new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated"));
+                        new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated", null));
                 case "wrong-version" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
-                    ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content"));
+                    ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content", null));
                 }
                 case "wrong-type" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
-                    Files.writeString(result, "{\"version\":1,\"inputSha256\":\"" + request.inputSha256()
-                            + "\",\"markdown\":123}");
+                    Files.writeString(result, "{\"version\":" + ParserFiles.VERSION + ",\"inputSha256\":\""
+                            + request.inputSha256() + "\",\"markdown\":123,\"pdfPageCoverage\":null}");
                 }
                 case "mutate" -> TextParserWorker.run(attempt, input -> {
                     Files.writeString(input, "XYZ");

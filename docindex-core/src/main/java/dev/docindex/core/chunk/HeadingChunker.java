@@ -146,7 +146,8 @@ public final class HeadingChunker {
             }
             body.append(block.rawContent(), start, end);
             bodyPoints += length;
-            ranges.add(new SourceRange(block.ordinal(), block.markdownStart() + start, block.markdownStart() + end));
+            ranges.add(new SourceRange(block.ordinal(), block.markdownStart() + start, block.markdownStart() + end,
+                    block.pdfPage()));
         }
 
         private void flush() {

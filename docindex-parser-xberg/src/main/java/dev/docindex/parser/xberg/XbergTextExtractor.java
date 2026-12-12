@@ -1,11 +1,15 @@
 package dev.docindex.parser.xberg;
 
+import dev.docindex.api.PdfPageCoverage;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
 import io.xberg.ExtractedDocument;
 import io.xberg.ExtractionConfig;
 import io.xberg.OcrConfig;
+import io.xberg.OcrPipelineConfig;
+import io.xberg.OcrPipelineStage;
 import io.xberg.OutputFormat;
+import io.xberg.PageConfig;
 import io.xberg.Xberg;
 import io.xberg.XbergRsException;
 
@@ -20,21 +24,44 @@ import java.util.List;
 public final class XbergTextExtractor {
 
     public String extract(Path snapshot) throws IOException {
-        return extract(snapshot, ExtractionConfig.builder().build());
+        return extract(snapshot, ExtractionConfig.builder().build(), false).content();
     }
 
     public String extractMarkdown(Path snapshot) throws IOException {
-        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown()).build());
+        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
+                .build(), false).content();
     }
 
     public String extractMarkdown(Path snapshot, Path tessdata, List<String> languages) throws IOException {
-        var ocr = OcrConfig.builder().withBackend("tesseract").withTessdataPath(tessdata)
-                .withLanguage(languages).build();
         return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
-                .withOcr(ocr).build());
+                .withOcr(localOcr(tessdata, languages)).build(), false).content();
     }
 
-    private String extract(Path snapshot, ExtractionConfig config) throws IOException {
+    public MarkdownExtraction extractWithPageCoverage(Path snapshot) throws IOException {
+        return extractWithPageCoverage(snapshot, null, List.of());
+    }
+
+    public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages)
+            throws IOException {
+        var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
+                .withPages(PageConfig.builder().withExtractPages(true).build());
+        if (tessdata == null) {
+            config.withDisableOcr(true);
+        } else {
+            config.withOcr(localOcr(tessdata, languages));
+        }
+        var document = extract(snapshot, config.build(), true);
+        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document));
+    }
+
+    private static OcrConfig localOcr(Path tessdata, List<String> languages) {
+        var tesseract = OcrPipelineStage.builder().withBackend("tesseract").build();
+        var pipeline = OcrPipelineConfig.builder().withStages(List.of(tesseract)).build();
+        return OcrConfig.builder().withBackend("tesseract").withTessdataPath(tessdata).withLanguage(languages)
+                .withPipeline(pipeline).build();
+    }
+
+    private ExtractedDocument extract(Path snapshot, ExtractionConfig config, boolean retainPartialPdf) throws IOException {
         Path localFile = snapshot.toRealPath();
         if (!Files.isRegularFile(localFile)) {
             throw new IOException("The document snapshot must be a regular file: " + localFile);
@@ -55,13 +82,17 @@ public final class XbergTextExtractor {
             throw new IOException("Xberg did not return one document for " + localFile.getFileName());
         }
         var document = documents.getFirst();
-        if (document.ocrPageFailures() != null && !document.ocrPageFailures().isEmpty()) {
+        if (document.ocrPageFailures() != null && !document.ocrPageFailures().isEmpty()
+                && !(retainPartialPdf && XbergPdfPages.isPdf(document))) {
             throw new IOException("Xberg reported OCR failures on " + document.ocrPageFailures().size() + " page(s)");
         }
         String content = document.content();
         if (content == null || content.isBlank()) {
             throw new IOException("Xberg returned empty text for " + localFile.getFileName());
         }
-        return content;
+        return document;
+    }
+
+    public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage) {
     }
 }

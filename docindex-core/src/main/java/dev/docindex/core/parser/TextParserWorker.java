@@ -1,5 +1,7 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.PdfPageCoverage;
+
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -9,6 +11,10 @@ public final class TextParserWorker {
     }
 
     public static void run(Path attempt, Extractor extractor) throws IOException {
+        runWithPageCoverage(attempt, snapshot -> new Content(extractor.extract(snapshot), null));
+    }
+
+    public static void runWithPageCoverage(Path attempt, PageExtractor extractor) throws IOException {
         var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                 ParserFiles.Request.class);
         if (request.version() != ParserFiles.VERSION || request.inputPath() == null) {
@@ -17,16 +23,25 @@ public final class TextParserWorker {
         int limit = ParserFiles.requireResultLimit(request.maxResultBytes());
         Path input = Path.of(request.inputPath());
         ForkedTextParser.verifySnapshot(input, request.sizeBytes(), request.inputSha256());
-        String markdown = extractor.extract(input);
-        if (markdown == null || markdown.isBlank()) {
+        Content content = extractor.extract(input);
+        if (content == null || content.markdown() == null || content.markdown().isBlank()) {
             throw new IOException("Parser worker extracted no document text");
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
-                new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), markdown));
+                new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
+                        content.pdfPageCoverage()));
     }
 
     @FunctionalInterface
     public interface Extractor {
         String extract(Path snapshot) throws IOException;
+    }
+
+    @FunctionalInterface
+    public interface PageExtractor {
+        Content extract(Path snapshot) throws IOException;
+    }
+
+    public record Content(String markdown, PdfPageCoverage pdfPageCoverage) {
     }
 }
