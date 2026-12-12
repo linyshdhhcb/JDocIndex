@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 检索与重排 / Retrieval and reranking。verify 15 项通过，跳过远程服务。单次 JDK 25 合成基准一万条，500 次首位命中 500，P95 3.802 ms。
+
 2026-12-13 · 远程向量后端 / Remote projections。本机 verify 13 通过，RemoteStoreIT 跳过。Compose 配置和 YAML 已检查。Docker Desktop 引擎管道拒绝访问，待三项真实服务验收。
 
 2026-12-13 · 存储与恢复 / Storage and recovery。CatalogTest 和 RagPgIT 通过，独立 PostgreSQL 临时库验证真实 pgvector 更新、重开、删除及物理行数。

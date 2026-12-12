@@ -1,5 +1,7 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.rag.Bm25;
+import dev.docindex.rag.Retrieval;
 import dev.docindex.rag.ChunkStrategy;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Passage;
@@ -34,6 +36,7 @@ public final class RagIndex implements AutoCloseable {
     private final Map<UUID, Passage> active = new HashMap<>();
     private final String physical;
     private boolean pending;
+    private Bm25 lexical;
 
     /** Scope includes tenant, logical collection and backend deployment. Use one private directory per scope. */
     public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory)
@@ -153,6 +156,7 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private void activate(Source source) {
+        lexical = null;
         var old = sources.put(source.key, source);
         if (old != null) ids(old).forEach(active::remove);
         for (int i = 0; i < source.spans.size(); i++) {
@@ -182,6 +186,22 @@ public final class RagIndex implements AutoCloseable {
         var seen = new HashSet<UUID>();
         return store.search(vector, limit).stream().filter(m -> active.containsKey(m.id()) && seen.add(m.id()))
                 .limit(limit).map(m -> new Result(active.get(m.id()), m.similarity())).toList();
+    }
+
+    public synchronized List<Retrieval.Hit> search(String query, int limit, int window, double vectorWeight,
+                                                 double lexicalWeight, List<Retrieval.Lane> extra,
+                                                 Retrieval.Reranker reranker) throws IOException, InterruptedException {
+        ready();
+        if (!(vectorWeight >= 0 && lexicalWeight >= 0)) throw new IllegalArgumentException("negative weight");
+        var lanes = new ArrayList<Retrieval.Lane>();
+        if (vectorWeight > 0) lanes.add(new Retrieval.Lane(vectorWeight, (q, k) -> active.isEmpty()
+                ? List.of() : store.search(model.embed(List.of(q)).getFirst(), k)));
+        if (lexicalWeight > 0) {
+            if (lexical == null) lexical = new Bm25(active.values());
+            lanes.add(new Retrieval.Lane(lexicalWeight, lexical));
+        }
+        lanes.addAll(extra);
+        return Retrieval.fuse(query, limit, window, active, lanes, reranker);
     }
 
     private Path path(String key) { return root.resolve(digest(key) + ".source"); }

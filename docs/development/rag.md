@@ -74,3 +74,18 @@ docker compose -p jdi-rag-tests -f scripts/rag-services.yaml down -v
 ```
 
 Other service/port pairs are milvus/19531 and elastic/19200. Wait for readiness as in CI. ProtocolTest injects failures only. RemoteStoreIT must run without skipping for each backend.
+
+## 41 召回和排序 / Retrieval and ranking
+
+```java
+var hits = index.search("索引", 5, 50, 1.0, 1.5, List.of(), Retrieval.phraseBoost(0.2));
+var lexicalOnly = index.search("索引", 5, 50, 0, 1, List.of(), null);
+var bm25 = new Bm25(passages);
+var matches = bm25.retrieve("索引", 20);
+```
+
+向量权重为零时查询不调用模型。BM25 使用 NFKC、汉字一元与二元词、字母数字词，可替换分词器。首次使用或写入后延迟重建。多路候选按 ID 去重，与活动集合求交，再按权重融合，最多 16 路、每路窗口 1000。归一化 RRF 是相对排名，不能当作概率。自定义 Retrieval.Lane 返回排序 ID，Reranker 只接收授权候选。使用 HttpReranker 会把候选原文发送到外部，需明确授权。真实 HTTP 精排服务尚未验收。
+
+Set vector weight to zero for model-free queries. Bm25 can also run independently on passages with a custom analyzer. The lazy lexical index rebuilds after mutations. Add ranked ID lanes via Retrieval.Lane. Each lane contributes weight × 61 / (60 + rank) once per active ID, divided by total weight. RRF is relative rank, not confidence. Slots are limited to 16 lanes and 1,000 candidates per lane. Rerankers must return one bounded score per authorized candidate. HttpReranker sends text to POST rerank and requires indexed relevance_score values. No live HTTP reranker has been verified.
+
+单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java --enable-preview -cp "docindex-rag/target/classes;docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
