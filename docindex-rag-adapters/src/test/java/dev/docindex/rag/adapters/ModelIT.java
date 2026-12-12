@@ -28,6 +28,12 @@ class ModelIT {
             var a = nativeModel.embed(texts);
             var b = api.embed(texts);
             for (int i = 0; i < texts.size(); i++) assertTrue(EmbeddingModel.cosine(a.get(i), b.get(i)) > .999);
+            var writer = new java.io.StringWriter();
+            var splitter = dev.docindex.rag.Splitters.semantic(api, 128, .999);
+            String document = "A red kite.冬季天气。";
+            assertEquals(2, ChunkExport.jsonLines("doc", document, splitter, writer));
+            var lines = writer.toString().lines().toList();
+            assertEquals("冬季天气。", JsonEndpoint.JSON.readTree(lines.getLast()).path("text").asText());
             assertTrue(EmbeddingModel.cosine(a.getFirst(), b.getLast()) < .99);
             assertThrows(java.io.IOException.class, () -> OpenAiModels.open(
                     new JsonEndpoint(url.resolve("/v1/"), http, null, timeout, 1), name, "test", 3, 1).embed(texts));

@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 分块与导出 / Splitting and export。verify 11 项通过，真实兼容模型断句与 JSONL 回读、不同预算、非 BMP 字符、非法自定义范围均覆盖。
+
 2026-12-13 · 独立模型 / Embedding models。JDK 25 离线 Maven verify，8 项通过。真实 all-minilm:22m 对比两套接口，含分批与错误维度。
 
 2026-12-13 · 36–43 [架构与验收计划](rag-plan.md)。完成源码走查和边界设计，按阶段记录实际验证
