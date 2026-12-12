@@ -79,6 +79,17 @@
                 </dependency>
             </dependencies>
         </profile>
+        <profile>
+            <id>pdf-evidence</id>
+            <dependencies>
+                <dependency>
+                    <groupId>dev.docindex</groupId>
+                    <artifactId>docindex-pdf-evidence</artifactId>
+                    <version>${project.version}</version>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
     </profiles>
 
     <build>
@@ -89,6 +100,7 @@
                     <include>fixtures/p0a-sample.docx</include>
                     <include>fixtures/p0b-digital.pdf</include>
                     <include>fixtures/p0b-ocr-zh.png</include>
+                    <include>fixtures/p1-ocr-zh.jpg</include>
                     <include>fixtures/p1-pdf-*.pdf</include>
                     <include>fixtures/p1-word-*.docx</include>
                     <include>fixtures/p1-slides-*.pptx</include>

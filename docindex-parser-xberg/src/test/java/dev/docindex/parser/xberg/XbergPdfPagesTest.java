@@ -18,6 +18,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class XbergPdfPagesTest {
     @Test
+    void distinguishesAnOmittedPageFromAnImagePlaceholder() {
+        var structure = new PageStructure(2, PageUnitType.PAGE, List.of(), List.of());
+        var document = ExtractedDocument.builder().withMimeType("application/pdf").withContent("![](image_0.png)")
+                .withMetadata(Metadata.builder().withPages(structure).build())
+                .withPages(List.of(PageContent.builder().withPageNumber(2).withContent("![](image_0.png)").build()))
+                .build();
+        assertEquals(List.of(new Page(1, State.NOT_PROCESSED, null), new Page(2, State.EMPTY_OR_UNEXTRACTED, null)),
+                XbergPdfPages.map(document).pages());
+    }
+
+    @Test
     void withholdsAttributionForMismatchedContentAndReportedOcrFailures() {
         var structure = new PageStructure(3, PageUnitType.PAGE,
                 List.of(new PageBoundary(0, 5, 1), new PageBoundary(5, 11, 2), new PageBoundary(11, 16, 3)),

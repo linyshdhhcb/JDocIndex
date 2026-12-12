@@ -91,6 +91,11 @@
 - 协议 v11。标准解析 worker 在隔离目录保存绑定导出的 `native-result.json`、按本地序号命名的图片与 `assets.json`。每张图保留媒体类型、节点引用、大小、SHA-256 和实际返回的原生页标签。图片最多 256 张、累计 64 MiB，原生结果单独限制为 64 MiB。
 - 父进程校验资源后原子导出。重新读取时验证文件名、字节数、摘要和数量，资源清单计入冻结哈希，旧格式仍可读取。DOCX 内嵌 PNG 的节点、修改和删除验收通过，日志 `.build/evidence/system-maven/verify-p1-image-link.log`。
 
+## P1 混合 PDF 与 OCR
+
+- 协议 v12。缺页记录 NOT_PROCESSED，只有图片引用的页面进入覆盖异常。可选 `-Ppdf-evidence` 使用 PDFBox 3.0.5 独立核对 PDF 页树与空白页面字典，Xberg 负责正文。未加载验证器、内容流存在、页码缺失、OCR 失败时不会以空白页放行。核验器版本进入流水线指纹。
+- 真实中文 PNG/JPEG、纯扫描 PDF、数字与扫描混合 PDF、夹空白页 PDF 和含矢量图形的反例都经过 CLI 验证。数字页命中 003.50 bar，扫描页命中 001.50 bar，空白中间页之后的内容仍归第 3 页。样本由仓库 PNG 合成。针对 page omission 的单测、双可选模块依赖检查通过。证据为 `verify-p1-pdf-evidence.log`、`pdf-evidence-dependencies.log` 和 `p1-effective.xml`。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

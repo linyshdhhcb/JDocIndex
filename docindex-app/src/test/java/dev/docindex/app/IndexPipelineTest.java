@@ -13,7 +13,9 @@ class IndexPipelineTest {
     @Test
     void keepsTheExistingDefaultIdentityAndSeparatesBudgetAndOcrChanges() {
         var off = OcrProfile.disabled();
-        assertEquals("xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-v9-heading-2048-table-groups-v2",
+        String verifier = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)
+                .findFirst().map(provider -> "-" + provider.version()).orElse("");
+        assertEquals("xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-v10-heading-2048-table-groups-v2" + verifier,
                 IndexPipeline.configured(off, null).version());
         assertEquals(IndexPipeline.DEFAULT.version(), IndexPipeline.configured(off, "2048").version());
         var smaller = IndexPipeline.configured(off, "240");

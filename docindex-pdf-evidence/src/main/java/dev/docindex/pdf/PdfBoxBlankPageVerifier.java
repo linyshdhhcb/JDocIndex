@@ -1,0 +1,42 @@
+package dev.docindex.pdf;
+
+import dev.docindex.api.PdfBlankPageVerifier;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Strict positive proof for empty page dictionaries. Never attempts text extraction. */
+public final class PdfBoxBlankPageVerifier implements PdfBlankPageVerifier {
+    @Override
+    public String version() {
+        return "pdfbox-3.0.5-empty-page-v1";
+    }
+
+    @Override
+    public Set<Integer> confirmedBlankPages(Path snapshot, int expectedPages) throws IOException {
+        try (var pdf = Loader.loadPDF(snapshot.toFile())) {
+            if (pdf.isEncrypted() || pdf.getNumberOfPages() != expectedPages) {
+                throw new IOException("Could not verify original PDF page count");
+            }
+            var pages = new HashSet<Integer>();
+            int number = 0;
+            for (var page : pdf.getPages()) {
+                number++;
+                var dictionary = page.getCOSObject();
+                if (!dictionary.containsKey(COSName.CONTENTS) && !dictionary.containsKey(COSName.ANNOTS)
+                        && !dictionary.containsKey(COSName.getPDFName("AA"))
+                        && !dictionary.containsKey(COSName.getPDFName("PresSteps"))) {
+                    pages.add(number);
+                }
+            }
+            if (number != expectedPages) {
+                throw new IOException("Incomplete PDF page tree");
+            }
+            return Set.copyOf(pages);
+        }
+    }
+}

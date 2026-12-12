@@ -25,7 +25,7 @@ public record PdfPageCoverage(int expectedPages, List<Page> pages) {
         }
     }
 
-    public enum State { PROCESSED_NONEMPTY, EMPTY_OR_UNEXTRACTED, OCR_FAILED }
+    public enum State { PROCESSED_NONEMPTY, PROCESSED_EMPTY_CONFIRMED, EMPTY_OR_UNEXTRACTED, OCR_FAILED, NOT_PROCESSED }
 
     public record Page(int number, State state, MarkdownRange markdownRange) {
         public Page {

@@ -144,7 +144,8 @@ public final class LocalDocumentProcessor {
             warnings.add("ORIGINAL_PAGE_COVERAGE_UNKNOWN");
         } else {
             if (coverage.expectedPages() == 0 || coverage.pages().size() != coverage.expectedPages()
-                    || coverage.pages().stream().anyMatch(page -> page.state() != PdfPageCoverage.State.PROCESSED_NONEMPTY)) {
+                    || coverage.pages().stream().anyMatch(page -> page.state() != PdfPageCoverage.State.PROCESSED_NONEMPTY
+                    && page.state() != PdfPageCoverage.State.PROCESSED_EMPTY_CONFIRMED)) {
                 warnings.add("PDF_PAGE_COVERAGE_INCOMPLETE");
             }
             if (document.blocks().stream().anyMatch(block -> block.pdfPage() == null)) {

@@ -41,6 +41,12 @@
                 <module>docindex-parser-office</module>
             </modules>
         </profile>
+        <profile>
+            <id>pdf-evidence</id>
+            <modules>
+                <module>docindex-pdf-evidence</module>
+            </modules>
+        </profile>
     </profiles>
 
     <properties>

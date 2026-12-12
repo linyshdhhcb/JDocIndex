@@ -1,6 +1,7 @@
 package dev.docindex.app;
 
 import dev.docindex.api.WorkbookEvidenceReader;
+import dev.docindex.api.PdfBlankPageVerifier;
 
 import java.io.IOException;
 import java.util.ServiceLoader;
@@ -46,8 +47,12 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-v9-heading-"
+        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-v10-heading-"
                 + maxChunkCodePoints + "-table-groups-v2";
+        var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
+        if (verifier.isPresent()) {
+            base += "-" + verifier.get().version();
+        }
         if (excelProvider != null) {
             base += "-" + excelProvider;
         }

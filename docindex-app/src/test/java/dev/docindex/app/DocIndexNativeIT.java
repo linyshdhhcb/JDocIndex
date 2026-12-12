@@ -412,6 +412,43 @@ class DocIndexNativeIT {
         assertThrows(IOException.class, () -> reopen(output));
     }
 
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_OCR_TESSDATA_DIR", matches = ".+")
+    void verifiesJpegScanMixedAndBlankPagesUsingLocalOcr() throws Exception {
+        for (String file : List.of("p1-ocr-zh.jpg", "p1-pdf-scan.pdf", "p1-pdf-mixed.pdf", "p1-pdf-blank.pdf")) {
+            var output = processFixture(file);
+            var markdown = Files.readString(output.resolve("document.md"));
+            assertTrue(markdown.contains("001.50 bar"), file + " " + markdown);
+            var doc = reopen(output);
+            if (file.endsWith(".jpg")) {
+                assertTrue(doc.reviewable());
+                assertTrue(doc.chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                        .allMatch(range -> range.pdfPage() == null));
+                continue;
+            }
+            int last = file.contains("blank") ? 3 : file.contains("mixed") ? 2 : 1;
+            var pages = JSON.readTree(output.resolve("quality-report.json").toFile())
+                    .required("pdfPageCoverage").required("pages");
+            assertEquals(last, pages.size());
+            assertEquals("PROCESSED_NONEMPTY", pages.get(last - 1).path("state").asText());
+            assertTrue(doc.chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                    .anyMatch(r -> Integer.valueOf(last).equals(r.pdfPage())
+                            && markdown.substring(r.markdownStart(), r.markdownEnd()).contains("001.50 bar")), file);
+            if (last > 1) {
+                assertTrue(markdown.contains("003.50 bar"));
+            }
+            if (last == 3) {
+                boolean verified = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)
+                        .findFirst().isPresent();
+                assertEquals(verified ? "PROCESSED_EMPTY_CONFIRMED" : "EMPTY_OR_UNEXTRACTED",
+                        pages.get(1).path("state").asText());
+                assertEquals(verified, doc.reviewable());
+            } else {
+                assertTrue(doc.reviewable(), file);
+            }
+        }
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),
