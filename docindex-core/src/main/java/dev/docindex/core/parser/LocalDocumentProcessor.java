@@ -43,8 +43,15 @@ public final class LocalDocumentProcessor {
     private final MarkdownIrParser irParser = new MarkdownIrParser();
     private final HeadingChunker chunker;
     private final int maxChunkCodePoints;
+    private final String parserProfile;
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser, int maxChunkCodePoints) {
+        this(snapshots, parser, maxChunkCodePoints, "custom-worker-v" + ParserFiles.VERSION);
+    }
+
+    public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
+                                  int maxChunkCodePoints, String parserProfile) {
+        this.parserProfile = Objects.requireNonNull(parserProfile);
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.parser = Objects.requireNonNull(parser, "parser");
         this.chunker = new HeadingChunker(maxChunkCodePoints);
@@ -68,7 +75,8 @@ public final class LocalDocumentProcessor {
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure());
+                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
+                .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -88,9 +96,9 @@ public final class LocalDocumentProcessor {
             }
             Files.copy(extraction.artifact(), staged.resolve("parser-result.json"));
             Files.writeString(staged.resolve("document.md"), extraction.markdown(), StandardOpenOption.CREATE_NEW);
-            writeJson(staged.resolve("parsed.json"), document);
+            String parsedHash = writeJson(staged.resolve("parsed.json"), document);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash));
             return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException failure) {
             try {
@@ -110,7 +118,7 @@ public final class LocalDocumentProcessor {
         }
     }
 
-    private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha) {
+    private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash) {
         var warnings = new ArrayList<String>();
         var tree = document.structure();
         if (tree != null && tree.attachmentCount() > 0) {
@@ -183,22 +191,33 @@ public final class LocalDocumentProcessor {
         var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
-                sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree));
+                sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
+                ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash);
     }
 
-    private static void writeJson(Path file, Object value) throws IOException {
-        try (var output = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
+    static String fingerprint(String inputHash, String profile) throws IOException {
+        byte[] identity = JSON.writeValueAsBytes(List.of(inputHash, profile, ParsedDocument.SCHEMA_VERSION));
+        return HexFormat.of().formatHex(sha256().digest(identity));
+    }
+
+    private static String writeJson(Path file, Object value) throws IOException {
+        var digest = sha256();
+        try (var output = new DigestOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW), digest)) {
             JSON.writeValue(output, value);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-256 is unavailable", failure);
         }
     }
 
     private static String writeChunks(Path file, List<DocumentChunk> chunks) throws IOException {
-        final MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException failure) {
-            throw new IllegalStateException("SHA-256 is unavailable", failure);
-        }
+        var digest = sha256();
         try (var output = new DigestOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW), digest)) {
             for (DocumentChunk chunk : chunks) {
                 output.write(JSON.writeValueAsString(chunk).getBytes(StandardCharsets.UTF_8));
@@ -212,7 +231,8 @@ public final class LocalDocumentProcessor {
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
-                                 ChunkManifest chunks, Capabilities capabilities) {
+                                 ChunkManifest chunks, Capabilities capabilities, int schemaVersion,
+                                 String parserProfile, String parserFingerprint, String parsedSha256) {
     }
 
     private record Capabilities(String parser, String mimeType, int nodes, long grids, int tableViews,

@@ -51,6 +51,14 @@ class LocalDocumentProcessorTest {
         List<String> chunks = Files.readAllLines(chunksFile);
         var report = json.readTree(first.resolve("quality-report.json").toFile());
 
+        var ir = json.readTree(first.resolve("parsed.json").toFile());
+        assertEquals(2, ir.required("schemaVersion").asInt());
+        assertEquals(scope, json.treeToValue(ir.required("scope"), Scope.class));
+        var fingerprint = ir.required("parserFingerprint");
+        assertEquals(fingerprint, report.required("parserFingerprint"));
+        assertEquals(fingerprint, json.readTree(second.resolve("parsed.json").toFile()).required("parserFingerprint"));
+        assertNotEquals(fingerprint.asText(), LocalDocumentProcessor.fingerprint(report.required("inputSha256").asText(), "other"));
+        assertNotEquals(fingerprint.asText(), LocalDocumentProcessor.fingerprint("f".repeat(64), ir.required("parserProfile").asText()));
         assertNotEquals(first, second);
         assertEquals(chunks, Files.readAllLines(second.resolve("chunks.jsonl")));
         assertEquals(2, chunks.size());
@@ -92,6 +100,11 @@ class LocalDocumentProcessorTest {
 
         assertThrows(IOException.class, () -> FrozenIndexDocument.snapshot(snapshots, "../input.md", "input.md",
                 captured.sizeBytes(), captured.sha256()));
+        var parsed = output.resolve("parsed.json");
+        var original = Files.readAllBytes(parsed);
+        Files.writeString(parsed, "{}");
+        assertThrows(IOException.class, () -> FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256()));
+        Files.write(parsed, original);
         Files.writeString(output.resolve("chunks.jsonl"), "{}\n", java.nio.file.StandardOpenOption.APPEND);
         assertThrows(IOException.class, () -> FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256()));
     }

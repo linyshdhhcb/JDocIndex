@@ -47,8 +47,52 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-word-slides-v12-heading-"
-                + maxChunkCodePoints + "-table-groups-v2";
+        return parserProfile() + "-heading-" + maxChunkCodePoints + "-table-groups-v2";
+    }
+
+    // Hash the packaged native binaries for this platform once, without loading them in the parent JVM.
+    private static final class NativeBuild {
+        private static String id;
+
+        static synchronized String id() {
+            if (id == null) {
+                id = identify();
+            }
+            return id;
+        }
+
+        private static String identify() {
+            String arch = switch (System.getProperty("os.arch")) {
+                case "amd64", "x86_64" -> "x86_64";
+                case "aarch64", "arm64" -> "aarch64";
+                default -> throw new IllegalArgumentException("Unsupported Xberg architecture");
+            };
+            String os = System.getProperty("os.name");
+            String platform = os.startsWith("Windows") ? "windows" : os.startsWith("Mac") ? "macos" : "linux";
+            String suffix = platform.equals("macos") && arch.equals("aarch64") ? "arm64" : arch;
+            String filename = System.mapLibraryName("xberg_ffi");
+            try {
+                var digest = java.security.MessageDigest.getInstance("SHA-256");
+                var builds = platform.equals("linux") ? java.util.List.of("linux", "linux-musl")
+                        : java.util.List.of(platform);
+                for (var build : builds) {
+                    String path = "/natives/" + build + "-" + suffix + "/" + filename;
+                    try (var input = IndexPipeline.class.getResourceAsStream(path)) {
+                        if (input == null) {
+                            throw new IllegalArgumentException("Missing bundled Xberg native build for " + build);
+                        }
+                        new java.security.DigestInputStream(input, digest).transferTo(java.io.OutputStream.nullOutputStream());
+                    }
+                }
+                return platform + "-" + arch + "-" + java.util.HexFormat.of().formatHex(digest.digest());
+            } catch (IOException | java.security.NoSuchAlgorithmException ex) {
+                throw new IllegalArgumentException("Cannot identify the bundled Xberg native build", ex);
+            }
+        }
+    }
+
+    String parserProfile() {
+        String base = "xberg-1.5.4-markdown-ir2-v13-" + NativeBuild.id();
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {
             base += "-" + verifier.get().version();

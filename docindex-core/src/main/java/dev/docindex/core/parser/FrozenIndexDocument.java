@@ -53,6 +53,7 @@ public final class FrozenIndexDocument {
             throw new IOException("Stored artifact directory is unavailable");
         }
         var manifest = sha256();
+        String parsedHash = null;
         String qualityHash = null;
         String chunksHash = null;
         String qualityJson = null;
@@ -84,7 +85,9 @@ public final class FrozenIndexDocument {
             }
             String hash = HexFormat.of().formatHex(digest.digest());
             manifest.update((name + " " + hash + "\n").getBytes(StandardCharsets.UTF_8));
-            if (name.equals("chunks.jsonl")) {
+            if (name.equals("parsed.json")) {
+                parsedHash = hash;
+            } else if (name.equals("chunks.jsonl")) {
                 chunksHash = hash;
             } else if (name.equals("quality-report.json")) {
                 qualityHash = hash;
@@ -92,6 +95,16 @@ public final class FrozenIndexDocument {
         }
 
         var report = JSON.readTree(qualityJson);
+        if (report.has("schemaVersion") || report.has("parserFingerprint") || report.has("parsedSha256")) {
+            var profile = report.path("parserProfile");
+            if (report.path("schemaVersion").asInt(-1) != dev.docindex.api.ParsedDocument.SCHEMA_VERSION
+                    || !profile.isTextual() || profile.asText().isBlank()
+                    || !LocalDocumentProcessor.fingerprint(inputHash, profile.asText())
+                            .equals(report.path("parserFingerprint").asText())
+                    || !report.path("parsedSha256").asText().equals(parsedHash)) {
+                throw new IOException("Frozen document identity or digest does not match the report");
+            }
+        }
         var imageCount = report.path("capabilities").path("images");
         if (!imageCount.isMissingNode() && !imageCount.isNull()) {
             var resources = ParserFiles.read(directory.resolve("assets.json"), 1024 * 1024, ParserResources.class);

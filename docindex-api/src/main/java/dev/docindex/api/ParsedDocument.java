@@ -3,10 +3,23 @@ package dev.docindex.api;
 import java.util.List;
 import java.util.Objects;
 
-/** Minimal document IR whose block ranges refer to the parser's Markdown output. */
+/** Document IR whose block ranges refer to the parser's Markdown output. */
 public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
-                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+                             PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure,
+                             DocumentChunk.Scope scope, String parserProfile, String parserFingerprint) {
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+                          ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
+                          PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets, DocumentStructure structure) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, xlsxSheets,
+                structure, null, null, null);
+    }
+
+    public ParsedDocument withIdentity(DocumentChunk.Scope scope, String profile, String fingerprint) {
+        return new ParsedDocument(SCHEMA_VERSION, input, blocks, pdfPageCoverage, diagnostics, docxPageHints,
+                pptxSlideCoverage, xlsxSheets, structure, scope, profile, fingerprint);
+    }
+
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
                              ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
                              PptxSlideCoverage pptxSlideCoverage, List<XlsxSheet> xlsxSheets) {
@@ -18,7 +31,7 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, pptxSlideCoverage, List.of());
     }
 
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
                           ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
@@ -39,7 +52,11 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
     }
 
     public ParsedDocument {
-        if (schemaVersion != SCHEMA_VERSION) {
+        if ((parserProfile == null) != (parserFingerprint == null)
+                || parserProfile != null && (parserProfile.isBlank() || !parserFingerprint.matches("[a-f0-9]{64}"))) {
+            throw new IllegalArgumentException("Invalid parser identity");
+        }
+        if (schemaVersion != 1 && schemaVersion != SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported document schema version");
         }
         Objects.requireNonNull(input, "input");

@@ -106,6 +106,11 @@
 - 协议 v14、流水线 v12。同一份快照逐张核对原始正文形状树与原生逐页输出，仅两者均为空时记录 emptyBodyConfirmed。范围只包含幻灯片正文，备注单列，不推断母版外观。缺页、图片占位符、纯图形或不识别的形状都不能当作空正文。
 - JDK 25，离线定向 verify 通过 11 项，0 跳过。p1-slides-graphic.pptx 在空白对照第 2 张加入矩形，两者都保留 1、3 的正文编号，仅前者阻止批准。见 .build/evidence/system-maven/verify-p1-slide-bodies.log。
 
+## P1 解析身份
+
+- IR v2 写入 scope、parserProfile 和 parserFingerprint，parse 单独导出时没有业务 scope。以输入摘要、固定映射版本、打包的目标平台原生库摘要（Linux 含两种 libc）、可选证据后端及 OCR 摘要生成指纹，独立于分块预算。报告保存 IR 字节摘要，重开时验证。保留 v1 读取路径，旧任务须按原有流水线版本执行。
+- Windows 离线定向 verify 通过 8 项，0 跳过。覆盖同输入稳定性、模型和预算变化、IR 篡改、真实数字 PDF、DOCX 图片。见 .build/evidence/system-maven/verify-p1-fingerprint.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

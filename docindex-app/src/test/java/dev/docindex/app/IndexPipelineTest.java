@@ -15,14 +15,17 @@ class IndexPipelineTest {
         var off = OcrProfile.disabled();
         String verifier = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)
                 .findFirst().map(provider -> "-" + provider.version()).orElse("");
-        assertEquals("xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-pages-word-slides-v12-heading-2048-table-groups-v2" + verifier,
-                IndexPipeline.configured(off, null).version());
+        org.junit.jupiter.api.Assertions.assertTrue(IndexPipeline.DEFAULT.parserProfile()
+                .matches("xberg-1[.]5[.]4-markdown-ir2-v13-[a-z]+-[a-z0-9_]+-[a-f0-9]{64}"
+                        + java.util.regex.Pattern.quote(verifier)));
         assertEquals(IndexPipeline.DEFAULT.version(), IndexPipeline.configured(off, "2048").version());
         var smaller = IndexPipeline.configured(off, "240");
         assertEquals(240, smaller.maxChunkCodePoints());
         assertNotEquals(IndexPipeline.DEFAULT.version(), smaller.version());
         var ocr = new OcrProfile(Path.of("data"), List.of("eng"), "a".repeat(64));
-        assertEquals(smaller.version() + "-tesseract-" + ocr.digest(), IndexPipeline.configured(ocr, "240").version());
+        assertEquals(IndexPipeline.DEFAULT.parserProfile(), smaller.parserProfile());
+        assertEquals(smaller.parserProfile() + "-tesseract-" + ocr.digest(),
+                IndexPipeline.configured(ocr, "240").parserProfile());
     }
 
     @Test
