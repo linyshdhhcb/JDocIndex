@@ -1,5 +1,11 @@
 # 当前交接
 
+2026-12-13 · 17 [宿主依赖冲突](p4-release.md#排查-jackson-与-poi-冲突)。新增独立 [docindex-bom](../../docindex-bom/pom.xml)、[宿主 POM](../../examples/maven-host/pom.xml) 和 [依赖检查](../../distribution/check-dependencies.py)。升级版本时同步核对 BOM、发行依赖锁和宿主测试。打包会核对版本和 JAR 摘要。
+
+- Windows x64、JDK 25、Maven 3.9.6 离线运行双 profile 的 `install -DskipTests`、宿主 `compile` 和 `dependency:build-classpath`，再运行 `python scripts/check-maven-host.py`。Jackson 配置往返、POI 工作簿 A1 证据和四个负向检查通过。移除 Excel 依赖后确认 BOM 不引入 POI。
+- 在同一已编译宿主的运行类路径中，每次仅将一个 JAR 替换为 jackson-core 2.13.5、poi 4.1.2 或 commons-io 2.8.0，三组分别复现方法或类缺失。检查脚本均给出对应坐标和文件。恢复 BOM 组合通过。三个旧 JAR 同时置于环境变量 CLASSPATH 时，Windows 发行包的独立 CLI 仍可正确提取样例。原始证据见 `.build/evidence/system-maven/deps-*.log`。
+- `python scripts/package-release.py --platform all` 重建五个发行包，核对包内 BOM、检查脚本和手册。Windows x64 通过实际 CLI、SDK、原生加载异常测试。Linux x64、ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查。
+
 2026-12-13 · 16 [复用宿主连接池和线程池](p4-release.md#复用宿主连接池和线程池)。新增 `JDocIndex.worker(config, db, http, executor)`，原三参数入口保持不变。宿主线程池执行索引作业，调度器等待执行结果再确认任务归属。拒绝或排队超过 30 秒交给调度器重试，调度中断只取消本次作业。
 
 - Windows x64、JDK 25、Maven 3.9.6 离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=HostJobExecutorTest,IndexPipelineTest -Dit.test=SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，9 个单元测试和 6 个集成测试通过，无跳过。真实 PostgreSQL 17、pgvector 和本地 Ollama all-minilm:22m 验证单线程池准备、发布、检索、删除，以及关闭后复用宿主资源。验收库已清理。

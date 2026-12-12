@@ -52,6 +52,63 @@ java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes;lib/*" Con
 
 两条路径都不需要数据库、模型或网络。核对输出中的 document.md、parsed.json、chunks.jsonl 和 quality-report.json。输出目录建议每次新建。SDK 入口在 lib/docindex-app 普通 JAR，保留 lib 下原始文件，sdk/jdocindex-sources.jar 可以挂到 IDE。Source.open 返回的流由 SDK 在快照后关闭。
 
+## 排查 Jackson 与 POI 冲突
+
+宿主运行时的依赖可能和 SDK 编译时不同。先在宿主项目根目录查看 Maven 实际选择的版本，再检查最终运行类路径。若报错只在部署后出现，优先检查部署目录。
+
+```bash
+mvn dependency:tree -Dverbose "-Dincludes=com.fasterxml.jackson.core:*,com.fasterxml.jackson.datatype:*,org.apache.poi:*,org.apache.xmlbeans:*,commons-io:commons-io,org.apache.commons:commons-compress"
+mvn org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/host.cp
+python /path/to/JDocIndex/check-dependencies.py --classpath-file target/host.cp
+```
+
+最后一行替换为解压目录中的脚本路径。也可在发行包目录执行 `python check-dependencies.py --lib /path/to/host/lib --office`。脚本使用 Python 3.9+ 标准库，读取 JAR 的类名和 SHA-256，不执行宿主代码。自动检查 Jackson，检测到 `docindex-parser-office` 或指定 `--office` 时再检查 POI、XMLBeans 和相关 Commons 组件。
+
+| 检查结果 | 处理方式 |
+| --- | --- |
+| `MISSING` | 检查排除项、运行时作用域和部署目录，补回所列依赖。 |
+| `DUPLICATE` | 所列 JAR 提供同一个类。排除重复来源，清理旧部署目录后再构建。 |
+| `DIFFERS` | 文件与验证过的版本或字节不同。核对实际版本、重打包和宿主 BOM。此提示本身不能证明一定不兼容。 |
+
+退出码 0 表示所查组件匹配，1 表示有差异，2 表示输入无效。适用于平铺的 JAR 类路径，嵌套包请先解压实际依赖。类加载器隔离、重定位和其他库的兼容性仍需由宿主测试验证。
+
+### 使用 Maven 对齐版本
+
+在 JDocIndex 源码根目录执行 `./mvnw -Poffice,pdf-evidence -DskipTests install`，Windows 使用 `.\mvnw.cmd`。当前快照需要安装到宿主可访问的本地或内部 Maven 仓库。解压包的 `sdk/docindex-bom.pom` 可供核对，单独安装 BOM 不会安装 SDK 模块。
+
+将下列依赖管理项合并到宿主 POM，按需声明 `dev.docindex:docindex-app` 和 `dev.docindex:docindex-parser-office`。BOM 只管理版本，不会自动添加 POI。
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-bom</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+检查宿主已有的直接版本、父 POM 和其他 BOM，移除或调整覆盖目标版本的声明，再生成类路径复查。确认宿主自己的 JSON 序列化、Excel 读写和其他依赖仍兼容。当前组合为 Jackson core、databind、datatype-jdk8 2.23.0，annotations 2.23，POI 三个组件 5.4.1，XMLBeans 5.3.0，Commons IO 2.18.0。完整清单见 `dependencies.tsv`。
+
+| 实测替换单个组件，其余保持上述组合 | 复现的错误 |
+| --- | --- |
+| jackson-core 2.13.5 | `NoSuchMethodError: BufferRecycler.releaseToPool()` |
+| poi 4.1.2 | `NoClassDefFoundError: org/apache/poi/logging/PoiLogManager` |
+| commons-io 2.8.0 | `NoSuchMethodError: UnsynchronizedByteArrayOutputStream.builder()` |
+
+在源码根目录验证独立 Maven 宿主，先安装上面的模块，再执行以下命令。示例会用宿主 Jackson 读写 SDK 配置，用宿主 POI 创建工作簿，并由 SDK 核对 A1 的内容和位置。
+
+```bash
+./mvnw -f examples/maven-host/pom.xml compile org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/host.cp
+python scripts/check-maven-host.py
+```
+
+若宿主必须保留旧版本，可用发行包的 `bin/docindex` 或 `bin\docindex.cmd` 独立运行，或通过下文的 HTTP 服务提交和检索。让宿主与 JDocIndex 各自加载自己的依赖，不把发行包的 `lib/*` 混入宿主类路径。
+
 ## 复用宿主连接池和线程池
 
 已有 `DataSource pool`、`HttpClient http` 和 `Executor jobs` 时，可直接传给 SDK。`ExecutorService` 也可使用。以下示例假设已显式执行 `JDocIndex.migrate(pool)`，且集合 `docs` 已创建。

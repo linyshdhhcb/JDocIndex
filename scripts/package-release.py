@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +52,28 @@ def slim_jar(source, target, platform):
             "file": target.name, "sha256": sha(target)}
 
 
+def copy_bom(dest, jars):
+    source = ROOT / "docindex-bom/pom.xml"
+    bom = ET.parse(source)
+    version = bom.findtext("{*}version")
+    managed = set()
+    for dep in bom.findall("{*}dependencyManagement/{*}dependencies/{*}dependency"):
+        group, name, value = (dep.findtext("{*}" + key) for key in ("groupId", "artifactId", "version"))
+        if value == "${project.version}":
+            value = version
+        coordinate = f"{group}:{name}:{value}"
+        if coordinate not in jars or coordinate in managed:
+            raise ValueError(f"SDK BOM mismatch: {coordinate}")
+        managed.add(coordinate)
+    required = {c for c in jars if c.startswith(("dev.docindex:", "com.fasterxml.jackson.", "org.apache.poi:",
+                                                "org.apache.xmlbeans:", "commons-io:", "commons-codec:",
+                                                "org.apache.commons:commons-compress:", "org.apache.commons:commons-lang3:",
+                                                "org.apache.commons:commons-collections4:"))}
+    if required - managed:
+        raise ValueError(f"Incomplete SDK BOM: {sorted(required - managed)}")
+    shutil.copyfile(source, dest / "sdk/docindex-bom.pom")
+
+
 def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     for name in ("bin", "lib", "licenses", "sdk"):
         (dest / name).mkdir()
@@ -59,7 +82,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         script.write_text((DIST / "bin" / name).read_text(), encoding="utf8",
                           newline="\r\n" if name.endswith(".cmd") else "\n")
         script.chmod(0o755)
-    files = ["docindex.env.example", "check-host.py"]
+    files = ["docindex.env.example", "check-host.py", "check-dependencies.py"]
     if platform == "universal" or platform.startswith("linux-"):
         files.extend(["Dockerfile", ".dockerignore", "compose.offline.yaml", "smoke-isolated.py", "prepare-onnx.py"])
     for name in files:
@@ -87,6 +110,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         if not jar.is_file():
             raise ValueError(f"Missing {jar}, run package and dependency:list together")
         jars[f"{group}:{name}:{version}"] = jar
+    copy_bom(dest, jars)
     inventory = ["Coordinate\tSHA256\tLicense\tFile"]
     locked = []
     manifest = {"platform": platform, "bundledOnnx": bundle_onnx}
@@ -139,6 +163,8 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         subprocess.run([sys.executable, str(DIST / "prepare-onnx.py"), str(dest / "onnx"), arch], check=True)
     (dest / "platform.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
     (dest / "dependencies.tsv").write_text("\n".join(inventory) + "\n", encoding="utf8")
+    subprocess.run([sys.executable, str(dest / "check-dependencies.py"), "--lib", str(dest / "lib"), "--office"],
+                   check=True)
     (dest / "SHA256SUMS").write_text("".join(
         f"{sha(p)}  {p.relative_to(dest).as_posix()}\n" for p in sorted(dest.rglob("*")) if p.is_file()
     ), encoding="utf8", newline="\n")

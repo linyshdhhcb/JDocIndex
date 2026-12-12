@@ -50,9 +50,13 @@ jobs:
         shell: bash
         run: |
           set -eu
-          ./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests package \
+          ./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests install \
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/runtime \
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+          ./mvnw -B -ntp -f examples/maven-host/pom.xml compile \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+            -Dmdep.outputFile=target/host.cp -DincludeScope=runtime
+          python scripts/check-maven-host.py
           python scripts/package-release.py
           cd .build/release
           unzip -q JDocIndex-*.zip

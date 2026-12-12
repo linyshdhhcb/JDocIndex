@@ -45,6 +45,8 @@ python scripts/demo.py
 
 ### 接入现有 Java 项目
 
+已有 Jackson 或 POI 的项目可导入 [docindex-bom](docindex-bom/pom.xml) 统一版本。参见[独立 Maven 示例](examples/maven-host/pom.xml)与[冲突排查步骤](docs/development/p4-release.md#排查-jackson-与-poi-冲突)。发行包附带 `check-dependencies.py`，可检查宿主运行类路径中的版本差异和重复 JAR。
+
 使用 `JDocIndex.open(config, dataSource, httpClient)` 提交和查询。后台索引可通过 `JDocIndex.worker(config, dataSource, httpClient, executor)` 复用宿主线程池。SDK 关闭时保留宿主资源。见[生命周期与线程池配置](docs/development/p4-release.md#复用宿主连接池和线程池)和 [Consumer.java](examples/consumer/Consumer.java)。
 
 ### Docker Compose 一键启动

@@ -11,6 +11,7 @@
     <name>JDocIndex</name>
 
     <modules>
+        <module>docindex-bom</module>
         <module>docindex-api</module>
         <module>docindex-core</module>
         <module>docindex-parser-xberg</module>
