@@ -59,7 +59,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         script.write_text((DIST / "bin" / name).read_text(), encoding="utf8",
                           newline="\r\n" if name.endswith(".cmd") else "\n")
         script.chmod(0o755)
-    files = ["docindex.env.example"]
+    files = ["docindex.env.example", "check-host.py"]
     if platform == "universal" or platform.startswith("linux-"):
         files.extend(["Dockerfile", ".dockerignore", "compose.offline.yaml", "smoke-isolated.py", "prepare-onnx.py"])
     for name in files:

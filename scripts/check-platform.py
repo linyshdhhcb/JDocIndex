@@ -62,6 +62,17 @@ def inspect(home, target):
                 digest = hashlib.file_digest(a, "sha256").hexdigest()
                 require(digest == hashlib.file_digest(b, "sha256").hexdigest(), "Altered " + name)
                 if name == native:
+                    with slim.open(name) as stream:
+                        header = stream.read(4096)
+                    if target.startswith("linux-"):
+                        machine = 183 if target == "linux-arm64" else 62
+                        require(header[:6] == b"\x7fELF\x02\x01" and int.from_bytes(header[18:20], "little") == machine,
+                                "Wrong ELF architecture")
+                    elif target == "macos-arm64":
+                        require(header[:8] == bytes.fromhex("cffaedfe0c000001"), "Expected Mach-O arm64")
+                    else:
+                        offset = int.from_bytes(header[60:64], "little")
+                        require(header[offset:offset+6] == bytes.fromhex("504500006486"), "Expected x64 PE")
                     require(meta["resource"] == name and digest == meta["nativeSha256"], "Wrong native library")
     if manifest["bundledOnnx"]:
         with (home / "onnx/libonnxruntime.so.1").open("rb") as lib:
@@ -90,6 +101,7 @@ def smoke(home, target):
     def run(*args):
         subprocess.run(args, cwd=home, env=env, check=True, timeout=120)
 
+    run(sys.executable, "check-host.py", "--report", str(ROOT / ".build/release" / (target + "-host.json")))
     run(str(launcher), "process", sample, "--out", "cli")
     if system == "Linux" and (home / "onnx").exists():
         env["LD_LIBRARY_PATH"] = str(home / "onnx")

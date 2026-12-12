@@ -2,6 +2,10 @@
 
 ## 解压后首次运行
 
+在解压目录用 Python 3.9+ 运行 `python check-host.py --report host.json`（macOS / Linux 可用 `python3`）。该命令离线校验清单、JDK、架构和系统库，启动真实解析子进程并核对样例及原生库清理。成功退出码为 0，报告只代表当前机器。Linux 先按下文准备 ONNX Runtime。
+
+Xberg 1.5.4 的 Apple Silicon 原生库要求 macOS 15 或更高版本，使用 ARM64 JDK，不能使用 Intel JDK。Linux x86-64 和 ARM64 要求 glibc 2.28+。国产服务器按实际 CPU、用户空间 ABI 和 JDK 架构判断，适配结果以目标机自检为准。当前没有 LoongArch、SW64 或 Intel Mac 版原生库。
+
 使用与 CPU 架构匹配的 JDK 25。先查看 `platform.json`，`universal` 保留原始 JAR，精简版只适用于标注的系统和架构。不要混用两个发行包的 lib 目录。Windows 用 x64，macOS 用 Apple Silicon 和 ARM64 JDK，Linux 用 glibc x64 或 ARM64。精简版不含 musl。Docker 相关文件仅放在 Linux 版及完整版。
 
 Linux 的 `bundledOnnx` 为 false 时，联网准备机先执行 `python3 prepare-onnx.py ./onnx`，再将整个目录复制到同架构目标机。CLI 自动读取 onnx 目录，直接使用 SDK 时需设置 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`。在 macOS 上无需此步骤。

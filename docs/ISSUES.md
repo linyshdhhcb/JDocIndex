@@ -25,8 +25,8 @@
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。配置校验和本机业务测试已通过，Linux 容器冷启动与重建仍待验证。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](../README.md#构建独立发行包)已将 310.04 MB 的完整版缩减至 72.11–79.51 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
-| 08 | 能否支持 macOS Apple Silicon？ | 已生成 macOS ARM64 包（76.05 MB），并核对原生库与上游文件一致。待核实 [Apple Silicon 上的 CLI 和 SDK 测试](../.github/workflows/platform-packages.yml)结果。 | 🟠 P1 | 否 |
-| 09 | 能否支持 Linux ARM64、国产服务器？ | 已生成 Linux glibc ARM64 包（72.11 MB）和 x64 包（75.67 MB），两者均通过原生库和索引指纹校验。待核实 [ARM64 实机测试](../.github/workflows/platform-packages.yml)结果，其他架构需单独验证。 | 🟠 P1 | 否 |
+| 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
+| 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
 | 10 | 内网环境如何一次性准备所有依赖和模型？ | 运行手册已有离线准备步骤，尚无一键汇集、转移并核验全部资源的工具。 | 🟠 P1 | 否 |
 
 ## Java SDK 与开发者接入
