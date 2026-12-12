@@ -127,6 +127,148 @@ class PostgresWorkerIT {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void publishesTextFormatsWithTheirOriginalValues() throws Exception {
+        Files.writeString(data.resolve("values.txt"), "Temperature reading -003.50 °C\n");
+        Files.writeString(data.resolve("percent.md"), "# 公式\n\n$$x^2+y^2$$\n\n验证 12.75%");
+        Files.writeString(data.resolve("grid.html"), """
+                <html><head><meta charset="utf-8"></head><body>
+                <h1>仪表</h1><p>核对原始读数 0008.60 bar</p></body></html>
+                """);
+        Files.writeString(data.resolve("readings.csv"),
+                "编号,说明,结果\r\n0007,\"第一行\n第二行\",001.50 bar\r\n0008,备用,12.75%\r\n");
+        publishAndFind(IndexPipeline.DEFAULT, List.of(
+                new Evidence("Temperature reading", "values.txt", "-003.50"),
+                new Evidence("验证 12.75%", "percent.md", "12.75%"),
+                new Evidence("核对原始读数", "grid.html", "0008.60 bar"),
+                new Evidence("第一行 第二行", "readings.csv", "001.50 bar")));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_OCR_TESSDATA_DIR", matches = ".+")
+    void publishesImagesScansAndMixedPdfWithLocalOcr() throws Exception {
+        var files = List.of("p0b-ocr-zh.png", "p1-ocr-zh.jpg", "p1-pdf-scan.pdf", "p1-pdf-mixed.pdf");
+        for (var file : files) {
+            try (var original = getClass().getResourceAsStream("/fixtures/" + file)) {
+                Files.copy(java.util.Objects.requireNonNull(original, file), data.resolve(file));
+            }
+        }
+        publishAndFind(IndexPipeline.fromEnvironment(), files.stream()
+                .map(file -> new Evidence("原生文档解析验证 001.50 bar", file, "001.50 bar")).toList());
+    }
+
+    private void publishAndFind(IndexPipeline pipeline, List<Evidence> samples) throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), pipeline);
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, pipeline.version());
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                for (var sample : samples) {
+                    String file = sample.sourceKey();
+                    UUID job = accept(requests, collection, data.resolve(file), file, pipeline);
+                    var review = await(scheduler, requests, namespace, job, "REVIEW_REQUIRED");
+                    assertFalse(review.active());
+                    var output = data.resolve("artifacts").resolve(review.artifactRef());
+                    var ir = new ObjectMapper().readTree(output.resolve("parsed.json").toFile());
+                    assertEquals(review.sourceId().toString(), ir.required("scope").required("sourceId").asText());
+                    assertEquals(review.generation(), ir.required("scope").required("generation").asLong());
+                    assertEquals(pipeline.parserProfile(), ir.required("parserProfile").asText());
+                    work.approve(namespace, job, review.qualityReportSha256(), "test");
+                    assertTrue(await(scheduler, requests, namespace, job, "PUBLISHED").active(), file);
+                    assertEvidence(collections, collection, ollama, model, sample);
+                }
+            }
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void keepsPublishedIndexWhenParserDiesAfterWritingAValidResponse() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), IndexPipeline.DEFAULT);
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexPipeline.DEFAULT.version());
+            var broken = new IndexJobProcessor(work, crashingProcessor(), ollama, data, IndexPipeline.DEFAULT.version());
+            var crash = new AtomicBoolean();
+            var attempts = new AtomicInteger();
+            try (var scheduler = DbSchedulerWorker.start(db, claim -> {
+                if (crash.get()) {
+                    attempts.incrementAndGet();
+                    broken.execute(claim);
+                } else {
+                    processor.execute(claim);
+                }
+            })) {
+                String source = "stable.txt";
+                var input = Files.writeString(data.resolve(source), "Published pressure 001.50 bar");
+                UUID first = accept(requests, collection, input, source);
+                var review = await(scheduler, requests, namespace, first, "REVIEW_REQUIRED");
+                work.approve(namespace, first, review.qualityReportSha256(), "test");
+                assertTrue(await(scheduler, requests, namespace, first, "PUBLISHED").active());
+                awaitQueueRemoval(db, first + ":2");
+
+                crash.set(true);
+                Files.writeString(input, "Invalid replacement 999.00 bar");
+                UUID replacement = accept(requests, collection, input, source);
+                var failed = await(scheduler, requests, namespace, replacement, "FAILED");
+                assertEquals("INDEX_EXECUTION_FAILED", failed.errorCode());
+                assertEquals(3, attempts.get());
+                try (var files = Files.walk(data.resolve("crashing"))) {
+                    assertEquals(3, files.filter(path -> path.endsWith("result.json")).count());
+                }
+                assertEquals(0, failed.completedChunks());
+                assertFalse(failed.active());
+                assertTrue(requests.requireJob(namespace, first).active());
+                var vector = ollama.embed(model, List.of("pressure")).getFirst();
+                var hits = collections.search(collection, vector, 5);
+                assertEquals(1, hits.size());
+                assertTrue(hits.getFirst().content().contains("001.50 bar"));
+                assertEquals(1, hits.getFirst().generation());
+                awaitQueueRemoval(db, replacement + ":1");
+            }
+        }
+    }
+
+    private dev.docindex.core.parser.LocalDocumentProcessor crashingProcessor() {
+        Path bin = Path.of(System.getProperty("java.home"), "bin");
+        Path executable = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
+        var classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        var command = List.of(executable.toString(), "--enable-preview", "-cp", classpath, CrashingWorker.class.getName());
+        var forked = new dev.docindex.core.parser.ForkedTextParser(command, data.resolve("crashing"),
+                Duration.ofSeconds(20), 4096, 16384);
+        return new dev.docindex.core.parser.LocalDocumentProcessor(
+                new LocalInputSnapshotStore(data.resolve("snapshots"), 16384), forked, 2048);
+    }
+
+    public static final class CrashingWorker {
+        public static void main(String[] args) throws IOException {
+            dev.docindex.core.parser.TextParserWorker.run(Path.of("").toAbsolutePath(), Files::readString);
+            Runtime.getRuntime().halt(17);
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
     void indexesRealDocxPdfAndSlidesAfterReview() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);
@@ -270,10 +412,15 @@ class PostgresWorkerIT {
 
     private UUID accept(PostgresIngestRequests requests, CollectionProfile collection, Path input, String key)
             throws Exception {
+        return accept(requests, collection, input, key, IndexPipeline.DEFAULT);
+    }
+
+    private UUID accept(PostgresIngestRequests requests, CollectionProfile collection, Path input, String key,
+                        IndexPipeline pipeline) throws Exception {
         Path root = data.resolve("snapshots");
         var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
         return requests.accept(collection, key, UUID.randomUUID().toString(), root, snapshot,
-                IndexPipeline.DEFAULT.version()).result().jobId();
+                pipeline.version()).result().jobId();
     }
 
     private static JobInfo await(DbSchedulerWorker worker, PostgresIngestRequests requests, String namespace,
