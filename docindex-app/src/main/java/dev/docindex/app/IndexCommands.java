@@ -24,7 +24,6 @@ import java.util.UUID;
 
 final class IndexCommands {
     private static final ObjectMapper JSON = new ObjectMapper();
-    static final String PIPELINE_VERSION = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-diagnostics-v7-heading-2048-table-groups-v2";
 
     private IndexCommands() {
     }
@@ -113,13 +112,13 @@ final class IndexCommands {
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey)
             throws IOException, SQLException {
-        var ocr = OcrProfile.fromEnvironment();
+        var pipeline = IndexPipeline.fromEnvironment();
         var dataSource = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(dataSource).require(namespace(), collection);
         Path root = dataRoot().resolve("snapshots");
         var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
         var submission = new PostgresIngestRequests(dataSource).accept(profile, sourceKey, idempotencyKey,
-                root, snapshot, ocr.pipelineVersion());
+                root, snapshot, pipeline.version());
         if (!submission.retainedInputSnapshot()) {
             try {
                 Files.deleteIfExists(snapshot.path());
@@ -147,11 +146,11 @@ final class IndexCommands {
         dataSource.setSocketTimeout(30);
         var work = new PostgresIndexWork(dataSource);
         Path root = dataRoot();
-        var ocr = OcrProfile.fromEnvironment();
-        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), ocr);
+        var pipeline = IndexPipeline.fromEnvironment();
+        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
         try (var transport = transport();
              var runtime = DbSchedulerWorker.start(dataSource,
-                     new IndexJobProcessor(work, processor, client(transport), root, ocr.pipelineVersion())::execute)) {
+                     new IndexJobProcessor(work, processor, client(transport), root, pipeline.version())::execute)) {
             var shutdown = new Thread(runtime::close, "docindex-worker-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdown);
             try {

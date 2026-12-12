@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。P1 已接入 PDF 页级出处、DOCX 页码提示、PPTX 幻灯片出处、XLSX 工作表覆盖检查与解析诊断门禁 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。P1 已接入 PDF、DOCX、PPTX 和 XLSX 出处与覆盖门禁。P2 已实测 XLSX 行组分块、预算变更及真实模型发布 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -69,7 +69,9 @@
 ## P2 长工作表按行分块
 
 - 对已核实的单表，超出分块预算后按连续数据行分组，重复原始列名、单位与 Markdown 分隔行。每块分别引用表头和实际数据区间，标题、表头、换行和数据全部计入 Unicode 代码点预算。超长单行按代码点切开，各片段沿用同一表内行号；表头本身占满预算时回退到原有分块路径。
-- 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。下一步开放分块预算配置，将配置写入入库指纹，再验证较小预算下的真实发布。
+- 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。此为默认预算下的观测。
+- `DOCINDEX_CHUNK_MAX_CODE_POINTS` 已贯通本地处理、ingest 和 worker，默认 2048 保留已有默认指纹，切换数值会改变 pipeline hash。独立的 CLI 验收运行了 collection create、ingest、worker、job get、review approve 和 search。同一文件调为 240 代码点后新建第 2 代；45 行冻结为 23 块并写入 384 维向量，查询返回全部 23 块且含 ROW-045。按相同设置再次提交得到 UNCHANGED。3 项定向测试与实测证据分别见 `verify-p2-chunk-budget.log` 和 `inspect-p2-chunk-budget-cli.json`。
+- 后续将模型拒绝超长冻结输入与暂时服务失败区分，验证终态、已发布旧版和冻结文本。继续原始 Excel 单元格精度、其他 P1 来源以及蓝图中未验收的 P2–P4 项。
 
 ## Windows 测试数据库启动
 

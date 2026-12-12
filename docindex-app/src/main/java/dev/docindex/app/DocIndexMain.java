@@ -94,18 +94,18 @@ public final class DocIndexMain {
         Path input = Path.of(args[1]);
         Path output = Path.of(args[3]).toAbsolutePath().normalize();
         Path work = output.resolve(".work");
-        var processor = processor(work.resolve("snapshots"), work.resolve("attempts"), OcrProfile.fromEnvironment());
+        var processor = processor(work.resolve("snapshots"), work.resolve("attempts"), IndexPipeline.fromEnvironment());
         if (args[0].equals("parse")) {
             return processor.parse(input, output);
         }
         return processor.process(input, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
     }
 
-    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, OcrProfile ocr) {
+    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
-        var parser = new ForkedTextParser(workerCommand(ocr), attemptRoot, Duration.ofMinutes(2),
+        var parser = new ForkedTextParser(workerCommand(pipeline.ocr()), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
-        return new LocalDocumentProcessor(snapshots, parser, 2048);
+        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints());
     }
 
     private static List<String> workerCommand(OcrProfile ocr) {

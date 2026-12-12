@@ -63,10 +63,6 @@ record OcrProfile(Path tessdata, List<String> languages, String digest) {
         return new OcrProfile(tessdata, languages, HexFormat.of().formatHex(profileDigest.digest()));
     }
 
-    String pipelineVersion() {
-        return enabled() ? IndexCommands.PIPELINE_VERSION + "-tesseract-" + digest : IndexCommands.PIPELINE_VERSION;
-    }
-
     boolean enabled() {
         return tessdata != null;
     }

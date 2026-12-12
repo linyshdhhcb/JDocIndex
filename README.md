@@ -2,7 +2,7 @@
 
 JDocIndex 是一个独立 Java 离线文档索引项目。它计划用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
-当前处于 P0。代码已接通文档受理、后台解析、人工复核、向量入库和已发布版本查询。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
+Windows 本机已跑通文档受理、后台解析、人工复核、向量入库和检索，正在推进 P1 格式出处与 P2 分块。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -30,5 +30,7 @@ python scripts/check-harness.py
 启用中文 OCR 时，将 `DOCINDEX_OCR_TESSDATA_DIR` 指向已准备好的 Tesseract 语言数据目录。`DOCINDEX_OCR_LANGUAGES` 默认使用 `chi_sim+eng`。`parse`、`process` 和 `worker` 使用该配置，`ingest` 会把语言及训练数据哈希写入处理指纹。提交端与 worker 使用相同配置，语言数据变更后的文档需要重新提交。 [P0 样本和验证](docs/development/p0-kickoff.md#本地解析与处理)
 
 `docindex ingest FILE --collection NAME --source-key KEY --idempotency-key REQUEST_ID` 保存输入快照和入库请求。`DOCINDEX_DATA_DIR` 默认是 `.local/docindex`，提交端与执行端需要使用共享的产物目录。`docindex job get ID` 返回业务状态和投递状态。`ACCEPTED` 表示请求已持久化，检索结果要等 worker 发布该 generation 后才可见。
+
+`DOCINDEX_CHUNK_MAX_CODE_POINTS` 控制每个分块的 Unicode 代码点上限，默认 2048。标题和重复表头计入预算。提交端和 worker 使用相同设置。若模型拒绝过长的输入，可调小预算并使用新的幂等键重新提交同一文件，系统会建立新的 generation。代码点预算与模型 token 上限分别计量。
 
 数据库迁移后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。

@@ -133,14 +133,14 @@ class PostgresWorkerIT {
         var collections = new PostgresCollections(db);
         var requests = new PostgresIngestRequests(db);
         var work = new PostgresIndexWork(db);
-        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), OcrProfile.disabled());
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), IndexPipeline.DEFAULT);
         String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
         try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
                     4 * 1024 * 1024, 16, 1);
             var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
             var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
-            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
+            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexPipeline.DEFAULT.version());
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
                 for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf", "p1-slides-ordered.pptx")) {
                     UUID job = acceptFixture(requests, collection, fixture, fixture);
@@ -204,14 +204,14 @@ class PostgresWorkerIT {
         var collections = new PostgresCollections(db);
         var requests = new PostgresIngestRequests(db);
         var work = new PostgresIndexWork(db);
-        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), OcrProfile.disabled());
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), IndexPipeline.DEFAULT);
         String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
         try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
                     4 * 1024 * 1024, 16, 1);
             var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
             var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
-            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
+            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexPipeline.DEFAULT.version());
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
                 String budget = "budget.xlsx";
                 UUID cached = acceptFixture(requests, collection, "p1-sheets-mixed-formula-cached.xlsx", budget);
@@ -257,7 +257,7 @@ class PostgresWorkerIT {
         Path root = data.resolve("snapshots");
         var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
         return requests.accept(collection, key, UUID.randomUUID().toString(), root, snapshot,
-                IndexCommands.PIPELINE_VERSION).result().jobId();
+                IndexPipeline.DEFAULT.version()).result().jobId();
     }
 
     private static JobInfo await(DbSchedulerWorker worker, PostgresIngestRequests requests, String namespace,
