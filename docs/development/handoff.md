@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。[P2 清洗、分块与复核](p2-acceptance.md)涵盖清洗审计、特殊块、模型预算、冻结清单与复核策略 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。[P2 清洗、分块与复核](p2-acceptance.md)涵盖清洗审计、特殊块、模型预算、冻结清单与复核策略。[P3 增量与恢复](p3-acceptance.md)覆盖版本生命周期、缓存、恢复、扫描和维护 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -11,7 +11,7 @@
 | 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、IR、原生结果、资源清单、原始传输结果和质量报告。`process` 额外保存清洗审计并冻结 JSONL 分块和清单。PDF 质量报告记录预期页数、逐页证据和覆盖警告 |
 | Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移。Windows 的 Ollama 0.5.7 与 `all-minilm:22m` 通过真实 Java 适配器验收，生成 384 维向量。证据为 `.build/evidence/system-maven/verify-live-ollama.log` |
 | 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7，Compose 配置已校验。按 [P0 启动方式](p0-kickoff.md#本地-postgresql-与-pgvector) 从宿主机终端运行 `scripts/start-postgres.ps1`。脚本验证实际版本及余弦距离排序，默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
-| 数据库迁移 | Flyway 在真实 PostgreSQL 17.12 / pgvector 0.8.7 应用 V1–V5 并通过重复启动检查。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0 |
+| 数据库迁移 | Flyway 在真实 PostgreSQL 17.12 / pgvector 0.8.7 应用 V1–V10 并通过重复启动检查。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0 |
 | Collection 与查询 | `collection create` 探测并保存模型摘要、维度和 profile 哈希。`search` 使用已保存的模型，按 namespace、collection 和 active generation 隔离候选，返回余弦距离和出处。真实 DOCX 和 PDF 复核发布后，6 条预设查询全部在 Top 5 命中正确证据。同一 PPTX 重排前后查询隐藏页校验值，分别返回对应生效版本的第 2 张和第 3 张 |
 | 入库请求 | `ingest` 先捕获不可变输入。事务内锁定幂等键及 source，再写 generation、业务 job、请求结果和 outbox。重放返回原结果，相同内容只复用当前有效意图或生效版本。`job get` 读取 namespace 内的业务及投递状态。数据库集成测试使用专用 `DOCINDEX_TEST_JDBC_URL`，覆盖回滚、幂等、重新提交旧内容和已发布版本查询 |
 | Outbox 投递 | `worker` 将待投递记录交给 db-scheduler 16.12.0 的 `scheduleIfNotExists`。任务仅携带稳定的 instance ID，同一领取版本绑定一个业务 token。重试耗尽时先保存业务失败，再清理队列 |
@@ -24,7 +24,8 @@
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | P1 最新全量 | Windows x64、Oracle JDK 25.0.2、本机 Maven 3.9.6 离线执行 `mvn -o -Poffice,pdf-evidence verify`，同时启用 Excel 原始坐标与 chi_sim+eng OCR。10 个模块成功，87 项通过，0 失败、0 错误、0 跳过。证据为 `.build/evidence/system-maven/verify-p1-final.log`。日志中可选模块的 Log4j 和调度器的 SLF4J 提示未配置日志提供者。 |
 | P1 发布核对 | PostgreSQL 17.12 / pgvector 0.8.7、Ollama all-minilm:22m，独立只读 SQL 核对 22 条测试版本记录。7 个预期失败版本全部为 ABANDONED 且分块数为 0，旧版继续生效。扫描、混合 PDF 和 PNG、JPEG 已发布。队列剩余 0 条。见 `inspect-p1-final.json`。 |
-| P2 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项和集成测试 37 项全部通过。下一阶段为 §21.5 P3 增量与可靠性 |
+| P2 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项和集成测试 37 项全部通过。 |
+| P3 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项、集成测试 47 项，0 跳过。下一阶段为 §21.6 P4 接入、打包和发行 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
 | 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
@@ -82,7 +83,7 @@
 - 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。此为默认预算下的观测。
 - `DOCINDEX_CHUNK_MAX_CODE_POINTS` 已贯通本地处理、ingest 和 worker，默认 2048 保留已有默认指纹，切换数值会改变 pipeline hash。独立的 CLI 验收运行了 collection create、ingest、worker、job get、review approve 和 search。同一文件调为 240 代码点后新建第 2 代；45 行冻结为 23 块并写入 384 维向量，查询返回全部 23 块且含 ROW-045。按相同设置再次提交得到 UNCHANGED。3 项定向测试与实测证据分别见 `verify-p2-chunk-budget.log` 和 `inspect-p2-chunk-budget-cli.json`。
 - 对 Ollama 0.5.7 在 embed 接口返回的明确上下文长度错误，worker 校验当前领取和获批检查点，将本代记为 FAILED / EMBEDDING_INPUT_TOO_LONG，终止该任务。其他响应沿用既有异常路径。实际测试复核 3 代：已发布的第 1 代仍可搜索，缺失公式缓存的第 2 代质量失败，输入超限的第 3 代保持冻结文件逐字节不变，三个调度任务均已收尾。7 项定向测试通过，日志与 SQL 摘要分别为 `verify-p2-model-length-terminal.log`、`inspect-p2-model-length-terminal.log`。
-- 后续清洗、特殊块、长度核算与复核验证见下文。下一阶段按 §21.5 核对 P3 增量和可靠性。
+- 后续清洗、特殊块、长度核算与复核验证见下文。P3 增量和可靠性验收见后续批次。
 
 ## P1 原生文档结构
 
@@ -222,6 +223,12 @@
 
 - 在独立恢复测试库注入只拒绝发布最后一步的约束，确认原 active、可见结果和向量阶段完整回滚。移除测试约束后沿用原游标发布。并发批准与删除仅允许先批准后撤回，或先删除后拒绝过期批准。
 - 定向 verify 6 项通过，见 .build/evidence/system-maven/p3-race.log。
+
+## P3 全量与 CLI 验收
+
+- Windows x64 配置 JDK 25.0.2，使用本机 Maven 3.9.6、已有缓存、回环 PostgreSQL 17.12 / pgvector 0.8.7 与 Ollama，启用 office、pdf-evidence 和中英文 OCR。mvn -o -Poffice,pdf-evidence verify 用时 5 分 53 秒，10 个模块成功，63 项单元测试及 47 项集成测试通过，0 失败、0 错误、0 跳过。可选日志提供者未配置的提示仍在。
+- 独立 CLI 验证取消、扫描、删除重放、缓存隔离、显式 GC 和备份恢复。临时源库和目标库均已移除。只读 SQL 核对本轮全量的 55 个任务，随后使用 job cancel 收尾仅用于受理的 6 个测试任务。复查无非终态任务、队列行或版本归属异常。
+- 证据为 .build/evidence/system-maven/p3-full.log、p3-cli.json、p3-verified.json 和 p3-after-cleanup.json。Linux、Wrapper、远程 CI 与跨主机部署未在本轮实测。
 
 ## Windows 测试数据库启动
 
