@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
+@org.junit.jupiter.api.extension.ExtendWith(IsolatedIndexDatabase.class)
 class PostgresWorkerIT {
     @TempDir Path data;
 

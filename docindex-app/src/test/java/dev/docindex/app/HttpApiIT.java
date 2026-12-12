@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="DOCINDEX_TEST_JDBC_URL", matches=".+")
 @EnabledIfEnvironmentVariable(named="DOCINDEX_TEST_OLLAMA_MODEL", matches=".+")
+@org.junit.jupiter.api.extension.ExtendWith(IsolatedIndexDatabase.class)
 class HttpApiIT {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final String token = UUID.randomUUID().toString();

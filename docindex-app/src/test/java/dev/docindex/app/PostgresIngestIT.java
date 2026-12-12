@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
+@org.junit.jupiter.api.extension.ExtendWith(IsolatedIndexDatabase.class)
 final class PostgresIngestIT {
     @TempDir
     Path snapshots;
@@ -312,6 +313,10 @@ final class PostgresIngestIT {
     }
 
     static PGSimpleDataSource testDatabase() {
+        return IsolatedIndexDatabase.dataSource();
+    }
+
+    static PGSimpleDataSource adminDatabase() {
         var db = new PGSimpleDataSource();
         db.setUrl(System.getenv("DOCINDEX_TEST_JDBC_URL"));
         db.setUser(System.getenv().getOrDefault("DOCINDEX_TEST_JDBC_USER", "docindex"));

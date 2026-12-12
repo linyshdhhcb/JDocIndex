@@ -264,6 +264,11 @@
 - 发行包增加 compose.offline.yaml、smoke-isolated.py 和中文扫描测试件。三个服务均禁止拉取，数据库 network_mode 为 none，模型和应用共用数据库网络命名空间。脚本为本次验收独立创建随机命名的临时项目并回收该项目的卷。
 - Docker Compose v2 的 config --quiet 通过，脚本用模拟响应走通 14 次调用和清理分支。真实 Docker Engine 仍因管道权限受限未验证。
 
+## P4 并行回归隔离
+
+- 业务 namespace 无法隔离调度表的任务领取。之前主目录与副本并行验证时复用同一库，另一次重跑出现游标恢复计数 2。改由 JUnit 根上下文为每个测试 JVM 建立独立库并在关闭时回收，不放宽故障注入和恢复计数断言。
+- 启用数据库、OCR、Ollama、Office 与 PDF 核验后，3 项 PostgresWorkerIT 和 1 项 SdkIT 定向验证均通过。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
