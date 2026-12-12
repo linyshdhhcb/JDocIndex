@@ -76,5 +76,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - run: python scripts/test-demo.py
       - name: Build, start and re-create the local Compose stack
         run: python scripts/check-quickstart.py

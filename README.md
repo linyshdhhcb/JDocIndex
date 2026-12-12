@@ -17,6 +17,16 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [开源 Issue 跟踪表](docs/ISSUES.md) | 50 个潜在问题和功能建议的当前情况、优先级与完成状态 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
 
+### 五分钟索引 Demo
+
+在仓库根目录使用 Python 3.9+ 和 Docker Compose v2 运行。
+
+```bash
+python scripts/demo.py
+```
+
+脚本提交内置样例，核对质量报告和正文后批准入库，用 `pressure` 搜索，打印命中的 `001.50 bar`，最后清理临时环境。首次构建和模型下载可能超过五分钟。已有 PostgreSQL 和 Ollama 时可直接使用解压后的发行包，见[本机运行与内网运行](docs/development/demo.md)。
+
 ### 只提取 Markdown，或单独清洗、分块
 
 在解压后的发行包目录运行。Windows PowerShell 可直接使用下列命令，Linux 和 macOS 将 `.\bin\docindex.cmd` 换成 `./bin/docindex`。每次输出一个新目录路径，无需数据库或模型。

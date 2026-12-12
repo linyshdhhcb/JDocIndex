@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **6 项**，未完成 **44 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **7 项**，未完成 **43 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 3 | 16 |
+| 🔴 P0 | 19 | 4 | 15 |
 | 🟠 P1 | 28 | 3 | 25 |
 | 🟡 P2 | 3 | 0 | 3 |
 
@@ -35,7 +35,7 @@
 | --- | --- | --- | --- | --- |
 | 11 | Maven Central 搜不到 JDocIndex，如何引入？ | 当前通过普通 JAR 和本地发行包接入，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
 | 12 | 有没有 Spring Boot Starter？ | 已有独立 Java SDK。若提供 Starter，建议以独立适配模块维护。 | 🟠 P1 | 否 |
-| 13 | 能否提供一个 5 分钟运行的完整 Demo？ | 已有 [Java 示例](../examples/consumer/Consumer.java)和 [Compose 入库、复核、检索示例](development/compose-quickstart.md)。尚未验证全新环境能否在 5 分钟内完成全流程。 | 🔴 P0 | 否 |
+| 13 | 能否提供一个 5 分钟运行的完整 Demo？ | [完整 Demo](development/demo.md)支持 Compose、内网包或本机发行包。Windows 在数据库和模型就绪后，从解压到建库、索引、复核、检索及清理实测 11.61 秒。首次联网构建与下载耗时另计。 | 🔴 P0 | 是 |
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |
 | 15 | 如何只使用解析、清洗、分块中的某个模块？ | 可分别使用 `parse`、`clean`、`chunk`。[Java 示例](../examples/consumer/Stages.java)和[命令](development/p4-release.md#按需运行一个阶段)已通过 Windows 验证，后两项处理 Markdown 时无需 Xberg。 | 🟠 P1 | 是 |
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | SDK 可借用宿主 DataSource 和 HttpClient，尚未提供通用的宿主线程池注入接口。 | 🟠 P1 | 否 |

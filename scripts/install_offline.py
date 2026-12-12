@@ -1,5 +1,6 @@
 """Install an already verified JDocIndex image set. No downloads or builds."""
 import argparse
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -19,8 +20,24 @@ def sha(path):
     return value.hexdigest()
 
 
+@lru_cache(maxsize=1)
+def compose_command():
+    """Probe the CLI only, without starting services or retrying a failed deployment."""
+    for command in (("docker", "compose"), ("docker-compose",)):
+        try:
+            version = subprocess.run([*command, "version", "--short"], timeout=15,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            continue
+        major = version.stdout.strip().lstrip(b"v").split(b".", 1)[0]
+        if version.returncode == 0 and major.isdigit() and int(major) >= 2:
+            return command
+    raise RuntimeError("Docker Compose v2 or newer required (docker compose or docker-compose)")
+
+
 def docker(*args, timeout=90):
-    return subprocess.run(["docker", *args], check=True, stdout=subprocess.PIPE,
+    command = [*compose_command(), *args[1:]] if args[0] == "compose" else ["docker", *args]
+    return subprocess.run(command, check=True, stdout=subprocess.PIPE,
                           timeout=timeout).stdout.decode("utf8").strip()
 
 

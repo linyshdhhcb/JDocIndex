@@ -1,6 +1,11 @@
 # 当前交接
 
-2026-12-13 · 14、15：[单独运行各阶段](p4-release.md#按需运行一个阶段)。Java 处理器新增 parse，CLI 新增独立 clean、chunk。保留 process 和索引原有的先清洗再分块语义。Windows x64、JDK 25、本地 Maven 3.9.6 离线双 profile 定向 verify 通过 20 项单测及 3 项集成测试。五个 ZIP 已重建，Windows CLI、Consumer 和 Stages 三种调用均通过。另在不可达数据库与模型地址下验证 parse，移开 Xberg JAR 后验证 clean 和 chunk。其余三个平台包通过静态核对。详见 `.build/evidence/system-maven/stages-*.log`。下一项为 13 完整索引演示。
+2026-12-13 · 13 [五分钟索引 Demo](demo.md)。Windows x64 使用 JDK 25、PostgreSQL 17、pgvector 0.8.7 和已准备的 Ollama all-minilm:22m。两次从全新解压运行 `python scripts/demo.py --local <发行包目录>`，分别用时 14.92 秒和 11.61 秒，均完成临时建库、迁移、提交、复核、发布和检索。清理后临时库均为 0。最近一次证据见 `.build/evidence/system-maven/demo-local.log`。
+
+- `python scripts/test-demo.py -v` 4 项和 `python scripts/test-offline.py` 7 项通过。覆盖核验失败不批准、建库失败不删库、部署前选择 Compose 命令。
+- 本机独立 Compose v2.32.4 通过随机端口配置校验。当前终端无法访问 Docker Desktop 引擎，容器冷启动、内网镜像导入和重建检索仍待 [CI](../../.github/workflows/harness.yml) 和 [Offline kit](../../.github/workflows/offline-kit.yml) 验收。
+
+2026-12-13 · 14、15：[单独运行各阶段](p4-release.md#按需运行一个阶段)。Java 处理器新增 parse，CLI 新增独立 clean、chunk。保留 process 和索引原有的先清洗再分块语义。Windows x64、JDK 25、本地 Maven 3.9.6 离线双 profile 定向 verify 通过 20 项单测及 3 项集成测试。五个 ZIP 已重建，Windows CLI、Consumer 和 Stages 三种调用均通过。另在不可达数据库与模型地址下验证 parse，移开 Xberg JAR 后验证 clean 和 chunk。其余三个平台包通过静态核对。详见 `.build/evidence/system-maven/stages-*.log`。
 
 2026-12-13 · [内网部署](offline-kit.md)。`python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64` 汇集三份镜像、固定模型、配置、清单及安装程序。项目内默认使用独立凭据卷和数据卷。另一目标是 linux/arm64。目标机执行 `python install.py`，禁用构建和拉取。
 
