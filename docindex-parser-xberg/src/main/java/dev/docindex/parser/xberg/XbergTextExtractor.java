@@ -1,5 +1,6 @@
 package dev.docindex.parser.xberg;
 
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import io.xberg.ExtractInput;
@@ -52,7 +53,8 @@ public final class XbergTextExtractor {
             config.withOcr(localOcr(tessdata, languages));
         }
         var document = extract(snapshot, config.build(), true);
-        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), XbergDiagnostics.map(document));
+        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), XbergDiagnostics.map(document),
+                XbergDocxPages.map(document));
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
@@ -93,9 +95,14 @@ public final class XbergTextExtractor {
         return document;
     }
 
-    public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+    public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
+                                     List<DocxPageHint> docxPageHints) {
         public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage) {
             this(markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        }
+
+        public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+            this(markdown, pdfPageCoverage, diagnostics, List.of());
         }
     }
 }

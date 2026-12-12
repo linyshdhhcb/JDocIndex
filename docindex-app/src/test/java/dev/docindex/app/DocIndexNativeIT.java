@@ -36,6 +36,7 @@ class DocIndexNativeIT {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         assertEquals("REVIEW_REQUIRED", report.path("conclusion").asText());
         assertTrue(report.path("pdfPageCoverage").isNull());
+        assertTrue(report.path("docxPageHints").isEmpty());
     }
 
     @Test
@@ -43,6 +44,29 @@ class DocIndexNativeIT {
         Path output = processFixture("p0b-digital.pdf");
         assertTrue(Files.readString(output.resolve("document.md")).contains("JDocIndex PDF native smoke"));
         assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
+    }
+
+    @Test
+    void reportsWordPageHintsFromExplicitAndCachedBreaks() throws Exception {
+        Path output = processFixture("p1-word-pagination-hints.docx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var raw = JSON.readTree(output.resolve("parser-result.json").toFile());
+        var parsed = JSON.readTree(output.resolve("parsed.json").toFile());
+        var hints = report.path("docxPageHints");
+        assertEquals(3, hints.size());
+        assertEquals(hints, raw.path("docxPageHints"));
+        assertEquals(hints, parsed.path("docxPageHints"));
+        assertTrue(report.path("pdfPageCoverage").isNull());
+
+        var frozen = reopen(output);
+        var ranges = frozen.chunks().stream().flatMap(chunk -> chunk.sourceRanges().stream()).toList();
+        assertTrue(frozen.reviewable());
+        assertTrue(ranges.stream().allMatch(range -> range.pdfPage() == null));
+        assertEquals(List.of(1, 2, 3), ranges.stream().map(range -> range.docxPageHint()).distinct().toList());
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.substring(hints.path(2).path("markdownStart").asInt(),
+                hints.path(2).path("markdownEnd").asInt()).contains("第三页提示"));
+        assertTrue(markdown.contains("001.50"));
     }
 
     @Test

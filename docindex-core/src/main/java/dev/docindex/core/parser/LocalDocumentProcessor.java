@@ -1,6 +1,7 @@
 package dev.docindex.core.parser;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
@@ -64,7 +65,7 @@ public final class LocalDocumentProcessor {
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics());
+                extraction.diagnostics(), extraction.docxPageHints());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -130,7 +131,7 @@ public final class LocalDocumentProcessor {
             warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
         }
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                coverage, diagnostics, warnings, otherBlocks, scope == null ? null
+                coverage, document.docxPageHints(), diagnostics, warnings, otherBlocks, scope == null ? null
                         : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha));
     }
 
@@ -157,8 +158,9 @@ public final class LocalDocumentProcessor {
     }
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
-                                 PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics, List<String> warnings,
-                                 List<Integer> otherBlocks, ChunkManifest chunks) {
+                                 PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
+                                 ParserDiagnostics diagnostics, List<String> warnings, List<Integer> otherBlocks,
+                                 ChunkManifest chunks) {
     }
 
     private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {

@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
@@ -62,7 +63,21 @@ public final class ForkedTextParser {
                 && page.markdownRange().end() > response.markdown().length())) {
             throw new IOException("PDF page range exceeds the parser Markdown output");
         }
-        return new Extraction(response.markdown(), file, coverage, response.diagnostics());
+        var hints = response.docxPageHints();
+        if (coverage != null && !hints.isEmpty()) {
+            throw new IOException("Parser returned conflicting source formats");
+        }
+        int previousPage = 0;
+        int previousEnd = 0;
+        for (var hint : hints) {
+            if (hint.page() <= previousPage || hint.markdownStart() < previousEnd
+                    || hint.markdownEnd() > response.markdown().length()) {
+                throw new IOException("Invalid DOCX page hint range");
+            }
+            previousPage = hint.page();
+            previousEnd = hint.markdownEnd();
+        }
+        return new Extraction(response.markdown(), file, coverage, response.diagnostics(), hints);
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {
@@ -100,13 +115,18 @@ public final class ForkedTextParser {
     }
 
     public record Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
-                             ParserDiagnostics diagnostics) {
+                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
         public Extraction(String markdown, Path artifact) {
             this(markdown, artifact, null);
         }
 
         public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage) {
             this(markdown, artifact, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        }
+
+        public Extraction(String markdown, Path artifact, PdfPageCoverage pdfPageCoverage,
+                          ParserDiagnostics diagnostics) {
+            this(markdown, artifact, pdfPageCoverage, diagnostics, List.of());
         }
     }
 }

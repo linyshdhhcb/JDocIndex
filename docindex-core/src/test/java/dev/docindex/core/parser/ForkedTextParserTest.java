@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
@@ -67,6 +68,8 @@ class ForkedTextParserTest {
         assertThrows(IOException.class, () -> parser("mismatch", 4096).extract(snapshot));
         assertThrows(IOException.class, () -> parser("wrong-version", 4096).extract(snapshot));
         assertThrows(IOException.class, () -> parser("wrong-type", 4096).extract(snapshot));
+        var invalidHint = assertThrows(IOException.class, () -> parser("invalid-hint", 4096).extract(snapshot));
+        assertEquals("Invalid DOCX page hint range", invalidHint.getMessage());
     }
 
     @Test
@@ -118,19 +121,26 @@ class ForkedTextParserTest {
                 case "oversized" -> Files.writeString(result, "x".repeat(8192));
                 case "mismatch" -> ParserFiles.write(result, 4096,
                         new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated", null,
-                                ParserDiagnostics.EMPTY));
+                                ParserDiagnostics.EMPTY, List.of()));
                 case "wrong-version" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
                     ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content", null,
-                            ParserDiagnostics.EMPTY));
+                            ParserDiagnostics.EMPTY, List.of()));
+                }
+                case "invalid-hint" -> {
+                    var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
+                            ParserFiles.Request.class);
+                    ParserFiles.write(result, 4096, new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(),
+                            "content", null, ParserDiagnostics.EMPTY, List.of(new DocxPageHint(2, 0, 2048))));
                 }
                 case "wrong-type" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
                     Files.writeString(result, "{\"version\":" + ParserFiles.VERSION + ",\"inputSha256\":\""
                             + request.inputSha256() + "\",\"markdown\":123,\"pdfPageCoverage\":null,"
-                            + "\"diagnostics\":{\"warningCount\":0,\"warnings\":[],\"ocrFailureCount\":0,\"ocrFailures\":[]}}");
+                            + "\"diagnostics\":{\"warningCount\":0,\"warnings\":[],\"ocrFailureCount\":0,\"ocrFailures\":[]},"
+                            + "\"docxPageHints\":[]}");
                 }
                 case "mutate" -> TextParserWorker.run(attempt, input -> {
                     Files.writeString(input, "XYZ");

@@ -10,15 +10,20 @@ public record DocumentChunk(String id, int ordinal, List<String> headingPath, St
         sourceRanges = List.copyOf(sourceRanges);
     }
 
-    /** Half-open UTF-16 range in the Markdown artifact with an optional verified original PDF page. */
-    public record SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage) {
+    /** Half-open UTF-16 range with a verified PDF page or an approximate Word pagination hint. */
+    public record SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
+                              Integer docxPageHint) {
         public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd) {
             this(blockOrdinal, markdownStart, markdownEnd, null);
         }
 
+        public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage) {
+            this(blockOrdinal, markdownStart, markdownEnd, pdfPage, null);
+        }
+
         public SourceRange {
-            if (pdfPage != null && pdfPage < 1) {
-                throw new IllegalArgumentException("A PDF page number must be positive");
+            if (pdfPage != null && (pdfPage < 1 || docxPageHint != null) || docxPageHint != null && docxPageHint < 1) {
+                throw new IllegalArgumentException("Invalid source page or pagination hint");
             }
         }
     }

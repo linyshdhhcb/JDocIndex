@@ -5,13 +5,9 @@ import dev.docindex.api.PdfPageCoverage.MarkdownRange;
 import dev.docindex.api.PdfPageCoverage.Page;
 import dev.docindex.api.PdfPageCoverage.State;
 import io.xberg.ExtractedDocument;
-import io.xberg.PageBoundary;
 import io.xberg.PageContent;
 import io.xberg.PageUnitType;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.TreeMap;
@@ -43,20 +39,7 @@ final class XbergPdfPages {
                 failedPages.add(number);
             }
         }
-        var boundaries = new HashMap<Integer, PageBoundary>();
-        if (structure.boundaries() != null) {
-            for (var boundary : structure.boundaries()) {
-                if (boundaries.putIfAbsent(boundary.pageNumber(), boundary) != null) {
-                    // Duplicate offsets cannot establish which interval represents the page.
-                    boundaries.clear();
-                    break;
-                }
-            }
-        }
-
-        byte[] utf8 = document.content().getBytes(StandardCharsets.UTF_8);
-        int byteCursor = 0;
-        int charCursor = 0;
+        var ranges = new XbergPageRanges(document.content(), structure.boundaries());
         var pages = new TreeMap<Integer, Page>();
         int previousPage = 0;
         var extractedPages = document.pages() == null ? List.<PageContent>of() : document.pages();
@@ -76,22 +59,9 @@ final class XbergPdfPages {
                 continue;
             }
 
-            MarkdownRange range = null;
-            var boundary = boundaries.get(number);
-            if (boundary != null && boundary.byteStart() >= byteCursor && boundary.byteEnd() > boundary.byteStart()
-                    && boundary.byteEnd() <= utf8.length) {
-                int start = (int) boundary.byteStart();
-                int end = (int) boundary.byteEnd();
-                byte[] pageBytes = content.getBytes(StandardCharsets.UTF_8);
-                if (Arrays.equals(utf8, start, end, pageBytes, 0, pageBytes.length)) {
-                    int charStart = charCursor + new String(utf8, byteCursor, start - byteCursor,
-                            StandardCharsets.UTF_8).length();
-                    charCursor = charStart + content.length();
-                    byteCursor = end;
-                    range = new MarkdownRange(charStart, charCursor);
-                }
-            }
-            pages.put(number, new Page(number, State.PROCESSED_NONEMPTY, range));
+            var range = ranges.match(number, content);
+            pages.put(number, new Page(number, State.PROCESSED_NONEMPTY,
+                    range == null ? null : new MarkdownRange(range.start(), range.end())));
         }
         for (int number : failedPages) {
             pages.put(number, new Page(number, State.OCR_FAILED, null));

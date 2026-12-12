@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
 import dev.docindex.api.ParsedDocument.Block;
@@ -26,15 +27,19 @@ public final class MarkdownIrParser {
     }
 
     public ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage) {
-        return parse(snapshot, markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        return parse(snapshot, markdown, pdfPageCoverage, ParserDiagnostics.EMPTY, List.of());
     }
 
     ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
-                         ParserDiagnostics diagnostics) {
+                         ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
         var headings = new ArrayList<Title>();
         var blocks = new ArrayList<Block>();
-        List<PdfPageCoverage.Page> mappedPages = pdfPageCoverage == null ? List.of() : pdfPageCoverage.pages().stream()
-                .filter(page -> page.markdownRange() != null).toList();
+        List<PageRange> mappedPages = pdfPageCoverage == null
+                ? docxPageHints.stream().map(hint -> new PageRange(hint.page(), hint.markdownStart(), hint.markdownEnd()))
+                        .toList()
+                : pdfPageCoverage.pages().stream().filter(page -> page.markdownRange() != null)
+                        .map(page -> new PageRange(page.number(), page.markdownRange().start(), page.markdownRange().end()))
+                        .toList();
         int pageIndex = 0;
         Node root = parser.parse(markdown);
         for (Node node = root.getFirstChild(); node != null; node = node.getNext()) {
@@ -58,20 +63,25 @@ public final class MarkdownIrParser {
             int start = spans.getFirst().getInputIndex();
             var last = spans.getLast();
             int end = last.getInputIndex() + last.getLength();
-            while (pageIndex < mappedPages.size() && mappedPages.get(pageIndex).markdownRange().end() <= start) {
+            while (pageIndex < mappedPages.size() && mappedPages.get(pageIndex).end() <= start) {
                 pageIndex++;
             }
-            Integer pdfPage = null;
+            Integer sourcePage = null;
             if (pageIndex < mappedPages.size()) {
                 var page = mappedPages.get(pageIndex);
-                if (page.markdownRange().start() <= start && end <= page.markdownRange().end()) {
-                    pdfPage = page.number();
+                if (page.start() <= start && end <= page.end()) {
+                    sourcePage = page.number();
                 }
             }
             blocks.add(new Block(blocks.size(), kind, headings.stream().map(Title::text).toList(),
-                    markdown.substring(start, end), start, end, pdfPage));
+                    markdown.substring(start, end), start, end, pdfPageCoverage == null ? null : sourcePage,
+                    pdfPageCoverage == null ? sourcePage : null));
         }
-        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics);
+        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics,
+                docxPageHints);
+    }
+
+    private record PageRange(int number, int start, int end) {
     }
 
     private record Title(int level, String text) {

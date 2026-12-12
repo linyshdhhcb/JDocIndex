@@ -24,7 +24,7 @@ import java.util.UUID;
 
 final class IndexCommands {
     private static final ObjectMapper JSON = new ObjectMapper();
-    static final String PIPELINE_VERSION = "xberg-1.5.4-markdown-ir-pdf-pages-diagnostics-v1-heading-2048-v1";
+    static final String PIPELINE_VERSION = "xberg-1.5.4-markdown-ir-source-pages-diagnostics-v1-heading-2048-v1";
 
     private IndexCommands() {
     }

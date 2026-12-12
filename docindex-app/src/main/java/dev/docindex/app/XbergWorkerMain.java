@@ -18,7 +18,7 @@ public final class XbergWorkerMain {
             TextParserWorker.runWithPageCoverage(attempt, source -> {
                 var extraction = extractor.extractWithPageCoverage(source);
                 return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage(),
-                        extraction.diagnostics());
+                        extraction.diagnostics(), extraction.docxPageHints());
             });
             return;
         }
@@ -35,7 +35,7 @@ public final class XbergWorkerMain {
                 throw new IOException("OCR language data changed during parsing");
             }
             return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage(),
-                    extraction.diagnostics());
+                    extraction.diagnostics(), extraction.docxPageHints());
         });
     }
 }

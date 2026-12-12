@@ -1,10 +1,12 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 /** Worker side of the text parser protocol for one attempt. */
 public final class TextParserWorker {
@@ -30,7 +32,7 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage(), content.diagnostics()));
+                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints()));
     }
 
     @FunctionalInterface
@@ -43,9 +45,14 @@ public final class TextParserWorker {
         Content extract(Path snapshot) throws IOException;
     }
 
-    public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+    public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
+                          List<DocxPageHint> docxPageHints) {
         public Content(String markdown, PdfPageCoverage pdfPageCoverage) {
             this(markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        }
+
+        public Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+            this(markdown, pdfPageCoverage, diagnostics, List.of());
         }
     }
 }

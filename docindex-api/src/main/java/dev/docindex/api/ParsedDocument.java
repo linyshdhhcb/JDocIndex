@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /** Minimal document IR whose block ranges refer to the parser's Markdown output. */
 public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
-                             ParserDiagnostics diagnostics) {
+                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
     public static final int SCHEMA_VERSION = 1;
 
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks) {
@@ -16,6 +16,11 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         this(schemaVersion, input, blocks, pdfPageCoverage, ParserDiagnostics.EMPTY);
     }
 
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+                          ParserDiagnostics diagnostics) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, List.of());
+    }
+
     public ParsedDocument {
         if (schemaVersion != SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported document schema version");
@@ -23,6 +28,7 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         Objects.requireNonNull(input, "input");
         blocks = List.copyOf(blocks);
         diagnostics = Objects.requireNonNullElse(diagnostics, ParserDiagnostics.EMPTY);
+        docxPageHints = docxPageHints == null ? List.of() : List.copyOf(docxPageHints);
         int previousEnd = 0;
         for (int ordinal = 0; ordinal < blocks.size(); ordinal++) {
             var block = blocks.get(ordinal);
@@ -37,10 +43,15 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
 
     /** Half-open UTF-16 range in the Markdown artifact, with the exact text at that range. */
     public record Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
-                        int markdownStart, int markdownEnd, Integer pdfPage) {
+                        int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint) {
         public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
                      int markdownStart, int markdownEnd) {
             this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, null);
+        }
+
+        public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
+                     int markdownStart, int markdownEnd, Integer pdfPage) {
+            this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, pdfPage, null);
         }
 
         public Block {
@@ -48,7 +59,9 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
             headingPath = List.copyOf(headingPath);
             Objects.requireNonNull(rawContent, "rawContent");
             if (ordinal < 0 || markdownStart < 0 || markdownEnd <= markdownStart
-                    || markdownEnd - markdownStart != rawContent.length() || pdfPage != null && pdfPage < 1) {
+                    || markdownEnd - markdownStart != rawContent.length()
+                    || pdfPage != null && (pdfPage < 1 || docxPageHint != null)
+                    || docxPageHint != null && docxPageHint < 1) {
                 throw new IllegalArgumentException("Invalid document block range");
             }
         }
