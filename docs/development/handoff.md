@@ -235,6 +235,11 @@
 - 普通 docindex-app JAR 增加 JDocIndex.processor、open、worker、migrate。Options 和 Config 使用 JDK 与项目类型。受控流在落盘后关闭，DataSource 与 HttpClient 由宿主管理。SDK 构造不触发迁移、建目录或调度。
 - 定向 verify 6 项通过，含无服务同步解析、中文目录、删除源文件后真实入库检索、关闭后的宿主资源复用。见 .build/evidence/system-maven/p4-sdk.log。
 
+## P4 HTTP 与 CLI 等待
+
+- JDK HttpServer 默认仅监听 127.0.0.1，令牌鉴权，原始请求体上传，文件 50 MiB、JSON 64 KiB、并发 8、交换限时 60 秒。serve 仅在 --worker 时启动执行器。ingest --wait SECONDS 只等业务状态。
+- 定向 verify 5 项通过，含真实 HTTP 建集合、校验、幂等、审批、检索、取消及删除。临时数据库 CLI 实测 1 秒超时后任务仍为 ACCEPTED。见 .build/evidence/system-maven/p4-http.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

@@ -1,0 +1,171 @@
+package dev.docindex.app;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import dev.docindex.api.InputTooLargeException;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+/** Loopback example. The namespace and model are fixed by the host process. */
+final class IndexHttpServer implements AutoCloseable {
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
+    private final JDocIndex.DocumentIndexer index;
+    private final HttpServer server;
+    private final byte[] credential;
+    private final Semaphore permits = new Semaphore(8);
+    private final java.util.concurrent.ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+    private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
+    private boolean closed;
+
+    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token) throws IOException {
+        if (token == null || token.isBlank() || token.length() < 16) {
+            throw new IllegalArgumentException("DOCINDEX_HTTP_TOKEN must contain at least 16 characters");
+        }
+        this.index = index;
+        credential = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 32);
+        server.setExecutor(requests);
+        server.createContext("/", this::handle);
+    }
+
+    int port() { return server.getAddress().getPort(); }
+    void start() { server.start(); }
+
+    private void handle(HttpExchange x) throws IOException {
+        try (x) {
+            if (!permits.tryAcquire()) {
+                reply(x, 429, Map.of("errorCode","BUSY"));
+                return;
+            }
+            var timeout = deadlines.schedule(x::close, 60, TimeUnit.SECONDS);
+            try {
+                String route = x.getRequestMethod() + " " + x.getRequestURI().getRawPath();
+                if (route.equals("GET /health")) {
+                    reply(x, 200, Map.of("status","UP"));
+                    return;
+                }
+                String auth = x.getRequestHeaders().getFirst("Authorization");
+                if (auth == null || !MessageDigest.isEqual(credential, auth.getBytes(StandardCharsets.UTF_8))) {
+                    reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
+                    return;
+                }
+                route(x, route);
+            } catch (InputTooLargeException large) {
+                reply(x, 413, Map.of("errorCode","BODY_TOO_LARGE"));
+            } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
+                reply(x, 400, Map.of("errorCode","INVALID_REQUEST"));
+            } catch (SQLException | IOException failure) {
+                reply(x, 503, Map.of("errorCode","SERVICE_UNAVAILABLE"));
+            } catch (InterruptedException stop) {
+                Thread.currentThread().interrupt();
+            } finally {
+                timeout.cancel(false);
+                permits.release();
+            }
+        }
+    }
+
+    private void route(HttpExchange x, String route) throws IOException, SQLException, InterruptedException {
+        switch (route) {
+            case "POST /v1/collections" -> reply(x, 201, index.createCollection(field(json(x), "name")));
+            case "POST /v1/index-jobs" -> {
+                String name = header(x,"X-Filename");
+                if (!name.matches("[^/\\\\:\\p{Cntrl}]{1,240}[.][A-Za-z0-9]{1,16}")) {
+                    throw new IllegalArgumentException("Invalid filename");
+                }
+                String length = x.getRequestHeaders().getFirst("Content-Length");
+                if (length != null && Long.parseLong(length) > DocIndexMain.MAX_INPUT_BYTES) {
+                    throw new InputTooLargeException(DocIndexMain.MAX_INPUT_BYTES);
+                }
+                var result = index.submit(header(x,"X-Collection"), header(x,"X-Source-Key"),
+                        header(x,"Idempotency-Key"), name, x::getRequestBody);
+                reply(x, result.jobId() == null ? 200 : 202, result);
+            }
+            case "POST /v1/search" -> {
+                var body = json(x);
+                reply(x, 200, IndexCommands.hits(index.search(field(body,"collection"), field(body,"query"),
+                        body.path("limit").asInt(5))));
+            }
+            default -> {
+                var path = x.getRequestURI().getRawPath().split("/", -1);
+                if (route.startsWith("DELETE /v1/sources/") && path.length == 4) {
+                    String key = URLDecoder.decode(path[3].replace("+","%2B"), StandardCharsets.UTF_8);
+                    reply(x, 200, index.delete(header(x,"X-Collection"), key, header(x,"Idempotency-Key")));
+                } else if (route.startsWith("GET /v1/jobs/") && path.length == 4) {
+                    var job = index.getJob(UUID.fromString(path[3]));
+                    com.fasterxml.jackson.databind.node.ObjectNode body = JSON.valueToTree(job);
+                    body.put("businessStatus", job.status());
+                    reply(x, 200, body);
+                } else if (route.startsWith("POST /v1/jobs/") && path.length == 5) {
+                    UUID id = UUID.fromString(path[3]);
+                    switch (path[4]) {
+                        case "cancel" -> reply(x, 200, Map.of("id",id,"status",index.cancel(id)));
+                        case "retry" -> reply(x, 202, index.retry(id, header(x,"Idempotency-Key"), "http"));
+                        case "review" -> {
+                            var body = json(x);
+                            String decision = field(body,"decision");
+                            if (!List.of("APPROVE","REJECT").contains(decision)) throw new IllegalArgumentException();
+                            reply(x, 200, index.review(id, field(body,"reportHash"), field(body,"actor"),
+                                    header(x,"Idempotency-Key"), decision.equals("APPROVE"), body.path("reason").asText(null)));
+                        }
+                        default -> missing(x);
+                    }
+                } else missing(x);
+            }
+        }
+    }
+
+    private static String header(HttpExchange x, String name) {
+        String value = x.getRequestHeaders().getFirst(name);
+        if (value == null || value.isBlank() || value.length() > 256) throw new IllegalArgumentException();
+        return value;
+    }
+
+    private static String field(JsonNode body, String name) {
+        if (body == null || !body.path(name).isTextual() || body.path(name).asText().isBlank()) {
+            throw new IllegalArgumentException();
+        }
+        return body.path(name).asText();
+    }
+
+    private static JsonNode json(HttpExchange x) throws IOException {
+        byte[] bytes = x.getRequestBody().readNBytes(65537);
+        if (bytes.length > 65536) throw new InputTooLargeException(65536);
+        return JSON.readTree(bytes);
+    }
+
+    private static void missing(HttpExchange x) throws IOException {
+        reply(x, 404, Map.of("errorCode","NOT_FOUND"));
+    }
+
+    private static void reply(HttpExchange x, int status, Object body) throws IOException {
+        byte[] data = JSON.writeValueAsBytes(body);
+        x.getResponseHeaders().set("Content-Type","application/json; charset=utf-8");
+        x.sendResponseHeaders(status, data.length);
+        x.getResponseBody().write(data);
+    }
+
+    @Override public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        server.stop(1);
+        deadlines.shutdownNow();
+        requests.shutdownNow();
+    }
+}

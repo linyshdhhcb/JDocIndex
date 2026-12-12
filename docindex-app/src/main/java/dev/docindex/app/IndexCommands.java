@@ -164,8 +164,8 @@ final class IndexCommands {
         return collections.search(profile, vector, limit);
     }
 
-    static String ingest(Path input, String collection, String sourceKey, String idempotencyKey)
-            throws IOException, SQLException {
+    static String ingest(Path input, String collection, String sourceKey, String idempotencyKey, int waitSeconds)
+            throws IOException, SQLException, InterruptedException {
         var pipeline = IndexPipeline.fromEnvironment();
         var dataSource = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(dataSource).require(namespace(), collection);
@@ -179,6 +179,20 @@ final class IndexCommands {
                 Files.deleteIfExists(snapshot.path().getParent());
             } catch (IOException failure) {
                 System.err.println("Could not remove the unused input snapshot");
+            }
+        }
+        var id = submission.result().jobId();
+        if (waitSeconds > 0 && id != null) {
+            var requests = new PostgresIngestRequests(dataSource);
+            long deadline = System.nanoTime() + Duration.ofSeconds(waitSeconds).toNanos();
+            while (true) {
+                var job = requests.requireJob(namespace(), id);
+                boolean pending = job.status().equals("ACCEPTED") || job.status().equals("RUNNING");
+                if (!pending || System.nanoTime() >= deadline) {
+                    return JSON.writeValueAsString(java.util.Map.of("submission", submission.result(),
+                            "job", job, "timedOut", pending));
+                }
+                Thread.sleep(200);
             }
         }
         return JSON.writeValueAsString(submission.result());
@@ -249,6 +263,33 @@ final class IndexCommands {
         return JSON.writeValueAsString(work.decide(namespace(), id, options.get("--report-hash"),
                 options.getOrDefault("--actor", System.getProperty("user.name", "local")),
                 options.getOrDefault("--idempotency-key", "job:" + id), decision, options.get("--reason")));
+    }
+
+    static void serve(String[] args) throws IOException, InterruptedException {
+        boolean startWorker = args[args.length - 1].equals("--worker");
+        int end = args.length - (startWorker ? 1 : 0);
+        if (end != 1 && !(end == 3 && args[1].equals("--port"))) throw new IllegalArgumentException("Invalid serve flags");
+        int port = end == 1 ? 8080 : Integer.parseInt(args[2]);
+        var pipeline = IndexPipeline.fromEnvironment();
+        var options = new JDocIndex.Options(pipeline.maxChunkCodePoints(), pipeline.policy(), pipeline.ocr().tessdata(),
+                String.join("+", pipeline.ocr().languages()), pipeline.excelProvider() != null);
+        var config = new JDocIndex.Config(namespace(), dataRoot(),
+                URI.create(System.getenv().getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
+                configuredModel(), options);
+        var db = IndexDatabase.openDataSource();
+        db.setSocketTimeout(30);
+        try (var transport = transport(); var index = JDocIndex.open(config, db, transport);
+             var worker = JDocIndex.worker(config, db, transport);
+             var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"))) {
+            if (startWorker) worker.start();
+            api.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                api.close();
+                worker.close();
+            }, "docindex-http-stop"));
+            System.err.println("JDocIndex HTTP listening on 127.0.0.1:" + api.port() + ", worker=" + startWorker);
+            new java.util.concurrent.CountDownLatch(1).await();
+        }
     }
 
     static void worker() throws IOException, InterruptedException {

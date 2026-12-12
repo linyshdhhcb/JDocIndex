@@ -26,7 +26,8 @@ public final class DocIndexMain {
                    docindex doctor
                    docindex migrate
                    docindex collection create NAME
-                   docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
+                   docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY] [--wait SECONDS]
+                   docindex serve [--port PORT] [--worker]
                    docindex scan DIR --collection NAME [--prune-missing]
                    docindex gc --collection NAME --older-than-days N [--apply]
                    docindex backup --out DIR
@@ -60,11 +61,20 @@ public final class DocIndexMain {
                 System.out.println("Migrations applied: " + IndexDatabase.migrate());
             } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
                 System.out.println(IndexCommands.createCollection(args[2]));
-            } else if ((args.length == 6 || args.length == 8) && args[0].equals("ingest")
-                    && args[2].equals("--collection") && args[4].equals("--source-key")
-                    && (args.length == 6 || args[6].equals("--idempotency-key"))) {
-                String key = args.length == 6 ? UUID.randomUUID().toString() : args[7];
-                System.out.println(IndexCommands.ingest(Path.of(args[1]), args[3], args[5], key));
+            } else if (args.length >= 6 && args[0].equals("ingest")
+                    && args[2].equals("--collection") && args[4].equals("--source-key")) {
+                int end = args.length;
+                int wait = 0;
+                if (end >= 8 && args[end - 2].equals("--wait")) {
+                    wait = Integer.parseInt(args[end - 1]);
+                    if (wait < 1 || wait > 86400) throw new IllegalArgumentException("Wait must be 1..86400 seconds");
+                    end -= 2;
+                }
+                if (end != 6 && !(end == 8 && args[6].equals("--idempotency-key"))) throw new IllegalArgumentException(USAGE);
+                String key = end == 6 ? UUID.randomUUID().toString() : args[7];
+                System.out.println(IndexCommands.ingest(Path.of(args[1]), args[3], args[5], key, wait));
+            } else if (args.length >= 1 && args[0].equals("serve")) {
+                IndexCommands.serve(args);
             } else if (args.length == 7 && args[0].equals("source") && args[1].equals("delete")
                     && args[3].equals("--collection") && args[5].equals("--idempotency-key")) {
                 System.out.println(IndexCommands.delete(args[2], args[4], args[6]));
