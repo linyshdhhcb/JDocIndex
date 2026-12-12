@@ -4,6 +4,7 @@ import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import javax.sql.DataSource;
+import java.sql.SQLException;
 
 final class IndexDatabase {
     private IndexDatabase() {
@@ -35,5 +36,31 @@ final class IndexDatabase {
                 .cleanDisabled(true)
                 .load()
                 .migrate().migrationsExecuted;
+    }
+
+    static Health inspect() throws SQLException {
+        var source = openDataSource();
+        source.setSocketTimeout(5);
+        try (var connection = source.getConnection();
+             var statement = connection.prepareStatement("""
+                     SELECT current_setting('server_version'), current_setting('server_version_num')::integer,
+                            (SELECT extversion FROM pg_extension WHERE extname = 'vector'),
+                            to_regclass('docindex.di_checkpoint') IS NOT NULL
+                              AND to_regclass('docindex.di_chunk') IS NOT NULL
+                              AND to_regclass('docindex_queue.scheduled_tasks') IS NOT NULL
+                     """);
+             var rows = statement.executeQuery()) {
+            if (!rows.next()) {
+                throw new SQLException("Database did not return its version");
+            }
+            int version = rows.getInt(2);
+            String vector = rows.getString(3);
+            boolean migrated = rows.getBoolean(4);
+            return new Health(version >= 170000 && version < 180000 && "0.8.7".equals(vector) && migrated,
+                    rows.getString(1), vector, migrated, null);
+        }
+    }
+
+    record Health(boolean ready, String version, String pgvector, boolean migrated, String error) {
     }
 }

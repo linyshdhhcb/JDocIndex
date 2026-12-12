@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 public final class DocIndexMain {
     private static final String USAGE = """
             Usage: docindex (parse|process) FILE --out DIRECTORY
+                   docindex doctor
                    docindex migrate
                    docindex collection create NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
@@ -41,7 +42,11 @@ public final class DocIndexMain {
             return;
         }
         try {
-            if (args.length == 1 && args[0].equals("migrate")) {
+            if (args.length == 1 && args[0].equals("doctor")) {
+                if (!IndexCommands.doctor()) {
+                    System.exit(1);
+                }
+            } else if (args.length == 1 && args[0].equals("migrate")) {
                 System.out.println("Migrations applied: " + IndexDatabase.migrate());
             } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
                 System.out.println(IndexCommands.createCollection(args[2]));

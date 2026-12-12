@@ -29,11 +29,63 @@ final class IndexCommands {
     private IndexCommands() {
     }
 
+    static boolean doctor() throws IOException, InterruptedException {
+        var database = databaseHealth();
+        var model = modelHealth();
+        Path root = dataRoot();
+        Path existing = root;
+        while (!Files.exists(existing) && existing.getParent() != null) {
+            existing = existing.getParent();
+        }
+        boolean writable = directoryWritable(existing);
+        var javaVersion = Runtime.version();
+        boolean ready = javaVersion.feature() == 25 && writable && database.ready() && model.profile() != null;
+        var results = new DoctorReport(ready, javaVersion.toString(), root.toString(), writable, database, model);
+        System.out.println(JSON.writeValueAsString(results));
+        return ready;
+    }
+
+    private static boolean directoryWritable(Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return false;
+        }
+        try {
+            Path probe = Files.createTempFile(directory, ".docindex-write-", ".tmp");
+            Files.delete(probe);
+            return true;
+        } catch (IOException | SecurityException failure) {
+            return false;
+        }
+    }
+
+    private static IndexDatabase.Health databaseHealth() {
+        try {
+            return IndexDatabase.inspect();
+        } catch (IllegalArgumentException failure) {
+            String error = System.getenv("DOCINDEX_JDBC_PASSWORD") == null
+                    ? "DOCINDEX_JDBC_PASSWORD is required" : "Invalid JDBC configuration";
+            return new IndexDatabase.Health(false, null, null, false, error);
+        } catch (SQLException failure) {
+            return new IndexDatabase.Health(false, null, null, false, "SQLSTATE " + failure.getSQLState());
+        }
+    }
+
+    private static ModelHealth modelHealth() throws InterruptedException {
+        String model = configuredModel();
+        try (var transport = transport()) {
+            return new ModelHealth(model, client(transport).probe(model), null);
+        } catch (IllegalArgumentException failure) {
+            return new ModelHealth(model, null, "Invalid Ollama configuration");
+        } catch (IOException failure) {
+            String detail = failure.getMessage();
+            return new ModelHealth(model, null, detail == null ? failure.getClass().getSimpleName() : detail);
+        }
+    }
+
     static String createCollection(String name) throws IOException, InterruptedException, SQLException {
         var collections = new PostgresCollections(IndexDatabase.openDataSource());
         try (var transport = transport()) {
-            String model = System.getenv().getOrDefault("DOCINDEX_OLLAMA_MODEL", "embeddinggemma:300m");
-            var profile = client(transport).probe(model);
+            var profile = client(transport).probe(configuredModel());
             return JSON.writeValueAsString(collections.create(namespace(), name, profile.modelId(),
                     profile.digest(), profile.dimensions()));
         }
@@ -130,6 +182,10 @@ final class IndexCommands {
         return System.getenv().getOrDefault("DOCINDEX_NAMESPACE", "local");
     }
 
+    private static String configuredModel() {
+        return System.getenv().getOrDefault("DOCINDEX_OLLAMA_MODEL", "embeddinggemma:300m");
+    }
+
     private static HttpClient transport() {
         return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
@@ -142,5 +198,12 @@ final class IndexCommands {
 
     private record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
                        JsonNode provenance, double cosineDistance) {
+    }
+
+    private record DoctorReport(boolean ready, String java, String dataDirectory, boolean directoryWritable,
+                                IndexDatabase.Health postgres, ModelHealth ollama) {
+    }
+
+    private record ModelHealth(String modelId, Profile profile, String error) {
     }
 }
