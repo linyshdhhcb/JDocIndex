@@ -2,13 +2,13 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。P1 已接入 PDF、DOCX、PPTX 和 XLSX 出处与覆盖门禁。P2 已实测 XLSX 行组分块、预算变更及真实模型发布 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。P2 已实测 XLSX 行组分块、预算变更及真实模型发布 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
-| 最小 IR | CommonMark 0.28.0 提取标题层级、段落和其他块。每块保留 Markdown UTF-16 区间和原始字符串。PDF 原始页码来自 Xberg 提供的页字节区间和逐页文本，两者与 Markdown 对齐后才填充 `pdfPage` |
+| IR v2 | CommonMark 0.28.0 提取标题层级、段落和其他块。每块保留 Markdown UTF-16 区间和原始字符串。PDF 原始页码来自 Xberg 提供的页字节区间和逐页文本，两者与 Markdown 对齐后才填充 `pdfPage` |
 | 分块 | 段落按标题合并，长段落优先按句子边界切分。每块带 Markdown 区间、世代内稳定 ID 和实际输入哈希。PDF 页码按每个来源区段保存，覆盖多个段落的分块可以引用多个页码。分块预算使用 Unicode 代码点，表格等其他块保留在 IR |
-| 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、最小 IR、原始传输结果和质量报告。`process` 额外冻结 JSONL 分块。PDF 质量报告记录预期页数、逐页证据和覆盖警告 |
+| 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、IR、原生结果、资源清单、原始传输结果和质量报告。`process` 额外冻结 JSONL 分块。PDF 质量报告记录预期页数、逐页证据和覆盖警告 |
 | Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移。Windows 的 Ollama 0.5.7 与 `all-minilm:22m` 通过真实 Java 适配器验收，生成 384 维向量。证据为 `.build/evidence/system-maven/verify-live-ollama.log` |
 | 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7，Compose 配置已校验。按 [P0 启动方式](p0-kickoff.md#本地-postgresql-与-pgvector) 从宿主机终端运行 `scripts/start-postgres.ps1`。脚本验证实际版本及余弦距离排序，默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
 | 数据库迁移 | Flyway 在真实 PostgreSQL 17.12 / pgvector 0.8.7 应用 V1–V4 并通过重复启动检查。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0 |
@@ -16,10 +16,10 @@
 | 入库请求 | `ingest` 先捕获不可变输入。事务内锁定幂等键及 source，再写 generation、业务 job、请求结果和 outbox。重放返回原结果，相同内容只复用当前有效意图或生效版本。`job get` 读取 namespace 内的业务及投递状态。数据库集成测试使用专用 `DOCINDEX_TEST_JDBC_URL`，覆盖回滚、幂等、重新提交旧内容和已发布版本查询 |
 | Outbox 投递 | `worker` 将待投递记录交给 db-scheduler 16.12.0 的 `scheduleIfNotExists`。任务仅携带稳定的 instance ID，同一领取版本绑定一个业务 token。重试耗尽时先保存业务失败，再清理队列 |
 | 复核与发布 | worker 从已接受的快照解析，冻结分块和报告，保持 `REVIEW_REQUIRED` 直至 `review approve` 按哈希批准。审查通过后按批提交向量与游标，完整后在同一事务切换 active generation，发布后重入仅收尾 |
-| 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
+| 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。子 JVM 探测 Xberg 格式及启用的 OCR 后端，另用实际文档验证解析 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
-| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，63 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-xlsx-table-rows.log` |
-| 本批增量验收 | 混合公式表的单元测试、原生 CLI 与真实 PostgreSQL/Ollama 集成测试共 3 项通过，0 跳过。离线定向日志为 `.build/evidence/system-maven/verify-p1-mixed-formula-targeted.log`。只读 SQL 核对 `budget.xlsx` 第 1 版仍为生效的 PUBLISHED，第 2 版为 FAILED / DOCUMENT_QUALITY_FAILED，证据为 `inspect-p1-mixed-formula.log`。本批全量运行在应用测试阶段因外部遥测连接被中止，上行 63 项是表内行号批次的全量结果。 |
+| 早期全量验收 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行 `mvn -o verify`。8 个模块成功，63 项通过，0 失败、0 错误、0 跳过，包含 4 项真实数据库集成测试。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-xlsx-table-rows.log` |
+| 早期增量验收 | 混合公式表的单元测试、原生 CLI 与真实 PostgreSQL/Ollama 集成测试共 3 项通过，0 跳过。离线定向日志为 `.build/evidence/system-maven/verify-p1-mixed-formula-targeted.log`。只读 SQL 核对 `budget.xlsx` 第 1 版仍为生效的 PUBLISHED，第 2 版为 FAILED / DOCUMENT_QUALITY_FAILED，证据为 `inspect-p1-mixed-formula.log`。该批次全量曾因外部遥测连接中止，后续采用本地回环服务和离线 Maven 复验。 |
 | 中断恢复验收 | 真实 PostgreSQL 验证入库回滚与请求幂等、outbox ACK 丢失后重投、向量首批提交后按游标续写、未发布 generation 隔离及发布后重放收尾 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
@@ -32,7 +32,7 @@
 - 显式配置 OCR 时只使用本地 Tesseract。实测 Xberg 1.5.4 的默认 OCR 流水线遇到疑似空白页会尝试 PaddleOCR，显式单阶段配置后中文 PNG 仍可提取 `原生文档解析验证` 和 `001.50 bar`。
 - 合成定位样本 `p1-pdf-pages.pdf` 保留带重音字符的两页，验证页码 1 和 2 以及 UTF-16 切片。SHA-256 为 `e3c1e18decaf1f1472b92ab59f90d922ac6d716733523cac88af1fbd88a1309f`。
 - 合成覆盖样本 `p1-pdf-page-without-text.pdf` 的第 2 页只有矢量图形，验证该页进入覆盖异常、禁止批准，后一页仍标为 3。SHA-256 为 `d14528108c57fd61ee9973f9d56f21983ca72967d0fd29d49a7ba9e517ec4061`。
-- P1 余项包括可靠确认真空白页、完整文档树、PPTX 空页与图形页覆盖、XLSX 工作表出处。复杂 PDF、扫描 PDF 和目标 Linux 需继续运行真实样本。
+- 后续文档树、空白页、图形页和工作表验收见下文。复杂版式评测与目标 Linux 验收另行跟踪。
 
 ## P1 解析诊断
 
@@ -45,16 +45,16 @@
 - 解析协议升至 v4。Xberg 至少返回两个分页单元时才使用其页码提示。页级 Markdown 区间复用 PDF 的 UTF-8 字节和逐页文本校验，区间外的块保留已有 Markdown 出处。
 - 冻结分块、IR 和检索出处使用独立的 `docxPageHint` 字段。该字段表示来自显式分页或缓存分页的线索，Word 当前排版和原文覆盖仍未知。
 - 合成样本 `p1-word-pagination-hints.docx` 同时包含显式分页与缓存分页，预期得到 1、2、3 三个提示，并保留中文和 `001.50`。SHA-256 为 `0d8271a16a2fdc23229a0be743183eed304bf127760348e5d8e12885ab603491`。
-- 对同一样本探查 Xberg 文档树时，原始 DOCX 的横向合并单元格返回了 `colSpan=1`，因此该样本的合并关系仍待专项验证和补充。
+- 对同一样本探查 Xberg 文档树时，原始 DOCX 的横向合并单元格返回了 `colSpan=1`，同一快照的原始合并关系另见下文 Word 原文表格证据。
 
 ## P1 PPTX 幻灯片出处
 
 - `parse`、`process` 和入库 worker 对照原始 OOXML 的播放顺序、slide relationship 及 Xberg 的逐页 Markdown。可核实的区段在 IR、冻结分块和检索出处中保留从 1 开始的 `pptxSlide`。每张幻灯片使用自己的标题和分块边界。
 - 当前正文索引包含隐藏页，以原始 slide XML 的 `show` 属性确定隐藏状态。独立的演讲者备注来自 Xberg 的 `speakerNotes`，保存在解析结果和 IR。质量报告仅记录是否有备注。
-- 固定版 Xberg 按编号部件顺序返回文本。worker 对照 OOXML 播放列表，父进程按已核实的页正文区间重排，重新计算导出与冻结分块的 UTF-16 区间。原始传输结果保留原生 Markdown 与该文本中的区间，便于复查。重复引用、部件缺失或重排时发现未归属正文，则报告 `PPTX_SOURCE_ORDER_UNVERIFIED`，保留 Markdown 供检查并阻止批准。空页或区间无法核对时报告 `PPTX_SLIDE_COVERAGE_INCOMPLETE`。有正文范围但没有形成任何索引段落的幻灯片也会拦截发布。
+- 固定版 Xberg 按编号部件顺序返回文本。worker 对照 OOXML 播放列表，父进程按已核实的页正文区间重排，重新计算导出与冻结分块的 UTF-16 区间。原始传输结果保留原生 Markdown 与该文本中的区间，便于复查。重复引用、部件缺失或重排时发现未归属正文，则报告 `PPTX_SOURCE_ORDER_UNVERIFIED`，保留 Markdown 供检查并阻止批准。正文为空且来源未确认或区间无法核对时报告 `PPTX_SLIDE_COVERAGE_INCOMPLETE`。有正文范围但没有形成任何索引段落的幻灯片也会拦截发布。
 - 三份合成演示分别验证正常三页、空白中间页和调整播放顺序，SHA-256 前 12 位依次为 `42621e24b0e5`、`f47222de9493`、`6a778999e5c4`。正常样本覆盖中文、补充平面字符、前导零和百分号。文件位于 `docindex-parser-xberg/src/test/resources/fixtures/p1-slides-*.pptx`。真实数据库验收查询三段 384 维向量，逐段出处为 1、2、3。SQL 摘要见 `.build/evidence/system-maven/inspect-p1-pptx.log`。
 - 重排样本的部件顺序为 3、1、2（按播放列表读取部件号）。播放第 1 张保留演讲者备注，隐藏页位于播放第 3 张。真实数据库测试将同一份文档从普通版更新为重排版。待批准时命中旧版第 2 张，发布后同一查询命中新版第 3 张。重复目标样本 `p1-slides-ambiguous-target.pptx`（SHA-256 前 12 位 `c0f84b3b72e7`）覆盖阻止批准的路径。
-- 子进程协议 v6 允许原始结果的幻灯片编号按原生文本出现顺序排列，并更新流水线指纹。已冻结的分块仍使用原有出处字段。当前重排支持从 1 连续编号且一一对应的标准 slide 部件；图形页覆盖与非常规部件布局待验证。
+- 子进程协议 v6 允许原始结果的幻灯片编号按原生文本出现顺序排列，并更新流水线指纹。已冻结的分块仍使用原有出处字段。当前重排支持从 1 连续编号且一一对应的标准 slide 部件；纯图形页已验证会阻止批准，非常规部件布局保持复核。
 
 ## P1 XLSX 工作表覆盖检查
 
@@ -64,7 +64,7 @@
 - worker 协议 v7 将已核实的整份工作表清单写入原始结果、IR 和质量报告。每个有归属的分块区段带 `xlsxSheet`，含原始表名、从 1 开始的工作簿序号及 `VISIBLE/HIDDEN/VERY_HIDDEN`。空白中间表保留序号。不同工作表的段落独立分块。旧冻结分块仍可读取。真实检索命中隐藏表“审计”的 `002.70`，出处为第 3 张。只读数据库摘要在 `.build/evidence/system-maven/inspect-p1-xlsx-sources.log`。
 - 协议 v8 在单张工作表的原生二维单元格与逐行 Markdown 完全对应时记录每行的 UTF-16 区间。检索区段的 `xlsxTableRows.firstRow/lastRow` 为包含端点的表内行号，表头从 1 开始。Markdown 表格分隔行没有来源行号。多表、转义或行内容不匹配时保留工作表级出处。报告记录已核实的行列数。真实入库样本起点为 Excel D4，检索区段返回表内第 1–2 行；全量 63 项通过。
 - 对混合数据表逐个检查源单元格的公式与缓存，单表最多流式检查 64 MiB XML、工作簿累计 128 MiB，超限转覆盖失败。缺失结果或 Excel 错误缓存会阻止批准，报告保留源表名和单元格地址。空字符串需有显式字符串类型和缓存元素，数值 0 和布尔 false 均为有效结果。三份混合工作簿在“预算”的 B2 分别使用 27.5、无数值缓存和 Excel 错误，SHA-256 前 12 位为 `f65017bbbcea`、`034ac91f0a9e`、`44d0516ac40c`。公式使用文件内已有结果，缓存的新鲜度和公式重算仍未验证。
-- 精确 Excel 单元格坐标及公式表达式保留仍待独立实现和验收。
+- 可选路径保留原坐标及公式表达式，见下节。
 
 ## P1 可选 Excel 原始单元格
 
@@ -79,7 +79,7 @@
 - 合成样本 `p1-sheets-long-table.xlsx`（SHA-256 前 12 位 `b85e2a2633b7`）含 45 行数据、中文、补充平面字符、单位和前导零。分块验收逐块检查表头与原文切片，从数据第 1 行到第 45 行逐行对账。本批 9 项定向测试通过，0 跳过，见 `verify-p2-xlsx-row-groups.log`。另用本机 `all-minilm:22m`、`truncate=false` 探查三个冻结分块（2043、2043、333 代码点），均收到 HTTP 400：超出模型上下文。见 `inspect-p2-long-table-embeddings.json`。此为默认预算下的观测。
 - `DOCINDEX_CHUNK_MAX_CODE_POINTS` 已贯通本地处理、ingest 和 worker，默认 2048 保留已有默认指纹，切换数值会改变 pipeline hash。独立的 CLI 验收运行了 collection create、ingest、worker、job get、review approve 和 search。同一文件调为 240 代码点后新建第 2 代；45 行冻结为 23 块并写入 384 维向量，查询返回全部 23 块且含 ROW-045。按相同设置再次提交得到 UNCHANGED。3 项定向测试与实测证据分别见 `verify-p2-chunk-budget.log` 和 `inspect-p2-chunk-budget-cli.json`。
 - 对 Ollama 0.5.7 在 embed 接口返回的明确上下文长度错误，worker 校验当前领取和获批检查点，将本代记为 FAILED / EMBEDDING_INPUT_TOO_LONG，终止该任务。其他响应沿用既有异常路径。实际测试复核 3 代：已发布的第 1 代仍可搜索，缺失公式缓存的第 2 代质量失败，输入超限的第 3 代保持冻结文件逐字节不变，三个调度任务均已收尾。7 项定向测试通过，日志与 SQL 摘要分别为 `verify-p2-model-length-terminal.log`、`inspect-p2-model-length-terminal.log`。
-- 下一批按 §21.3 补充原生文档树、独立表格视图、公式和图片。
+- 下一批按 §21.4 补充清洗记录、特殊块策略、模型长度核算和拒绝复核流程。
 
 ## P1 原生文档结构
 
@@ -126,6 +126,11 @@
 - PostgresWorkerIT 新增两组真实索引验收。TXT、Markdown、HTML、带引号跨行 CSV、PNG、JPEG、扫描 PDF、混合 PDF 按各自输入受理，核验 IR 的 source 与 generation，复核发布后用固定问题在 Top 5 核对来源与原始数值。
 - 独立故障用例在测试子 JVM 写入合法结果后强制以 17 退出。调度重试 3 次，仅旧版 001.50 bar 可检索，新版 0 块发布。该用例注入子进程异常退出，不触发真实原生库故障。
 - 本机 PostgreSQL 17.12、pgvector 0.8.7、Ollama all-minilm:22m 和本地 OCR 定向 verify，3 项真实集成与 3 项配置测试通过。见 .build/evidence/system-maven/verify-p1-live-matrix.log。
+
+## P1 明确输入失败原因
+
+- 已验证 Xberg 1.5.4 对截断 PDF 和加密 PDF 返回同一异常类型。按明确的加密提示区分 PDF_PASSWORD_REQUIRED 和 DOCUMENT_PARSE_FAILED。未配置 OCR 的图片返回 OCR_NOT_CONFIGURED。只对明确的输入错误终止当前尝试，其他非零退出仍按既有重试策略处理。
+- 本机真实 CLI 和 PostgresWorkerIT.indexesRealDocxPdfAndSlidesAfterReview 通过。只读 SQL 确认上述三个失败版本均无分块且旧版有效。加密样本由仓库数字 PDF 生成，SHA-256 前缀 5382871e972d。验证日志 verify-p1-full.log 中 86 项有 1 项独立组合配置错误，下一项修复流水线版本超过 256 字符的上限。
 
 ## Windows 测试数据库启动
 

@@ -1,5 +1,6 @@
 package dev.docindex.app;
 
+import dev.docindex.api.ParserInputException;
 import dev.docindex.core.parser.TextParserWorker;
 import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.parser.xberg.XbergTextExtractor;
@@ -15,6 +16,8 @@ public final class XbergWorkerMain {
     public static void main(String[] args) throws IOException {
         try {
             execute(args);
+        } catch (ParserInputException failure) {
+            System.exit(ParserWorkerException.exitCode(failure.reason()));
         } catch (LinkageError failure) {
             System.exit(ParserWorkerException.NATIVE_LOAD_FAILED);
         }
@@ -31,14 +34,14 @@ public final class XbergWorkerMain {
         }
         if (Boolean.getBoolean("docindex.parser.probe")) {
             if (!XbergTextExtractor.probe(profile.enabled())) {
-                System.exit(ParserWorkerException.OCR_NOT_CONFIGURED);
+                throw new ParserInputException(ParserInputException.Reason.OCR_NOT_CONFIGURED, null);
             }
             return;
         }
         TextParserWorker.runWithPageCoverage(attempt, source -> {
             String name = source.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
             if (!profile.enabled() && (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg"))) {
-                System.exit(ParserWorkerException.OCR_NOT_CONFIGURED);
+                throw new ParserInputException(ParserInputException.Reason.OCR_NOT_CONFIGURED, null);
             }
             var extraction = extractor.extractWithPageCoverage(source, profile.tessdata(), profile.languages(), attempt);
             if (profile.enabled() && !OcrProfile.load(profile.tessdata(), args[2]).digest().equals(profile.digest())) {

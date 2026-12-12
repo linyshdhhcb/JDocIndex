@@ -334,6 +334,24 @@ class PostgresWorkerIT {
                 assertThrows(IllegalArgumentException.class,
                         () -> work.approve(namespace, incomplete, failed.qualityReportSha256(), "test"));
                 assertTrue(requests.requireJob(namespace, accepted).active());
+
+                String pdf = "p0b-digital.pdf";
+                byte[] bytes = Files.readAllBytes(data.resolve(pdf));
+                Path truncated = Files.write(data.resolve("broken.pdf"), java.util.Arrays.copyOf(bytes, 64));
+                UUID broken = accept(requests, collection, truncated, pdf);
+                assertEquals("DOCUMENT_PARSE_FAILED", await(scheduler, requests, namespace, broken, "FAILED").errorCode());
+                UUID locked = acceptFixture(requests, collection, "p1-pdf-locked.pdf", pdf);
+                assertEquals("PDF_PASSWORD_REQUIRED", await(scheduler, requests, namespace, locked, "FAILED").errorCode());
+                UUID noOcr = acceptFixture(requests, collection, "p0b-ocr-zh.png", pdf);
+                assertEquals("OCR_NOT_CONFIGURED", await(scheduler, requests, namespace, noOcr, "FAILED").errorCode());
+                for (var id : List.of(broken, locked, noOcr)) {
+                    var rejected = requests.requireJob(namespace, id);
+                    assertFalse(rejected.active());
+                    assertEquals(0, rejected.chunkCount());
+                    org.junit.jupiter.api.Assertions.assertNull(rejected.artifactRef());
+                }
+                assertEvidence(collections, collection, ollama, model,
+                        new Evidence("What is the rated pressure?", pdf, "001.50 bar"));
             }
         }
     }

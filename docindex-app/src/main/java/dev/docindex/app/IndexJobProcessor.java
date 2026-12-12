@@ -6,6 +6,7 @@ import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
 import dev.docindex.core.parser.LocalDocumentProcessor;
+import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
 import dev.docindex.embedding.ollama.OllamaHttpException;
@@ -56,7 +57,17 @@ final class IndexJobProcessor {
             var input = attempt.input();
             var snapshot = FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(),
                     input.bytes(), input.hash());
-            var output = processor.processSnapshot(snapshot, artifactRoot, scope);
+            Path output;
+            try {
+                output = processor.processSnapshot(snapshot, artifactRoot, scope);
+            } catch (ParserWorkerException failure) {
+                var rejection = failure.rejection();
+                if (rejection.isEmpty()) {
+                    throw failure;
+                }
+                work.rejectParserInput(attempt, rejection.get());
+                return;
+            }
             var prepared = FrozenIndexDocument.read(artifactRoot, output.getFileName().toString(), scope, input.hash());
             work.prepare(attempt, prepared.artifactRef(), prepared.manifestHash(), prepared.qualityHash(),
                     prepared.chunks().size(), prepared.reviewable());

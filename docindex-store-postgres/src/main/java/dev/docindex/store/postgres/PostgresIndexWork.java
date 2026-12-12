@@ -176,6 +176,20 @@ public final class PostgresIndexWork {
         });
     }
 
+    public void rejectParserInput(Attempt attempt, dev.docindex.api.ParserInputException.Reason reason)
+            throws SQLException {
+        transaction(connection -> {
+            var job = guarded(connection, attempt);
+            if (job != null) {
+                if (job.checkpoint() != null) {
+                    throw new IllegalStateException("Cannot reject a frozen generation as a parser failure");
+                }
+                abandon(connection, job, attempt.claim().jobId(), "FAILED", reason.name());
+            }
+            return null;
+        });
+    }
+
     public void rejectOversizedInput(Attempt attempt) throws SQLException {
         transaction(connection -> {
             var job = guarded(connection, attempt);

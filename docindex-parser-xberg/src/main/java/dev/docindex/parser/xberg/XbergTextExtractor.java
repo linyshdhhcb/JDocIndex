@@ -3,6 +3,7 @@ package dev.docindex.parser.xberg;
 import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
+import dev.docindex.api.ParserInputException;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
@@ -142,6 +143,12 @@ public final class XbergTextExtractor {
         List<ExtractedDocument> documents;
         try {
             documents = Xberg.extract(input, config).results();
+        } catch (io.xberg.ParsingException exception) {
+            // The 1.5.4 binding uses the same exception type for locked and malformed PDFs.
+            boolean locked = String.valueOf(exception.getMessage())
+                    .startsWith("Parsing error: PDF is encrypted and requires a password");
+            throw new ParserInputException(locked ? ParserInputException.Reason.PDF_PASSWORD_REQUIRED
+                    : ParserInputException.Reason.DOCUMENT_PARSE_FAILED, exception);
         } catch (XbergRsException exception) {
             throw new IOException("Xberg could not extract text from " + localFile.getFileName(), exception);
         }
