@@ -31,6 +31,19 @@ class ParserProcessRunnerTest {
     private final ParserProcessRunner runner = new ParserProcessRunner();
 
     @Test
+    void cleansNativeExtractionAfterWorkerExit() throws Exception {
+        for (int code : List.of(0, 17)) {
+            var command = javaCommand("native", Integer.toString(code));
+            command.add(1, ParserProcessRunner.PRIVATE_JAVA_TMP);
+            var result = runner.run(command, attempt, NORMAL_TIMEOUT, 1024);
+            assertEquals(code, result.exitCode());
+            var path = Path.of(Files.readString(attempt.resolve("private-temp.txt")));
+            assertTrue(path.getFileName().toString().startsWith("jdocindex-worker-"));
+            assertFalse(Files.exists(path));
+        }
+    }
+
+    @Test
     void passesArgumentsAndUsesTheAttemptDirectory() throws Exception {
         String argument = "中文 文档 & 文件.docx";
         var result = runner.run(javaCommand("argument", argument), attempt, NORMAL_TIMEOUT, 1024);
@@ -138,6 +151,12 @@ class ParserProcessRunnerTest {
     public static final class Child {
         public static void main(String[] args) throws Exception {
             switch (args[0]) {
+                case "native" -> {
+                    Path tmp = Path.of(System.getProperty("java.io.tmpdir"));
+                    Files.writeString(Files.createDirectory(tmp.resolve("nested")).resolve("test.dll"), "stub");
+                    Files.writeString(Path.of("private-temp.txt"), tmp.toString());
+                    System.exit(Integer.parseInt(args[1]));
+                }
                 case "argument" -> {
                     Files.writeString(Path.of("argument.txt"), args[1]);
                     System.out.writeBytes(args[1].getBytes(StandardCharsets.UTF_8));

@@ -2,6 +2,7 @@ package dev.docindex.app;
 
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.ForkedTextParser;
+import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import org.flywaydb.core.api.FlywayException;
@@ -149,7 +150,7 @@ public final class DocIndexMain {
         String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
                 .collect(Collectors.joining(File.pathSeparator));
-        var command = new ArrayList<>(List.of(java.toString(), "-Xmx512m", "--enable-preview",
+        var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP, "-Xmx512m", "--enable-preview",
                 "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());

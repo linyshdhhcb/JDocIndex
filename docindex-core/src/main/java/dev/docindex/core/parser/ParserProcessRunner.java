@@ -4,7 +4,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.FileVisitResult;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
@@ -19,12 +23,45 @@ import java.util.function.BooleanSupplier;
 
 /** Runs an application-configured parser command in a caller-owned attempt directory. */
 public final class ParserProcessRunner {
+    /** Marker in the first JVM option slot. The parent owns the directory until child exit. */
+    public static final String PRIVATE_JAVA_TMP = "-Djava.io.tmpdir={private-worker-directory}";
+
     private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(40);
     private static final long STOP_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(2);
     private static final long DESCENDANT_GRACE_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 
     /** Drains both output channels, retaining at most {@code maxLogBytes} bytes from each. */
     public Result run(List<String> command, Path attemptDirectory, Duration timeout, int maxLogBytes)
+            throws IOException, InterruptedException {
+        var args = List.copyOf(command);
+        if (args.size() < 2 || !PRIVATE_JAVA_TMP.equals(args.get(1))) {
+            return launch(args, attemptDirectory, timeout, maxLogBytes);
+        }
+        // A loaded DLL cannot be deleted in a Windows shutdown hook of the loading JVM.
+        Path temporary = Files.createTempDirectory("jdocindex-worker-").toAbsolutePath();
+        try (var cleanup = (java.io.Closeable) () -> removeTemporaryTree(temporary)) {
+            var isolated = new java.util.ArrayList<>(args);
+            isolated.set(1, "-Djava.io.tmpdir=" + temporary);
+            return launch(isolated, attemptDirectory, timeout, maxLogBytes);
+        }
+    }
+
+    private static void removeTemporaryTree(Path root) throws IOException {
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult postVisitDirectory(Path dir, IOException failure) throws IOException {
+                if (failure != null) throw failure;
+                Files.delete(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private Result launch(List<String> command, Path attemptDirectory, Duration timeout, int maxLogBytes)
             throws IOException, InterruptedException {
         long timeoutNanos = Objects.requireNonNull(timeout, "timeout").toNanos();
         if (timeoutNanos <= 0 || maxLogBytes < 0) {

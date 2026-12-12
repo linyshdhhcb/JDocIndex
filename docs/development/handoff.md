@@ -245,6 +245,10 @@
 - JDK 25、现有 Maven 3.9.6 离线缓存执行双 profile package 与 dependency:list，python scripts/package-release.py 重验运行依赖锁。41 个普通 JAR 含 32 个第三方依赖，无 Spring 类。包内附迁移、源码、校验值和原始通知。Windows x64 中文和空格路径解压，CLI 与独立 javac 示例均保留 001.50 bar。python scripts/check-harness.py 通过。
 - Docker Desktop 的 Linux 管道拒绝当前执行环境访问。已提供 Dockerfile、非 root 运行及 Linux CI 的 --network none 测试，等待实际执行。
 
+## P4 Windows 原生库回收
+
+- 本机批量评测发现已加载的 DLL 无法由子 JVM 退出钩子自行删除。解析及 doctor 探测改用父进程创建的独立临时目录，在子进程结束后回收，不跟随符号链接。ParserProcessRunnerTest 7 项和 DocIndexNativeIT 21 项通过。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
