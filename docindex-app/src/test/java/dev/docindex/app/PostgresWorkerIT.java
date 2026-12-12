@@ -39,7 +39,7 @@ class PostgresWorkerIT {
     @TempDir Path data;
 
     @Test
-    void publishesOnceAndClosesAReplayedSchedulerExecution() throws Exception {
+    void resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);
         String namespace = "test-" + UUID.randomUUID();
@@ -50,7 +50,9 @@ class PostgresWorkerIT {
         var document = Files.writeString(data.resolve("manual.md"), "test paragraph");
         UUID jobId = accept(requests, collection, document, "manual");
         String reportHash = "b".repeat(64);
-        var injected = new AtomicBoolean();
+        var interruptedAfterBatch = new AtomicBoolean();
+        var resumedAfterBatch = new AtomicInteger();
+        var interruptedAfterPublish = new AtomicBoolean();
         var ignoredTerminalInvocation = new AtomicInteger();
         try (var scheduler = DbSchedulerWorker.start(db, claim -> {
             var attempt = work.begin(claim);
@@ -61,24 +63,37 @@ class PostgresWorkerIT {
                 return;
             }
             if (attempt.checkpoint() == null) {
-                work.prepare(attempt, "test-artifact", "c".repeat(64), reportHash, 1, true);
+                work.prepare(attempt, "test-artifact", "c".repeat(64), reportHash, 2, true);
                 return;
             }
             String text = "generation " + attempt.generation();
-            var batch = List.of(new IndexedChunk("chunk", text, "{}", List.of(1f, 0f, 0f)));
-            var staleClaim = new Claim(claim.jobId(), claim.instanceId(), claim.pickedBy(), claim.version() - 1);
-            var staleAttempt = new Attempt(staleClaim, attempt.token(), attempt.sourceId(), attempt.generation(),
-                    attempt.collection(), attempt.input(), attempt.checkpoint(), attempt.pipelineHash());
-            assertThrows(ClaimLost.class, () -> work.append(staleAttempt, 0, batch));
-            assertTrue(work.append(attempt, 0, batch));
+            var first = List.of(new IndexedChunk("first", text, "{}", List.of(1f, 0f, 0f)));
+            int cursor = attempt.checkpoint().completedChunks();
+            if (cursor == 0) {
+                var staleClaim = new Claim(claim.jobId(), claim.instanceId(), claim.pickedBy(), claim.version() - 1);
+                var staleAttempt = new Attempt(staleClaim, attempt.token(), attempt.sourceId(), attempt.generation(),
+                        attempt.collection(), attempt.input(), attempt.checkpoint(), attempt.pipelineHash());
+                assertThrows(ClaimLost.class, () -> work.append(staleAttempt, 0, first));
+                assertTrue(work.append(attempt, 0, first));
+                if (claim.jobId().equals(jobId) && interruptedAfterBatch.compareAndSet(false, true)) {
+                    throw new IOException("Injected failure after the vector batch and its cursor committed");
+                }
+            } else {
+                assertEquals(1, cursor);
+                resumedAfterBatch.incrementAndGet();
+                assertThrows(IllegalStateException.class, () -> work.append(attempt, 0, first));
+            }
+            assertThrows(IllegalStateException.class, () -> work.publish(attempt));
             var visible = collections.search(collection, List.of(1f, 0f, 0f), 5);
             if (attempt.generation() == 1) {
                 assertTrue(visible.isEmpty());
             } else {
-                assertEquals(List.of("generation 1"), visible.stream().map(hit -> hit.content()).toList());
+                assertEquals(List.of("generation 1", "generation 1"), visible.stream().map(hit -> hit.content()).toList());
             }
+            var second = List.of(new IndexedChunk("second", text, "{}", List.of(0f, 1f, 0f)));
+            assertTrue(work.append(attempt, 1, second));
             work.publish(attempt);
-            if (injected.compareAndSet(false, true)) {
+            if (claim.jobId().equals(jobId) && interruptedAfterPublish.compareAndSet(false, true)) {
                 throw new IOException("Injected failure after publication and before queue acknowledgement");
             }
         })) {
@@ -90,11 +105,12 @@ class PostgresWorkerIT {
             assertEquals(accepted, work.approve(namespace, jobId, reportHash, "test"));
             assertTrue(await(scheduler, requests, namespace, jobId, "PUBLISHED").active());
             awaitQueueRemoval(db, jobId + ":2");
-            assertTrue(injected.get());
+            assertTrue(interruptedAfterBatch.get());
+            assertTrue(interruptedAfterPublish.get());
+            assertEquals(1, resumedAfterBatch.get());
             assertEquals(1, ignoredTerminalInvocation.get());
             var hits = collections.search(collection, List.of(1f, 0f, 0f), 5);
-            assertEquals(1, hits.size());
-            assertEquals("generation 1", hits.getFirst().content());
+            assertEquals(List.of("generation 1", "generation 1"), hits.stream().map(hit -> hit.content()).toList());
 
             Files.writeString(document, "updated test paragraph");
             UUID replacement = accept(requests, collection, document, "manual");
@@ -102,7 +118,7 @@ class PostgresWorkerIT {
             work.approve(namespace, replacement, reportHash, "test");
             assertTrue(await(scheduler, requests, namespace, replacement, "PUBLISHED").active());
             assertFalse(requests.requireJob(namespace, jobId).active());
-            assertEquals(List.of("generation 2"), collections.search(collection, List.of(1f, 0f, 0f), 5)
+            assertEquals(List.of("generation 2", "generation 2"), collections.search(collection, List.of(1f, 0f, 0f), 5)
                     .stream().map(hit -> hit.content()).toList());
         }
     }

@@ -75,4 +75,4 @@ Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](http
 
 使用专用 PostgreSQL 17 / pgvector 0.8.7 测试库，并配置 `DOCINDEX_TEST_JDBC_URL`、`DOCINDEX_TEST_JDBC_USER`、`DOCINDEX_TEST_JDBC_PASSWORD`。Maven `verify` 会运行事务回滚、幂等、过期 outbox 重投、已发布版本可见性和 db-scheduler 重放用例。
 
-同时设置 `DOCINDEX_TEST_OLLAMA_MODEL` 以启用真实文档验收。Ollama 地址由 `DOCINDEX_TEST_OLLAMA_URL` 指定，默认 `http://127.0.0.1:11434`。测试用 Xberg 处理 DOCX/PDF，批准具体质量报告，再用已冻结的真实模型向量化和检索。测试数据库应可独立清理，因为验收会保留生成的业务行和任务状态。
+设置 `DOCINDEX_TEST_OLLAMA_MODEL` 后可独立运行 Ollama 实测。Ollama 地址由 `DOCINDEX_TEST_OLLAMA_URL` 指定，默认 `http://127.0.0.1:11434`。同时配置测试数据库后，真实文档验收会用 Xberg 处理 DOCX/PDF、批准具体质量报告，再用已冻结的模型向量化和检索。故障验收在已提交首批向量和已发布索引后分别注入中断，检查游标恢复和队列收尾。测试数据库应可独立清理，因为验收会保留生成的业务行和任务状态。
