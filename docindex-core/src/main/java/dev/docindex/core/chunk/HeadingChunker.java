@@ -1,6 +1,7 @@
 package dev.docindex.core.chunk;
 
 import dev.docindex.api.DocumentChunk;
+import dev.docindex.core.clean.DocumentCleaner;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.DocumentChunk.SourceRange;
 import dev.docindex.api.ParsedDocument;
@@ -32,26 +33,31 @@ public final class HeadingChunker {
     }
 
     public List<DocumentChunk> chunk(ParsedDocument document, Scope scope) {
+        return chunk(document, scope, new DocumentCleaner().clean(document));
+    }
+
+    public List<DocumentChunk> chunk(ParsedDocument document, Scope scope, DocumentCleaner.Result cleaned) {
         Objects.requireNonNull(scope, "scope");
         var chunks = new ArrayList<DocumentChunk>();
         var group = new ArrayList<Block>();
         for (Block block : document.blocks()) {
             if (block.kind() != Kind.PARAGRAPH) {
-                flushGroup(group, scope, chunks, document.xlsxSheets());
+                flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
                 continue;
             }
             if (!group.isEmpty() && (!group.getFirst().headingPath().equals(block.headingPath())
                     || !Objects.equals(group.getFirst().pptxSlide(), block.pptxSlide())
                     || !Objects.equals(group.getFirst().xlsxSheet(), block.xlsxSheet()))) {
-                flushGroup(group, scope, chunks, document.xlsxSheets());
+                flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
             }
             group.add(block);
         }
-        flushGroup(group, scope, chunks, document.xlsxSheets());
+        flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
         return List.copyOf(chunks);
     }
 
-    private void flushGroup(List<Block> group, Scope scope, List<DocumentChunk> chunks, List<XlsxSheet> sheets) {
+    private void flushGroup(List<Block> group, Scope scope, List<DocumentChunk> chunks, List<XlsxSheet> sheets,
+                            DocumentCleaner.Result cleaned) {
         if (group.isEmpty()) {
             return;
         }
@@ -70,7 +76,13 @@ public final class HeadingChunker {
             throw new IllegalArgumentException("Heading prefix leaves no room for paragraph text");
         }
         for (Block block : group) {
-            int length = points(block.rawContent());
+            var entry = cleaned.blocks().get(block.ordinal());
+            if (!entry.rawContent().equals(block.rawContent())) {
+                throw new IllegalArgumentException("Cleaning result belongs to a different document");
+            }
+            batch.text = entry.cleanedContent();
+            batch.offsets = DocumentCleaner.boundaries(entry);
+            int length = points(batch.text);
             if (length > budget) {
                 batch.flush();
                 if (!splitTable(block, budget, batch)) {
@@ -81,14 +93,14 @@ public final class HeadingChunker {
             if (!batch.body.isEmpty() && length > budget - batch.bodyPoints - SEPARATOR.length()) {
                 batch.flush();
             }
-            batch.append(block, 0, block.rawContent().length(), length);
+            batch.append(block, 0, batch.text.length(), length);
         }
         batch.flush();
         group.clear();
     }
 
     private static void split(Block block, int budget, Batch batch) {
-        String text = block.rawContent();
+        String text = batch.text;
         var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);
         sentences.setText(text);
         int remaining = points(text);
@@ -125,7 +137,7 @@ public final class HeadingChunker {
         if (rows.getFirst().start() != origin || rows.getLast().end() != block.markdownEnd()) {
             return false;
         }
-        String text = block.rawContent();
+        String text = batch.text;
         // Include the original column header and its Markdown divider. The next LF joins them to the data.
         int headerEnd = rows.get(1).start() - origin - 1;
         if (headerEnd < rows.getFirst().end() - origin || text.charAt(headerEnd) != '\n') {
@@ -196,6 +208,8 @@ public final class HeadingChunker {
         private final StringBuilder body = new StringBuilder();
         private final List<SourceRange> ranges = new ArrayList<>();
         private int bodyPoints;
+        private String text;
+        private int[] offsets;
 
         private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks, XlsxSheet worksheet) {
             this.worksheet = worksheet;
@@ -224,10 +238,10 @@ public final class HeadingChunker {
         }
 
         private void appendRange(Block block, int start, int end, int length) {
-            body.append(block.rawContent(), start, end);
+            body.append(text, start, end);
             bodyPoints += length;
-            int from = block.markdownStart() + start;
-            int to = block.markdownStart() + end;
+            int from = block.markdownStart() + (offsets == null ? start : offsets[start]);
+            int to = block.markdownStart() + (offsets == null ? end : offsets[end]);
             var rows = table == null ? null : table.rowsFor(from, to);
             String cells = worksheet == null ? null : worksheet.cellRange(rows, from, to);
             ranges.add(new SourceRange(block.ordinal(), from, to, block.pdfPage(), block.docxPageHint(),

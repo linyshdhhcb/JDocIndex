@@ -59,6 +59,9 @@ class LocalDocumentProcessorTest {
         assertEquals(fingerprint, json.readTree(second.resolve("parsed.json").toFile()).required("parserFingerprint"));
         assertNotEquals(fingerprint.asText(), LocalDocumentProcessor.fingerprint(report.required("inputSha256").asText(), "other"));
         assertNotEquals(fingerprint.asText(), LocalDocumentProcessor.fingerprint("f".repeat(64), ir.required("parserProfile").asText()));
+        var audit = json.readTree(first.resolve("cleaned.json").toFile());
+        assertEquals("clean-v1", audit.required("version").asText());
+        assertEquals("001.50 bar", audit.required("blocks").get(1).required("cleanedContent").asText());
         assertNotEquals(first, second);
         assertEquals(chunks, Files.readAllLines(second.resolve("chunks.jsonl")));
         assertEquals(2, chunks.size());
@@ -100,6 +103,11 @@ class LocalDocumentProcessorTest {
 
         assertThrows(IOException.class, () -> FrozenIndexDocument.snapshot(snapshots, "../input.md", "input.md",
                 captured.sizeBytes(), captured.sha256()));
+        var audit = output.resolve("cleaned.json");
+        var before = Files.readAllBytes(audit);
+        Files.writeString(audit, "{}");
+        assertThrows(IOException.class, () -> FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256()));
+        Files.write(audit, before);
         var parsed = output.resolve("parsed.json");
         var original = Files.readAllBytes(parsed);
         Files.writeString(parsed, "{}");

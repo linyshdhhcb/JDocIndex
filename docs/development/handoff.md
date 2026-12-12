@@ -140,6 +140,11 @@
 - 同时启用 POI、PDFBox 与 Tesseract 的真实 CLI 已通过 doctor、受理、复核、发布及 Top 5 检索，混合 PDF 页码为 1 和 2，工作表区段为 D4:E5 和 A1:B2。见 .build/evidence/system-maven/inspect-p1-combined-cli.json、p1-live-doctor.json。
 - 另从运行类路径移除两个证据模块及 POI、PDFBox，真实 CLI 再验 4 份输入。未输出 Excel 原始坐标，无法独立核实的 PDF 空页进入覆盖异常，纯图形与已确认空正文的 PPTX 处理符合预期。见 inspect-p1-standard-cli.json。
 
+## P2 清洗与审计
+
+- process 和索引 worker 导出 cleaned.json，按块保留原文、清洗文本、规则版本、动作和 Markdown UTF-16 范围。正文统一 CR/LF，只有英文字母间明确软连字符加换行才接续。重复内容、重复页边缘、导航和 U+FFFD 只标记。页边缘依据至少三页同一位置的相同内容，保留原事实。
+- 清洗版本参与流水线身份，清洗文件摘要参与冻结校验。Windows JDK 25 离线定向 verify 共 15 项通过，含跨换行定位、审计篡改和真实数字 PDF。见 .build/evidence/system-maven/p2-clean.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

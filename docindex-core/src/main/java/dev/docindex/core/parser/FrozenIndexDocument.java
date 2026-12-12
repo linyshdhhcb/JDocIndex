@@ -105,6 +105,15 @@ public final class FrozenIndexDocument {
                 throw new IOException("Frozen document identity or digest does not match the report");
             }
         }
+        if (report.hasNonNull("cleaning")) {
+            Path cleaned = directory.resolve("cleaned.json");
+            String hash = report.path("cleaning").path("sha256").asText();
+            if (!Files.isRegularFile(cleaned, LinkOption.NOFOLLOW_LINKS) || Files.size(cleaned) > MAX_ARTIFACT_BYTES) {
+                throw new IOException("Missing or oversized cleaning audit");
+            }
+            ForkedTextParser.verifySnapshot(cleaned, Files.size(cleaned), hash);
+            manifest.update(("cleaned.json " + hash + "\n").getBytes(StandardCharsets.UTF_8));
+        }
         var imageCount = report.path("capabilities").path("images");
         if (!imageCount.isMissingNode() && !imageCount.isNull()) {
             var resources = ParserFiles.read(directory.resolve("assets.json"), 1024 * 1024, ParserResources.class);
@@ -137,7 +146,7 @@ public final class FrozenIndexDocument {
         boolean reviewable = !chunks.isEmpty() && report.path("warnings").isArray();
         for (var warning : report.path("warnings")) {
             reviewable &= switch (warning.asText()) {
-                case "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW",
+                case "TEXT_ENCODING_REVIEW", "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW",
                         LocalDocumentProcessor.PDF_PAGES_UNMAPPED, LocalDocumentProcessor.PARSER_WARNING,
                         "DOCX_MERGE_REVIEW", "DOCX_STRUCTURE_UNVERIFIED", "DOCX_CONTENT_POLICY_REVIEW" -> true;
                 default -> false;

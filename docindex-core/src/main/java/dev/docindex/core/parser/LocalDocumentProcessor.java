@@ -13,6 +13,7 @@ import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
 import dev.docindex.core.chunk.HeadingChunker;
+import dev.docindex.core.clean.DocumentCleaner;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 
 import java.io.IOException;
@@ -34,7 +35,7 @@ import java.util.UUID;
 public final class LocalDocumentProcessor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> ARTIFACT_NAMES = List.of(
-            "parser-result.json", "assets.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
+            "parser-result.json", "assets.json", "parsed.json", "cleaned.json", "document.md", "chunks.jsonl", "quality-report.json");
     static final String PDF_PAGES_UNMAPPED = "PDF_MARKDOWN_PAGE_RANGES_INCOMPLETE";
     static final String PARSER_WARNING = "PARSER_REPORTED_WARNINGS";
 
@@ -77,7 +78,8 @@ public final class LocalDocumentProcessor {
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
                 extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
                 .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
-        List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
+        var cleaned = scope == null ? null : new DocumentCleaner().clean(document);
+        List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
         Path staged = Files.createTempDirectory(root, ".export-");
@@ -97,8 +99,9 @@ public final class LocalDocumentProcessor {
             Files.copy(extraction.artifact(), staged.resolve("parser-result.json"));
             Files.writeString(staged.resolve("document.md"), extraction.markdown(), StandardOpenOption.CREATE_NEW);
             String parsedHash = writeJson(staged.resolve("parsed.json"), document);
+            String cleanedHash = cleaned == null ? null : writeJson(staged.resolve("cleaned.json"), cleaned);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash));
             return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException failure) {
             try {
@@ -118,8 +121,12 @@ public final class LocalDocumentProcessor {
         }
     }
 
-    private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash) {
+    private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash,
+                                 DocumentCleaner.Result cleaned, String cleanedHash) {
         var warnings = new ArrayList<String>();
+        if (cleaned != null && cleaned.flagged("REPLACEMENT_CHARACTER")) {
+            warnings.add("TEXT_ENCODING_REVIEW");
+        }
         var tree = document.structure();
         if (tree != null && tree.attachmentCount() > 0) {
             warnings.add("ATTACHMENTS_NOT_INDEXED");
@@ -192,7 +199,9 @@ public final class LocalDocumentProcessor {
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
                 sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
-                ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash);
+                ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash,
+                cleaned == null ? null : new Cleaning(cleaned.version(), cleanedHash,
+                        cleaned.blocks().stream().mapToInt(b -> b.changes().size()).sum()));
     }
 
     static String fingerprint(String inputHash, String profile) throws IOException {
@@ -232,7 +241,10 @@ public final class LocalDocumentProcessor {
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
                                  ChunkManifest chunks, Capabilities capabilities, int schemaVersion,
-                                 String parserProfile, String parserFingerprint, String parsedSha256) {
+                                 String parserProfile, String parserFingerprint, String parsedSha256, Cleaning cleaning) {
+    }
+
+    private record Cleaning(String version, String sha256, int events) {
     }
 
     private record Capabilities(String parser, String mimeType, int nodes, long grids, int tableViews,
