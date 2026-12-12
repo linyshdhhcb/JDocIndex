@@ -133,3 +133,9 @@ $env:DOCINDEX_EMBEDDING_DIMENSIONS='384'
 SDK 自定义模型使用 `JDocIndex.openWithModel(config, db, model)` 和 `JDocIndex.workerWithModel(config, db, model)`。显式注入时 Config.ollama 仅为兼容保留，不会访问。该入口使用 custom 身份，与 CLI 的 openai 集合隔离。应用负责关闭模型所借用的客户端。兼容 API 按配置校验，不推断供应商的上下文长度和逐条 token 数。
 
 Use the two SDK factories together for custom models. Config.ollama is ignored for injected encoders. Their custom identity is isolated from CLI openai collections. The host closes borrowed resources. Compatible providers use configured dimensions and revision, without inventing token counts or model limits.
+
+## 失败恢复 / Operational recovery
+
+目录写入可能已完成部分远端请求。先检查 stats().pending()，短暂故障解决后调用 recover()。若待写内容永久无法编码，在原实例执行 rollbackPending()，或用 RagIndex.open 最后的 Recovery.ROLLBACK 参数打开。回滚仅撤销未发布的版本，会重投旧版本并移除新 ID，旧模型和后端必须可用。回滚意图在补偿前落盘，中断后自动继续。目录单来源上限 1600 万 UTF-16 单元，模型另有限制。stats() 的批次、提交、回滚计数从本次打开开始累计，不记录原文。
+
+For transient failures retry recover(). For rejected input call rollbackPending() or open with RagIndex.Recovery.ROLLBACK. This only undoes a pending revision. The previous model and store must remain available. The persisted rollback decision survives another interruption. One source is capped at 16 million UTF-16 units. stats() exposes source, tombstone, passage and process-local operation counts without text.

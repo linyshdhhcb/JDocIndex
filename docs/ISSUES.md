@@ -70,7 +70,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 可选内存、本地目录重放、pgvector 或自定义 VectorStore。原任务调度和审计仍使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
+| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。原任务调度及审计使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | 已实现 Milvus、Qdrant、Elasticsearch 适配器和真实服务 CI。当前仅完成编译、协议异常和配置校验，三项服务验收待跑。 [指南](development/rag.md) | 🟠 P1 | 否 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 兼容端点支持批次、索引还原、身份和维度校验。已实测本机兼容接口经 Xberg、PG 任务发布及查询，未调用云端。 [指南](development/rag.md) | 🔴 P0 | 是 |

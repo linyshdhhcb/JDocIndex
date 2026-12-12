@@ -12,6 +12,35 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void compensatePoisonedBatchEvenAfterInterruptedRollback(@TempDir Path root) throws Exception {
+        var local = EmbeddingModel.characterNgrams(64);
+        var failCompensation = new java.util.concurrent.atomic.AtomicBoolean();
+        var model = new EmbeddingModel(local.identity(), 64, 1, texts -> {
+            if (texts.contains("bad") || failCompensation.get()) throw new IOException("rejected input");
+            return local.embed(texts);
+        });
+        var split = Splitters.recursive(3);
+        try (var index = RagIndex.open(root, "a", model, MemoryVectors::new)) {
+            index.put("source", 1, "old", split);
+            assertThrows(IOException.class, () -> index.put("source", 2, "newbad", split));
+            assertTrue(index.stats().pending());
+            failCompensation.set(true);
+            assertThrows(IOException.class, index::rollbackPending);
+        }
+        failCompensation.set(false);
+        try (var index = RagIndex.open(root, "a", model, MemoryVectors::new)) {
+            assertEquals(1, index.stats().rollbacks());
+            assertEquals("old", index.nearest("new", 1).getFirst().passage().text());
+            assertThrows(IOException.class, () -> index.put("source", 2, "bad", split));
+        }
+        try (var index = RagIndex.open(root, "a", model, MemoryVectors::new, RagIndex.Recovery.ROLLBACK)) {
+            assertFalse(index.stats().pending());
+            assertEquals(1, index.stats().passages());
+            assertTrue(index.put("source", 2, "yes", split));
+            assertEquals(1, index.stats().completedWrites());
+        }
+    }
+
     @Test void recoverAndFence(@TempDir Path root) throws Exception {
         var local = EmbeddingModel.characterNgrams(64);
         var count = new AtomicInteger();

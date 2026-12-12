@@ -35,25 +35,44 @@ public final class RagIndex implements AutoCloseable {
     private final Map<String, Source> sources = new HashMap<>();
     private final Map<UUID, Passage> active = new HashMap<>();
     private final String physical;
+    public enum Recovery { REPLAY, ROLLBACK }
+    public record Stats(int sources, int tombstones, int passages, boolean pending, long projectedBatches,
+                        long completedWrites, long rollbacks) {}
+    private long projectedBatches;
+    private long completedWrites;
+    private long rollbacks;
     private boolean pending;
+
+    public synchronized Stats stats() {
+        int deleted = (int) sources.values().stream().filter(s -> s.spans.isEmpty()).count();
+        return new Stats(sources.size() - deleted, deleted, active.size(), pending, projectedBatches,
+                completedWrites, rollbacks);
+    }
     private Bm25 lexical;
 
     /** Scope includes tenant, logical collection and backend deployment. Use one private directory per scope. */
     public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory)
             throws IOException, InterruptedException {
+        return open(directory, scope, model, factory, Recovery.REPLAY);
+    }
+
+    public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory,
+                                Recovery recovery) throws IOException, InterruptedException {
+        Objects.requireNonNull(recovery);
         if (scope.isBlank()) throw new IllegalArgumentException("scope required");
         Files.createDirectories(directory);
         var channel = FileChannel.open(directory.resolve("owner.lock"), CREATE, WRITE);
         try {
             if (channel.tryLock() == null) throw new IOException("catalog in use");
-            return new RagIndex(directory, scope, model, factory, channel);
+            return new RagIndex(directory, scope, model, factory, channel, recovery);
         } catch (IOException | InterruptedException | RuntimeException | Error e) {
             try { channel.close(); } catch (IOException close) { e.addSuppressed(close); }
             throw e;
         }
     }
 
-    private RagIndex(Path root, String scope, EmbeddingModel model, VectorStore.Factory factory, FileChannel owner)
+    private RagIndex(Path root, String scope, EmbeddingModel model, VectorStore.Factory factory, FileChannel owner,
+                     Recovery recovery)
             throws IOException, InterruptedException {
         this.root = root;
         this.owner = owner;
@@ -81,14 +100,17 @@ public final class RagIndex implements AutoCloseable {
                 if (!store.persistent()) project(source);
             }
         }
-        pending = Files.exists(journal());
-        recover();
+        pending = Files.exists(journal()) || Files.exists(undo());
+        if (Files.exists(journal()) && Files.exists(undo())) throw new IOException("ambiguous journal");
+        if (pending && recovery == Recovery.ROLLBACK) rollbackPending();
+        else recover();
     }
 
     public String collection() { return physical; }
 
     public synchronized boolean put(String key, long revision, String text, ChunkStrategy strategy)
             throws IOException, InterruptedException {
+        ready();
         if (text.isBlank()) throw new IllegalArgumentException("use delete for empty sources");
         return change(new Source(key, revision, text, ChunkStrategy.checked(strategy, text)));
     }
@@ -121,20 +143,45 @@ public final class RagIndex implements AutoCloseable {
     public synchronized void recover() throws IOException, InterruptedException {
         if (!owner.isOpen()) throw new IllegalStateException("closed");
         if (!pending) return;
+        if (Files.exists(undo())) {
+            rollbackPending();
+            return;
+        }
         var next = read(journal(), Source.class);
         validate(next);
         var old = sources.get(next.key);
         if (old != null && next.revision <= old.revision) throw new IOException("stale journal");
         project(next);
-        if (old != null) {
-            var ids = ids(old);
-            for (int i = 0; i < ids.size(); i += 128) {
-                store.delete(ids.subList(i, Math.min(i + 128, ids.size())));
-            }
-        }
+        if (old != null) remove(old);
         Files.move(journal(), path(next.key), ATOMIC_MOVE, REPLACE_EXISTING);
         activate(next);
         pending = false;
+        completedWrites++;
+    }
+
+    /** Persist the direction before compensation. A crash during rollback must never resume the failed update. */
+    public synchronized void rollbackPending() throws IOException, InterruptedException {
+        if (!owner.isOpen()) throw new IllegalStateException("closed");
+        if (!pending) return;
+        if (!Files.exists(undo())) Files.move(journal(), undo(), ATOMIC_MOVE);
+        var rejected = read(undo(), Source.class);
+        validate(rejected);
+        var old = sources.get(rejected.key);
+        if (old != null) {
+            if (old.revision >= rejected.revision) throw new IOException("stale rollback");
+            project(old);
+        }
+        remove(rejected);
+        Files.delete(undo());
+        pending = false;
+        rollbacks++;
+    }
+
+    private void remove(Source source) throws IOException, InterruptedException {
+        var ids = ids(source);
+        for (int i = 0; i < ids.size(); i += 128) {
+            store.delete(ids.subList(i, Math.min(i + 128, ids.size())));
+        }
     }
 
     public synchronized void rebuild() throws IOException, InterruptedException {
@@ -152,6 +199,7 @@ public final class RagIndex implements AutoCloseable {
                 points.add(new VectorStore.Point(id(source, i + j), vectors.get(j)));
             }
             store.upsert(List.copyOf(points));
+            projectedBatches++;
         }
     }
 
@@ -180,7 +228,7 @@ public final class RagIndex implements AutoCloseable {
 
     public synchronized List<Result> nearest(String query, int limit) throws IOException, InterruptedException {
         ready();
-        if (limit < 1 || limit > 1000 || query.isBlank()) throw new IllegalArgumentException("invalid search");
+        if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException("invalid search");
         if (active.isEmpty()) return List.of();
         var vector = model.embed(List.of(query)).getFirst();
         var seen = new HashSet<UUID>();
@@ -205,6 +253,7 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private Path path(String key) { return root.resolve(digest(key) + ".source"); }
+    private Path undo() { return root.resolve("rollback.json"); }
     private Path journal() { return root.resolve("pending.json"); }
 
     private void ready() {
@@ -232,6 +281,10 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private void write(Path file, Object value) throws IOException {
+        // Never commit input that this version's JSON reader cannot replay.
+        if (value instanceof Source source && source.text.length() > 16_000_000) {
+            throw new IOException("source too large for a single local snapshot");
+        }
         var stage = root.resolve("stage.tmp");
         try (var channel = FileChannel.open(stage, CREATE, TRUNCATE_EXISTING, WRITE)) {
             var body = ByteBuffer.wrap(JsonEndpoint.JSON.writeValueAsBytes(value));
