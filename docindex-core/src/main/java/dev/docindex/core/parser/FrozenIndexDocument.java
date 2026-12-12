@@ -1,0 +1,133 @@
+package dev.docindex.core.parser;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.InputSnapshot;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+
+/** Validates the frozen input and the exact artifacts reopened by the index worker. */
+public final class FrozenIndexDocument {
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final List<String> ARTIFACTS =
+            List.of("parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
+    private static final int MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
+
+    private FrozenIndexDocument() {
+    }
+
+    public static InputSnapshot snapshot(Path root, String ref, String name, long bytes, String hash)
+            throws IOException {
+        if (!ref.matches("input-[a-zA-Z0-9_-]+/document\\.[a-zA-Z0-9]{1,16}")) {
+            throw new IOException("Invalid stored snapshot reference");
+        }
+        Path path = root.toRealPath().resolve(ref);
+        if (!Files.isDirectory(path.getParent(), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Stored snapshot directory is unavailable");
+        }
+        return new InputSnapshot(path, name, bytes, hash);
+    }
+
+    public static Prepared read(Path root, String ref, Scope scope, String inputHash) throws IOException {
+        if (!ref.matches("document-[0-9a-f-]{36}")) {
+            throw new IOException("Invalid stored artifact reference");
+        }
+        Path directory = root.toRealPath().resolve(ref);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Stored artifact directory is unavailable");
+        }
+        var manifest = sha256();
+        String qualityHash = null;
+        String chunksHash = null;
+        String qualityJson = null;
+        List<DocumentChunk> chunks = new ArrayList<>();
+        for (String name : ARTIFACTS) {
+            Path artifact = directory.resolve(name);
+            if (!Files.isRegularFile(artifact, LinkOption.NOFOLLOW_LINKS) || Files.size(artifact) > MAX_ARTIFACT_BYTES) {
+                throw new IOException("Frozen artifact missing or exceeds its size limit: " + name);
+            }
+            var digest = sha256();
+            try (var input = new DigestInputStream(Files.newInputStream(artifact, LinkOption.NOFOLLOW_LINKS), digest)) {
+                if (name.equals("chunks.jsonl")) {
+                    byte[] bytes = input.readNBytes(MAX_ARTIFACT_BYTES + 1);
+                    if (bytes.length > MAX_ARTIFACT_BYTES) {
+                        throw new IOException("Frozen chunks exceed their size limit");
+                    }
+                    for (String line : new String(bytes, StandardCharsets.UTF_8).lines().toList()) {
+                        chunks.add(JSON.readValue(line, DocumentChunk.class));
+                    }
+                } else if (name.equals("quality-report.json")) {
+                    byte[] bytes = input.readNBytes(1024 * 1024 + 1);
+                    if (bytes.length > 1024 * 1024) {
+                        throw new IOException("Quality report exceeds its size limit");
+                    }
+                    qualityJson = new String(bytes, StandardCharsets.UTF_8);
+                } else {
+                    input.transferTo(java.io.OutputStream.nullOutputStream());
+                }
+            }
+            String hash = HexFormat.of().formatHex(digest.digest());
+            manifest.update((name + " " + hash + "\n").getBytes(StandardCharsets.UTF_8));
+            if (name.equals("chunks.jsonl")) {
+                chunksHash = hash;
+            } else if (name.equals("quality-report.json")) {
+                qualityHash = hash;
+            }
+        }
+
+        var report = JSON.readTree(qualityJson);
+        var declaredChunks = report.path("chunks");
+        if (!inputHash.equals(report.path("inputSha256").asText()) || !chunksHash.equals(declaredChunks.path("sha256").asText())
+                || !scope.equals(JSON.treeToValue(declaredChunks.path("scope"), Scope.class))
+                || !report.path("conclusion").asText().equals("REVIEW_REQUIRED")
+                || !report.path("provenance").asText().equals("MARKDOWN_UTF16")
+                || chunks.size() != declaredChunks.path("count").asInt(-1)) {
+            throw new IOException("Frozen artifacts do not match their quality report");
+        }
+        var ids = new HashSet<String>();
+        for (int i = 0; i < chunks.size(); i++) {
+            var chunk = chunks.get(i);
+            if (chunk.ordinal() != i || chunk.id() == null || !ids.add(chunk.id()) || chunk.text().isBlank()
+                    || chunk.embeddingInput().isBlank() || chunk.sourceRanges().isEmpty()
+                    || !HexFormat.of().formatHex(sha256().digest(chunk.embeddingInput().getBytes(StandardCharsets.UTF_8)))
+                            .equals(chunk.embeddingInputSha256())) {
+                throw new IOException("Invalid frozen chunk identity or embedding input");
+            }
+        }
+        boolean reviewable = !chunks.isEmpty() && report.path("warnings").isArray();
+        for (var warning : report.path("warnings")) {
+            reviewable &= switch (warning.asText()) {
+                case "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW" -> true;
+                default -> false;
+            };
+        }
+        return new Prepared(ref, HexFormat.of().formatHex(manifest.digest()), qualityHash,
+                List.copyOf(chunks), reviewable);
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-256 is unavailable", failure);
+        }
+    }
+
+    public record Prepared(String artifactRef, String manifestHash, String qualityHash,
+                           List<DocumentChunk> chunks, boolean reviewable) {
+    }
+}

@@ -43,15 +43,20 @@ public final class LocalDocumentProcessor {
     }
 
     public Path parse(Path source, Path outputRoot) throws IOException, InterruptedException {
-        return export(source, outputRoot, null);
+        return export(snapshots.capture(source), outputRoot, null);
     }
 
     public Path process(Path source, Path outputRoot, Scope scope) throws IOException, InterruptedException {
-        return export(source, outputRoot, Objects.requireNonNull(scope, "scope"));
+        Objects.requireNonNull(scope, "scope");
+        return processSnapshot(snapshots.capture(source), outputRoot, scope);
     }
 
-    private Path export(Path source, Path outputRoot, Scope scope) throws IOException, InterruptedException {
-        InputSnapshot snapshot = snapshots.capture(source);
+    public Path processSnapshot(InputSnapshot snapshot, Path outputRoot, Scope scope)
+            throws IOException, InterruptedException {
+        return export(snapshot, outputRoot, Objects.requireNonNull(scope, "scope"));
+    }
+
+    private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);

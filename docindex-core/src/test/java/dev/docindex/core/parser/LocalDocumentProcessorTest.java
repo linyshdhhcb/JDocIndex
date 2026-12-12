@@ -73,6 +73,29 @@ class LocalDocumentProcessorTest {
         assertFalse(Files.exists(target));
     }
 
+    @Test
+    void reopensAcceptedSnapshotAndDetectsChangedFrozenArtifacts() throws Exception {
+        Path snapshots = root.resolve("snapshots");
+        Path input = Files.writeString(root.resolve("input.md"), "Accepted paragraph.");
+        var captured = new LocalInputSnapshotStore(snapshots, 4096).capture(input);
+        Files.writeString(input, "Changed after acceptance.");
+        String reference = snapshots.relativize(captured.path()).toString().replace('\\', '/');
+        var restored = FrozenIndexDocument.snapshot(snapshots, reference, captured.originalFileName(),
+                captured.sizeBytes(), captured.sha256());
+        var scope = new Scope("test", "docs", "source", 7);
+        Path artifacts = root.resolve("artifacts");
+        Path output = processor("copy").processSnapshot(restored, artifacts, scope);
+        String artifactRef = output.getFileName().toString();
+        var document = FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256());
+        assertEquals("Accepted paragraph.", document.chunks().getFirst().text());
+        assertTrue(document.reviewable());
+
+        assertThrows(IOException.class, () -> FrozenIndexDocument.snapshot(snapshots, "../input.md", "input.md",
+                captured.sizeBytes(), captured.sha256()));
+        Files.writeString(output.resolve("chunks.jsonl"), "{}\n", java.nio.file.StandardOpenOption.APPEND);
+        assertThrows(IOException.class, () -> FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256()));
+    }
+
     private LocalDocumentProcessor processor(String mode) {
         return new LocalDocumentProcessor(new LocalInputSnapshotStore(root.resolve("snapshots"), 4096),
                 ForkedTextParserTest.parser(root.resolve("attempts"), mode, 8192), 100);
