@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。[P2 清洗、分块与复核](p2-acceptance.md)涵盖清洗审计、特殊块、模型预算、冻结清单与复核策略。[P3 增量与恢复](p3-acceptance.md)覆盖版本生命周期、缓存、恢复、扫描和维护 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 的 Windows 本机真实索引闭环与现有 P0-D 故障重放用例已通过。[P1 格式验收](p1-acceptance.md)覆盖主格式及本地 OCR，含原文证据、覆盖门禁与故障隔离。[P2 清洗、分块与复核](p2-acceptance.md)涵盖清洗审计、特殊块、模型预算、冻结清单与复核策略。[P3 增量与恢复](p3-acceptance.md)覆盖版本生命周期、缓存、恢复、扫描和维护。[P4 评测](p4-report.md)记录 SDK、CLI 与 HTTP 的 Windows 实测，Linux 镜像和容器断网验收仍待执行 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -25,7 +25,7 @@
 | P1 最新全量 | Windows x64、Oracle JDK 25.0.2、本机 Maven 3.9.6 离线执行 `mvn -o -Poffice,pdf-evidence verify`，同时启用 Excel 原始坐标与 chi_sim+eng OCR。10 个模块成功，87 项通过，0 失败、0 错误、0 跳过。证据为 `.build/evidence/system-maven/verify-p1-final.log`。日志中可选模块的 Log4j 和调度器的 SLF4J 提示未配置日志提供者。 |
 | P1 发布核对 | PostgreSQL 17.12 / pgvector 0.8.7、Ollama all-minilm:22m，独立只读 SQL 核对 22 条测试版本记录。7 个预期失败版本全部为 ABANDONED 且分块数为 0，旧版继续生效。扫描、混合 PDF 和 PNG、JPEG 已发布。队列剩余 0 条。见 `inspect-p1-final.json`。 |
 | P2 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项和集成测试 37 项全部通过。 |
-| P3 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项、集成测试 47 项，0 跳过。下一阶段为 §21.6 P4 接入、打包和发行 |
+| P4 最新全量 | Windows x64，双 profile verify，71 项单元测试、48 项集成测试全部通过，0 跳过。发行包和启动步骤见 [P4 运行手册](p4-release.md) |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
 | 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
@@ -288,6 +288,12 @@
 
 - 采用独立库、真实服务和解压版类路径。20 份必过、4 份挑战、2 份预期异常均符合目标，24 份正常主样例各一个问题在 Top5 命中正确证据。额外 JPEG 变体内容与出处通过，未命中指定文件的 Top5。只依据固定标注评分，混合页仍有个别中文字误读。
 - 样例与标准见 evaluation/cases.json。复现方式、矩阵与成本见 [P4 评测](p4-report.md)，逐项得分见 [结果](p4-results.json)。输入哈希与项目链接检查通过。
+
+## P4 Windows 验收和发行状态
+
+- 2026-12-12 使用 JDK 25.0.2、本机 Maven 3.9.6 离线缓存运行 -Poffice,pdf-evidence verify，119 项通过，耗时 7 分 42 秒。日志 .build/evidence/system-maven/p4-release-verify.log。完成后确认隔离测试库残留为零。
+- 发行包 JDocIndex-0.1.0-SNAPSHOT.zip，SHA-256 为 e98838e00014a3c93917f6216dab5bf67ca86ec216ded503d0056240eac256d5。清单内 123 个文件校验通过，Windows 中文及空格路径 CLI、独立 javac 消费端、原生库三类故障检测通过。
+- 待验证 Linux glibc x64 镜像构建和断网端到端运行。Docker Desktop 返回管道拒绝访问，Linux CI 的运行结果尚未取得。额外 JPEG 变体未进入指定来源 Top5，混合扫描仍需复核单位和文字。
 
 ## Windows 测试数据库启动
 
