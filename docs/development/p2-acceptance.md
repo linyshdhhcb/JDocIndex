@@ -41,3 +41,10 @@ docindex review reject ID --report-hash HASH --actor reviewer --reason "表格�
 - 长段落触及 token 预算时，在本段内最多重叠 64 个估算 token，且不超过前一片段一半的代码点。超长连续缩进若只能单独产生空白块，报告 `WHITESPACE_EXHAUSTS_BUDGET`，保留原文供核对。
 - `unicode-runs-v1` 估算器按连续 ASCII 字母每 4 个、数字每 3 个计一组，其他非空白字符逐个计算。只在单条模型响应提供 `prompt_eval_count` 时记录分块实测值，不把批次总量分摊到各块。
 - Ollama 使用 `truncate=false`。模型仍可能拒绝低估的输入，任务返回 `EMBEDDING_INPUT_TOO_LONG` 时调小 `DOCINDEX_CHUNK_MAX_CODE_POINTS`，用新请求键重新提交。旧生效版本保持可查。
+
+## Windows 本机验收结果
+
+- 使用 JDK 25.0.2、已有 Maven 3.9.6 和本地依赖缓存，从空构建目录执行 `mvn -o -Poffice,pdf-evidence verify`，启用 Excel 坐标核对和 `chi_sim+eng` OCR。10 个模块成功，63 项单元测试、37 项集成测试通过，无失败、错误或跳过。
+- PostgreSQL 17.12、pgvector 0.8.7 和 Ollama 0.5.7（`all-minilm:22m`）实测。独立检查 26 个已保存检查点，19 个版本已发布，其中 16 个真实模型版本的 21 个分块均有来源和估算 token。其余 3 个版本的 5 条向量由复核和恢复测试构造。6 个预期失败和 1 个等待复核的版本均未写入分块，队列剩余 0 条。
+- 真实 CLI 对同一来源先批准第一版，再拒绝第二版。重放决定后仍能检索第一版。缺失图形内容、输入超限和拒绝复核均未替换原有生效版本。清洗用例另核对页眉页脚、相同正文和 HTML 导航的处理边界。
+- 本轮未验证 Linux、Maven Wrapper 3.10.3 或远程 CI。本机证据位置见 [交接记录](handoff.md)。

@@ -1,16 +1,59 @@
 package dev.docindex.core.clean;
 
 import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.ParsedDocument;
+import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.core.parser.MarkdownIrParser;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class DocumentCleanerTest {
+    @Test
+    void marksOnlyRepeatedPageEdgesAndPreservesMatchingBodyText() {
+        var snapshot = new InputSnapshot(Path.of("x.pdf"), "x.pdf", 1, "a".repeat(64));
+        String page = "Manual\n\nManual\n\nPage footer";
+        var pages = new ArrayList<PdfPageCoverage.Page>();
+        for (int i = 0; i < 3; i++) {
+            int start = (page.length() + 2) * i;
+            pages.add(new PdfPageCoverage.Page(i + 1, PdfPageCoverage.State.PROCESSED_NONEMPTY,
+                    new PdfPageCoverage.MarkdownRange(start, start + page.length())));
+        }
+        var document = new MarkdownIrParser().parse(snapshot, String.join("\n\n", page, page, page),
+                new PdfPageCoverage(3, pages));
+        var result = new DocumentCleaner().clean(document);
+        assertEquals(9, result.blocks().size());
+        for (int i = 0; i < 9; i++) {
+            var block = result.blocks().get(i);
+            assertEquals(block.rawContent(), block.cleanedContent());
+            var rules = block.changes().stream().map(DocumentCleaner.Change::ruleId).toList();
+            assertEquals(i % 3 == 0, rules.contains("REPEATED_HEADER"));
+            assertEquals(i % 3 == 2, rules.contains("REPEATED_FOOTER"));
+        }
+    }
+
+    @Test
+    void navigationMarkRequiresHtmlEvidenceAndKeepsTheLinks() {
+        String links = "[A](/a) | [B](/b) | [C](/c)";
+        var snapshot = new InputSnapshot(Path.of("x.html"), "x.html", 1, "a".repeat(64));
+        var plain = new MarkdownIrParser().parse(snapshot, links);
+        var html = new ParsedDocument(plain.schemaVersion(), snapshot, plain.blocks(), null, plain.diagnostics(),
+                List.of(), null, List.of(), new DocumentStructure("text/html", "test", null, List.of(),
+                        List.of(), List.of(), 0, null, null));
+        var cleaner = new DocumentCleaner();
+        assertFalse(cleaner.clean(plain).flagged("HTML_NAVIGATION"));
+        var result = cleaner.clean(html);
+        assertTrue(result.flagged("HTML_NAVIGATION"));
+        assertEquals(links, result.blocks().getFirst().cleanedContent());
+    }
+
     @Test
     void auditsConservativeChangesAndMapsEverySplitBackAcrossRemovedCharacters() {
         String raw = "tem\u00ad\r\nperature\r\n-001.50 °C 12.75% ￥0008 m² 😀";

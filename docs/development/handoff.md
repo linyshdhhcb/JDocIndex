@@ -24,6 +24,7 @@
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。DOCX 和 PDF 的已发布分块各保存 384 维向量，PDF 出处含原始页码 1 |
 | P1 最新全量 | Windows x64、Oracle JDK 25.0.2、本机 Maven 3.9.6 离线执行 `mvn -o -Poffice,pdf-evidence verify`，同时启用 Excel 原始坐标与 chi_sim+eng OCR。10 个模块成功，87 项通过，0 失败、0 错误、0 跳过。证据为 `.build/evidence/system-maven/verify-p1-final.log`。日志中可选模块的 Log4j 和调度器的 SLF4J 提示未配置日志提供者。 |
 | P1 发布核对 | PostgreSQL 17.12 / pgvector 0.8.7、Ollama all-minilm:22m，独立只读 SQL 核对 22 条测试版本记录。7 个预期失败版本全部为 ABANDONED 且分块数为 0，旧版继续生效。扫描、混合 PDF 和 PNG、JPEG 已发布。队列剩余 0 条。见 `inspect-p1-final.json`。 |
+| P2 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项和集成测试 37 项全部通过。下一阶段为 §21.5 P3 增量与可靠性 |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
 | 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
@@ -175,6 +176,12 @@
 
 - structured-v5 以估算 token 控制长英文和数字的局部重叠，同时保留半段长度约束。句子正文恰好占满分块时，后面的空格随下段保留。连续缩进若单独耗尽预算，冻结失败报告 WHITESPACE_EXHAUSTS_BUDGET，保留原文并阻止批准。
 - 最新源码从空构建目录执行 verify，docindex-core 共 43 项通过，含 10 项分块测试。固定种子 20261212 生成 2,000 段混合中文、ASCII、数字、单位和补充字符的文本，22,582 个分块逐一核对来源切片连续覆盖、预算、重叠上限、代理对和重复运行一致性。见 .build/evidence/system-maven/p2-coverage.log 与 p2-acceptance.log。
+
+## P2 清洗边界与最终验收
+
+- 新增跨三页的页眉、页脚与同文正文对照，以及 HTML 链接与普通 Markdown 的对照。核对标记和保留原文两项行为。
+- Windows JDK 25.0.2、本机 Maven 3.9.6 离线执行 mvn -o -f .build/p2-check/pom.xml -Poffice,pdf-evidence verify。空构建目录中的 126 个源码、配置和样本文件与工作树逐字节一致。10 个模块成功。解析 Surefire 和 Failsafe XML 得到 63 项单元测试和 37 项集成测试，均通过，0 跳过。Log4j 与 SLF4J 有未配置日志提供者的提示。日志见 .build/evidence/system-maven/p2-acceptance.log。
+- 只读 SQL 核对 26 个检查点。19 个已发布版本中，16 个真实模型版本写入 21 个有来源的 384 维分块，另有 3 个测试版本写入 5 个模拟向量。6 个预期失败、1 个等待复核均为 0 分块。复核决定与投递序号一致，队列 0 条。证据见 .build/evidence/system-maven/p2-sql-acceptance.json。
 
 ## Windows 测试数据库启动
 
