@@ -36,7 +36,7 @@ import java.util.UUID;
 public final class LocalDocumentProcessor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> ARTIFACT_NAMES = List.of(
-            "parser-result.json", "assets.json", "parsed.json", "cleaned.json", "document.md", "chunks.jsonl", "quality-report.json");
+            ChunkManifest.NAME, "parser-result.json", "assets.json", "parsed.json", "cleaned.json", "document.md", "chunks.jsonl", "quality-report.json");
     static final String PDF_PAGES_UNMAPPED = "PDF_MARKDOWN_PAGE_RANGES_INCOMPLETE";
     static final String PARSER_WARNING = "PARSER_REPORTED_WARNINGS";
 
@@ -91,7 +91,14 @@ public final class LocalDocumentProcessor {
                 extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
                 .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
         var cleaned = scope == null ? null : new DocumentCleaner().clean(document);
-        List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
+        List<DocumentChunk> chunks;
+        boolean exhausted = false;
+        try {
+            chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
+        } catch (HeadingChunker.BudgetExceeded failure) {
+            chunks = List.of();
+            exhausted = true;
+        }
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
         Path staged = Files.createTempDirectory(root, ".export-");
@@ -113,7 +120,10 @@ public final class LocalDocumentProcessor {
             String parsedHash = writeJson(staged.resolve("parsed.json"), document);
             String cleanedHash = cleaned == null ? null : writeJson(staged.resolve("cleaned.json"), cleaned);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget, exhausted));
+            if (scope != null) {
+                ChunkManifest.write(staged, document, chunks);
+            }
             return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException failure) {
             try {
@@ -134,8 +144,11 @@ public final class LocalDocumentProcessor {
     }
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash,
-                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget) {
+                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget, boolean exhausted) {
         var warnings = new ArrayList<String>();
+        if (exhausted) {
+            warnings.add("HEADING_EXHAUSTS_BUDGET");
+        }
         if (cleaned != null && cleaned.flagged("REPLACEMENT_CHARACTER")) {
             warnings.add("TEXT_ENCODING_REVIEW");
         }
@@ -211,8 +224,8 @@ public final class LocalDocumentProcessor {
                 || diagnostics.ocrFailureCount() > diagnostics.ocrFailures().size()) {
             warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
         }
-        var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha, budget);
-        return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
+        var manifest = scope == null ? null : new ChunkSummary(scope, maxChunkCodePoints, chunks.size(), chunksSha, budget);
+        return new QualityReport(QualityGate.VERSION, QualityGate.conclusion(warnings), "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
                 sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
                 ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash,
@@ -252,11 +265,11 @@ public final class LocalDocumentProcessor {
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    private record QualityReport(String conclusion, String provenance, String inputSha256,
+    private record QualityReport(String gateVersion, String conclusion, String provenance, String inputSha256,
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
-                                 ChunkManifest chunks, Capabilities capabilities, int schemaVersion,
+                                 ChunkSummary chunks, Capabilities capabilities, int schemaVersion,
                                  String parserProfile, String parserFingerprint, String parsedSha256, Cleaning cleaning) {
     }
 
@@ -303,6 +316,6 @@ public final class LocalDocumentProcessor {
     private record TokenBudget(int targetTokens, int overlapTokens, Integer maxInputTokens, String estimator,
                                String documentTemplateVersion, String queryTemplateVersion) {}
 
-    private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256, TokenBudget budget) {
+    private record ChunkSummary(Scope scope, int maxCodePoints, int count, String sha256, TokenBudget budget) {
     }
 }

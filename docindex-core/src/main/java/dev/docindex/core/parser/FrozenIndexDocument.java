@@ -24,7 +24,7 @@ import java.util.List;
 public final class FrozenIndexDocument {
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-    private static final List<String> ARTIFACTS =
+    static final List<String> ARTIFACTS =
             List.of("parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
     private static final int MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
 
@@ -53,6 +53,7 @@ public final class FrozenIndexDocument {
             throw new IOException("Stored artifact directory is unavailable");
         }
         var manifest = sha256();
+        var hashes = new java.util.TreeMap<String, String>();
         String parsedHash = null;
         String qualityHash = null;
         String chunksHash = null;
@@ -84,6 +85,7 @@ public final class FrozenIndexDocument {
                 }
             }
             String hash = HexFormat.of().formatHex(digest.digest());
+            hashes.put(name, hash);
             manifest.update((name + " " + hash + "\n").getBytes(StandardCharsets.UTF_8));
             if (name.equals("parsed.json")) {
                 parsedHash = hash;
@@ -112,6 +114,7 @@ public final class FrozenIndexDocument {
                 throw new IOException("Missing or oversized cleaning audit");
             }
             ForkedTextParser.verifySnapshot(cleaned, Files.size(cleaned), hash);
+            hashes.put("cleaned.json", hash);
             manifest.update(("cleaned.json " + hash + "\n").getBytes(StandardCharsets.UTF_8));
         }
         var imageCount = report.path("capabilities").path("images");
@@ -120,7 +123,9 @@ public final class FrozenIndexDocument {
             if (!imageCount.isInt() || imageCount.intValue() != resources.images().size()) {
                 throw new IOException("Frozen image count does not match quality report");
             }
+            hashes.put("assets.json", ChunkManifest.hashFile(directory.resolve("assets.json")));
             for (var file : resources.files()) {
+                hashes.put(file.name(), file.sha256());
                 ForkedTextParser.verifySnapshot(directory.resolve(file.name()), file.bytes(), file.sha256());
             }
             manifest.update(JSON.writeValueAsBytes(resources));
@@ -128,7 +133,7 @@ public final class FrozenIndexDocument {
         var declaredChunks = report.path("chunks");
         if (!inputHash.equals(report.path("inputSha256").asText()) || !chunksHash.equals(declaredChunks.path("sha256").asText())
                 || !scope.equals(JSON.treeToValue(declaredChunks.path("scope"), Scope.class))
-                || !report.path("conclusion").asText().equals("REVIEW_REQUIRED")
+                || !report.path("warnings").isArray()
                 || !report.path("provenance").asText().equals("MARKDOWN_UTF16")
                 || chunks.size() != declaredChunks.path("count").asInt(-1)) {
             throw new IOException("Frozen artifacts do not match their quality report");
@@ -143,17 +148,23 @@ public final class FrozenIndexDocument {
                 throw new IOException("Invalid frozen chunk identity or embedding input");
             }
         }
-        boolean reviewable = !chunks.isEmpty() && report.path("warnings").isArray();
-        for (var warning : report.path("warnings")) {
-            reviewable &= switch (warning.asText()) {
-                case "TEXT_ENCODING_REVIEW", "ORIGINAL_PAGE_COVERAGE_UNKNOWN", "NON_PARAGRAPH_BLOCKS_REQUIRE_REVIEW",
-                        LocalDocumentProcessor.PDF_PAGES_UNMAPPED, LocalDocumentProcessor.PARSER_WARNING,
-                        "DOCX_MERGE_REVIEW", "DOCX_STRUCTURE_UNVERIFIED", "DOCX_CONTENT_POLICY_REVIEW" -> true;
-                default -> false;
-            };
+        var warnings = report.path("warnings").valueStream().map(node -> node.asText()).toList();
+        String conclusion = QualityGate.conclusion(warnings);
+        String hash;
+        if (report.has("gateVersion") || report.hasNonNull("cleaning")) {
+            if (!QualityGate.VERSION.equals(report.path("gateVersion").asText())
+                    || !conclusion.equals(report.path("conclusion").asText()) || !report.hasNonNull("cleaning")
+                    || chunks.isEmpty() && !"FAILED".equals(conclusion)) {
+                throw new IOException("Frozen report does not match the current quality gate");
+            }
+            hash = ChunkManifest.verify(directory, scope, inputHash, report.path("parserFingerprint").asText(), hashes, chunks);
+        } else {
+            if (!"REVIEW_REQUIRED".equals(report.path("conclusion").asText())) {
+                throw new IOException("Unsupported legacy quality report");
+            }
+            hash = HexFormat.of().formatHex(manifest.digest());
         }
-        return new Prepared(ref, HexFormat.of().formatHex(manifest.digest()), qualityHash,
-                List.copyOf(chunks), reviewable);
+        return new Prepared(ref, hash, qualityHash, List.copyOf(chunks), !chunks.isEmpty() && !"FAILED".equals(conclusion));
     }
 
     private static MessageDigest sha256() {

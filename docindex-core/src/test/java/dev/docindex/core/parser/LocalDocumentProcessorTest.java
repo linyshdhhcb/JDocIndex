@@ -76,6 +76,18 @@ class LocalDocumentProcessorTest {
     }
 
     @Test
+    void blocksUnsplittableFormulasAndExhaustedHeadingsBeforeApproval() throws Exception {
+        var scope = new Scope("test", "docs", "source", 1);
+        for (String text : List.of("$$" + "x".repeat(103) + "$$", "# " + "a".repeat(120) + "\n\nbody")) {
+            var output = processor("copy").process(Files.writeString(root.resolve("bad.md"), text), root, scope);
+            var report = json.readTree(output.resolve("quality-report.json").toFile());
+            assertEquals("FAILED", report.required("conclusion").asText());
+            assertFalse(FrozenIndexDocument.read(root, output.getFileName().toString(), scope,
+                    report.required("inputSha256").asText()).reviewable());
+        }
+    }
+
+    @Test
     void doesNotPublishArtifactsAfterWorkerFailure() throws Exception {
         Path input = Files.writeString(root.resolve("input.md"), "Content.");
         Path target = root.resolve("export");
@@ -103,6 +115,15 @@ class LocalDocumentProcessorTest {
 
         assertThrows(IOException.class, () -> FrozenIndexDocument.snapshot(snapshots, "../input.md", "input.md",
                 captured.sizeBytes(), captured.sha256()));
+        assertEquals(document.manifestHash(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(Files.readAllBytes(output.resolve("manifest.json")))));
+        for (String name : List.of("manifest.json", "document.md", "parser-result.json", "quality-report.json")) {
+            Path file = output.resolve(name);
+            byte[] bytes = Files.readAllBytes(file);
+            Files.writeString(file, " ", java.nio.file.StandardOpenOption.APPEND);
+            assertThrows(IOException.class, () -> FrozenIndexDocument.read(artifacts, artifactRef, scope, captured.sha256()));
+            Files.write(file, bytes);
+        }
         var audit = output.resolve("cleaned.json");
         var before = Files.readAllBytes(audit);
         Files.writeString(audit, "{}");

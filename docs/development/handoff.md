@@ -156,6 +156,11 @@
 - 创建集合通过 Ollama show 读取上下文长度，profile v2 绑定模型、模板、估算器、归一化策略、cosine 和上限，旧 v1 仍按原指纹校验。实际用量只取单条响应里的 prompt_eval_count，多条批次不推断每块实际值。
 - 离线定向 verify 共 21 项通过，见 .build/evidence/system-maven/p2-tokens.log。真实 all-minilm:22m 上限 512，SQL 核对 TXT、Markdown、HTML、CSV 单输入估算/实测分别为 11/8、19/19、13/13、51/51。长 Excel 样本仍有估算偏差，真实模型拒绝超限输入时旧版保持生效。
 
+## P2 冻结清单与门禁
+
+- manifest.json 以固定顺序记录输入、scope、解析指纹、各产物摘要和每块的身份、正文、实际向量输入、来源摘要及估算用量。重开校验清单原始字节、ID、模板和质量结论。检查点保存清单文件的 SHA-256。旧 P1 产物仍可核对原协议。
+- 硬错误直接报告 FAILED，超长标题、不可拆公式均保留报告并阻止批准。JDK 25 离线定向 verify 共 12 项通过，含清单、正文、传输文件和报告篡改、图片资源、图形页和真实发布。见 .build/evidence/system-maven/p2-freeze.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

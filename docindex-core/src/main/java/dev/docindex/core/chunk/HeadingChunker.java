@@ -92,7 +92,7 @@ public final class HeadingChunker {
         var batch = new Batch(first, scope, chunks, worksheet, targetTokens);
         int budget = maxCodePoints - points(batch.prefix);
         if (budget < 1 || batch.tokens < 1) {
-            throw new IllegalArgumentException("Heading prefix leaves no room for paragraph text");
+            throw new BudgetExceeded();
         }
         for (Block block : group) {
             var entry = cleaned.blocks().get(block.ordinal());
@@ -279,7 +279,7 @@ public final class HeadingChunker {
         return true;
     }
 
-    private static String chunkId(Scope scope, int ordinal) {
+    public static String chunkId(Scope scope, int ordinal) {
         var digest = sha256();
         for (String part : List.of(scope.namespace(), scope.collection(), scope.sourceId())) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
@@ -296,6 +296,12 @@ public final class HeadingChunker {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException failure) {
             throw new IllegalStateException("SHA-256 is unavailable", failure);
+        }
+    }
+
+    public static final class BudgetExceeded extends IllegalArgumentException {
+        private BudgetExceeded() {
+            super("Heading prefix leaves no room for paragraph text");
         }
     }
 
