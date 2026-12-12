@@ -159,3 +159,9 @@ Follow the distribution guide to run the example against a sample file. The pack
 To check the deployed gateway, start the packaged example on the supplied example.txt with revision 1 and an empty private work directory. Configure a dedicated HTTPS base endpoint permitted by the Dify network policy. In the Dify API Python environment with the API package root on PYTHONPATH, set JDOCINDEX_DIFY_ENDPOINT and a dedicated DIFY_KEY and run [check_gateway.py](../../integrations/dify/check_gateway.py). This imports the upstream gateway with its original transport, requiring the services.knowledge.external layout. Never use production credentials for fixture checks.
 
 本机只运行了 Dify 网关的组包、注册与响应解析代码，回环传输使用 HTTPX，未测试 Dify 部署的代理、数据库、工作流或界面。上述部署检查脚本仅做语法检查。Local checks used gateway source with a loopback HTTPX transport. The deployment script was syntax checked only.
+
+## 真实后端验收 / Service gates
+
+在有 Linux Docker 引擎、Compose、Python 和 JDK 25 的主机上，从仓库根目录执行 `python scripts/check-vector-services.py`，默认优先使用已有 Maven。只跑一个后端可加 `--store qdrant`、`--store milvus` 或 `--store elastic`。使用独立随机 Compose 项目，结束后只清理该项目和临时卷。验收期间不要同时在同一工作区运行其他 Maven 测试。
+
+[The runner](../../scripts/check-vector-services.py) checks each disposable backend sequentially, waits for readiness, runs RemoteStoreIT, rejects missing or skipped results and removes its isolated Compose project. Use --wrapper to force the project wrapper. --validate checks configuration only. CI runs each service in its own checkout. Do not point these checks at a production Docker engine.
