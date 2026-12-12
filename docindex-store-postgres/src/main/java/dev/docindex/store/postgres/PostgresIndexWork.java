@@ -386,6 +386,15 @@ public final class PostgresIndexWork {
 
     /** Stores one contiguous batch and advances its durable cursor in the same transaction. */
     public boolean append(Attempt attempt, int cursor, List<IndexedChunk> batch) throws SQLException {
+        return append(attempt, cursor, batch, java.util.Map.of());
+    }
+
+    public PostgresEmbeddingCache cache() {
+        return new PostgresEmbeddingCache(dataSource);
+    }
+
+    public boolean append(Attempt attempt, int cursor, List<IndexedChunk> batch,
+                          java.util.Map<String, PostgresEmbeddingCache.Value> computed) throws SQLException {
         var rows = List.copyOf(batch);
         if (rows.isEmpty() || rows.size() > 16) {
             throw new IllegalArgumentException("Invalid vector batch size");
@@ -403,6 +412,7 @@ public final class PostgresIndexWork {
                 throw new IllegalStateException("Vector batch does not match the frozen cursor");
             }
             PGvector.registerTypes(connection);
+            PostgresEmbeddingCache.store(connection, job.collection(), PostgresEmbeddingCache.Purpose.DOCUMENT, computed);
             try (var insert = connection.prepareStatement(WRITE_CHUNK)) {
                 for (int offset = 0; offset < rows.size(); offset++) {
                     var row = rows.get(offset);

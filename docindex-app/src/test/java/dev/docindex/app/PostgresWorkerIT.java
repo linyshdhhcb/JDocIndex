@@ -135,6 +135,51 @@ class PostgresWorkerIT {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void reusesRealVectorsWithoutSharingSourcesCollectionsOrPurposes() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String ns = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var pipeline = new IndexPipeline(OcrProfile.disabled(), 2048, null, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED);
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), pipeline);
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newHttpClient()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(ns, "docs", model.modelId(), model.digest(), model.dimensions());
+            var other = collections.create(ns, "other", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data, pipeline.version());
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                var text = Files.writeString(data.resolve("test.txt"), "A measured value 001.50 bar");
+                for (String source : List.of("original", "duplicate")) {
+                    UUID id = accept(requests, collection, text, source, pipeline);
+                    assertTrue(await(scheduler, requests, ns, id, "PUBLISHED").active());
+                }
+                var hits = collections.search(collection, ollama.embed(model, List.of("value")).getFirst(), 3);
+                assertEquals(2, hits.size());
+                for (var hit : hits) {
+                    var tokens = new ObjectMapper().readTree(hit.provenanceJson()).required("tokens");
+                    assertEquals(hit.sourceKey().equals("duplicate"), tokens.required("cacheHit").asBoolean());
+                }
+                var hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(hits.getFirst().content().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                var purpose = dev.docindex.store.postgres.PostgresEmbeddingCache.Purpose.DOCUMENT;
+                var value = work.cache().lookup(collection, purpose, List.of(hash)).get(hash);
+                assertEquals(model.dimensions(), value.vector().size());
+                assertTrue(work.cache().lookup(other, purpose, List.of(hash)).isEmpty());
+                var query = dev.docindex.store.postgres.PostgresEmbeddingCache.Purpose.QUERY;
+                assertTrue(work.cache().lookup(collection, query, List.of(hash)).isEmpty());
+                work.cache().rememberQuery(collection, hash, value);
+                assertEquals(value, work.cache().lookup(collection, query, List.of(hash)).get(hash));
+            }
+        }
+    }
+
+    @Test
     void resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

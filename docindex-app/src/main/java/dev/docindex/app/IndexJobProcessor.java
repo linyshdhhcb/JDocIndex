@@ -10,6 +10,8 @@ import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
 import dev.docindex.embedding.ollama.OllamaHttpException;
+import dev.docindex.store.postgres.PostgresEmbeddingCache.Purpose;
+import dev.docindex.store.postgres.PostgresEmbeddingCache.Value;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIndexWork.Attempt;
 import dev.docindex.store.postgres.PostgresIndexWork.Claim;
@@ -82,27 +84,42 @@ final class IndexJobProcessor {
         var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
-            OllamaEmbeddingClient.Measured result;
-            try {
-                result = embedding.embedMeasured(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
-            } catch (OllamaHttpException failure) {
-                if (failure.inputTooLong()) {
+            var cached = work.cache().lookup(collection, Purpose.DOCUMENT,
+                    batch.stream().map(DocumentChunk::embeddingInputSha256).toList());
+            var missing = new java.util.LinkedHashMap<String, String>();
+            for (var chunk : batch) {
+                if (!cached.containsKey(chunk.embeddingInputSha256())) {
+                    missing.putIfAbsent(chunk.embeddingInputSha256(), chunk.embeddingInput());
+                }
+            }
+            var computed = new java.util.HashMap<String, Value>();
+            if (!missing.isEmpty()) {
+                try {
+                    var result = embedding.embedMeasured(profile, List.copyOf(missing.values()));
+                    int i = 0;
+                    for (String key : missing.keySet()) {
+                        computed.put(key, new Value(result.vectors().get(i++), result.actualTokens()));
+                    }
+                } catch (OllamaHttpException failure) {
+                    if (!failure.inputTooLong()) throw failure;
                     work.rejectOversizedInput(attempt);
                     return;
                 }
-                throw failure;
-            }
-            if (result.actualTokens() != null && collection.maxInputTokens() != null
-                    && result.actualTokens() > collection.maxInputTokens()) {
-                work.rejectOversizedInput(attempt);
-                return;
             }
             var entries = new ArrayList<IndexedChunk>(batch.size());
             for (int offset = 0; offset < batch.size(); offset++) {
                 var chunk = batch.get(offset);
+                String hash = chunk.embeddingInputSha256();
+                var value = cached.getOrDefault(hash, computed.get(hash));
+                if (value.actualTokens() != null && collection.maxInputTokens() != null
+                        && value.actualTokens() > collection.maxInputTokens()) {
+                    work.rejectOversizedInput(attempt);
+                    return;
+                }
                 var counts = new java.util.LinkedHashMap<String, Object>();
                 counts.put("estimatedTokens", chunk.estimatedTokens());
-                counts.put("actualTokens", result.actualTokens());
+                counts.put("actualTokens", value.actualTokens());
+                counts.put("cacheHit", cached.containsKey(hash));
                 counts.put("maxInputTokens", collection.maxInputTokens());
                 String provenance = JSON.writeValueAsString(Map.of(
                         "tokens", counts,
@@ -115,15 +132,16 @@ final class IndexJobProcessor {
                         "codeLanguage", java.util.Objects.toString(chunk.codeLanguage(), ""),
                         "headingPath", chunk.headingPath(),
                         "inputSha256", attempt.input().hash()));
-                entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, result.vectors().get(offset)));
+                entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, value.vector()));
             }
-            if (!work.append(attempt, cursor, entries)) {
+            if (!work.append(attempt, cursor, entries, computed)) {
                 return;
             }
         }
         approvedArtifacts(attempt, scope);
         var input = attempt.input();
         FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(), input.bytes(), input.hash());
+        embedding.verifyProfile(profile);
         work.publish(attempt);
     }
 

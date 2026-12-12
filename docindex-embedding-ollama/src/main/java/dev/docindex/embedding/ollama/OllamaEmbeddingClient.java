@@ -104,6 +104,15 @@ public final class OllamaEmbeddingClient {
         }
     }
 
+    public void verifyProfile(Profile profile) throws IOException, InterruptedException {
+        acquireSlot();
+        try {
+            checkDigest(profile.modelId(), profile.digest());
+        } finally {
+            slots.release();
+        }
+    }
+
     private void checkDigest(String model, String expected) throws IOException, InterruptedException {
         if (!expected.equals(modelDigest(model))) {
             throw new IOException("Ollama model digest changed");

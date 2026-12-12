@@ -8,6 +8,7 @@ import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
+import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresIngestRequests;
 import dev.docindex.store.postgres.PostgresIndexWork;
@@ -120,12 +121,31 @@ final class IndexCommands {
         if (query.isBlank() || limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
         }
-        var collections = new PostgresCollections(IndexDatabase.openDataSource());
+        var db = IndexDatabase.openDataSource();
+        var collections = new PostgresCollections(db);
         var profile = collections.require(namespace(), collection);
+        var cache = new PostgresEmbeddingCache(db);
+        String input = dev.docindex.api.EmbeddingText.query(query);
+        String hash;
+        try {
+            hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
         List<Float> vector;
         try (var transport = transport()) {
-            vector = client(transport).embed(new Profile(profile.modelId(), profile.modelDigest(),
-                    profile.dimensions()), List.of(dev.docindex.api.EmbeddingText.query(query))).getFirst();
+            var client = client(transport);
+            var model = new Profile(profile.modelId(), profile.modelDigest(), profile.dimensions());
+            if (cached == null) {
+                var response = client.embedMeasured(model, List.of(input));
+                vector = response.vectors().getFirst();
+                cache.rememberQuery(profile, hash, new PostgresEmbeddingCache.Value(vector, response.actualTokens()));
+            } else {
+                client.verifyProfile(model);
+                vector = cached.vector();
+            }
         }
         var hits = new ArrayList<Hit>();
         for (var hit : collections.search(profile, vector, limit)) {
