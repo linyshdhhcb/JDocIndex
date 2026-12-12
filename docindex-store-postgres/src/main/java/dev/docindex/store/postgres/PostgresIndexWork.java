@@ -25,7 +25,7 @@ public final class PostgresIndexWork {
                    c.id, c.namespace, c.name, c.embedding_profile->>'modelId', c.embedding_profile->>'modelDigest',
                    c.dimensions, c.profile_hash, g.snapshot_ref, g.input_name, g.input_bytes, g.input_hash,
                    p.artifact_ref, p.manifest_hash, p.quality_hash, p.chunk_count, p.completed_chunks,
-                   p.reviewable, r.actor, r.dispatch_seq, g.published_at IS NOT NULL
+                   p.reviewable, r.actor, r.dispatch_seq, g.published_at IS NOT NULL, g.pipeline_hash
             FROM docindex.di_job j
             JOIN docindex.di_generation g ON g.source_id = j.source_id AND g.generation = j.generation
             JOIN docindex.di_collection c ON c.id = g.collection_id
@@ -72,7 +72,7 @@ public final class PostgresIndexWork {
                     WHERE id = ?
                     """, token, claim.version(), claim.pickedBy(), claim.jobId());
             return new Attempt(claim, token, job.source().id(), job.generation(), job.collection(), job.input(),
-                    job.checkpoint());
+                    job.checkpoint(), job.pipelineHash());
         });
     }
 
@@ -310,7 +310,7 @@ public final class PostgresIndexWork {
                         row.getString(22), row.getInt(23), row.getInt(24), row.getBoolean(25), reviewActor != null);
                 return new Job(source, row.getLong(1), row.getLong(2), row.getString(3), row.getObject(4, UUID.class),
                         row.getLong(5), row.getString(6), row.getString(7), row.getBoolean(8), collection, input,
-                        checkpoint, reviewActor, row.getLong(27), row.getBoolean(28));
+                        checkpoint, reviewActor, row.getLong(27), row.getBoolean(28), row.getString(29));
             }
         }
     }
@@ -371,7 +371,8 @@ public final class PostgresIndexWork {
     private record Job(Source source, long generation, long dispatchSeq, String taskInstance, UUID token,
                        long claimVersion, String pickedBy, String status, boolean cancelled,
                        PostgresCollections.CollectionProfile collection, StoredInput input,
-                       Checkpoint checkpoint, String reviewActor, long reviewDispatch, boolean published) {
+                       Checkpoint checkpoint, String reviewActor, long reviewDispatch, boolean published,
+                       String pipelineHash) {
         boolean runnable() {
             return !published && ("ACCEPTED".equals(status) || "RUNNING".equals(status));
         }
@@ -390,7 +391,11 @@ public final class PostgresIndexWork {
     }
 
     public record Attempt(Claim claim, UUID token, UUID sourceId, long generation,
-                          PostgresCollections.CollectionProfile collection, StoredInput input, Checkpoint checkpoint) {
+                          PostgresCollections.CollectionProfile collection, StoredInput input, Checkpoint checkpoint,
+                          String pipelineHash) {
+        public boolean matchesPipeline(String version) {
+            return pipelineHash.equals(PostgresHashes.hash(version, collection.profileHash()));
+        }
     }
 
     public record StoredInput(String reference, String name, long bytes, String hash) {

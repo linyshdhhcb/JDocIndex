@@ -5,8 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
+import dev.docindex.job.dbscheduler.DbSchedulerWorker;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresIngestRequests;
+import dev.docindex.store.postgres.PostgresIndexWork;
+import dev.docindex.store.postgres.PostgresOutbox.Outcome;
 
 import java.io.IOException;
 import java.net.URI;
@@ -21,7 +24,7 @@ import java.util.UUID;
 
 final class IndexCommands {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String PIPELINE_VERSION = "xberg-1.5.5-markdown-ir-v1-heading-2048-v1";
+    static final String PIPELINE_VERSION = "xberg-1.5.5-markdown-ir-v1-heading-2048-v1";
 
     private IndexCommands() {
     }
@@ -60,9 +63,8 @@ final class IndexCommands {
             throws IOException, SQLException {
         var dataSource = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(dataSource).require(namespace(), collection);
-        Path root = Path.of(System.getenv().getOrDefault("DOCINDEX_DATA_DIR", ".local/docindex"))
-                .toAbsolutePath().normalize().resolve("snapshots");
-        var snapshot = new LocalInputSnapshotStore(root, 50L * 1024 * 1024).capture(input);
+        Path root = dataRoot().resolve("snapshots");
+        var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
         var submission = new PostgresIngestRequests(dataSource).accept(profile, sourceKey, idempotencyKey,
                 root, snapshot, PIPELINE_VERSION);
         if (!submission.retainedInputSnapshot()) {
@@ -80,6 +82,48 @@ final class IndexCommands {
         UUID jobId = UUID.fromString(id);
         var requests = new PostgresIngestRequests(IndexDatabase.openDataSource());
         return JSON.writeValueAsString(requests.requireJob(namespace(), jobId));
+    }
+
+    static String approve(String id, String hash, String actor) throws IOException, SQLException {
+        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
+        return JSON.writeValueAsString(work.approve(namespace(), UUID.fromString(id), hash, actor));
+    }
+
+    static void worker() throws InterruptedException {
+        var dataSource = IndexDatabase.openDataSource();
+        dataSource.setSocketTimeout(30);
+        var work = new PostgresIndexWork(dataSource);
+        Path root = dataRoot();
+        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"));
+        try (var transport = transport();
+             var runtime = DbSchedulerWorker.start(dataSource,
+                     new IndexJobProcessor(work, processor, client(transport), root)::execute)) {
+            var shutdown = new Thread(runtime::close, "docindex-worker-shutdown");
+            Runtime.getRuntime().addShutdownHook(shutdown);
+            try {
+                System.err.println("JDocIndex worker started");
+                while (!Thread.currentThread().isInterrupted()) {
+                    Outcome outcome;
+                    try {
+                        outcome = runtime.dispatch(namespace());
+                    } catch (SQLException failure) {
+                        System.err.println("Outbox polling failed (SQLSTATE " + failure.getSQLState() + ")");
+                        Thread.sleep(Duration.ofSeconds(2));
+                        continue;
+                    }
+                    if (outcome == Outcome.IDLE) {
+                        Thread.sleep(Duration.ofMillis(250));
+                    }
+                }
+            } finally {
+                Runtime.getRuntime().removeShutdownHook(shutdown);
+            }
+        }
+    }
+
+    private static Path dataRoot() {
+        return Path.of(System.getenv().getOrDefault("DOCINDEX_DATA_DIR", ".local/docindex"))
+                .toAbsolutePath().normalize();
     }
 
     private static String namespace() {

@@ -142,7 +142,7 @@ final class PostgresIngestIT {
         }
     }
 
-    private static PGSimpleDataSource testDatabase() {
+    static PGSimpleDataSource testDatabase() {
         var db = new PGSimpleDataSource();
         db.setUrl(System.getenv("DOCINDEX_TEST_JDBC_URL"));
         db.setUser(System.getenv().getOrDefault("DOCINDEX_TEST_JDBC_USER", "docindex"));

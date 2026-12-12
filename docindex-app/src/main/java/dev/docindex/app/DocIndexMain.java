@@ -25,9 +25,12 @@ public final class DocIndexMain {
                    docindex migrate
                    docindex collection create NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY]
+                   docindex worker
                    docindex job get ID
+                   docindex review approve ID --report-hash HASH [--actor NAME]
                    docindex search --collection NAME --query TEXT [--limit N]""";
     private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
+    static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
 
     private DocIndexMain() {
     }
@@ -49,6 +52,12 @@ public final class DocIndexMain {
                 System.out.println(IndexCommands.ingest(Path.of(args[1]), args[3], args[5], key));
             } else if (args.length == 3 && args[0].equals("job") && args[1].equals("get")) {
                 System.out.println(IndexCommands.job(args[2]));
+            } else if (args.length == 1 && args[0].equals("worker")) {
+                IndexCommands.worker();
+            } else if ((args.length == 5 || args.length == 7) && args[0].equals("review") && args[1].equals("approve")
+                    && args[3].equals("--report-hash") && (args.length == 5 || args[5].equals("--actor"))) {
+                String actor = args.length == 5 ? System.getProperty("user.name", "local") : args[6];
+                System.out.println(IndexCommands.approve(args[2], args[4], actor));
             } else if ((args.length == 5 || args.length == 7) && args[0].equals("search")
                     && args[1].equals("--collection") && args[3].equals("--query")
                     && (args.length == 5 || args[5].equals("--limit"))) {
@@ -79,14 +88,18 @@ public final class DocIndexMain {
         Path input = Path.of(args[1]);
         Path output = Path.of(args[3]).toAbsolutePath().normalize();
         Path work = output.resolve(".work");
-        var snapshots = new LocalInputSnapshotStore(work.resolve("snapshots"), 50L * 1024 * 1024);
-        var parser = new ForkedTextParser(workerCommand(), work.resolve("attempts"), Duration.ofMinutes(2),
-                64 * 1024, 16 * 1024 * 1024);
-        var processor = new LocalDocumentProcessor(snapshots, parser, 2048);
+        var processor = processor(work.resolve("snapshots"), work.resolve("attempts"));
         if (args[0].equals("parse")) {
             return processor.parse(input, output);
         }
         return processor.process(input, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
+    }
+
+    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot) {
+        var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
+        var parser = new ForkedTextParser(workerCommand(), attemptRoot, Duration.ofMinutes(2),
+                64 * 1024, 16 * 1024 * 1024);
+        return new LocalDocumentProcessor(snapshots, parser, 2048);
     }
 
     private static List<String> workerCommand() {

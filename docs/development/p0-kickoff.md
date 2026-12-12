@@ -69,3 +69,8 @@ P0-B 两份新增样本均由项目合成。数字 PDF 使用标准 Helvetica �
 Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4) · [许可](../licenses/MavenWrapper-LICENSE.txt) · [声明](../licenses/MavenWrapper-NOTICE.txt)
 
 对每项验收保留样本、平台、版本、命令、退出码、预期和可定位的实际结果。把诊断工具、格式兼容验证、故障注入与真实索引测试的结果分别写在证据中。
+## 运行索引集成验收
+
+使用专用 PostgreSQL 17 / pgvector 0.8.7 测试库，并配置 `DOCINDEX_TEST_JDBC_URL`、`DOCINDEX_TEST_JDBC_USER`、`DOCINDEX_TEST_JDBC_PASSWORD`。Maven `verify` 会运行事务回滚、幂等、过期 outbox 重投、已发布版本可见性和 db-scheduler 重放用例。
+
+同时设置 `DOCINDEX_TEST_OLLAMA_MODEL` 以启用真实文档验收。Ollama 地址由 `DOCINDEX_TEST_OLLAMA_URL` 指定，默认 `http://127.0.0.1:11434`。测试用 Xberg 处理 DOCX/PDF，批准具体质量报告，再用已冻结的真实模型向量化和检索。测试数据库应可独立清理，因为验收会保留生成的业务行和任务状态。

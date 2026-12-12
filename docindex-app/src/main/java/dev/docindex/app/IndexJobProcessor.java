@@ -1,0 +1,102 @@
+package dev.docindex.app;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.core.parser.FrozenIndexDocument;
+import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
+import dev.docindex.core.parser.LocalDocumentProcessor;
+import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
+import dev.docindex.embedding.ollama.OllamaEmbeddingClient.Profile;
+import dev.docindex.store.postgres.PostgresIndexWork;
+import dev.docindex.store.postgres.PostgresIndexWork.Attempt;
+import dev.docindex.store.postgres.PostgresIndexWork.Claim;
+import dev.docindex.store.postgres.PostgresIndexWork.IndexedChunk;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Map;
+
+final class IndexJobProcessor {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int BATCH_SIZE = 16;
+    private final PostgresIndexWork work;
+    private final LocalDocumentProcessor processor;
+    private final OllamaEmbeddingClient embedding;
+    private final Path snapshotRoot;
+    private final Path artifactRoot;
+
+    IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
+                      Path dataRoot) {
+        this.work = work;
+        this.processor = processor;
+        this.embedding = embedding;
+        this.snapshotRoot = dataRoot.resolve("snapshots");
+        this.artifactRoot = dataRoot.resolve("artifacts");
+    }
+
+    void execute(Claim claim) throws SQLException, IOException, InterruptedException {
+        var attempt = work.begin(claim);
+        if (attempt == null) {
+            return;
+        }
+        if (!attempt.matchesPipeline(IndexCommands.PIPELINE_VERSION)) {
+            throw new IOException("Accepted generation uses a different pipeline version");
+        }
+        var collection = attempt.collection();
+        var scope = new Scope(collection.namespace(), collection.name(), attempt.sourceId().toString(),
+                attempt.generation());
+        if (attempt.checkpoint() == null) {
+            var input = attempt.input();
+            var snapshot = FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(),
+                    input.bytes(), input.hash());
+            var output = processor.processSnapshot(snapshot, artifactRoot, scope);
+            var prepared = FrozenIndexDocument.read(artifactRoot, output.getFileName().toString(), scope, input.hash());
+            work.prepare(attempt, prepared.artifactRef(), prepared.manifestHash(), prepared.qualityHash(),
+                    prepared.chunks().size(), prepared.reviewable());
+            return;
+        }
+
+        var prepared = approvedArtifacts(attempt, scope);
+        var chunks = prepared.chunks();
+        var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
+        for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
+            var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
+            var vectors = embedding.embed(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
+            var entries = new ArrayList<IndexedChunk>(batch.size());
+            for (int offset = 0; offset < batch.size(); offset++) {
+                var chunk = batch.get(offset);
+                String provenance = JSON.writeValueAsString(Map.of(
+                        "precision", "MARKDOWN_UTF16",
+                        "artifactRef", prepared.artifactRef(),
+                        "sourceRanges", chunk.sourceRanges(),
+                        "headingPath", chunk.headingPath(),
+                        "inputSha256", attempt.input().hash()));
+                entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, vectors.get(offset)));
+            }
+            if (!work.append(attempt, cursor, entries)) {
+                return;
+            }
+        }
+        approvedArtifacts(attempt, scope);
+        var input = attempt.input();
+        FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(), input.bytes(), input.hash());
+        work.publish(attempt);
+    }
+
+    private Prepared approvedArtifacts(Attempt attempt, Scope scope) throws IOException {
+        var checkpoint = attempt.checkpoint();
+        if (!checkpoint.approved() || !checkpoint.reviewable()) {
+            throw new IOException("This generation has no valid review approval");
+        }
+        var artifact = FrozenIndexDocument.read(artifactRoot, checkpoint.artifactRef(), scope, attempt.input().hash());
+        if (!artifact.reviewable() || !checkpoint.manifestHash().equals(artifact.manifestHash())
+                || !checkpoint.qualityHash().equals(artifact.qualityHash())
+                || checkpoint.chunkCount() != artifact.chunks().size()) {
+            throw new IOException("Frozen artifacts changed after review");
+        }
+        return artifact;
+    }
+}

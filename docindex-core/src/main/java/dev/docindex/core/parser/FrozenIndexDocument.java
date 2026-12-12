@@ -39,6 +39,7 @@ public final class FrozenIndexDocument {
         if (!Files.isDirectory(path.getParent(), LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Stored snapshot directory is unavailable");
         }
+        ForkedTextParser.verifySnapshot(path, bytes, hash);
         return new InputSnapshot(path, name, bytes, hash);
     }
 

@@ -1,0 +1,215 @@
+package dev.docindex.app;
+
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
+import dev.docindex.job.dbscheduler.DbSchedulerWorker;
+import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
+import dev.docindex.store.postgres.PostgresIndexWork;
+import dev.docindex.store.postgres.PostgresIndexWork.Attempt;
+import dev.docindex.store.postgres.PostgresIndexWork.Claim;
+import dev.docindex.store.postgres.PostgresIndexWork.ClaimLost;
+import dev.docindex.store.postgres.PostgresIndexWork.IndexedChunk;
+import dev.docindex.store.postgres.PostgresIngestRequests;
+import dev.docindex.store.postgres.PostgresIngestRequests.JobInfo;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import org.postgresql.ds.PGSimpleDataSource;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
+class PostgresWorkerIT {
+    @TempDir Path data;
+
+    @Test
+    void publishesOnceAndClosesAReplayedSchedulerExecution() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var collection = collections.create(namespace, "docs", "test-model", "a".repeat(64), 3);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var document = Files.writeString(data.resolve("manual.md"), "test paragraph");
+        UUID jobId = accept(requests, collection, document, "manual");
+        String reportHash = "b".repeat(64);
+        var injected = new AtomicBoolean();
+        var ignoredTerminalInvocation = new AtomicInteger();
+        try (var scheduler = DbSchedulerWorker.start(db, claim -> {
+            var attempt = work.begin(claim);
+            if (attempt == null) {
+                if (claim.jobId().equals(jobId)) {
+                    ignoredTerminalInvocation.incrementAndGet();
+                }
+                return;
+            }
+            if (attempt.checkpoint() == null) {
+                work.prepare(attempt, "test-artifact", "c".repeat(64), reportHash, 1, true);
+                return;
+            }
+            String text = "generation " + attempt.generation();
+            var batch = List.of(new IndexedChunk("chunk", text, "{}", List.of(1f, 0f, 0f)));
+            var staleClaim = new Claim(claim.jobId(), claim.instanceId(), claim.pickedBy(), claim.version() - 1);
+            var staleAttempt = new Attempt(staleClaim, attempt.token(), attempt.sourceId(), attempt.generation(),
+                    attempt.collection(), attempt.input(), attempt.checkpoint(), attempt.pipelineHash());
+            assertThrows(ClaimLost.class, () -> work.append(staleAttempt, 0, batch));
+            assertTrue(work.append(attempt, 0, batch));
+            var visible = collections.search(collection, List.of(1f, 0f, 0f), 5);
+            if (attempt.generation() == 1) {
+                assertTrue(visible.isEmpty());
+            } else {
+                assertEquals(List.of("generation 1"), visible.stream().map(hit -> hit.content()).toList());
+            }
+            work.publish(attempt);
+            if (injected.compareAndSet(false, true)) {
+                throw new IOException("Injected failure after publication and before queue acknowledgement");
+            }
+        })) {
+            var review = await(scheduler, requests, namespace, jobId, "REVIEW_REQUIRED");
+            assertEquals(reportHash, review.qualityReportSha256());
+            assertThrows(IllegalArgumentException.class, () -> work.approve(namespace, jobId, "0".repeat(64), "test"));
+            var accepted = work.approve(namespace, jobId, reportHash, "test");
+            assertEquals(2, accepted.dispatchSeq());
+            assertEquals(accepted, work.approve(namespace, jobId, reportHash, "test"));
+            assertTrue(await(scheduler, requests, namespace, jobId, "PUBLISHED").active());
+            awaitQueueRemoval(db, jobId + ":2");
+            assertTrue(injected.get());
+            assertEquals(1, ignoredTerminalInvocation.get());
+            var hits = collections.search(collection, List.of(1f, 0f, 0f), 5);
+            assertEquals(1, hits.size());
+            assertEquals("generation 1", hits.getFirst().content());
+
+            Files.writeString(document, "updated test paragraph");
+            UUID replacement = accept(requests, collection, document, "manual");
+            await(scheduler, requests, namespace, replacement, "REVIEW_REQUIRED");
+            work.approve(namespace, replacement, reportHash, "test");
+            assertTrue(await(scheduler, requests, namespace, replacement, "PUBLISHED").active());
+            assertFalse(requests.requireJob(namespace, jobId).active());
+            assertEquals(List.of("generation 2"), collections.search(collection, List.of(1f, 0f, 0f), 5)
+                    .stream().map(hit -> hit.content()).toList());
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
+    void indexesRealDocxAndPdfAfterReview() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        String namespace = "test-" + UUID.randomUUID();
+        var collections = new PostgresCollections(db);
+        var requests = new PostgresIngestRequests(db);
+        var work = new PostgresIndexWork(db);
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"));
+        String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
+        try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
+                    4 * 1024 * 1024, 16, 1);
+            var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var processor = new IndexJobProcessor(work, parser, ollama, data);
+            try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
+                for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf")) {
+                    Path input = data.resolve(fixture);
+                    try (var original = getClass().getResourceAsStream("/fixtures/" + fixture)) {
+                        if (original == null) {
+                            throw new IOException("Missing real document fixture");
+                        }
+                        Files.copy(original, input);
+                    }
+                    UUID job = accept(requests, collection, input, fixture);
+                    var review = await(scheduler, requests, namespace, job, "REVIEW_REQUIRED");
+                    assertTrue(review.chunkCount() > 0);
+                    assertTrue(Files.isRegularFile(data.resolve("artifacts").resolve(review.artifactRef())
+                            .resolve("quality-report.json")));
+                    work.approve(namespace, job, review.qualityReportSha256(), "test");
+                    assertTrue(await(scheduler, requests, namespace, job, "PUBLISHED").active());
+                }
+                for (var item : List.of(
+                        new Evidence("Word 样本的原生解析验证标题是什么？", "p0a-sample.docx", "JDocIndex P0A Native Smoke"),
+                        new Evidence("原生文档解析验证", "p0a-sample.docx", "原生文档解析验证"),
+                        new Evidence("哪份文档带有中文解析验证段落？", "p0a-sample.docx", "原生文档解析验证"),
+                        new Evidence("What is the PDF smoke test title?", "p0b-digital.pdf", "JDocIndex PDF native smoke"),
+                        new Evidence("What is the rated pressure?", "p0b-digital.pdf", "001.50 bar"),
+                        new Evidence("What precision instruction is given?", "p0b-digital.pdf", "numeric precision"))) {
+                    assertEvidence(collections, collection, ollama, model, item);
+                }
+            }
+        }
+    }
+
+    private UUID accept(PostgresIngestRequests requests, CollectionProfile collection, Path input, String key)
+            throws Exception {
+        Path root = data.resolve("snapshots");
+        var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
+        return requests.accept(collection, key, UUID.randomUUID().toString(), root, snapshot,
+                IndexCommands.PIPELINE_VERSION).result().jobId();
+    }
+
+    private static JobInfo await(DbSchedulerWorker worker, PostgresIngestRequests requests, String namespace,
+                                 UUID jobId, String expected) throws Exception {
+        long deadline = System.nanoTime() + Duration.ofMinutes(3).toNanos();
+        JobInfo state;
+        do {
+            worker.dispatch(namespace);
+            state = requests.requireJob(namespace, jobId);
+            if (state.status().equals(expected)) {
+                return state;
+            }
+            if (state.status().equals("FAILED") || state.status().equals("SUPERSEDED")) {
+                fail("Unexpected terminal job status: " + state.status() + " " + state.errorCode());
+            }
+            Thread.sleep(100);
+        } while (System.nanoTime() < deadline);
+        return fail("Timed out waiting for " + expected + ". Last state: " + state.status());
+    }
+
+    private static void awaitQueueRemoval(PGSimpleDataSource db, String instanceId) throws Exception {
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        do {
+            try (var connection = db.getConnection(); var query = connection.prepareStatement("""
+                    SELECT 1 FROM docindex_queue.scheduled_tasks WHERE task_name = ? AND task_instance = ?
+                    """)) {
+                query.setString(1, PostgresIndexWork.TASK_NAME);
+                query.setString(2, instanceId);
+                try (var rows = query.executeQuery()) {
+                    if (!rows.next()) {
+                        return;
+                    }
+                }
+            }
+            Thread.sleep(100);
+        } while (System.nanoTime() < deadline);
+        fail("Terminal scheduler execution remained queued");
+    }
+
+    private static void assertEvidence(PostgresCollections collections, CollectionProfile collection,
+                                       OllamaEmbeddingClient ollama, OllamaEmbeddingClient.Profile model,
+                                       Evidence item) throws Exception {
+        var vector = ollama.embed(model, List.of(item.query())).getFirst();
+        assertTrue(collections.search(collection, vector, 5).stream()
+                .anyMatch(hit -> hit.sourceKey().equals(item.sourceKey())
+                        && hit.provenanceJson().contains("MARKDOWN_UTF16")
+                        && (hit.content().contains(item.evidence()) || hit.provenanceJson().contains(item.evidence()))),
+                item.query());
+    }
+
+    private record Evidence(String query, String sourceKey, String evidence) {
+    }
+}

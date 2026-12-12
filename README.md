@@ -2,7 +2,7 @@
 
 JDocIndex 是一个独立 Java 离线文档索引项目。它计划用 Xberg 提取正文与结构，经清洗、分块和向量化后写入 PostgreSQL / pgvector，并保留能定位回原文的证据。交付形态包括 Java SDK、CLI 和供其他语言调用的可选 HTTP 示例。
 
-当前处于 P0。已实现本地 `parse`、`process`、数据库迁移、collection 模型锁定、入库请求和已发布版本查询。后台索引任务及真实文档端到端验收正在推进。命令示例见 [P0 开工清单](docs/development/p0-kickoff.md)。
+当前处于 P0。代码已接通文档受理、后台解析、人工复核、向量入库和已发布版本查询。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -26,3 +26,5 @@ python scripts/check-harness.py
 `docindex collection create NAME` 探测并冻结 Ollama 模型。`docindex search --collection NAME --query TEXT` 使用该 collection 的模型和已发布版本检索。可设置 `DOCINDEX_NAMESPACE`、`DOCINDEX_OLLAMA_URL`、`DOCINDEX_OLLAMA_MODEL`，默认分别为 `local`、`http://127.0.0.1:11434`、`embeddinggemma:300m`。`DOCINDEX_OLLAMA_MODEL` 只在创建 collection 时读取。
 
 `docindex ingest FILE --collection NAME --source-key KEY --idempotency-key REQUEST_ID` 保存输入快照和入库请求。`DOCINDEX_DATA_DIR` 默认是 `.local/docindex`，提交端与执行端需要使用共享的产物目录。`docindex job get ID` 返回业务状态和投递状态。`ACCEPTED` 表示请求已持久化，检索结果要等 worker 发布该 generation 后才可见。
+
+数据库迁移后，在独立终端启动 `docindex worker`。当 `job get` 返回 `REVIEW_REQUIRED`，从 `DOCINDEX_DATA_DIR/artifacts/<artifactRef>/quality-report.json` 查看报告，并与同目录的 Markdown 和原文核对。确认可索引后，运行 `docindex review approve ID --report-hash HASH`，其中 `HASH` 使用 `job get` 返回的 `qualityReportSha256`。worker 分批写入向量，`job get` 显示 `PUBLISHED` 后即可使用 `search` 查询。
