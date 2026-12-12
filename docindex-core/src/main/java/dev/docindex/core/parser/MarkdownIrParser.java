@@ -4,6 +4,7 @@ import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
 import dev.docindex.api.ParsedDocument.Block;
 import dev.docindex.api.ParsedDocument.Kind;
+import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import org.commonmark.node.Heading;
 import org.commonmark.node.Node;
@@ -25,6 +26,11 @@ public final class MarkdownIrParser {
     }
 
     public ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage) {
+        return parse(snapshot, markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+    }
+
+    ParsedDocument parse(InputSnapshot snapshot, String markdown, PdfPageCoverage pdfPageCoverage,
+                         ParserDiagnostics diagnostics) {
         var headings = new ArrayList<Title>();
         var blocks = new ArrayList<Block>();
         List<PdfPageCoverage.Page> mappedPages = pdfPageCoverage == null ? List.of() : pdfPageCoverage.pages().stream()
@@ -65,7 +71,7 @@ public final class MarkdownIrParser {
             blocks.add(new Block(blocks.size(), kind, headings.stream().map(Title::text).toList(),
                     markdown.substring(start, end), start, end, pdfPage));
         }
-        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage);
+        return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics);
     }
 
     private record Title(int level, String text) {

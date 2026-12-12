@@ -20,7 +20,7 @@ final class XbergPdfPages {
     private XbergPdfPages() {
     }
 
-    static boolean isPdf(ExtractedDocument document) {
+    private static boolean isPdf(ExtractedDocument document) {
         return "application/pdf".equals(document.mimeType());
     }
 

@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 
 import java.io.IOException;
@@ -29,7 +30,7 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage()));
+                        content.pdfPageCoverage(), content.diagnostics()));
     }
 
     @FunctionalInterface
@@ -42,6 +43,9 @@ public final class TextParserWorker {
         Content extract(Path snapshot) throws IOException;
     }
 
-    public record Content(String markdown, PdfPageCoverage pdfPageCoverage) {
+    public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+        public Content(String markdown, PdfPageCoverage pdfPageCoverage) {
+            this(markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        }
     }
 }

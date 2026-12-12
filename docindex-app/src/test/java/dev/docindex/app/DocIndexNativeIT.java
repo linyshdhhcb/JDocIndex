@@ -55,7 +55,12 @@ class DocIndexNativeIT {
         assertEquals(2, coverage.path("expectedPages").asInt());
         assertEquals(coverage, parsed.path("pdfPageCoverage"));
         assertEquals(coverage, raw.path("pdfPageCoverage"));
-        assertTrue(report.path("warnings").isEmpty());
+        assertTrue(report.path("warnings").toString().contains("PARSER_REPORTED_WARNINGS"));
+        var diagnostics = report.path("diagnostics");
+        assertTrue(diagnostics.path("warnings").valueStream().anyMatch(warning -> warning.path("source").asText()
+                .equals("ocr") && warning.path("impact").asText().equals("REVIEW")));
+        assertEquals(diagnostics, raw.path("diagnostics"));
+        assertEquals(diagnostics, parsed.path("diagnostics"));
 
         var frozen = reopen(output);
         assertTrue(frozen.reviewable());
@@ -66,6 +71,19 @@ class DocIndexNativeIT {
                 .endsWith("Café"));
         assertTrue(markdown.substring(ranges.getLast().markdownStart(), ranges.getLast().markdownEnd())
                 .endsWith("Résumé"));
+    }
+
+    @Test
+    void retainsStructuredParsingFallbackButBlocksApproval() throws Exception {
+        Path input = Files.writeString(root.resolve("incomplete.json"), "{\"retained\":\"001.50 bar\",\"missing\":");
+        Path output = process(input);
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var warning = report.path("diagnostics").path("warnings").get(0);
+        assertEquals("parse-fallback", warning.path("source").asText());
+        assertEquals("INCOMPLETE_CONTENT", warning.path("impact").asText());
+        assertTrue(report.path("warnings").toString().contains("PARSER_CONTENT_INCOMPLETE"));
+        assertTrue(Files.readString(output.resolve("document.md")).contains("001.50 bar"));
+        assertFalse(reopen(output).reviewable());
     }
 
     @Test
@@ -111,7 +129,10 @@ class DocIndexNativeIT {
             }
             Files.copy(sample, input);
         }
+        return process(input);
+    }
 
+    private Path process(Path input) throws Exception {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         String classPath = Arrays.stream(System.getProperty("surefire.test.class.path",

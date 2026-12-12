@@ -1,6 +1,7 @@
 package dev.docindex.core.parser;
 
 import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -116,17 +117,20 @@ class ForkedTextParserTest {
                 case "corrupt" -> Files.writeString(result, "{\"broken\":");
                 case "oversized" -> Files.writeString(result, "x".repeat(8192));
                 case "mismatch" -> ParserFiles.write(result, 4096,
-                        new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated", null));
+                        new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated", null,
+                                ParserDiagnostics.EMPTY));
                 case "wrong-version" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
-                    ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content", null));
+                    ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content", null,
+                            ParserDiagnostics.EMPTY));
                 }
                 case "wrong-type" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
                     Files.writeString(result, "{\"version\":" + ParserFiles.VERSION + ",\"inputSha256\":\""
-                            + request.inputSha256() + "\",\"markdown\":123,\"pdfPageCoverage\":null}");
+                            + request.inputSha256() + "\",\"markdown\":123,\"pdfPageCoverage\":null,"
+                            + "\"diagnostics\":{\"warningCount\":0,\"warnings\":[],\"ocrFailureCount\":0,\"ocrFailures\":[]}}");
                 }
                 case "mutate" -> TextParserWorker.run(attempt, input -> {
                     Files.writeString(input, "XYZ");

@@ -2,7 +2,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 当前阶段 | [P0-C](p0-kickoff.md) 已实现后台调度、冻结产物、人工复核、批量向量入库和 generation 切换，真实 PostgreSQL 索引闭环与 P0-D 并发和故障验收待运行。P1 已接入 PDF 页级出处与覆盖门禁 |
+| 当前阶段 | [P0-C](p0-kickoff.md) 已实现后台调度、冻结产物、人工复核、批量向量入库和 generation 切换，真实 PostgreSQL 索引闭环与 P0-D 并发和故障验收待运行。P1 已接入 PDF 页级出处、解析诊断及覆盖门禁 |
 | 设计依据 | [本地设计蓝图 v1.0](../DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) |
 | 开发入口 | [项目规则](../../AGENTS.md)、[开发工作流](workflow.md) |
 | 已落地 | `docindex-core` 持久化输入快照、监管解析子进程并读写版本化 JSON。父进程校验输入哈希、退出状态、产物大小、JSON 类型与结果归属。`docindex-app` 的 Xberg 子 JVM 入口使用固定 Java 绑定的 Markdown 输出选项 |
@@ -18,7 +18,7 @@
 | 复核与发布 | worker 从已接受的快照解析，冻结分块和报告，保持 `REVIEW_REQUIRED` 直至 `review approve` 按哈希批准。审查通过后按批提交向量与游标，完整后在同一事务切换 active generation，发布后重入仅收尾 |
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
-| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行完整 `mvn -o verify`，8 个模块成功，40 项通过。通过项包含真实 DOCX、PDF 页码与异常覆盖、中文 PNG 解析及 Ollama 向量请求。4 项数据库验收跳过。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-pdf-pages-final.log` |
+| 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行完整 `mvn -o verify`，8 个模块成功，43 项通过，包含真实 Xberg 结构解析回退与截断、PDF 页码、中文 PNG 识别和 Ollama 向量请求。4 项数据库验收跳过。退出码为 0，日志为 `.build/evidence/system-maven/verify-p1-diagnostics.log` |
 | 中断恢复验收 | 已增加向量首批提交后重放、游标接续、中间代不可见及发布后重放断言。本次用例通过编译，等待接入 PostgreSQL 17 / pgvector 0.8.7 执行 |
 | 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。本轮带 OCR 的 `verify` 有 36 项通过、4 项数据库测试跳过，日志为 `.build/evidence/system-maven/verify-ocr.log` |
 | 当前待验收 | Maven Wrapper 3.10.3 与目标 Linux 的原生构建，真实 PostgreSQL/pgvector、db-scheduler 与 Ollama 的索引闭环。Windows 的 Docker 引擎访问被拒绝，独立 PostgreSQL 17 初始化停在共享内存探测阶段 |
@@ -31,6 +31,12 @@
 - 显式配置 OCR 时只使用本地 Tesseract。实测 Xberg 1.5.4 的默认 OCR 流水线遇到疑似空白页会尝试 PaddleOCR，显式单阶段配置后中文 PNG 仍可提取 `原生文档解析验证` 和 `001.50 bar`。
 - 合成定位样本 `p1-pdf-pages.pdf` 保留带重音字符的两页，验证页码 1 和 2 以及 UTF-16 切片。SHA-256 为 `e3c1e18decaf1f1472b92ab59f90d922ac6d716733523cac88af1fbd88a1309f`。
 - 合成覆盖样本 `p1-pdf-page-without-text.pdf` 的第 2 页只有矢量图形，验证该页进入覆盖异常、禁止批准，后一页仍标为 3。SHA-256 为 `d14528108c57fd61ee9973f9d56f21983ca72967d0fd29d49a7ba9e517ec4061`。
-- P1 余项包括可靠确认真空白页、上游一般警告与完整文档树、DOCX 分页提示、PPTX slide 和 XLSX sheet 出处。复杂 PDF、扫描 PDF 和目标 Linux 需继续运行真实样本。
+- P1 余项包括可靠确认真空白页、完整文档树、DOCX 分页提示、PPTX slide 和 XLSX sheet 出处。复杂 PDF、扫描 PDF 和目标 Linux 需继续运行真实样本。
+
+## P1 解析诊断
+
+- 解析协议 v3 和本轮流水线指纹关联。子进程结果、`parsed.json` 与 `quality-report.json` 记录 Xberg 警告的来源和消息，以及 OCR 失败页、错误和恢复标记。
+- 普通解析提示允许人工复核。实际结构解析回退、明确的截断和工作表跳过、OCR 失败、诊断条数溢出均限制批准。每类诊断保存最多 64 条，保留原始计数并标记缩短的消息。解析器完全无法提取内容时沿用失败路径。
+- 固定版 Xberg 实测损坏 JSON 会回退为纯文本。测试给绑定设置较小内容上限，验证了实际截断信号。CLI 测试核对结构解析回退报告和冻结审批限制。短 PDF 的字形检查提示进入报告，页级出处和人工复核仍有效。
 
 批次推进时更新本页的已完成行为、验证命令及结果、证据位置、未决事项和下一条可执行命令。

@@ -17,7 +17,8 @@ public final class XbergWorkerMain {
         if (args.length == 0) {
             TextParserWorker.runWithPageCoverage(attempt, source -> {
                 var extraction = extractor.extractWithPageCoverage(source);
-                return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage());
+                return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage(),
+                        extraction.diagnostics());
             });
             return;
         }
@@ -33,7 +34,8 @@ public final class XbergWorkerMain {
             if (!OcrProfile.load(profile.tessdata(), args[2]).digest().equals(profile.digest())) {
                 throw new IOException("OCR language data changed during parsing");
             }
-            return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage());
+            return new TextParserWorker.Content(extraction.markdown(), extraction.pdfPageCoverage(),
+                    extraction.diagnostics());
         });
     }
 }

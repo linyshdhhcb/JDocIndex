@@ -4,11 +4,16 @@ import java.util.List;
 import java.util.Objects;
 
 /** Minimal document IR whose block ranges refer to the parser's Markdown output. */
-public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage) {
+public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+                             ParserDiagnostics diagnostics) {
     public static final int SCHEMA_VERSION = 1;
 
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks) {
         this(schemaVersion, input, blocks, null);
+    }
+
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, ParserDiagnostics.EMPTY);
     }
 
     public ParsedDocument {
@@ -17,6 +22,7 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         }
         Objects.requireNonNull(input, "input");
         blocks = List.copyOf(blocks);
+        diagnostics = Objects.requireNonNullElse(diagnostics, ParserDiagnostics.EMPTY);
         int previousEnd = 0;
         for (int ordinal = 0; ordinal < blocks.size(); ordinal++) {
             var block = blocks.get(ordinal);

@@ -1,5 +1,6 @@
 package dev.docindex.parser.xberg;
 
+import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
@@ -51,7 +52,7 @@ public final class XbergTextExtractor {
             config.withOcr(localOcr(tessdata, languages));
         }
         var document = extract(snapshot, config.build(), true);
-        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document));
+        return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), XbergDiagnostics.map(document));
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {
@@ -61,7 +62,7 @@ public final class XbergTextExtractor {
                 .withPipeline(pipeline).build();
     }
 
-    private ExtractedDocument extract(Path snapshot, ExtractionConfig config, boolean retainPartialPdf) throws IOException {
+    private ExtractedDocument extract(Path snapshot, ExtractionConfig config, boolean retainPartialText) throws IOException {
         Path localFile = snapshot.toRealPath();
         if (!Files.isRegularFile(localFile)) {
             throw new IOException("The document snapshot must be a regular file: " + localFile);
@@ -82,8 +83,7 @@ public final class XbergTextExtractor {
             throw new IOException("Xberg did not return one document for " + localFile.getFileName());
         }
         var document = documents.getFirst();
-        if (document.ocrPageFailures() != null && !document.ocrPageFailures().isEmpty()
-                && !(retainPartialPdf && XbergPdfPages.isPdf(document))) {
+        if (!retainPartialText && document.ocrPageFailures() != null && !document.ocrPageFailures().isEmpty()) {
             throw new IOException("Xberg reported OCR failures on " + document.ocrPageFailures().size() + " page(s)");
         }
         String content = document.content();
@@ -93,6 +93,9 @@ public final class XbergTextExtractor {
         return document;
     }
 
-    public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage) {
+    public record MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics) {
+        public MarkdownExtraction(String markdown, PdfPageCoverage pdfPageCoverage) {
+            this(markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
+        }
     }
 }

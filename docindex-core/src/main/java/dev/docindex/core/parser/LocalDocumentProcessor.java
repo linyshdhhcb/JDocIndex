@@ -5,6 +5,8 @@ import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.api.ParsedDocument;
+import dev.docindex.api.ParserDiagnostics;
+import dev.docindex.api.ParserDiagnostics.Impact;
 import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
@@ -30,6 +32,7 @@ public final class LocalDocumentProcessor {
     private static final List<String> ARTIFACT_NAMES = List.of(
             "parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
     static final String PDF_PAGES_UNMAPPED = "PDF_MARKDOWN_PAGE_RANGES_INCOMPLETE";
+    static final String PARSER_WARNING = "PARSER_REPORTED_WARNINGS";
 
     private final LocalInputSnapshotStore snapshots;
     private final ForkedTextParser parser;
@@ -60,7 +63,8 @@ public final class LocalDocumentProcessor {
 
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
-        var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage());
+        var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
+                extraction.diagnostics());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -108,9 +112,26 @@ public final class LocalDocumentProcessor {
         if (scope != null && chunks.isEmpty()) {
             warnings.add("NO_INDEXABLE_PARAGRAPHS");
         }
+        var diagnostics = document.diagnostics();
+        if (diagnostics.warnings().stream().anyMatch(warning -> warning.impact() == Impact.REVIEW)) {
+            warnings.add(PARSER_WARNING);
+        }
+        if (diagnostics.warnings().stream().anyMatch(warning -> warning.impact() == Impact.INCOMPLETE_CONTENT)) {
+            warnings.add("PARSER_CONTENT_INCOMPLETE");
+        }
+        if (diagnostics.warnings().stream().anyMatch(warning -> warning.impact() == Impact.TRUNCATED_CONTENT)) {
+            warnings.add("PARSER_CONTENT_TRUNCATED");
+        }
+        if (diagnostics.ocrFailureCount() > 0) {
+            warnings.add("PARSER_OCR_FAILURES");
+        }
+        if (diagnostics.warningCount() > diagnostics.warnings().size()
+                || diagnostics.ocrFailureCount() > diagnostics.ocrFailures().size()) {
+            warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
+        }
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                coverage, warnings, otherBlocks, scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints,
-                        chunks.size(), chunksSha));
+                coverage, diagnostics, warnings, otherBlocks, scope == null ? null
+                        : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha));
     }
 
     private static void writeJson(Path file, Object value) throws IOException {
@@ -136,8 +157,8 @@ public final class LocalDocumentProcessor {
     }
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
-                                 PdfPageCoverage pdfPageCoverage, List<String> warnings, List<Integer> otherBlocks,
-                                 ChunkManifest chunks) {
+                                 PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics, List<String> warnings,
+                                 List<Integer> otherBlocks, ChunkManifest chunks) {
     }
 
     private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {
