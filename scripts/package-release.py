@@ -27,10 +27,11 @@ def assemble(dest, app, update):
         script.write_text((DIST / "bin" / name).read_text(), encoding="utf8",
                           newline="\r\n" if name.endswith(".cmd") else "\n")
         script.chmod(0o755)
-    for name in ("Dockerfile", ".dockerignore", "docindex.env.example"):
+    for name in ("Dockerfile", ".dockerignore", "docindex.env.example", "compose.offline.yaml", "smoke-isolated.py"):
         shutil.copyfile(DIST / name, dest / name)
     shutil.copytree(ROOT / "examples/consumer", dest / "examples/consumer",
                     ignore=shutil.ignore_patterns("*.class", "target"))
+    shutil.copyfile(ROOT / "evaluation/zh.pdf", dest / "examples/zh.pdf")
     shutil.copytree(ROOT / "docs/licenses", dest / "licenses", dirs_exist_ok=True)
     shutil.copyfile(ROOT / "docs/development/p4-release.md", dest / "README.md")
     for doc in ("p4-report.md", "p4-results.json"):

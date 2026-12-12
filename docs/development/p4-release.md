@@ -35,13 +35,22 @@ $cli = '.\bin\docindex.cmd'
 & $cli search --collection docs --query pressure --limit 5
 ```
 
-把返回的 jobId 赋给 $id。等待超时仍可继续查询。REVIEW_REQUIRED 时用 artifactRef 到 data/artifacts 下核对原件、Markdown 与质量报告，再将 qualityReportSha256 赋给 $hash。异常可执行 `review reject ID --report-hash HASH --reason TEXT`。PUBLISHED 后才能检索。重试使用 job retry，取消使用 job cancel，删除使用 source delete KEY --collection docs --idempotency-key NEW_KEY。使用新键提交更新。无参数启动可显示完整命令。
+使用 --wait 时把返回的 submission.jobId 赋给 $id，未等待时使用 jobId。等待超时仍可继续查询。REVIEW_REQUIRED 时用 artifactRef 到 data/artifacts 下核对原件、Markdown 与质量报告，再将 qualityReportSha256 赋给 $hash。异常可执行 `review reject ID --report-hash HASH --reason TEXT`。PUBLISHED 后才能检索。重试使用 job retry，取消使用 job cancel，删除使用 source delete KEY --collection docs --idempotency-key NEW_KEY。使用新键提交更新。用 --help 显示完整命令。
 
 ## 迁移、诊断与隔离
 
 升级前停止写入及所有 worker，备份 PostgreSQL 与共享数据目录，保留原版本和配置。先在空目标恢复演练，使用具备 schema 与扩展权限的迁移账号执行 migrate。Flyway 从 app JAR 加载 V1 至 V10，包内 migrations 仅供核对。再次 migrate 应无新增迁移。校验失败时停止升级，保留日志并核对版本，禁止修改已执行的 SQL 或跳过校验。回退时同时恢复旧库、旧产物和旧程序。在 doctor 验证模型摘要、维度、迁移和 parser 后再恢复流量。模型变化使用新 collection 并重建索引。
 
 NATIVE_LOAD_FAILED 时检查 java -version、架构、lib/xberg-1.5.4.jar 的 SHA256、系统库、临时盘空间和执行权限。清除旧 XBERG_FFI_LIB_PATH 覆盖，确保从同一发行包加载 Java 和 native。只读镜像需要可写且允许动态加载的临时目录和数据卷。OCR 失败时另查语言文件及权限。可在完全断网环境先用 process 处理中文扫描件，再以同机回环地址运行 doctor、建集合、提交该样例、复核、检索并核对原页。不要在断网阶段执行 pull。限制出站时保留本地数据库与模型服务的访问。
+
+## Linux 镜像与隔离验收
+
+准备阶段在解压目录运行 `docker build -t jdocindex:local .`。默认镜像基于 eclipse-temurin:25-jre-noble，正式打包可用 --build-arg BASE 传入审核过的摘要。事先准备 pgvector/pgvector:0.8.7-pg17-bookworm 和 ollama/ollama:0.5.7 镜像。用 docker save 和 docker load 将三者转入验收机。设置 OFFLINE_MODELS 为 Ollama 模型目录的独立可写副本，OFFLINE_TESSDATA 为只读语言目录，均为绝对路径。不要使用生产目录。Linux 需要 Docker Compose v2 和 Python 3.11+。
+
+在解压目录执行 `python smoke-isolated.py`。脚本使用随机项目名、新库和独立卷。Compose 禁止拉取镜像，数据库使用 network_mode none，Ollama 和 CLI 共享它的回环接口。脚本只对内置中文扫描测试件核对哈希和关键值后自动审批，检索必须定位到第 1 页。退出时删除该临时项目的容器和卷，保留挂载的模型副本。当前 Windows 会话无法连接 Docker 管道，此项需在 Linux 验证后才能认定通过。
+
+升级本版本前先排空旧版 OCR 任务。启用 OCR 的 PDF 会优先保留每页有可靠文字区间且未检测到图片的文字层，处理指纹已变。若使用外部 XBERG_FFI_LIB_PATH 或 xberg_ffi.library.path，需提供与发行包对应平台二进制逐字节一致的绝对路径。通常保留默认的内置库即可。
+
 
 ## 回环 HTTP 示例
 

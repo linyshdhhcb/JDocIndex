@@ -1,0 +1,70 @@
+# Offline acceptance only. Use an isolated project name and a disposable copy of the model store.
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    pull_policy: never
+    network_mode: none
+    environment:
+      POSTGRES_DB: docindex
+      POSTGRES_USER: docindex
+      POSTGRES_PASSWORD: ${DOCINDEX_JDBC_PASSWORD:?set a temporary test password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U docindex -d docindex"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+
+  model:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.5.7}
+    pull_policy: never
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_MODELS: /models
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - type: bind
+        source: ${OFFLINE_MODELS:?set the absolute path to the copied Ollama models directory}
+        target: /models
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "ollama", "show", "all-minilm:22m"]
+      interval: 3s
+      timeout: 10s
+      retries: 30
+
+  cli:
+    image: ${DOCINDEX_IMAGE:-jdocindex:local}
+    pull_policy: never
+    network_mode: service:db
+    depends_on:
+      model:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      DOCINDEX_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/docindex
+      DOCINDEX_JDBC_USER: docindex
+      DOCINDEX_JDBC_PASSWORD: ${DOCINDEX_JDBC_PASSWORD:?set a temporary test password}
+      DOCINDEX_NAMESPACE: offline
+      DOCINDEX_OLLAMA_URL: http://127.0.0.1:11434
+      DOCINDEX_OLLAMA_MODEL: all-minilm:22m
+      DOCINDEX_OCR_TESSDATA_DIR: /tessdata
+      DOCINDEX_OCR_LANGUAGES: chi_sim+eng
+      DOCINDEX_REVIEW_POLICY: MANUAL
+    volumes:
+      - data:/var/lib/docindex
+      - ./examples:/examples:ro
+      - type: bind
+        source: ${OFFLINE_TESSDATA:?set the absolute tessdata directory}
+        target: /tessdata
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  data:

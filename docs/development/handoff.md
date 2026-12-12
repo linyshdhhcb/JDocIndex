@@ -259,6 +259,11 @@
 - 绑定版本、缺失资源、外部库不一致、临时目录不可用统一报 NATIVE_LOAD_FAILED。Windows 下 Files.isWritable 对受限目录有误报，改用实际创建结果。scripts/check-native.py 验证缺包、错误库和临时路径为文件三种故障，均失败且未生成正文。Linux CI 也加入同组检查。
 - 独立空库用发行类路径执行 migrate、doctor、建集合、worker、ingest --wait、复核和 search，扫描样本从 REVIEW_REQUIRED 转为 PUBLISHED，命中原 PDF 第 1 页，解析后专用临时目录无 DLL。
 
+## P4 隔离验收入口
+
+- 发行包增加 compose.offline.yaml、smoke-isolated.py 和中文扫描测试件。三个服务均禁止拉取，数据库 network_mode 为 none，模型和应用共用数据库网络命名空间。脚本为本次验收独立创建随机命名的临时项目并回收该项目的卷。
+- Docker Compose v2 的 config --quiet 通过，脚本用模拟响应走通 14 次调用和清理分支。真实 Docker Engine 仍因管道权限受限未验证。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
