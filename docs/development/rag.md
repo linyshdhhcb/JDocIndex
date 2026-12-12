@@ -139,3 +139,9 @@ Use the two SDK factories together for custom models. Config.ollama is ignored f
 目录写入可能已完成部分远端请求。先检查 stats().pending()，短暂故障解决后调用 recover()。若待写内容永久无法编码，在原实例执行 rollbackPending()，或用 RagIndex.open 最后的 Recovery.ROLLBACK 参数打开。回滚仅撤销未发布的版本，会重投旧版本并移除新 ID，旧模型和后端必须可用。回滚意图在补偿前落盘，中断后自动继续。目录单来源上限 1600 万 UTF-16 单元，模型另有限制。stats() 的批次、提交、回滚计数从本次打开开始累计，不记录原文。
 
 For transient failures retry recover(). For rejected input call rollbackPending() or open with RagIndex.Recovery.ROLLBACK. This only undoes a pending revision. The previous model and store must remain available. The persisted rollback decision survives another interruption. One source is capped at 16 million UTF-16 units. stats() exposes source, tombstone, passage and process-local operation counts without text.
+
+## 限流和超时 / Endpoint budgets
+
+JsonEndpoint 第六个参数是每秒请求数。CLI 兼容模型使用 DOCINDEX_EMBEDDING_RPS，默认 0 表示只限制并发。计量范围是共享端点实例。总超时包含等待并发额度、请求间隔、重试和响应体传输。超过剩余预算会提前失败。stats() 返回请求尝试、重试和准入拒绝数，不含密钥、输入和响应。建议将多个调用方绑定同一实例。跨进程共享配额应在网关配置。
+
+Pass requests per second as the sixth JsonEndpoint argument or set DOCINDEX_EMBEDDING_RPS for the compatible CLI provider. Zero disables pacing. Share an instance to share limits. The deadline covers admission, spacing, retries and response transfer. stats() exposes attempts, retries and rejected admissions. For distributed quotas use a gateway.

@@ -370,7 +370,8 @@ final class IndexCommands {
             case "local" -> JobEmbeddings.fixed(provider, model, EmbeddingModel.characterNgrams(512));
             case "openai" -> {
                 var endpoint = new JsonEndpoint(URI.create(env.getOrDefault("DOCINDEX_EMBEDDING_URL", "")),
-                        transport, env.get("DOCINDEX_EMBEDDING_KEY"), Duration.ofSeconds(30), 2);
+                        transport, env.get("DOCINDEX_EMBEDDING_KEY"), Duration.ofSeconds(30), 2,
+                        Integer.parseInt(env.getOrDefault("DOCINDEX_EMBEDDING_RPS", "0")));
                 yield JobEmbeddings.fixed(provider, model, OpenAiModels.open(endpoint, model,
                         env.getOrDefault("DOCINDEX_EMBEDDING_REVISION", ""),
                         Integer.parseInt(env.getOrDefault("DOCINDEX_EMBEDDING_DIMENSIONS", "0")), 16));

@@ -44,6 +44,15 @@ class ProtocolTest {
             assertThrows(IOException.class, () -> new QdrantVectors(ep, name, 1));
             assertThrows(IOException.class, () -> new ElasticVectors(ep, name, 1));
             assertEquals(6, calls.get());
+            assertEquals(6, ep.stats().attempts());
+            assertEquals(1, ep.stats().retries());
+            var secret = assertThrows(IllegalArgumentException.class, () -> new JsonEndpoint(
+                    URI.create(ep.origin()), http, "sensitive\n", Duration.ofSeconds(1), 1));
+            assertFalse(secret.getMessage().contains("sensitive"));
+            var paced = new JsonEndpoint(URI.create(ep.origin()), http, null, Duration.ofMillis(500), 1, 1);
+            paced.call("GET", "test", null, "Bearer");
+            assertThrows(java.net.http.HttpTimeoutException.class, () -> paced.call("GET", "test", null, "Bearer"));
+            assertEquals(1, paced.stats().rejected());
             assertThrows(IllegalArgumentException.class, () -> new JsonEndpoint(URI.create("http://example.org/"),
                     http, "secret", Duration.ofSeconds(2), 1));
         } finally {
