@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.ParserResources;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -91,6 +92,17 @@ public final class FrozenIndexDocument {
         }
 
         var report = JSON.readTree(qualityJson);
+        var imageCount = report.path("capabilities").path("images");
+        if (!imageCount.isMissingNode() && !imageCount.isNull()) {
+            var resources = ParserFiles.read(directory.resolve("assets.json"), 1024 * 1024, ParserResources.class);
+            if (!imageCount.isInt() || imageCount.intValue() != resources.images().size()) {
+                throw new IOException("Frozen image count does not match quality report");
+            }
+            for (var file : resources.files()) {
+                ForkedTextParser.verifySnapshot(directory.resolve(file.name()), file.bytes(), file.sha256());
+            }
+            manifest.update(JSON.writeValueAsBytes(resources));
+        }
         var declaredChunks = report.path("chunks");
         if (!inputHash.equals(report.path("inputSha256").asText()) || !chunksHash.equals(declaredChunks.path("sha256").asText())
                 || !scope.equals(JSON.treeToValue(declaredChunks.path("scope"), Scope.class))

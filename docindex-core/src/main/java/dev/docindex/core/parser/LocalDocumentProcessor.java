@@ -34,7 +34,7 @@ import java.util.UUID;
 public final class LocalDocumentProcessor {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> ARTIFACT_NAMES = List.of(
-            "parser-result.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
+            "parser-result.json", "assets.json", "parsed.json", "document.md", "chunks.jsonl", "quality-report.json");
     static final String PDF_PAGES_UNMAPPED = "PDF_MARKDOWN_PAGE_RANGES_INCOMPLETE";
     static final String PARSER_WARNING = "PARSER_REPORTED_WARNINGS";
 
@@ -74,7 +74,18 @@ public final class LocalDocumentProcessor {
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
         Path staged = Files.createTempDirectory(root, ".export-");
         Path published = root.resolve("document-" + UUID.randomUUID());
+        var resources = document.structure() == null ? null : document.structure().resources();
         try {
+            if (resources != null) {
+                for (var ref : resources.files()) {
+                    Path source = extraction.artifact().resolveSibling(ref.name());
+                    ForkedTextParser.verifySnapshot(source, ref.bytes(), ref.sha256());
+                    Path target = staged.resolve(ref.name());
+                    Files.copy(source, target, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                    ForkedTextParser.verifySnapshot(target, ref.bytes(), ref.sha256());
+                }
+                ParserFiles.write(staged.resolve("assets.json"), 1024 * 1024, resources);
+            }
             Files.copy(extraction.artifact(), staged.resolve("parser-result.json"));
             Files.writeString(staged.resolve("document.md"), extraction.markdown(), StandardOpenOption.CREATE_NEW);
             writeJson(staged.resolve("parsed.json"), document);
@@ -83,6 +94,11 @@ public final class LocalDocumentProcessor {
             return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException failure) {
             try {
+                if (resources != null) {
+                    for (var ref : resources.files()) {
+                        Files.deleteIfExists(staged.resolve(ref.name()));
+                    }
+                }
                 for (String name : ARTIFACT_NAMES) {
                     Files.deleteIfExists(staged.resolve(name));
                 }
@@ -196,12 +212,13 @@ public final class LocalDocumentProcessor {
     }
 
     private record Capabilities(String parser, String mimeType, int nodes, long grids, int tableViews,
-                                int formulas, int attachments, Boolean ocrUsed) {
+                                int formulas, int attachments, Boolean ocrUsed, Integer images) {
         static Capabilities from(DocumentStructure tree) {
             return tree == null ? null : new Capabilities(tree.parser(), tree.mimeType(), tree.nodes().size(),
                     tree.nodes().stream().filter(node -> node.grid() != null).count(), tree.tables().size(),
                     tree.formulas().size(), tree.attachmentCount(),
-                    tree.metadata() == null ? null : tree.metadata().ocrUsed());
+                    tree.metadata() == null ? null : tree.metadata().ocrUsed(),
+                    tree.resources() == null ? null : tree.resources().images().size());
         }
     }
 

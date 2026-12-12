@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DocIndexNativeIT {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -386,6 +387,29 @@ class DocIndexNativeIT {
             assertTrue(text.contains(expected), text);
         }
         assertTrue(reopen(csv).reviewable());
+    }
+
+    @Test
+    void bindsImageBytesToTheirSourceNodeAndRejectsChangesAfterExport() throws Exception {
+        var output = processFixture("p1-word-image.docx");
+        var assets = JSON.readTree(output.resolve("assets.json").toFile());
+        var nativeResult = JSON.readTree(output.resolve("native-result.json").toFile());
+        assertEquals(1, nativeResult.required("images").size());
+        var tree = JSON.readTree(output.resolve("parsed.json").toFile()).required("structure");
+        assertEquals(assets, tree.required("resources"));
+        var image = assets.required("images").get(0);
+        assertEquals("image/png", image.required("mediaType").asText());
+        var node = tree.required("nodes").valueStream().filter(n -> "Image".equals(n.path("type").asText()))
+                .findFirst().orElseThrow();
+        assertEquals(node.required("id"), image.required("nodeIds").get(0));
+        assertTrue(reopen(output).reviewable());
+        var path = output.resolve(image.required("file").required("name").asText());
+        var bytes = Files.readAllBytes(path);
+        bytes[0] ^= 1;
+        Files.write(path, bytes);
+        assertThrows(IOException.class, () -> reopen(output));
+        Files.delete(path);
+        assertThrows(IOException.class, () -> reopen(output));
     }
 
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {

@@ -7,6 +7,7 @@ import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
 import io.xberg.ContentFilterConfig;
+import io.xberg.ImageExtractionConfig;
 import io.xberg.SecurityLimits;
 import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
@@ -82,7 +83,14 @@ public final class XbergTextExtractor {
 
     public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages)
             throws IOException {
+        return extractWithPageCoverage(snapshot, tessdata, languages, null);
+    }
+
+    public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages,
+                                                       Path attempt) throws IOException {
         var config = ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
+                .withImages(ImageExtractionConfig.builder().withExtractImages(true)
+                        .withRunOcrOnImages(false).withIncludePageRasters(false).withMaxImagesPerPage(256).build())
                 .withIncludeDocumentStructure(true)
                 .withContentFilter(ContentFilterConfig.builder().withIncludeFootnotes(true)
                         .withIncludeHeaders(true).withIncludeFooters(true).withStripRepeatingText(false).build())
@@ -98,7 +106,8 @@ public final class XbergTextExtractor {
         var workbook = XlsxSheetCoverageCheck.check(snapshot, document);
         var diagnostics = XbergDiagnostics.map(document, workbook.warning());
         return new MarkdownExtraction(document.content(), XbergPdfPages.map(document), diagnostics,
-                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets(), XbergStructure.map(document));
+                XbergDocxPages.map(document), XbergPptxSlides.map(snapshot, document), workbook.sheets(), XbergStructure.map(document,
+                        attempt == null ? null : XbergResources.write(document, attempt)));
     }
 
     private static OcrConfig localOcr(Path tessdata, List<String> languages) {

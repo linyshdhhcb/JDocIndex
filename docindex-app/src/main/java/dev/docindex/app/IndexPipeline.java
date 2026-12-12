@@ -46,7 +46,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-v8-heading-"
+        String base = "xberg-1.5.4-markdown-ir-source-pages-slides-order-sheets-table-rows-formula-cache-structure-assets-v9-heading-"
                 + maxChunkCodePoints + "-table-groups-v2";
         if (excelProvider != null) {
             base += "-" + excelProvider;

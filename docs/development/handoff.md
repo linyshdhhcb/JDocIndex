@@ -86,6 +86,11 @@
 - Worker 协议 v10 增加 `structure`，保留 Xberg 节点顺序、父子索引、节点类型和原生页标签。树中的 GridCell 跨行、跨列、表头按实际返回值保存，顶层字符串表与公式独立保留。附件仅统计，发现未纳入索引的附件会限制批准。解析器返回的页标签与已有经核实的区段出处分开存储。
 - JDK 25 + Maven 3.9.6 离线定向 verify 通过。新增 HTML 表头跨列、跨行、Markdown LaTeX、TXT 负数与 CSV 引号内换行验收，并复跑 DOCX、数字 PDF、PPTX 和 XLSX。日志 `.build/evidence/system-maven/verify-p1-structure.log`。
 
+## P1 内嵌图片与原生结果
+
+- 协议 v11。标准解析 worker 在隔离目录保存绑定导出的 `native-result.json`、按本地序号命名的图片与 `assets.json`。每张图保留媒体类型、节点引用、大小、SHA-256 和实际返回的原生页标签。图片最多 256 张、累计 64 MiB，原生结果单独限制为 64 MiB。
+- 父进程校验资源后原子导出。重新读取时验证文件名、字节数、摘要和数量，资源清单计入冻结哈希，旧格式仍可读取。DOCX 内嵌 PNG 的节点、修改和删除验收通过，日志 `.build/evidence/system-maven/verify-p1-image-link.log`。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

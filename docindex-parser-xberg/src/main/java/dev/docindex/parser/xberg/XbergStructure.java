@@ -1,6 +1,7 @@
 package dev.docindex.parser.xberg;
 
 import dev.docindex.api.DocumentStructure;
+import dev.docindex.api.ParserResources;
 import dev.docindex.api.DocumentStructure.Cell;
 import dev.docindex.api.DocumentStructure.Formula;
 import dev.docindex.api.DocumentStructure.Grid;
@@ -17,7 +18,7 @@ import java.util.List;
 final class XbergStructure {
     private XbergStructure() {}
 
-    static DocumentStructure map(ExtractedDocument document) {
+    static DocumentStructure map(ExtractedDocument document, ParserResources resources) {
         var metadata = document.metadata();
         var tree = document.document();
         return new DocumentStructure(document.mimeType(), "xberg-1.5.4",
@@ -28,7 +29,7 @@ final class XbergStructure {
                         .map(table -> new Table(table.tableId(), table.pageNumber(), table.cells())).toList(),
                 document.formulas() == null ? List.of() : document.formulas().stream()
                         .map(formula -> new Formula(formula.latex(), formula.page())).toList(),
-                document.children() == null ? 0 : document.children().size());
+                document.children() == null ? 0 : document.children().size(), resources);
     }
 
     private static Node node(DocumentNode node) {

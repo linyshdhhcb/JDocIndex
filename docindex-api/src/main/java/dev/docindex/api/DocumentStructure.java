@@ -5,7 +5,8 @@ import java.util.Objects;
 
 /** Native extraction order. Page labels here are parser observations, not verified source coordinates. */
 public record DocumentStructure(String mimeType, String parser, Metadata metadata, List<Node> nodes,
-                                List<Table> tables, List<Formula> formulas, int attachmentCount) {
+                                List<Table> tables, List<Formula> formulas, int attachmentCount,
+                                ParserResources resources) {
     public DocumentStructure {
         Objects.requireNonNull(mimeType);
         Objects.requireNonNull(parser);

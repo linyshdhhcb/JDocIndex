@@ -21,7 +21,7 @@ public final class XbergWorkerMain {
             throw new IOException("Excel evidence provider changed after configuring the parser");
         }
         TextParserWorker.runWithPageCoverage(attempt, source -> {
-            var extraction = extractor.extractWithPageCoverage(source, profile.tessdata(), profile.languages());
+            var extraction = extractor.extractWithPageCoverage(source, profile.tessdata(), profile.languages(), attempt);
             if (profile.enabled() && !OcrProfile.load(profile.tessdata(), args[2]).digest().equals(profile.digest())) {
                 throw new IOException("OCR language data changed during parsing");
             }
