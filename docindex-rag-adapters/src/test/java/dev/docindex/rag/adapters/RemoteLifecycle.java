@@ -3,6 +3,7 @@ package dev.docindex.rag.adapters;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Splitters;
 import dev.docindex.rag.VectorStore;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
@@ -59,6 +60,33 @@ public final class RemoteLifecycle {
                     require(Math.abs(1 - hits.getFirst().similarity()) <= .001, "cosine score");
                     require("new content".equals(index.nearest("new content", 1).getFirst().passage().text()),
                             "replacement");
+                }
+                // Interrupt encoding only after a real remote batch has been acknowledged.
+                var text = "x".repeat(128);
+                for (var direction : List.of(RagIndex.Recovery.ROLLBACK, RagIndex.Recovery.REPLAY)) {
+                    var calls = new java.util.concurrent.atomic.AtomicInteger();
+                    var interrupted = new EmbeddingModel(model.identity(), model.dimensions(), 1, batch -> {
+                        if (calls.incrementAndGet() == 2) throw new IOException("interrupted encoding");
+                        return model.embed(batch);
+                    });
+                    try (var index = RagIndex.open(dir, backend, interrupted, factory)) {
+                        try {
+                            index.put("a", 3, text, split);
+                            throw new AssertionError("expected interrupted encoding");
+                        } catch (IOException e) {
+                            if (!"interrupted encoding".equals(e.getMessage())) throw e;
+                        }
+                        require(index.stats().pending() && index.stats().projectedBatches() == 1, "partial batch");
+                    }
+                    try (var index = RagIndex.open(dir, backend, model, factory, direction)) {
+                        boolean rollback = direction == RagIndex.Recovery.ROLLBACK;
+                        var query = rollback ? "new content" : text;
+                        var raw = remote.get().search(model.embed(List.of(query)).getFirst(), 5);
+                        require(raw.size() == (rollback ? 1 : 2), "remote recovery count");
+                        var hits = index.nearest(query, 5);
+                        require(hits.size() == raw.size() && hits.stream().allMatch(hit ->
+                                hit.passage().revision() == (rollback ? 2 : 3)), "recovered revision");
+                    }
                 }
             } finally {
                 if (remote.get() != null) remote.get().drop();

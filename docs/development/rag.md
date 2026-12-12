@@ -203,3 +203,5 @@ Use a trusted local archive and its adjacent SHA-256 sidecar. This mode compiles
 每次运行在 `.build/evidence/rag-services` 下按独立项目创建 JSONL，记录启动、就绪、测试和清理阶段。检测失败会在清理前尝试读取容器状态与退出码，Docker 不可用时可能为空。脚本不会保存环境变量、完整 Compose 输出或凭证。只有出现 remoteLifecycle passed 才表示对应的读写流程通过，cleaned 只表示临时项目清理成功。
 
 Each run logs stage transitions in its own JSONL file. Failure diagnostics collect only service name, state and numeric exit code where available. A cleanup event alone does not establish retrieval success. The diagnostics formatter and packaged compilation have been tested separately from live backend startup.
+
+2026-12-13 · Qdrant 1.13.4 and Elasticsearch 8.17.3 passed the Windows ZIP gate. After one acknowledged remote batch the test interrupts local encoding, reopens with rollback, then repeats with replay. It checks both remote cardinality and active revisions. This tests client recovery, not server crash durability.
