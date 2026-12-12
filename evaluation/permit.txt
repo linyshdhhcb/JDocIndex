@@ -1,0 +1,2 @@
+﻿通行凭证
+Harbor permit HZ7204

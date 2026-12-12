@@ -1,0 +1,346 @@
+[
+  {
+    "file": "evaluation/report.pdf",
+    "sha256": "1a3a1c72c78152640397d46d58e95fcb170cc0c3abbeb264213609cace1a5ff5",
+    "group": "required",
+    "order": [
+      "年度运行报告",
+      "冷却水温度",
+      "39.8 C"
+    ],
+    "answer": "39.8 C",
+    "location": "pdfPage=1",
+    "query": "冷却水温度 39.8 C"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p4-columns.pdf",
+    "sha256": "8809d305f0979c5b3c11a234596c845e49bf5b6e6927b7680080f0a0ac355ac3",
+    "group": "challenge",
+    "order": [
+      "Alpha reactor",
+      "321 kg",
+      "Beta turbine",
+      "750 rpm"
+    ],
+    "answer": "750 rpm",
+    "location": "pdfPage=1",
+    "query": "Beta turbine speed"
+  },
+  {
+    "file": "evaluation/grid.pdf",
+    "sha256": "62d50466612d6c0b14b78f558cea0e484dbb6798835fb8eccfffe425cef48e6a",
+    "group": "required",
+    "order": [
+      "Merged tank data",
+      "Reservoir",
+      "Volume",
+      "Cedar",
+      "458 L"
+    ],
+    "answer": "458 L",
+    "location": "pdfPage=1",
+    "query": "Cedar reservoir volume"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p4-formula.pdf",
+    "sha256": "66e1ea69f208b4a25fd0f54e3e19b26a0b106e982f2cbd94d8eccbfb2e541af6",
+    "group": "required",
+    "order": [
+      "Ohm law",
+      "V = I x R",
+      "18 V"
+    ],
+    "answer": "18 V",
+    "location": "pdfPage=1",
+    "query": "Ohm law voltage"
+  },
+  {
+    "file": "evaluation/dial.pdf",
+    "sha256": "2c9f3151a4bf63841af02cf4f8aa3fd587380f1286c39c1ecf9a6f99e519f3c4",
+    "group": "required",
+    "order": [
+      "Gauge inspection",
+      "78 psi"
+    ],
+    "answer": "78 psi",
+    "location": "pdfPage=1",
+    "query": "Dial scale inspection"
+  },
+  {
+    "file": "evaluation/zh.pdf",
+    "sha256": "3f92865a995d62606dc0db0227114c3b12c3ecf7771c760cfdd697e2ef85cd9f",
+    "group": "required",
+    "order": [
+      "001.50",
+      "bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "pdfPage=1",
+    "query": "额定压力 001.50 bar"
+  },
+  {
+    "file": "evaluation/old.pdf",
+    "sha256": "2016b0a93dc8413025fe332a11b2919a8ed5b5c0d9286639b38e77dece4e4655",
+    "group": "challenge",
+    "order": [
+      "Archive boiler",
+      "84 bar"
+    ],
+    "answer": "84 bar",
+    "location": "pdfPage=1",
+    "query": "Archive boiler pressure"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p4-skew.pdf",
+    "sha256": "8e71bc77af20adeb6d997851c95be47ef900773e060add3885ecfd7a0d891b99",
+    "group": "challenge",
+    "order": [
+      "Tilted gauge",
+      "93 psi"
+    ],
+    "answer": "93 psi",
+    "location": "pdfPage=1",
+    "query": "Tilted gauge reading"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-pdf-mixed.pdf",
+    "sha256": "a16e956553847a05ff5cb7a621b0d0e90ab0c40075096242bf90f7e377a94fbf",
+    "group": "required",
+    "order": [
+      "003.50 bar",
+      "001.50 bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "pdfPage=2",
+    "query": "Digital pressure 003.50 bar 001.50 bar"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-pdf-blank.pdf",
+    "sha256": "e720fdf52c6c243530eb61856ace5e8a246808a4a84ed4d011d024bb782c2f2a",
+    "group": "required",
+    "order": [
+      "003.50 bar",
+      "001.50 bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "pdfPage=3",
+    "query": "Digital pressure 003.50 bar 001.50 bar"
+  },
+  {
+    "file": "evaluation/list.docx",
+    "sha256": "4711ce5a9d6e40bd5e96045af55a021043158da962b6fc3c6ef4125b596842ff",
+    "group": "required",
+    "order": [
+      "Bridge inspection",
+      "Pier depth",
+      "13 m",
+      "42 m"
+    ],
+    "answer": "13 m",
+    "location": "markdown",
+    "query": "Bridge inspection pier depth"
+  },
+  {
+    "file": "evaluation/stock.docx",
+    "sha256": "0de7229db6ff9642812c00289179cda1ab4da88b4125e61c4598348cc1a68a1c",
+    "group": "required",
+    "order": [
+      "Warehouse count",
+      "Material",
+      "Stock",
+      "Copper",
+      "810 kg"
+    ],
+    "answer": "810 kg",
+    "location": "markdown",
+    "query": "Warehouse copper stock"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-word-image.docx",
+    "sha256": "07a3b908513487dd0022a2fa9cc0dcdd7523ef377dfae2248df904941b2376e8",
+    "group": "required",
+    "order": [
+      "Asset",
+      "Instrument test",
+      "001.50 bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "markdown",
+    "query": "Instrument test"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-sheets-empty.xlsx",
+    "sha256": "65cad7eccfab81aedaa17ac0c4315f9c9bff364b640f37c1eece0770996c7ad7",
+    "group": "required",
+    "order": [
+      "001.50 bar",
+      "复核码",
+      "002.70"
+    ],
+    "answer": "002.70",
+    "location": "xlsxSheet=3",
+    "query": "复核码 002.70"
+  },
+  {
+    "file": "evaluation/harvest.xlsx",
+    "sha256": "30688534d550fca6ff9d9f65b4b59726570470d7bbc2ee9702a96f1635a40a08",
+    "group": "required",
+    "order": [
+      "Fruit",
+      "Autumn",
+      "Weight",
+      "Oranges",
+      "965 kg"
+    ],
+    "answer": "965 kg",
+    "location": "xlsxSheet=1",
+    "query": "Oranges harvest weight"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-sheets-mixed-formula-cached.xlsx",
+    "sha256": "f65017bbbcea19a80a80922191da49dbd109564dcb8d37adc2ce2c2fe6683c5b",
+    "group": "required",
+    "order": [
+      "含税价",
+      "27.5",
+      "001.50"
+    ],
+    "answer": "27.5",
+    "location": "xlsxSheet=1",
+    "query": "含税价 27.5"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-slides-empty-middle.pptx",
+    "sha256": "f47222de9493651e5a4156032798f971faf1f7a79a35188826adbc281c3f8ac0",
+    "group": "required",
+    "order": [
+      "001.50 bar",
+      "末页正文保留"
+    ],
+    "answer": "末页正文保留",
+    "location": "pptxSlide=3",
+    "query": "末页正文保留 Résumé"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-slides-reordered.pptx",
+    "sha256": "6a778999e5c4f09246ea07ecfdae3396e79a5b0b109b41a8e7682bfd005576d9",
+    "group": "challenge",
+    "order": [
+      "末页正文保留",
+      "001.50 bar",
+      "12.75%"
+    ],
+    "answer": "12.75%",
+    "location": "pptxSlide=3",
+    "query": "内部复核 隐藏页的校验值"
+  },
+  {
+    "file": "evaluation/nav.html",
+    "sha256": "0b8aefea89ec00683c60fb5ddcf929c22dad193aaab32692f754da8ea9269f42",
+    "group": "required",
+    "order": [
+      "Train timetable",
+      "Express departure",
+      "14:35"
+    ],
+    "answer": "14:35",
+    "location": "markdown",
+    "query": "Express train departure"
+  },
+  {
+    "file": "evaluation/nested.html",
+    "sha256": "58518b5c85397a5f418cfd1accb7efedacb852cd1854417cf1fc66f52de2725e",
+    "group": "required",
+    "order": [
+      "Depot",
+      "West",
+      "Granite",
+      "612 kg"
+    ],
+    "answer": "612 kg",
+    "location": "markdown",
+    "query": "West depot granite"
+  },
+  {
+    "file": "evaluation/permit.txt",
+    "sha256": "6fe0fdd1de79db50b6d030d4cd17a686588e0eea42ae27dd8a0e7082c561e7ff",
+    "group": "required",
+    "order": [
+      "通行凭证",
+      "Harbor permit",
+      "HZ7204"
+    ],
+    "answer": "HZ7204",
+    "location": "markdown",
+    "query": "Harbor permit"
+  },
+  {
+    "file": "evaluation/manual.md",
+    "sha256": "cee02f8b23a36a9fc44b7ce38f85fc4980051f6ac27a5e7125fd5458076404a0",
+    "group": "required",
+    "order": [
+      "山林巡护",
+      "Forest patrol",
+      "97 MHz"
+    ],
+    "answer": "97 MHz",
+    "location": "markdown",
+    "query": "Forest patrol frequency"
+  },
+  {
+    "file": "evaluation/cargo.csv",
+    "sha256": "03ea4da5220685afe29e994be06785f2c0d6ee54a19722adebd48330a48044cf",
+    "group": "required",
+    "order": [
+      "A63",
+      "茶叶",
+      "Jasmine tea",
+      "74 kg"
+    ],
+    "answer": "74 kg",
+    "location": "markdown",
+    "query": "Jasmine tea weight"
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p0b-ocr-zh.png",
+    "sha256": "b1c6fbefd22b41b6a267debd97d870521d27ce3e2889fd27f46e0d7cf2d8f651",
+    "group": "required",
+    "order": [
+      "001.50",
+      "bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "markdown",
+    "query": "额定压力 001.50 bar"
+  },
+  {
+    "file": "evaluation/broken.pdf",
+    "sha256": "a5b85ea1e96d33e5a208c0af3a30b8e9dded6a2de44470f13ecad00994c24212",
+    "group": "reject",
+    "order": [],
+    "answer": "",
+    "location": "",
+    "query": ""
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-pdf-locked.pdf",
+    "sha256": "5382871e972d7078cd7eccf244822391c3ecdb0dee85276811db08e68c1a5044",
+    "group": "reject",
+    "order": [],
+    "answer": "",
+    "location": "",
+    "query": ""
+  },
+  {
+    "file": "docindex-parser-xberg/src/test/resources/fixtures/p1-ocr-zh.jpg",
+    "sha256": "72a9cee4b8e5935a59929c22046f0adaff817712b7ffc0703cd8f78965309c6a",
+    "group": "variant",
+    "order": [
+      "001.50",
+      "bar"
+    ],
+    "answer": "001.50 bar",
+    "location": "markdown",
+    "query": "额定压力 001.50 bar"
+  }
+]

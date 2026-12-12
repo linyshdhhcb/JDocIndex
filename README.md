@@ -13,6 +13,7 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | [P2 清洗、分块与复核](docs/development/p2-acceptance.md) | 产物核对、长度限制、批准与拒绝、自动策略 |
 | [P3 增量与恢复](docs/development/p3-acceptance.md) | 更新与删除、重试、目录同步、回收、备份和恢复 |
 | [P4 SDK、CLI、HTTP 与运维手册](docs/development/p4-release.md) | 解压启动、迁移升级、模型准备、资源所有权与故障定位 |
+| [P4 评测与支持矩阵](docs/development/p4-report.md) | [固定样例](evaluation/cases.json)、[逐项得分](docs/development/p4-results.json)、证据命中、运行成本和已知限制 |
 | [当前交接](docs/development/handoff.md) | 当前状态与下一步 |
 
 ### 构建独立发行包

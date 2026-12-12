@@ -284,6 +284,11 @@
 - Linux CI 增加准备及隔离两阶段。准备阶段下载并核对两份语言数据、准备数据库与模型镜像。断网阶段重新起模型服务，再检查模型摘要和检索原页。
 - docker-compose config --quiet 通过，Python 模拟执行准备、正常验收及摘要不匹配分支。当前 Windows 环境无法访问 Docker Engine，未将模拟执行计入真实验收。
 
+## P4 固定样例与实测数据
+
+- 采用独立库、真实服务和解压版类路径。20 份必过、4 份挑战、2 份预期异常均符合目标，24 份正常主样例各一个问题在 Top5 命中正确证据。额外 JPEG 变体内容与出处通过，未命中指定文件的 Top5。只依据固定标注评分，混合页仍有个别中文字误读。
+- 样例与标准见 evaluation/cases.json。复现方式、矩阵与成本见 [P4 评测](p4-report.md)，逐项得分见 [结果](p4-results.json)。输入哈希与项目链接检查通过。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
