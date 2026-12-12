@@ -108,9 +108,10 @@ final class IndexCommands {
     static String createCollection(String name) throws IOException, InterruptedException, SQLException {
         var collections = new PostgresCollections(IndexDatabase.openDataSource());
         try (var transport = transport()) {
-            var profile = client(transport).probe(configuredModel());
+            var client = client(transport);
+            var profile = client.probe(configuredModel());
             return JSON.writeValueAsString(collections.create(namespace(), name, profile.modelId(),
-                    profile.digest(), profile.dimensions()));
+                    profile.digest(), profile.dimensions(), client.contextLength(profile)));
         }
     }
 
@@ -124,7 +125,7 @@ final class IndexCommands {
         List<Float> vector;
         try (var transport = transport()) {
             vector = client(transport).embed(new Profile(profile.modelId(), profile.modelDigest(),
-                    profile.dimensions()), List.of(query)).getFirst();
+                    profile.dimensions()), List.of(dev.docindex.api.EmbeddingText.query(query))).getFirst();
         }
         var hits = new ArrayList<Hit>();
         for (var hit : collections.search(profile, vector, limit)) {

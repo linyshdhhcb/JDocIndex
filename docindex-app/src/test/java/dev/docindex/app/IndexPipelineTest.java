@@ -41,7 +41,7 @@ class IndexPipelineTest {
         assertNotEquals(version, new IndexPipeline(other, 2048, provider).version());
         assertNotEquals(version, new IndexPipeline(ocr, 2048, provider + "2").version());
         assertNotEquals(version, new IndexPipeline(ocr, 512, provider).version());
-        assertEquals(IndexPipeline.DEFAULT.parserProfile() + "-clean-v1-heading-2048-structured-v3",
+        assertEquals(IndexPipeline.DEFAULT.parserProfile() + "-clean-v1-heading-2048-structured-v4-unicode-runs-v1-512-64",
                 IndexPipeline.DEFAULT.version());
     }
 

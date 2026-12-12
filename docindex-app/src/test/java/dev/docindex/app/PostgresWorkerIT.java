@@ -170,7 +170,9 @@ class PostgresWorkerIT {
             var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
                     4 * 1024 * 1024, 16, 1);
             var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
-            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
+            var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions(),
+                    ollama.contextLength(model));
+            assertEquals(collection, collections.require(namespace, "docs"));
             var processor = new IndexJobProcessor(work, parser, ollama, data, pipeline.version());
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
                 for (var sample : samples) {

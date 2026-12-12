@@ -3,6 +3,7 @@ package dev.docindex.core.parser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.EmbeddingText;
 import dev.docindex.api.DocumentStructure;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
@@ -42,7 +43,6 @@ public final class LocalDocumentProcessor {
     private final LocalInputSnapshotStore snapshots;
     private final ForkedTextParser parser;
     private final MarkdownIrParser irParser = new MarkdownIrParser();
-    private final HeadingChunker chunker;
     private final int maxChunkCodePoints;
     private final String parserProfile;
 
@@ -55,12 +55,14 @@ public final class LocalDocumentProcessor {
         this.parserProfile = Objects.requireNonNull(parserProfile);
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.parser = Objects.requireNonNull(parser, "parser");
-        this.chunker = new HeadingChunker(maxChunkCodePoints);
+        if (maxChunkCodePoints < 1) {
+            throw new IllegalArgumentException("Chunk size must be positive");
+        }
         this.maxChunkCodePoints = maxChunkCodePoints;
     }
 
     public Path parse(Path source, Path outputRoot) throws IOException, InterruptedException {
-        return export(snapshots.capture(source), outputRoot, null);
+        return export(snapshots.capture(source), outputRoot, null, null);
     }
 
     public Path process(Path source, Path outputRoot, Scope scope) throws IOException, InterruptedException {
@@ -70,10 +72,20 @@ public final class LocalDocumentProcessor {
 
     public Path processSnapshot(InputSnapshot snapshot, Path outputRoot, Scope scope)
             throws IOException, InterruptedException {
-        return export(snapshot, outputRoot, Objects.requireNonNull(scope, "scope"));
+        return processSnapshot(snapshot, outputRoot, scope, null);
     }
 
-    private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
+    public Path processSnapshot(InputSnapshot snapshot, Path outputRoot, Scope scope, Integer maxInputTokens)
+            throws IOException, InterruptedException {
+        return export(snapshot, outputRoot, Objects.requireNonNull(scope, "scope"), maxInputTokens);
+    }
+
+    private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope, Integer maxInputTokens)
+            throws IOException, InterruptedException {
+        int targetTokens = maxInputTokens == null ? HeadingChunker.TARGET : Math.min(maxInputTokens, HeadingChunker.TARGET);
+        var budget = new TokenBudget(targetTokens, Math.min(HeadingChunker.OVERLAP, targetTokens / 2), maxInputTokens,
+                EmbeddingText.ESTIMATOR, EmbeddingText.DOCUMENT, EmbeddingText.QUERY);
+        var chunker = new HeadingChunker(maxChunkCodePoints, targetTokens, budget.overlapTokens());
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
                 extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
@@ -101,7 +113,7 @@ public final class LocalDocumentProcessor {
             String parsedHash = writeJson(staged.resolve("parsed.json"), document);
             String cleanedHash = cleaned == null ? null : writeJson(staged.resolve("cleaned.json"), cleaned);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget));
             return Files.move(staged, published, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException failure) {
             try {
@@ -122,7 +134,7 @@ public final class LocalDocumentProcessor {
     }
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash,
-                                 DocumentCleaner.Result cleaned, String cleanedHash) {
+                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget) {
         var warnings = new ArrayList<String>();
         if (cleaned != null && cleaned.flagged("REPLACEMENT_CHARACTER")) {
             warnings.add("TEXT_ENCODING_REVIEW");
@@ -178,7 +190,8 @@ public final class LocalDocumentProcessor {
         if (scope != null && chunks.isEmpty()) {
             warnings.add("NO_INDEXABLE_PARAGRAPHS");
         }
-        if (chunks.stream().anyMatch(c -> c.embeddingInput().codePointCount(0, c.embeddingInput().length()) > maxChunkCodePoints)) {
+        if (chunks.stream().anyMatch(c -> c.embeddingInput().codePointCount(0, c.embeddingInput().length()) > maxChunkCodePoints
+                || c.estimatedTokens() > budget.targetTokens())) {
             warnings.add("UNSPLITTABLE_CONTENT_OVER_BUDGET");
         }
         var diagnostics = document.diagnostics();
@@ -198,7 +211,7 @@ public final class LocalDocumentProcessor {
                 || diagnostics.ocrFailureCount() > diagnostics.ocrFailures().size()) {
             warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
         }
-        var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
+        var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha, budget);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
                 coverage, document.docxPageHints(), SlideSummary.from(slides),
                 sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
@@ -287,6 +300,9 @@ public final class LocalDocumentProcessor {
                                PptxSlideCoverage.Range body, boolean emptyBodyConfirmed) {
     }
 
-    private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {
+    private record TokenBudget(int targetTokens, int overlapTokens, Integer maxInputTokens, String estimator,
+                               String documentTemplateVersion, String queryTemplateVersion) {}
+
+    private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256, TokenBudget budget) {
     }
 }

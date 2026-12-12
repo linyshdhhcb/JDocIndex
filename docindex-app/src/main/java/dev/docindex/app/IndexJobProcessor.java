@@ -59,7 +59,7 @@ final class IndexJobProcessor {
                     input.bytes(), input.hash());
             Path output;
             try {
-                output = processor.processSnapshot(snapshot, artifactRoot, scope);
+                output = processor.processSnapshot(snapshot, artifactRoot, scope, collection.maxInputTokens());
             } catch (ParserWorkerException failure) {
                 var rejection = failure.rejection();
                 if (rejection.isEmpty()) {
@@ -79,9 +79,9 @@ final class IndexJobProcessor {
         var profile = new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));
-            List<List<Float>> vectors;
+            OllamaEmbeddingClient.Measured result;
             try {
-                vectors = embedding.embed(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
+                result = embedding.embedMeasured(profile, batch.stream().map(DocumentChunk::embeddingInput).toList());
             } catch (OllamaHttpException failure) {
                 if (failure.inputTooLong()) {
                     work.rejectOversizedInput(attempt);
@@ -89,10 +89,20 @@ final class IndexJobProcessor {
                 }
                 throw failure;
             }
+            if (result.actualTokens() != null && collection.maxInputTokens() != null
+                    && result.actualTokens() > collection.maxInputTokens()) {
+                work.rejectOversizedInput(attempt);
+                return;
+            }
             var entries = new ArrayList<IndexedChunk>(batch.size());
             for (int offset = 0; offset < batch.size(); offset++) {
                 var chunk = batch.get(offset);
+                var counts = new java.util.LinkedHashMap<String, Object>();
+                counts.put("estimatedTokens", chunk.estimatedTokens());
+                counts.put("actualTokens", result.actualTokens());
+                counts.put("maxInputTokens", collection.maxInputTokens());
                 String provenance = JSON.writeValueAsString(Map.of(
+                        "tokens", counts,
                         "precision", "MARKDOWN_UTF16",
                         "artifactRef", prepared.artifactRef(),
                         "sourceRanges", chunk.sourceRanges(),
@@ -100,7 +110,7 @@ final class IndexJobProcessor {
                         "codeLanguage", java.util.Objects.toString(chunk.codeLanguage(), ""),
                         "headingPath", chunk.headingPath(),
                         "inputSha256", attempt.input().hash()));
-                entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, vectors.get(offset)));
+                entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, result.vectors().get(offset)));
             }
             if (!work.append(attempt, cursor, entries)) {
                 return;

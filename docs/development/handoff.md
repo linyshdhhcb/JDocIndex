@@ -150,6 +150,12 @@
 - 代码、列表和引用独立分块，代码按行优先并保留语言及原始缩进。公式与相邻正文合并，过大时保留完整公式并阻止批准。普通 Markdown 表格按连续行组切分，表头可重复，tableSlice 保存块内表号和行范围，只有来源经验证的工作表才提供 Excel 坐标。
 - JDK 25 离线定向 verify 共 21 项通过，含公式、代码、长表、Markdown 行号和真实 CLI，见 .build/evidence/system-maven/p2-structure.log。
 
+## P2 token 预算与模板
+
+- 分块以 512 估算 token 为起点，集合有更低上限时按上限收紧。标题、重复表头、正文均计入预算，同时保留代码点限制。触及 token 预算的长段在本段内重叠最多 64 个代码点，且不超过半段。模型调用保持 truncate=false。超长冻结输入不静默改写。
+- 创建集合通过 Ollama show 读取上下文长度，profile v2 绑定模型、模板、估算器、归一化策略、cosine 和上限，旧 v1 仍按原指纹校验。实际用量只取单条响应里的 prompt_eval_count，多条批次不推断每块实际值。
+- 离线定向 verify 共 21 项通过，见 .build/evidence/system-maven/p2-tokens.log。真实 all-minilm:22m 上限 512，SQL 核对 TXT、Markdown、HTML、CSV 单输入估算/实测分别为 11/8、19/19、13/13、51/51。长 Excel 样本仍有估算偏差，真实模型拒绝超限输入时旧版保持生效。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。

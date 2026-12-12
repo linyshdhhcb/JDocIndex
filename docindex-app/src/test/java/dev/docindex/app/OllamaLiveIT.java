@@ -25,7 +25,14 @@ class OllamaLiveIT {
             var profile = client.probe(modelId);
             assertEquals(modelId, profile.modelId());
             assertTrue(profile.dimensions() > 0);
-            var embeddings = client.embed(profile, List.of("Rated pressure 001.50 bar", "原生文档解析验证"));
+            var single = client.embedMeasured(profile, List.of("Rated pressure 001.50 bar"));
+            if (modelId.equals("all-minilm:22m")) {
+                assertEquals(512, client.contextLength(profile));
+                assertTrue(single.actualTokens() > 0);
+            }
+            var result = client.embedMeasured(profile, List.of("Rated pressure 001.50 bar", "原生文档解析验证"));
+            org.junit.jupiter.api.Assertions.assertNull(result.actualTokens());
+            var embeddings = result.vectors();
             assertEquals(2, embeddings.size());
             assertEquals(profile.dimensions(), embeddings.getFirst().size());
             assertEquals(profile.dimensions(), embeddings.getLast().size());

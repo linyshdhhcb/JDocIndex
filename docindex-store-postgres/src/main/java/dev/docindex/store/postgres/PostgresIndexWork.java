@@ -25,7 +25,11 @@ public final class PostgresIndexWork {
                    c.id, c.namespace, c.name, c.embedding_profile->>'modelId', c.embedding_profile->>'modelDigest',
                    c.dimensions, c.profile_hash, g.snapshot_ref, g.input_name, g.input_bytes, g.input_hash,
                    p.artifact_ref, p.manifest_hash, p.quality_hash, p.chunk_count, p.completed_chunks,
-                   p.reviewable, r.actor, r.dispatch_seq, g.published_at IS NOT NULL, g.pipeline_hash
+                   p.reviewable, r.actor, r.dispatch_seq, g.published_at IS NOT NULL, g.pipeline_hash,
+                   (c.embedding_profile->>'maxInputTokens')::integer,
+                   c.embedding_profile->>'documentTemplateVersion', c.embedding_profile->>'queryTemplateVersion',
+                   (c.embedding_profile->>'profileVersion')::integer, c.embedding_profile->>'tokenizer',
+                   c.embedding_profile->>'normalization', c.embedding_profile->>'provider', c.embedding_profile->>'distanceMetric'
             FROM docindex.di_job j
             JOIN docindex.di_generation g ON g.source_id = j.source_id AND g.generation = j.generation
             JOIN docindex.di_collection c ON c.id = g.collection_id
@@ -327,7 +331,9 @@ public final class PostgresIndexWork {
                 }
                 var collection = new PostgresCollections.CollectionProfile(row.getObject(9, UUID.class),
                         row.getString(10), row.getString(11), row.getString(12), row.getString(13),
-                        row.getInt(14), row.getString(15));
+                        row.getInt(14), row.getString(15), row.getObject(30, Integer.class));
+                collection.verify(row.getString(31), row.getString(32), row.getInt(33), row.getString(34),
+                        row.getString(35), row.getString(36), row.getString(37));
                 var input = new StoredInput(row.getString(16), row.getString(17), row.getLong(18), row.getString(19));
                 String artifact = row.getString(20);
                 String reviewActor = row.getString(26);

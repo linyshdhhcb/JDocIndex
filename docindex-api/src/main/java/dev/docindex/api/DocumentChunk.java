@@ -5,11 +5,11 @@ import java.util.List;
 /** A frozen paragraph slice or group with references into the Markdown artifact. */
 public record DocumentChunk(String id, int ordinal, List<String> headingPath, String text,
                             String embeddingInput, String embeddingInputSha256, List<SourceRange> sourceRanges,
-                            ParsedDocument.Kind kind, String codeLanguage) {
+                            ParsedDocument.Kind kind, String codeLanguage, Integer estimatedTokens) {
     public DocumentChunk(String id, int ordinal, List<String> headingPath, String text,
                          String embeddingInput, String embeddingInputSha256, List<SourceRange> sourceRanges) {
         this(id, ordinal, headingPath, text, embeddingInput, embeddingInputSha256, sourceRanges,
-                ParsedDocument.Kind.PARAGRAPH, null);
+                ParsedDocument.Kind.PARAGRAPH, null, EmbeddingText.estimate(embeddingInput));
     }
 
     public DocumentChunk {

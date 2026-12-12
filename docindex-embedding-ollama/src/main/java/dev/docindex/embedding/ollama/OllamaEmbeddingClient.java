@@ -68,13 +68,20 @@ public final class OllamaEmbeddingClient {
             String digest = modelDigest(modelId);
             var vectors = requestEmbeddings(modelId, List.of("JDocIndex embedding probe"), 0);
             checkDigest(modelId, digest);
-            return new Profile(modelId, digest, vectors.getFirst().size());
+            return new Profile(modelId, digest, vectors.vectors().getFirst().size());
         } finally {
             slots.release();
         }
     }
 
     public List<List<Float>> embed(Profile profile, List<String> input) throws IOException, InterruptedException {
+        return embedMeasured(profile, input).vectors();
+    }
+
+    /** Only a single-input response can attribute a provider count to a particular chunk. */
+    public record Measured(List<List<Float>> vectors, Integer actualTokens) {}
+
+    public Measured embedMeasured(Profile profile, List<String> input) throws IOException, InterruptedException {
         Objects.requireNonNull(profile, "profile");
         List<String> texts = List.copyOf(input);
         if (texts.isEmpty() || texts.size() > maxBatchSize || texts.stream().anyMatch(String::isBlank)) {
@@ -118,7 +125,25 @@ public final class OllamaEmbeddingClient {
         throw new IOException("Configured Ollama model is missing from the local catalog");
     }
 
-    private List<List<Float>> requestEmbeddings(String model, List<String> texts, int dimensions)
+    public Integer contextLength(Profile profile) throws IOException, InterruptedException {
+        acquireSlot();
+        try {
+            checkDigest(profile.modelId(), profile.digest());
+            var request = HttpRequest.newBuilder(base.resolve("api/show")).timeout(timeout)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(Map.of("model", profile.modelId()))))
+                    .build();
+            var info = send(request).path("model_info");
+            var length = info.path(info.path("general.architecture").asText() + ".context_length");
+            checkDigest(profile.modelId(), profile.digest());
+            return length.isIntegralNumber() && length.canConvertToInt() && length.intValue() > 0
+                    ? length.intValue() : null;
+        } finally {
+            slots.release();
+        }
+    }
+
+    private Measured requestEmbeddings(String model, List<String> texts, int dimensions)
             throws IOException, InterruptedException {
         if (texts.stream().mapToLong(String::length).sum() > maxBodyBytes) {
             throw new IOException("Ollama request exceeds its byte limit");
@@ -140,7 +165,10 @@ public final class OllamaEmbeddingClient {
         for (JsonNode vector : encoded) {
             vectors.add(readVector(vector, expectedDimensions));
         }
-        return List.copyOf(vectors);
+        var usage = response.path("prompt_eval_count");
+        Integer tokens = texts.size() == 1 && usage.isIntegralNumber() && usage.canConvertToInt()
+                && usage.intValue() > 0 ? usage.intValue() : null;
+        return new Measured(List.copyOf(vectors), tokens);
     }
 
     private static List<Float> readVector(JsonNode vector, int dimensions) throws IOException {

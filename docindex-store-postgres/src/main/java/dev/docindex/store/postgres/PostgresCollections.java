@@ -1,6 +1,7 @@
 package dev.docindex.store.postgres;
 
 import com.pgvector.PGvector;
+import dev.docindex.api.EmbeddingText;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -15,14 +16,19 @@ import java.util.UUID;
 public final class PostgresCollections {
     private static final String FIND = """
             SELECT id, embedding_profile->>'modelId', embedding_profile->>'modelDigest',
-                   dimensions, profile_hash
+                   dimensions, profile_hash, (embedding_profile->>'maxInputTokens')::integer,
+                   embedding_profile->>'documentTemplateVersion', embedding_profile->>'queryTemplateVersion',
+                   (embedding_profile->>'profileVersion')::integer, embedding_profile->>'tokenizer',
+                   embedding_profile->>'normalization', embedding_profile->>'provider', embedding_profile->>'distanceMetric'
             FROM docindex.di_collection WHERE namespace = ? AND name = ?
             """;
     private static final String CREATE = """
             INSERT INTO docindex.di_collection (id, namespace, name, embedding_profile, dimensions, profile_hash)
             VALUES (?, ?, ?, jsonb_build_object('provider', 'ollama', 'modelId', CAST(? AS text),
-                     'modelDigest', CAST(? AS text), 'distanceMetric', 'cosine', 'profileVersion', 1,
-                     'documentTemplateVersion', 'heading-text-v1', 'queryTemplateVersion', 'identity-v1'), ?, ?)
+                     'modelDigest', CAST(? AS text), 'distanceMetric', 'cosine', 'profileVersion', 2,
+                     'documentTemplateVersion', CAST(? AS text), 'queryTemplateVersion', CAST(? AS text),
+                     'tokenizer', CAST(? AS text), 'normalization', 'none', 'maxInputTokens', CAST(? AS int),
+                     'dimensions', CAST(? AS int)), ?, ?)
             ON CONFLICT (namespace, name) DO NOTHING
             """;
     private static final String SEARCH = """
@@ -49,14 +55,21 @@ public final class PostgresCollections {
 
     public CollectionProfile create(String namespace, String name, String modelId, String digest, int dimensions)
             throws SQLException {
+        return create(namespace, name, modelId, digest, dimensions, null);
+    }
+
+    public CollectionProfile create(String namespace, String name, String modelId, String digest, int dimensions,
+                                    Integer maxInputTokens) throws SQLException {
+        if (maxInputTokens != null && maxInputTokens <= 0) {
+            throw new IllegalArgumentException("Model token limit must be positive");
+        }
         requireName(namespace, "Namespace");
         requireName(name, "Collection name");
         requireName(modelId, "Model ID");
         if (digest == null || !digest.matches("(?:sha256:)?[0-9a-f]{64}") || dimensions < 1 || dimensions > 16000) {
             throw new IllegalArgumentException("Invalid model digest or dimension");
         }
-        String profileHash = PostgresHashes.hash("ollama", "cosine", "1", "heading-text-v1", "identity-v1",
-                modelId, digest, Integer.toString(dimensions));
+        String profileHash = profileHash(modelId, digest, dimensions, maxInputTokens);
         try (var connection = dataSource.getConnection()) {
             try (var insert = connection.prepareStatement(CREATE)) {
                 insert.setObject(1, UUID.randomUUID());
@@ -64,8 +77,13 @@ public final class PostgresCollections {
                 insert.setString(3, name);
                 insert.setString(4, modelId);
                 insert.setString(5, digest);
-                insert.setInt(6, dimensions);
-                insert.setString(7, profileHash);
+                insert.setString(6, EmbeddingText.DOCUMENT);
+                insert.setString(7, EmbeddingText.QUERY);
+                insert.setString(8, EmbeddingText.ESTIMATOR);
+                insert.setObject(9, maxInputTokens, java.sql.Types.INTEGER);
+                insert.setInt(10, dimensions);
+                insert.setInt(11, dimensions);
+                insert.setString(12, profileHash);
                 insert.executeUpdate();
             }
             var stored = find(connection, namespace, name).orElseThrow();
@@ -89,8 +107,14 @@ public final class PostgresCollections {
             query.setString(1, namespace);
             query.setString(2, name);
             try (var row = query.executeQuery()) {
-                return row.next() ? Optional.of(new CollectionProfile(row.getObject(1, UUID.class), namespace, name,
-                        row.getString(2), row.getString(3), row.getInt(4), row.getString(5))) : Optional.empty();
+                if (!row.next()) {
+                    return Optional.empty();
+                }
+                var profile = new CollectionProfile(row.getObject(1, UUID.class), namespace, name, row.getString(2),
+                        row.getString(3), row.getInt(4), row.getString(5), row.getObject(6, Integer.class));
+                profile.verify(row.getString(7), row.getString(8), row.getInt(9), row.getString(10),
+                        row.getString(11), row.getString(12), row.getString(13));
+                return Optional.of(profile);
             }
         }
     }
@@ -147,8 +171,27 @@ public final class PostgresCollections {
         }
     }
 
+    private static String profileHash(String model, String digest, int dimensions, Integer maxTokens) {
+        return PostgresHashes.hash("ollama", "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
+                model, digest, Integer.toString(dimensions), EmbeddingText.ESTIMATOR, "none", String.valueOf(maxTokens));
+    }
+
     public record CollectionProfile(UUID id, String namespace, String name, String modelId, String modelDigest,
-                                    int dimensions, String profileHash) {
+                                    int dimensions, String profileHash, Integer maxInputTokens) {
+        void verify(String document, String query, int version, String tokenizer, String normalization,
+                    String provider, String distance) {
+            String expected = version == 1
+                    ? PostgresHashes.hash("ollama", "cosine", "1", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
+                            modelId, modelDigest, Integer.toString(dimensions))
+                    : PostgresCollections.profileHash(modelId, modelDigest, dimensions, maxInputTokens);
+            if (!EmbeddingText.DOCUMENT.equals(document) || !EmbeddingText.QUERY.equals(query)
+                    || !"ollama".equals(provider) || !"cosine".equals(distance) || !profileHash.equals(expected)
+                    || version == 1 && maxInputTokens != null
+                    || version != 1 && (version != 2 || !EmbeddingText.ESTIMATOR.equals(tokenizer)
+                    || !"none".equals(normalization))) {
+                throw new IllegalArgumentException("Incompatible or changed embedding profile");
+            }
+        }
     }
 
     public record SearchHit(String chunkId, String sourceKey, long generation, int ordinal, String content,

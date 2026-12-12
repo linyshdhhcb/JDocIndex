@@ -102,6 +102,16 @@ class HeadingChunkerTest {
     }
 
     @Test
+    void reservesHeadingTokensAndOverlapsOnlyWithinOneParagraph() {
+        String text = "# 中文\n\n一二三四五六七八九十";
+        var chunks = new HeadingChunker(2048, 8, 2).chunk(new MarkdownIrParser().parse(input, text), scope);
+        assertEquals(List.of("一二三四五六", "五六七八九十"), chunks.stream().map(DocumentChunk::text).toList());
+        assertTrue(chunks.stream().allMatch(c -> c.estimatedTokens() == 8));
+        assertEquals(10, chunks.getLast().sourceRanges().getFirst().markdownStart());
+        assertThrows(IllegalArgumentException.class, () -> new HeadingChunker(2048, 8, 8));
+    }
+
+    @Test
     void rejectsAHeadingThatConsumesTheWholeInputBudget() {
         var document = new MarkdownIrParser().parse(input, "# Spec\n\nX\n");
         assertThrows(IllegalArgumentException.class, () -> new HeadingChunker(6).chunk(document, scope));
