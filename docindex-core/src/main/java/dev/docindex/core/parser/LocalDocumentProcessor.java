@@ -178,6 +178,9 @@ public final class LocalDocumentProcessor {
         if (scope != null && chunks.isEmpty()) {
             warnings.add("NO_INDEXABLE_PARAGRAPHS");
         }
+        if (chunks.stream().anyMatch(c -> c.embeddingInput().codePointCount(0, c.embeddingInput().length()) > maxChunkCodePoints)) {
+            warnings.add("UNSPLITTABLE_CONTENT_OVER_BUDGET");
+        }
         var diagnostics = document.diagnostics();
         if (diagnostics.warnings().stream().anyMatch(warning -> warning.impact() == Impact.REVIEW)) {
             warnings.add(PARSER_WARNING);

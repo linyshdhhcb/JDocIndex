@@ -58,7 +58,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-table-groups-v2";
+        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v3";
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
             return identity;
@@ -114,7 +114,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String parserProfile() {
-        String base = "xberg-1.5.4-markdown-ir2-v13-" + NativeBuild.id();
+        String base = "xberg-1.5.4-markdown-ir2-v14-" + NativeBuild.id();
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {
             base += "-" + verifier.get().version();

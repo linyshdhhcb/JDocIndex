@@ -64,13 +64,13 @@ class LocalDocumentProcessorTest {
         assertEquals("001.50 bar", audit.required("blocks").get(1).required("cleanedContent").asText());
         assertNotEquals(first, second);
         assertEquals(chunks, Files.readAllLines(second.resolve("chunks.jsonl")));
-        assertEquals(2, chunks.size());
+        assertEquals(3, chunks.size());
         assertEquals("001.50 bar", json.readTree(chunks.getFirst()).get("text").asText());
         assertEquals("Second paragraph.", json.readTree(chunks.getLast()).get("text").asText());
-        assertEquals(2, report.get("chunks").get("count").asInt());
+        assertEquals(3, report.get("chunks").get("count").asInt());
         assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(chunksFile))),
                 report.get("chunks").get("sha256").asText());
-        assertEquals(2, report.get("otherBlocks").get(0).asInt());
+        assertEquals("CODE", json.readTree(chunks.get(1)).get("kind").asText());
         assertTrue(report.get("warnings").toString().contains("ORIGINAL_PAGE_COVERAGE_UNKNOWN"));
         assertEquals(markdown, Files.readString(input));
     }

@@ -96,6 +96,8 @@ final class IndexJobProcessor {
                         "precision", "MARKDOWN_UTF16",
                         "artifactRef", prepared.artifactRef(),
                         "sourceRanges", chunk.sourceRanges(),
+                        "kind", chunk.kind(),
+                        "codeLanguage", java.util.Objects.toString(chunk.codeLanguage(), ""),
                         "headingPath", chunk.headingPath(),
                         "inputSha256", attempt.input().hash()));
                 entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, vectors.get(offset)));

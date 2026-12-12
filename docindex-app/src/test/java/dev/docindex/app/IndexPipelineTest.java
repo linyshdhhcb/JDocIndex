@@ -16,7 +16,7 @@ class IndexPipelineTest {
         String verifier = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)
                 .findFirst().map(provider -> "-" + provider.version()).orElse("");
         org.junit.jupiter.api.Assertions.assertTrue(IndexPipeline.DEFAULT.parserProfile()
-                .matches("xberg-1[.]5[.]4-markdown-ir2-v13-[a-z]+-[a-z0-9_]+-[a-f0-9]{64}"
+                .matches("xberg-1[.]5[.]4-markdown-ir2-v14-[a-z]+-[a-z0-9_]+-[a-f0-9]{64}"
                         + java.util.regex.Pattern.quote(verifier)));
         assertEquals(IndexPipeline.DEFAULT.version(), IndexPipeline.configured(off, "2048").version());
         var smaller = IndexPipeline.configured(off, "240");
@@ -41,7 +41,7 @@ class IndexPipelineTest {
         assertNotEquals(version, new IndexPipeline(other, 2048, provider).version());
         assertNotEquals(version, new IndexPipeline(ocr, 2048, provider + "2").version());
         assertNotEquals(version, new IndexPipeline(ocr, 512, provider).version());
-        assertEquals(IndexPipeline.DEFAULT.parserProfile() + "-clean-v1-heading-2048-table-groups-v2",
+        assertEquals(IndexPipeline.DEFAULT.parserProfile() + "-clean-v1-heading-2048-structured-v3",
                 IndexPipeline.DEFAULT.version());
     }
 

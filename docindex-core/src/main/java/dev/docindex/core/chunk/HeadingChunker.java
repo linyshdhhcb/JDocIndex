@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/** Groups P0 paragraph blocks by their enclosing headings within a Unicode code-point budget. */
+/** Groups prose by heading and keeps structured blocks within their source unit. */
 public final class HeadingChunker {
     private static final String SEPARATOR = "\n\n";
     private final int maxCodePoints;
@@ -41,8 +41,12 @@ public final class HeadingChunker {
         var chunks = new ArrayList<DocumentChunk>();
         var group = new ArrayList<Block>();
         for (Block block : document.blocks()) {
-            if (block.kind() != Kind.PARAGRAPH) {
+            if (block.kind() != Kind.PARAGRAPH && block.kind() != Kind.FORMULA) {
                 flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
+                if (block.kind() != Kind.HEADING && block.kind() != Kind.OTHER) {
+                    group.add(block);
+                    flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
+                }
                 continue;
             }
             if (!group.isEmpty() && (!group.getFirst().headingPath().equals(block.headingPath())
@@ -70,7 +74,7 @@ public final class HeadingChunker {
                 worksheet = sheet;
             }
         }
-        var batch = new Batch(first.headingPath(), scope, chunks, worksheet);
+        var batch = new Batch(first, scope, chunks, worksheet);
         int budget = maxCodePoints - points(batch.prefix);
         if (budget < 1) {
             throw new IllegalArgumentException("Heading prefix leaves no room for paragraph text");
@@ -83,9 +87,17 @@ public final class HeadingChunker {
             batch.text = entry.cleanedContent();
             batch.offsets = DocumentCleaner.boundaries(entry);
             int length = points(batch.text);
+            if (block.kind() == Kind.FORMULA && length > budget) {
+                batch.flush();
+                batch.append(block, 0, batch.text.length(), length);
+                batch.flush();
+                continue;
+            }
             if (length > budget) {
                 batch.flush();
-                if (!splitTable(block, budget, batch)) {
+                if (block.kind() == Kind.CODE || block.kind() == Kind.LIST || block.kind() == Kind.QUOTE) {
+                    splitLines(block, budget, batch);
+                } else if (!splitTable(block, budget, batch)) {
                     split(block, budget, batch);
                 }
                 continue;
@@ -97,6 +109,25 @@ public final class HeadingChunker {
         }
         batch.flush();
         group.clear();
+    }
+
+    private static void splitLines(Block block, int budget, Batch batch) {
+        String text = batch.text;
+        int remaining = points(text);
+        for (int start = 0; start < text.length();) {
+            int end = text.offsetByCodePoints(start, Math.min(budget, remaining));
+            if (end < text.length()) {
+                int lf = text.lastIndexOf('\n', end - 1);
+                if (lf >= start && !text.substring(start, lf + 1).isBlank()) {
+                    end = lf + 1;
+                }
+            }
+            int length = text.codePointCount(start, end);
+            remaining -= length;
+            batch.append(block, start, end, length);
+            batch.flush();
+            start = end;
+        }
     }
 
     private static void split(Block block, int budget, Batch batch) {
@@ -126,6 +157,39 @@ public final class HeadingChunker {
 
     private static int points(String text) {
         return text.codePointCount(0, text.length());
+    }
+
+    private static XlsxSheet.Table renderedTable(Block block) {
+        if (block.kind() != Kind.TABLE) {
+            return null;
+        }
+        var rows = new ArrayList<XlsxSheet.Range>();
+        String raw = block.rawContent();
+        int start = 0;
+        int line = 0;
+        int columns = 0;
+        for (var it = raw.lines().iterator(); it.hasNext();) {
+            String value = it.next();
+            if (++line == 2) {
+                String divider = value.strip();
+                columns = (int) divider.chars().filter(c -> c == '|').count() + 1
+                        - (divider.startsWith("|") ? 1 : 0) - (divider.endsWith("|") ? 1 : 0);
+            } else {
+                if (value.isBlank() || !value.contains("|")) {
+                    return null;
+                }
+                int from = block.markdownStart() + start;
+                rows.add(new XlsxSheet.Range(from, from + value.length()));
+            }
+            start += value.length();
+            if (start < raw.length() && raw.charAt(start) == '\r') {
+                start++;
+            }
+            if (start < raw.length() && raw.charAt(start) == '\n') {
+                start++;
+            }
+        }
+        return columns > 0 ? new XlsxSheet.Table(columns, rows) : null;
     }
 
     private static boolean splitTable(Block block, int budget, Batch batch) {
@@ -203,6 +267,9 @@ public final class HeadingChunker {
         private final Scope scope;
         private final List<DocumentChunk> chunks;
         private final String prefix;
+        private final Kind kind;
+        private final String language;
+        private boolean formula;
         private final XlsxSheet worksheet;
         private final XlsxSheet.Table table;
         private final StringBuilder body = new StringBuilder();
@@ -211,14 +278,22 @@ public final class HeadingChunker {
         private String text;
         private int[] offsets;
 
-        private Batch(List<String> headings, Scope scope, List<DocumentChunk> chunks, XlsxSheet worksheet) {
+        private Batch(Block first, Scope scope, List<DocumentChunk> chunks, XlsxSheet worksheet) {
             this.worksheet = worksheet;
-            this.table = worksheet == null ? null : worksheet.table();
-            this.headings = headings;
+            this.table = worksheet == null ? renderedTable(first) : worksheet.table();
+            this.headings = first.headingPath();
+            this.kind = first.kind();
+            this.language = kind == Kind.CODE ? language(first.rawContent()) : null;
             this.scope = scope;
             this.chunks = chunks;
             String heading = String.join(" > ", headings);
             this.prefix = heading.isBlank() ? "" : heading + SEPARATOR;
+        }
+
+        private static String language(String raw) {
+            var matcher = java.util.regex.Pattern.compile("^ {0,3}(?:`{3,}|~{3,})[ \\t]*([a-zA-Z0-9_+.#-]+)")
+                    .matcher(raw);
+            return matcher.find() ? matcher.group(1) : null;
         }
 
         private void append(Block block, int start, int end, int length) {
@@ -238,6 +313,7 @@ public final class HeadingChunker {
         }
 
         private void appendRange(Block block, int start, int end, int length) {
+            formula |= block.kind() == Kind.FORMULA;
             body.append(text, start, end);
             bodyPoints += length;
             int from = block.markdownStart() + (offsets == null ? start : offsets[start]);
@@ -245,7 +321,8 @@ public final class HeadingChunker {
             var rows = table == null ? null : table.rowsFor(from, to);
             String cells = worksheet == null ? null : worksheet.cellRange(rows, from, to);
             ranges.add(new SourceRange(block.ordinal(), from, to, block.pdfPage(), block.docxPageHint(),
-                    block.pptxSlide(), block.xlsxSheet(), rows, cells));
+                    block.pptxSlide(), block.xlsxSheet(), worksheet == null ? null : rows, cells,
+                    rows == null ? null : new DocumentChunk.TableSlice("b" + block.ordinal(), rows.firstRow(), rows.lastRow())));
         }
 
         private void flush() {
@@ -256,7 +333,9 @@ public final class HeadingChunker {
             String input = prefix + text;
             String hash = HexFormat.of().formatHex(sha256().digest(input.getBytes(StandardCharsets.UTF_8)));
             int ordinal = chunks.size();
-            chunks.add(new DocumentChunk(chunkId(scope, ordinal), ordinal, headings, text, input, hash, ranges));
+            chunks.add(new DocumentChunk(chunkId(scope, ordinal), ordinal, headings, text, input, hash, ranges,
+                    formula ? Kind.FORMULA : kind == Kind.FORMULA ? Kind.PARAGRAPH : kind, language));
+            formula = false;
             body.setLength(0);
             bodyPoints = 0;
             ranges.clear();

@@ -11,6 +11,10 @@ import dev.docindex.api.PdfPageCoverage;
 import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.api.XlsxSheet;
 import org.commonmark.node.Heading;
+import org.commonmark.node.FencedCodeBlock;
+import org.commonmark.node.IndentedCodeBlock;
+import org.commonmark.node.ListBlock;
+import org.commonmark.node.BlockQuote;
 import org.commonmark.node.Node;
 import org.commonmark.node.Paragraph;
 import org.commonmark.parser.IncludeSourceSpans;
@@ -97,7 +101,19 @@ public final class MarkdownIrParser {
                 }
                 headings.add(new Title(heading.getLevel(), textRenderer.render(heading).strip()));
             } else if (node instanceof Paragraph) {
-                kind = Kind.PARAGRAPH;
+                String raw = markdown.substring(start, end);
+                if (raw.startsWith("$$") && raw.endsWith("$$") && raw.length() > 4
+                        || raw.startsWith("\\[") && raw.endsWith("\\]")) {
+                    kind = Kind.FORMULA;
+                } else {
+                    kind = table(raw) ? Kind.TABLE : Kind.PARAGRAPH;
+                }
+            } else if (node instanceof FencedCodeBlock || node instanceof IndentedCodeBlock) {
+                kind = Kind.CODE;
+            } else if (node instanceof ListBlock) {
+                kind = Kind.LIST;
+            } else if (node instanceof BlockQuote) {
+                kind = Kind.QUOTE;
             } else {
                 kind = Kind.OTHER;
             }
@@ -109,6 +125,32 @@ public final class MarkdownIrParser {
         }
         return new ParsedDocument(ParsedDocument.SCHEMA_VERSION, snapshot, blocks, pdfPageCoverage, diagnostics,
                 docxPageHints, slides, sheets, structure);
+    }
+
+    private static boolean table(String raw) {
+        if (raw.indexOf('|') < 0) {
+            return false;
+        }
+        var lines = raw.lines().iterator();
+        if (!lines.next().contains("|") || !lines.hasNext()) {
+            return false;
+        }
+        String divider = lines.next().strip();
+        if (!divider.contains("|")) {
+            return false;
+        }
+        if (divider.startsWith("|")) {
+            divider = divider.substring(1);
+        }
+        if (divider.endsWith("|")) {
+            divider = divider.substring(0, divider.length() - 1);
+        }
+        for (String cell : divider.split("\\|", -1)) {
+            if (!cell.strip().matches(":?-{3,}:?")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private record PageRange(int number, int start, int end) {

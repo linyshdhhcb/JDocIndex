@@ -55,7 +55,7 @@ class MarkdownIrParserTest {
         String markdown = "Setup\n=====\n\n```sh\n# kept as code\n  printf '%s' 0007\n```\n\nAnd then.\n";
         var blocks = parser.parse(input, markdown).blocks();
 
-        assertEquals(List.of(Kind.HEADING, Kind.OTHER, Kind.PARAGRAPH),
+        assertEquals(List.of(Kind.HEADING, Kind.CODE, Kind.PARAGRAPH),
                 blocks.stream().map(block -> block.kind()).toList());
         assertEquals("```sh\n# kept as code\n  printf '%s' 0007\n```", blocks.get(1).rawContent());
         assertEquals(List.of("Setup"), blocks.get(2).headingPath());
@@ -67,7 +67,7 @@ class MarkdownIrParserTest {
         String markdown = "[manual]: https://example.invalid\n\nSee [manual].\n\n- Step 1\n- Step 2\n";
         var blocks = parser.parse(input, markdown).blocks();
 
-        assertEquals(List.of(Kind.OTHER, Kind.PARAGRAPH, Kind.OTHER),
+        assertEquals(List.of(Kind.OTHER, Kind.PARAGRAPH, Kind.LIST),
                 blocks.stream().map(block -> block.kind()).toList());
         assertEquals("[manual]: https://example.invalid", blocks.getFirst().rawContent());
         assertEquals("- Step 1\n- Step 2", blocks.getLast().rawContent());

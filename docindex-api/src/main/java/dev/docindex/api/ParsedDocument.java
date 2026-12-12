@@ -74,7 +74,7 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
         }
     }
 
-    public enum Kind { HEADING, PARAGRAPH, OTHER }
+    public enum Kind { HEADING, PARAGRAPH, CODE, LIST, QUOTE, FORMULA, TABLE, OTHER }
 
     /** Half-open UTF-16 range in the Markdown artifact, with the exact text at that range. */
     public record Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,

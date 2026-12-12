@@ -59,13 +59,46 @@ class HeadingChunkerTest {
         var chunker = new HeadingChunker(30);
         var chunks = chunker.chunk(document, scope);
 
-        assertEquals(3, chunks.size());
-        assertEquals(List.of("x", "x", "x"), chunks.stream().map(DocumentChunk::text).toList());
-        assertEquals(3, chunks.stream().map(DocumentChunk::id).distinct().count());
-        assertEquals(1, chunks.stream().map(DocumentChunk::embeddingInputSha256).distinct().count());
+        assertEquals(4, chunks.size());
+        assertEquals(ParsedDocument.Kind.CODE, chunks.get(1).kind());
+        assertEquals(List.of("x", "x", "x"), chunks.stream().filter(c -> c.kind() == ParsedDocument.Kind.PARAGRAPH)
+                .map(DocumentChunk::text).toList());
+        assertEquals(4, chunks.stream().map(DocumentChunk::id).distinct().count());
+        assertEquals(2, chunks.stream().map(DocumentChunk::embeddingInputSha256).distinct().count());
         assertEquals(chunks, chunker.chunk(document, scope));
         assertNotEquals(chunks.getFirst().id(), chunker.chunk(document,
                 new Scope("tenant", "manuals", "pump", 2)).getFirst().id());
+    }
+
+    @Test
+    void preservesFencedLanguageIndentationAndGroupsMathWithExplanation() {
+        String code = "~~~java\n    int a = 1;\n    int b = 2;\n~~~";
+        String markdown = code + "\n\n$$x^2$$\n\n平方说明。\n\n- one\n- two\n\n> quote";
+        var chunks = new HeadingChunker(24).chunk(new MarkdownIrParser().parse(input, markdown), scope);
+        var pieces = chunks.stream().filter(c -> c.kind() == ParsedDocument.Kind.CODE).toList();
+        assertTrue(pieces.size() > 1);
+        assertEquals(code, pieces.stream().map(DocumentChunk::text).collect(Collectors.joining()));
+        assertTrue(pieces.stream().allMatch(c -> "java".equals(c.codeLanguage())));
+        assertTrue(chunks.stream().anyMatch(c -> c.kind() == ParsedDocument.Kind.FORMULA
+                && c.text().equals("$$x^2$$\n\n平方说明。") && c.sourceRanges().size() == 2));
+        assertTrue(chunks.stream().anyMatch(c -> c.kind() == ParsedDocument.Kind.LIST));
+        assertEquals(ParsedDocument.Kind.QUOTE, chunks.getLast().kind());
+    }
+
+    @Test
+    void repeatsRenderedTableHeadersWithoutInventingExcelAddresses() {
+        String header = "| mm | kg |\n| --- | --- |\n";
+        String text = header + "| 001 | 1 |\n| 002 | 2 |\n| 003 | 3 |";
+        var chunks = new HeadingChunker(40).chunk(new MarkdownIrParser().parse(input, text), scope);
+        assertEquals(3, chunks.size());
+        for (int i = 0; i < chunks.size(); i++) {
+            var chunk = chunks.get(i);
+            assertTrue(chunk.text().startsWith(header));
+            var row = chunk.sourceRanges().getLast();
+            assertEquals(i + 2, row.tableSlice().firstRow());
+            assertEquals("b0", row.tableSlice().tableId());
+            assertTrue(row.xlsxSheet() == null && row.xlsxCellRange() == null && row.xlsxTableRows() == null);
+        }
     }
 
     @Test

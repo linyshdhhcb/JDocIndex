@@ -145,6 +145,11 @@
 - process 和索引 worker 导出 cleaned.json，按块保留原文、清洗文本、规则版本、动作和 Markdown UTF-16 范围。正文统一 CR/LF，只有英文字母间明确软连字符加换行才接续。重复内容、重复页边缘、导航和 U+FFFD 只标记。页边缘依据至少三页同一位置的相同内容，保留原事实。
 - 清洗版本参与流水线身份，清洗文件摘要参与冻结校验。Windows JDK 25 离线定向 verify 共 15 项通过，含跨换行定位、审计篡改和真实数字 PDF。见 .build/evidence/system-maven/p2-clean.log。
 
+## P2 特殊块和表格
+
+- 代码、列表和引用独立分块，代码按行优先并保留语言及原始缩进。公式与相邻正文合并，过大时保留完整公式并阻止批准。普通 Markdown 表格按连续行组切分，表头可重复，tableSlice 保存块内表号和行范围，只有来源经验证的工作表才提供 Excel 坐标。
+- JDK 25 离线定向 verify 共 21 项通过，含公式、代码、长表、Markdown 行号和真实 CLI，见 .build/evidence/system-maven/p2-structure.log。
+
 ## Windows 测试数据库启动
 
 - `start-postgres.ps1` 兼容 Windows PowerShell 5.1 和 PowerShell 7。继续支持 Compose 插件与独立命令，验证 SQL 经标准输入送到容器内的 `psql`。
