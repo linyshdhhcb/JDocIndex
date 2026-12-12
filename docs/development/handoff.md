@@ -152,7 +152,7 @@
 
 ## P2 token 预算与模板
 
-- 分块以 512 估算 token 为起点，集合有更低上限时按上限收紧。标题、重复表头、正文均计入预算，同时保留代码点限制。触及 token 预算的长段在本段内重叠最多 64 个代码点，且不超过半段。模型调用保持 truncate=false。超长冻结输入不静默改写。
+- 分块以 512 估算 token 为起点，集合有更低上限时按上限收紧。标题、重复表头、正文均计入预算，同时保留代码点限制。触及 token 预算的长段在本段内重叠最多 64 个估算 token，且不超过上一片段的一半代码点。模型调用保持 truncate=false。超长冻结输入不静默改写。
 - 创建集合通过 Ollama show 读取上下文长度，profile v2 绑定模型、模板、估算器、归一化策略、cosine 和上限，旧 v1 仍按原指纹校验。实际用量只取单条响应里的 prompt_eval_count，多条批次不推断每块实际值。
 - 离线定向 verify 共 21 项通过，见 .build/evidence/system-maven/p2-tokens.log。真实 all-minilm:22m 上限 512，SQL 核对 TXT、Markdown、HTML、CSV 单输入估算/实测分别为 11/8、19/19、13/13、51/51。长 Excel 样本仍有估算偏差，真实模型拒绝超限输入时旧版保持生效。
 
@@ -170,6 +170,11 @@
 
 - 默认 MANUAL 暂停复核。VERIFIED 只自动批准无警告报告，ALLOW_UNPAGED 另允许唯一提示 ORIGINAL_PAGE_COVERAGE_UNKNOWN。策略参与流水线指纹，系统决定和新投递同事务写入。检索出处保留质量结论和限制。
 - Windows x64，JDK 25.0.2 与本机 Maven 3.9.6，离线执行 mvn -o -Poffice,pdf-evidence verify，启用中英文 OCR。10 个模块成功，95 项通过，0 失败、0 错误、0 跳过。见 .build/evidence/system-maven/p2-full.log。独立 CLI process 核对 XLSX 得到 PASS，TXT 得到 PASS_WITH_WARNINGS。SQL 核对自动批准的 sample 第一版已发布，图形幻灯片更新被拦截且未写分块。
+
+## P2 分块边界修正
+
+- structured-v5 以估算 token 控制长英文和数字的局部重叠，同时保留半段长度约束。句子正文恰好占满分块时，后面的空格随下段保留。连续缩进若单独耗尽预算，冻结失败报告 WHITESPACE_EXHAUSTS_BUDGET，保留原文并阻止批准。
+- 最新源码从空构建目录执行 verify，docindex-core 共 43 项通过，含 10 项分块测试。固定种子 20261212 生成 2,000 段混合中文、ASCII、数字、单位和补充字符的文本，22,582 个分块逐一核对来源切片连续覆盖、预算、重叠上限、代理对和重复运行一致性。见 .build/evidence/system-maven/p2-coverage.log 与 p2-acceptance.log。
 
 ## Windows 测试数据库启动
 

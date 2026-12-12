@@ -92,7 +92,7 @@ public final class HeadingChunker {
         var batch = new Batch(first, scope, chunks, worksheet, targetTokens);
         int budget = maxCodePoints - points(batch.prefix);
         if (budget < 1 || batch.tokens < 1) {
-            throw new BudgetExceeded();
+            throw new BudgetExceeded("HEADING_EXHAUSTS_BUDGET");
         }
         for (Block block : group) {
             var entry = cleaned.blocks().get(block.ordinal());
@@ -160,12 +160,15 @@ public final class HeadingChunker {
         while (remaining > 0) {
             int stop = text.offsetByCodePoints(start, Math.min(budget, remaining));
             int end = EmbeddingText.fit(text, start, stop, batch.tokens);
+            boolean tokenBound = end < stop || (stop < text.length()
+                    && EmbeddingText.estimate(text.substring(start, stop)) == batch.tokens);
             int boundary = start;
             while (nextBoundary != BreakIterator.DONE && nextBoundary <= end) {
                 boundary = nextBoundary;
                 nextBoundary = sentences.next();
             }
-            if (boundary > start) {
+            // A hard cut just before a sentence separator can leave only its whitespace.
+            if (boundary > start && !text.substring(start, boundary).isBlank()) {
                 end = boundary;
             }
             int length = text.codePointCount(start, end);
@@ -174,14 +177,16 @@ public final class HeadingChunker {
             remaining -= length;
             int previous = start;
             start = end;
-            if (end < stop && block.kind() == Kind.PARAGRAPH && overlapTokens > 0) {
+            if (tokenBound && block.kind() == Kind.PARAGRAPH && overlapTokens > 0) {
                 // Repeat only a suffix of a token-bound prose slice, never across a block boundary.
                 int overlap = Math.min(overlapTokens, batch.tokens / 2);
-                int count = Math.min(length / 2, overlap);
-                int candidate = text.offsetByCodePoints(end, -count);
-                if (candidate > previous && !text.substring(candidate, end).isBlank()) {
+                // A Latin or digit run can fit several code points per estimated token.
+                int half = text.offsetByCodePoints(end, -(length / 2));
+                int suffixTokens = EmbeddingText.estimate(text.substring(half, end));
+                int candidate = EmbeddingText.fit(text, half, end, Math.max(0, suffixTokens - overlap));
+                if (candidate > previous && candidate < end && !text.substring(candidate, end).isBlank()) {
                     start = candidate;
-                    remaining += count;
+                    remaining += text.codePointCount(start, end);
                 }
             }
         }
@@ -300,8 +305,8 @@ public final class HeadingChunker {
     }
 
     public static final class BudgetExceeded extends IllegalArgumentException {
-        private BudgetExceeded() {
-            super("Heading prefix leaves no room for paragraph text");
+        private BudgetExceeded(String reason) {
+            super(reason);
         }
     }
 
@@ -376,6 +381,10 @@ public final class HeadingChunker {
                 return;
             }
             String text = body.toString();
+            if (text.isBlank()) {
+                // Do not silently remove indentation or freeze an unembeddable whitespace slice.
+                throw new BudgetExceeded("WHITESPACE_EXHAUSTS_BUDGET");
+            }
             String input = prefix + text;
             String hash = HexFormat.of().formatHex(sha256().digest(input.getBytes(StandardCharsets.UTF_8)));
             int ordinal = chunks.size();

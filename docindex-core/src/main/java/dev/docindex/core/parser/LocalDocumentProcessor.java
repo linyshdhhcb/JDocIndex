@@ -104,12 +104,12 @@ public final class LocalDocumentProcessor {
                 .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
         var cleaned = scope == null ? null : new DocumentCleaner().clean(document);
         List<DocumentChunk> chunks;
-        boolean exhausted = false;
+        String budgetFailure = null;
         try {
             chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
         } catch (HeadingChunker.BudgetExceeded failure) {
             chunks = List.of();
-            exhausted = true;
+            budgetFailure = failure.getMessage();
         }
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -132,7 +132,7 @@ public final class LocalDocumentProcessor {
             String parsedHash = writeJson(staged.resolve("parsed.json"), document);
             String cleanedHash = cleaned == null ? null : writeJson(staged.resolve("cleaned.json"), cleaned);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget, exhausted));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget, budgetFailure));
             if (scope != null) {
                 ChunkManifest.write(staged, document, chunks);
             }
@@ -156,10 +156,10 @@ public final class LocalDocumentProcessor {
     }
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash,
-                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget, boolean exhausted) {
+                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget, String budgetFailure) {
         var warnings = new ArrayList<String>();
-        if (exhausted) {
-            warnings.add("HEADING_EXHAUSTS_BUDGET");
+        if (budgetFailure != null) {
+            warnings.add(budgetFailure);
         }
         if (cleaned != null && cleaned.flagged("REPLACEMENT_CHARACTER")) {
             warnings.add("TEXT_ENCODING_REVIEW");

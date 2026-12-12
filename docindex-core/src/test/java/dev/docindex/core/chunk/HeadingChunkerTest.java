@@ -112,6 +112,24 @@ class HeadingChunkerTest {
     }
 
     @Test
+    void overlapsByEstimatedTokensAcrossLatinRunsAndKeepsExactOffsets() {
+        String text = "abcdefghijklmnopqrstuvwxyz0123456789";
+        var chunks = new HeadingChunker(2048, 6, 2).chunk(new MarkdownIrParser().parse(input, text), scope);
+        assertEquals("abcdefghijklmnopqrstuvwx", chunks.getFirst().text());
+        assertEquals(16, chunks.get(1).sourceRanges().getFirst().markdownStart());
+        assertTrue(chunks.get(1).text().startsWith("qrstuvwx"));
+        assertTrue(chunks.stream().allMatch(c -> c.estimatedTokens() <= 6));
+    }
+
+    @Test
+    void keepsTheSpaceAfterASentenceThatExactlyFillsTheBudget() {
+        String text = "Measure. Another sample.";
+        var chunks = new HeadingChunker(8).chunk(new MarkdownIrParser().parse(input, text), scope);
+        assertEquals(text, chunks.stream().map(DocumentChunk::text).collect(Collectors.joining()));
+        assertTrue(chunks.stream().noneMatch(c -> c.text().isBlank()));
+    }
+
+    @Test
     void rejectsAHeadingThatConsumesTheWholeInputBudget() {
         var document = new MarkdownIrParser().parse(input, "# Spec\n\nX\n");
         assertThrows(IllegalArgumentException.class, () -> new HeadingChunker(6).chunk(document, scope));

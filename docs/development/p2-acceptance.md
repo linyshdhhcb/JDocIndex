@@ -38,5 +38,6 @@ docindex review reject ID --report-hash HASH --actor reviewer --reason "表格�
 ## 长度和模型
 
 - 目标为 512 个估算 token，已知模型上限更小时按较低值。默认另有 2048 个 Unicode 代码点的限制。标题、重复表头计入实际输入。文档模板为 `heading-text-v1`，查询模板为 `identity-v1`。
+- 长段落触及 token 预算时，在本段内最多重叠 64 个估算 token，且不超过前一片段一半的代码点。超长连续缩进若只能单独产生空白块，报告 `WHITESPACE_EXHAUSTS_BUDGET`，保留原文供核对。
 - `unicode-runs-v1` 估算器按连续 ASCII 字母每 4 个、数字每 3 个计一组，其他非空白字符逐个计算。只在单条模型响应提供 `prompt_eval_count` 时记录分块实测值，不把批次总量分摊到各块。
 - Ollama 使用 `truncate=false`。模型仍可能拒绝低估的输入，任务返回 `EMBEDDING_INPUT_TOO_LONG` 时调小 `DOCINDEX_CHUNK_MAX_CODE_POINTS`，用新请求键重新提交。旧生效版本保持可查。

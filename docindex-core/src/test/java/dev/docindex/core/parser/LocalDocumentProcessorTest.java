@@ -88,6 +88,19 @@ class LocalDocumentProcessorTest {
     }
 
     @Test
+    void reportsOversizedIndentationWithoutDroppingOrEmbeddingIt() throws Exception {
+        String code = "~~~java\n" + " ".repeat(105) + "value();\n~~~";
+        var scope = new Scope("test", "docs", "source", 1);
+        var output = processor("copy").process(Files.writeString(root.resolve("deep.md"), code), root, scope);
+        var report = json.readTree(output.resolve("quality-report.json").toFile());
+        assertTrue(report.required("warnings").toString().contains("WHITESPACE_EXHAUSTS_BUDGET"));
+        assertEquals(code, Files.readString(output.resolve("document.md")));
+        assertEquals("FAILED", report.required("conclusion").asText());
+        assertFalse(FrozenIndexDocument.read(root, output.getFileName().toString(), scope,
+                report.required("inputSha256").asText()).reviewable());
+    }
+
+    @Test
     void doesNotPublishArtifactsAfterWorkerFailure() throws Exception {
         Path input = Files.writeString(root.resolve("input.md"), "Content.");
         Path target = root.resolve("export");

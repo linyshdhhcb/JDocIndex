@@ -71,7 +71,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
     }
 
     String version() {
-        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v4-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
+        String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v5-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
             return identity;
