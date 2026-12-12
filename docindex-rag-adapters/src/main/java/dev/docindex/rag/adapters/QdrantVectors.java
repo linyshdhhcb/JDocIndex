@@ -1,0 +1,48 @@
+package dev.docindex.rag.adapters;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class QdrantVectors extends RemoteVectors {
+    private final String path;
+
+    public QdrantVectors(JsonEndpoint endpoint, String collection, int dimensions)
+            throws IOException, InterruptedException {
+        super(endpoint, collection);
+        path = "collections/" + name;
+        try {
+            var config = call("GET", "", null).path("config").path("params").path("vectors");
+            require(config.path("size").asInt() == dimensions && "Cosine".equals(config.path("distance").asText()));
+        } catch (JsonEndpoint.Status e) {
+            if (e.code != 404) throw e;
+            require(call("PUT", "", Map.of("vectors", Map.of("size", dimensions, "distance", "Cosine"))).asBoolean());
+        }
+    }
+
+    private JsonNode call(String method, String suffix, Object payload) throws IOException, InterruptedException {
+        var response = endpoint.call(method, path + suffix, payload, "api-key");
+        require("ok".equals(response.path("status").asText()));
+        return response.path("result");
+    }
+
+    @Override public void upsert(List<Point> points) throws IOException, InterruptedException {
+        var result = call("PUT", "/points?wait=true", Map.of("points", points));
+        require("completed".equals(result.path("status").asText()));
+    }
+
+    @Override public void delete(List<UUID> ids) throws IOException, InterruptedException {
+        var result = call("POST", "/points/delete?wait=true", Map.of("points", ids));
+        require("completed".equals(result.path("status").asText()));
+    }
+
+    @Override public List<Match> search(List<Float> query, int limit) throws IOException, InterruptedException {
+        var result = call("POST", "/points/query", Map.of("query", query, "limit", limit));
+        return matches(result.path("points"), "id", "score", score -> score);
+    }
+
+    @Override void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
+}

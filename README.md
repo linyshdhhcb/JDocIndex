@@ -12,6 +12,8 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 
 - 存储与恢复 / Storage and recovery [使用说明 / Guide](docs/development/rag.md)
 
+- 远程向量后端 / Remote projections [使用说明 / Guide](docs/development/rag.md)
+
 | 入口 | 用途 |
 | --- | --- |
 | [设计蓝图](docs/DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md) | 架构、模块、运行环境及 P0–P4 验收契约 |

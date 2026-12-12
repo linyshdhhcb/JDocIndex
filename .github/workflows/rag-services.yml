@@ -1,0 +1,43 @@
+name: Vector service contracts
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docindex-rag*/**"
+      - "scripts/rag-services.yaml"
+      - ".github/workflows/rag-services.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { store: qdrant, port: 16333, probe: "16333/readyz" }
+          - { store: elastic, port: 19200, probe: "19200/_cluster/health" }
+          - { store: milvus, port: 19531, probe: "19091/healthz" }
+    env:
+      COMPOSE_FILE: scripts/rag-services.yaml
+      COMPOSE_PROJECT_NAME: jdi-rag-tests
+      DOCINDEX_TEST_STORE: ${{ matrix.store }}
+      DOCINDEX_TEST_STORE_URL: http://127.0.0.1:${{ matrix.port }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: oracle
+          java-version: '25.0.2'
+          cache: maven
+      - name: Run real service lifecycle
+        run: |
+          docker compose up -d "$DOCINDEX_TEST_STORE"
+          curl -fsS --retry-all-errors --retry 60 --retry-delay 3 --max-time 4 "http://127.0.0.1:${{ matrix.probe }}"
+          bash mvnw -B -ntp -pl docindex-rag-adapters -am verify
+          grep -Eq 'tests="1".*skipped="0"' docindex-rag-adapters/target/failsafe-reports/TEST-*RemoteStoreIT.xml
+      - if: always()
+        run: docker compose down -v

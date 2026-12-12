@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 远程向量后端 / Remote projections。本机 verify 13 通过，RemoteStoreIT 跳过。Compose 配置和 YAML 已检查。Docker Desktop 引擎管道拒绝访问，待三项真实服务验收。
+
 2026-12-13 · 存储与恢复 / Storage and recovery。CatalogTest 和 RagPgIT 通过，独立 PostgreSQL 临时库验证真实 pgvector 更新、重开、删除及物理行数。
 
 2026-12-13 · 分块与导出 / Splitting and export。verify 11 项通过，真实兼容模型断句与 JSONL 回读、不同预算、非 BMP 字符、非法自定义范围均覆盖。
