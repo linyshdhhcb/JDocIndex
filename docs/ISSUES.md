@@ -27,7 +27,7 @@
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](../README.md#构建独立发行包)已将 310.04 MB 的完整版缩减至 72.11–79.51 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
 | 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
-| 10 | 内网环境如何一次性准备所有依赖和模型？ | 运行手册已有离线准备步骤，尚无一键汇集、转移并核验全部资源的工具。 | 🟠 P1 | 否 |
+| 10 | 内网环境如何一次性准备所有依赖和模型？ | 已提供[内网打包与安装](development/offline-kit.md)及 [x64 / ARM64 工作流](../.github/workflows/offline-kit.yml)。真实模型校验、Compose 配置和 7 项脚本测试通过，待真实镜像导入、启动和重建验收。 | 🟠 P1 | 否 |
 
 ## Java SDK 与开发者接入
 

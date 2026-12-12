@@ -1,0 +1,66 @@
+name: Offline kit
+
+on:
+  push:
+    paths:
+      - 'scripts/prepare-offline.py'
+      - 'scripts/install_offline.py'
+      - 'scripts/test-offline.py'
+      - 'scripts/check-quickstart.py'
+      - 'compose.quickstart.yaml'
+      - 'docker/**'
+      - '.github/workflows/offline-kit.yml'
+  workflow_dispatch:
+    inputs:
+      save_kit:
+        description: Save tested image archives for one day (large)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test manifest and failure handling
+        run: python3 scripts/test-offline.py
+      - name: Prepare and verify transfer directory
+        run: |
+          python3 scripts/prepare-offline.py --out kit --platform "linux/$ARCH"
+          python3 kit/install.py --verify-only
+      - name: Remove only the three temporary tags on this disposable runner
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess
+          with open('kit/manifest.json') as source:
+              tags = [entry['tag'] for entry in json.load(source)['images'].values()]
+          if len(tags) != 3 or not all(re.fullmatch('jdocindex-offline/(app|db|ollama):[0-9a-f]{12}', t) for t in tags):
+              raise RuntimeError("Unexpected CI tags")
+          subprocess.run(['docker', 'image', 'rm', *tags], check=True)
+          PY
+      - name: Import without pulling, index, review and search after re-creation
+        run: python3 scripts/check-quickstart.py --offline kit
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.save_kit
+        with:
+          name: jdocindex-offline-linux-${{ matrix.arch }}
+          path: kit/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

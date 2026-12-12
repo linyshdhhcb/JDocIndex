@@ -1,4 +1,5 @@
 """Exercise a fresh Compose project and its persisted state using only a synthetic document."""
+import argparse
 import hashlib
 import http.client
 import json
@@ -6,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 import uuid
 
@@ -69,8 +71,12 @@ def check_api(port, token, read_artifact, restart):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--offline", type=Path, help="Prepared transfer directory to exercise instead of a source build")
+    kit = parser.parse_args().offline
     project = "jdi-quick-" + uuid.uuid4().hex
-    command = ["docker", "compose", "-p", project, "-f", "compose.quickstart.yaml"]
+    config = str(kit.resolve() / "compose.json") if kit else "compose.quickstart.yaml"
+    command = ["docker", "compose", "-p", project, "-f", config]
 
     def run(*args, timeout=120):
         return subprocess.run([*command, *args], check=True, timeout=timeout, cwd=ROOT,
@@ -87,22 +93,26 @@ def main():
 
     def restart():
         run("down")
-        run("up", "-d", "--wait", "--no-build", timeout=240)
+        run("up", "-d", "--wait", "--no-build", "--pull", "never", timeout=240)
         return port()
 
     run("config", "--quiet")
     try:
-        run("up", "-d", "--build", "--wait", timeout=1200)
+        if kit:
+            subprocess.run([sys.executable, str(kit.resolve() / "install.py"), "--project", project],
+                           cwd=kit, check=True, timeout=2250, env=dict(os.environ, DOCINDEX_HTTP_PORT="0"))
+        else:
+            run("up", "-d", "--build", "--wait", timeout=1200)
         token = run("exec", "-T", "app", "cat", "http-token").decode().strip()
         if not re.fullmatch("[0-9a-f]{64}", token):
             raise RuntimeError("Invalid generated credential")
         check_api(port(), token, read_artifact, restart)
     except Exception:
-        print(run("logs", "--tail", "50", "app", "db", "model-init").decode(errors="replace"))
+        print(run("logs", "--tail", "50").decode(errors="replace"))
         raise
     finally:
         # Only disposable resources under the UUID project name.
-        run("down", "--volumes", "--rmi", "local")
+        run("down", "--volumes", *([] if kit else ["--rmi", "local"]))
 
 
 if __name__ == "__main__":

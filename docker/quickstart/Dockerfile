@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+ARG RUNTIME=eclipse-temurin:25-jre-noble
 FROM maven:3.9.6-eclipse-temurin-21 AS maven
 FROM eclipse-temurin:25-jdk-noble AS build
 COPY --from=maven /usr/share/maven /usr/share/maven
@@ -16,7 +17,7 @@ FROM python:3.12-slim AS native
 COPY distribution/prepare-onnx.py /prepare-onnx.py
 RUN python /prepare-onnx.py /onnx
 
-FROM eclipse-temurin:25-jre-noble
+FROM ${RUNTIME}
 COPY --from=native /onnx/ /opt/onnx/
 ENV LD_LIBRARY_PATH=/opt/onnx
 WORKDIR /opt/docindex

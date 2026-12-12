@@ -1,5 +1,10 @@
 # 当前交接
 
+2026-12-13 · [内网部署](offline-kit.md)。`python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64` 汇集三份镜像、固定模型、配置、清单及安装程序。项目内默认使用独立凭据卷和数据卷。另一目标是 linux/arm64。目标机执行 `python install.py`，禁用构建和拉取。
+
+- Windows 上 `python scripts/test-offline.py -v` 7 项通过（镜像与 Docker 调用使用测试替身）。另用本机真实 all-minilm:22m 缓存验证清单和 4 个文件，共 45,961,703 字节。Compose v2.32.4 验证生成配置，见 `.build/evidence/system-maven/offline-compose.json`。
+- Docker Desktop 引擎管道仍拒绝当前会话，尚未生成真实镜像归档。下一步核实 [Offline kit](../../.github/workflows/offline-kit.yml) 两个架构的导入、发布与重建检索结果。可在已准备好套件的临时主机运行 `python scripts/check-quickstart.py --offline <目录>`，该验收使用独立随机项目。
+
 2026-12-13 · 平台自检。五个 ZIP 均附 [check-host.py](../../distribution/check-host.py)。Windows x64、JDK 25.0.2 通过原生解析、清理检查、CLI、SDK 与三个负向用例。另三包执行 `scripts/check-platform.py <平台> --inspect-only`，通过二进制架构与上游字节校验。`python scripts/test-platform-host.py` 两项通过。证据在 `.build/evidence/system-maven/host-*.log`。GitHub 连接器仍返回 404，CLI 未登录。下一步查阅 [平台任务](../../.github/workflows/platform-packages.yml) 产出的 host.json，再确认 08、09。
 
 2026-12-13 · [分平台发行](../../README.md#构建独立发行包)。`python scripts/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
