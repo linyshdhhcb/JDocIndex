@@ -77,6 +77,7 @@
                     <include>fixtures/p0b-ocr-zh.png</include>
                     <include>fixtures/p1-pdf-*.pdf</include>
                     <include>fixtures/p1-word-pagination-hints.docx</include>
+                    <include>fixtures/p1-slides-*.pptx</include>
                 </includes>
             </testResource>
         </testResources>

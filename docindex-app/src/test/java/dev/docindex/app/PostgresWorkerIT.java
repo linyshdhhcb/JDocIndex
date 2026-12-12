@@ -1,5 +1,6 @@
 package dev.docindex.app;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
@@ -125,7 +126,7 @@ class PostgresWorkerIT {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_OLLAMA_MODEL", matches = ".+")
-    void indexesRealDocxAndPdfAfterReview() throws Exception {
+    void indexesRealDocxPdfAndSlidesAfterReview() throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);
         String namespace = "test-" + UUID.randomUUID();
@@ -141,7 +142,7 @@ class PostgresWorkerIT {
             var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
             var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
-                for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf")) {
+                for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf", "p1-slides-ordered.pptx")) {
                     Path input = data.resolve(fixture);
                     try (var original = getClass().getResourceAsStream("/fixtures/" + fixture)) {
                         if (original == null) {
@@ -166,6 +167,12 @@ class PostgresWorkerIT {
                         new Evidence("What precision instruction is given?", "p0b-digital.pdf", "numeric precision"))) {
                     assertEvidence(collections, collection, ollama, model, item);
                 }
+                var query = ollama.embed(model, List.of("隐藏页的校验值")).getFirst();
+                var hit = collections.search(collection, query, 5).stream()
+                        .filter(row -> row.sourceKey().equals("p1-slides-ordered.pptx") && row.content().contains("12.75%"))
+                        .findFirst().orElseThrow();
+                var provenance = new ObjectMapper().readTree(hit.provenanceJson());
+                assertEquals(2, provenance.required("sourceRanges").get(0).required("pptxSlide").asInt());
             }
         }
     }

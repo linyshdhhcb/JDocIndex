@@ -9,6 +9,7 @@ import dev.docindex.api.ParsedDocument;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.ParserDiagnostics.Impact;
 import dev.docindex.api.PdfPageCoverage;
+import dev.docindex.api.PptxSlideCoverage;
 import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 
@@ -65,7 +66,7 @@ public final class LocalDocumentProcessor {
     private Path export(InputSnapshot snapshot, Path outputRoot, Scope scope) throws IOException, InterruptedException {
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics(), extraction.docxPageHints());
+                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage());
         List<DocumentChunk> chunks = scope == null ? List.of() : chunker.chunk(document, scope);
 
         Path root = Files.createDirectories(outputRoot.toAbsolutePath().normalize());
@@ -94,7 +95,19 @@ public final class LocalDocumentProcessor {
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha) {
         var warnings = new ArrayList<String>();
         var coverage = document.pdfPageCoverage();
-        if (coverage == null) {
+        var slides = document.pptxSlideCoverage();
+        if (slides != null) {
+            if (!slides.sourceOrderVerified()) {
+                warnings.add("PPTX_SOURCE_ORDER_UNVERIFIED");
+            } else if (slides.slides().size() != slides.expectedSlides()
+                    || slides.slides().stream().anyMatch(slide -> slide.body() == null)
+                    || document.blocks().stream().anyMatch(block -> block.pptxSlide() == null)) {
+                warnings.add("PPTX_SLIDE_COVERAGE_INCOMPLETE");
+            } else if (scope != null && chunks.stream().flatMap(chunk -> chunk.sourceRanges().stream())
+                    .map(DocumentChunk.SourceRange::pptxSlide).distinct().count() < slides.expectedSlides()) {
+                warnings.add("PPTX_SLIDE_WITHOUT_INDEXED_TEXT");
+            }
+        } else if (coverage == null) {
             warnings.add("ORIGINAL_PAGE_COVERAGE_UNKNOWN");
         } else {
             if (coverage.expectedPages() == 0 || coverage.pages().size() != coverage.expectedPages()
@@ -130,9 +143,9 @@ public final class LocalDocumentProcessor {
                 || diagnostics.ocrFailureCount() > diagnostics.ocrFailures().size()) {
             warnings.add("PARSER_DIAGNOSTICS_INCOMPLETE");
         }
+        var manifest = scope == null ? null : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha);
         return new QualityReport("REVIEW_REQUIRED", "MARKDOWN_UTF16", document.input().sha256(),
-                coverage, document.docxPageHints(), diagnostics, warnings, otherBlocks, scope == null ? null
-                        : new ChunkManifest(scope, maxChunkCodePoints, chunks.size(), chunksSha));
+                coverage, document.docxPageHints(), SlideSummary.from(slides), diagnostics, warnings, otherBlocks, manifest);
     }
 
     private static void writeJson(Path file, Object value) throws IOException {
@@ -159,8 +172,20 @@ public final class LocalDocumentProcessor {
 
     private record QualityReport(String conclusion, String provenance, String inputSha256,
                                  PdfPageCoverage pdfPageCoverage, List<DocxPageHint> docxPageHints,
-                                 ParserDiagnostics diagnostics, List<String> warnings, List<Integer> otherBlocks,
+                                 SlideSummary pptxSlideCoverage, ParserDiagnostics diagnostics, List<String> warnings,
+                                 List<Integer> otherBlocks,
                                  ChunkManifest chunks) {
+    }
+
+    private record SlideSummary(int expectedSlides, boolean sourceOrderVerified, List<SlideStatus> slides) {
+        static SlideSummary from(PptxSlideCoverage coverage) {
+            return coverage == null ? null : new SlideSummary(coverage.expectedSlides(), coverage.sourceOrderVerified(),
+                    coverage.slides().stream().map(slide -> new SlideStatus(slide.number(), slide.hidden(),
+                            slide.speakerNotes() != null && !slide.speakerNotes().isBlank(), slide.body())).toList());
+        }
+    }
+
+    private record SlideStatus(int number, boolean hidden, boolean hasSpeakerNotes, PptxSlideCoverage.Range body) {
     }
 
     private record ChunkManifest(Scope scope, int maxCodePoints, int count, String sha256) {

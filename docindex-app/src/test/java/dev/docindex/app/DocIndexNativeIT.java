@@ -138,6 +138,63 @@ class DocIndexNativeIT {
         assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
     }
 
+    @Test
+    void keepsSlideNumbersVisibilityAndNotesSeparateFromIndexedBody() throws Exception {
+        Path output = processFixture("p1-slides-ordered.pptx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var coverage = report.required("pptxSlideCoverage");
+        assertEquals(3, coverage.required("expectedSlides").asInt());
+        assertTrue(coverage.required("sourceOrderVerified").asBoolean());
+        var slides = coverage.required("slides");
+        assertFalse(slides.get(0).required("hidden").asBoolean());
+        assertTrue(slides.get(1).required("hidden").asBoolean());
+        assertTrue(slides.get(2).required("hasSpeakerNotes").asBoolean());
+        assertFalse(report.toString().contains("NOTE-792"));
+        var raw = JSON.readTree(output.resolve("parser-result.json").toFile()).required("pptxSlideCoverage");
+        var parsed = JSON.readTree(output.resolve("parsed.json").toFile()).required("pptxSlideCoverage");
+        assertEquals(raw, parsed);
+        assertTrue(raw.required("slides").get(2).required("speakerNotes").asText().contains("NOTE-792"));
+        var markdown = Files.readString(output.resolve("document.md"));
+        assertFalse(markdown.contains("NOTE-792"));
+        assertFalse(Files.readString(output.resolve("chunks.jsonl")).contains("NOTE-792"));
+        var frozen = reopen(output);
+        assertTrue(frozen.reviewable(), report.toString());
+        assertEquals(3, frozen.chunks().size());
+        var bodies = List.of("001.50 bar", "12.75%", "Résumé");
+        for (int i = 0; i < bodies.size(); i++) {
+            var chunk = frozen.chunks().get(i);
+            var range = chunk.sourceRanges().getFirst();
+            assertEquals(i + 1, range.pptxSlide());
+            assertTrue(markdown.substring(range.markdownStart(), range.markdownEnd()).contains(bodies.get(i)));
+            assertEquals(List.of(i + 1), chunk.sourceRanges().stream().map(r -> r.pptxSlide()).distinct().toList());
+        }
+    }
+
+    @Test
+    void retainsSlideAfterAnEmptySlideAndRequiresCoverageReview() throws Exception {
+        Path output = processFixture("p1-slides-empty-middle.pptx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        var slides = report.required("pptxSlideCoverage").required("slides");
+        assertEquals(2, slides.get(1).required("number").asInt());
+        assertTrue(slides.get(1).required("body").isNull());
+        assertTrue(report.required("warnings").toString().contains("PPTX_SLIDE_COVERAGE_INCOMPLETE"));
+        var frozen = reopen(output);
+        assertFalse(frozen.reviewable());
+        assertEquals(List.of(1, 3), frozen.chunks().stream().flatMap(c -> c.sourceRanges().stream())
+                .map(r -> r.pptxSlide()).distinct().toList());
+    }
+
+    @Test
+    void blocksApprovalWhenPresentationOrderDiffersFromNativePartOrder() throws Exception {
+        Path output = processFixture("p1-slides-reordered.pptx");
+        var report = JSON.readTree(output.resolve("quality-report.json").toFile());
+        assertFalse(report.required("pptxSlideCoverage").required("sourceOrderVerified").asBoolean());
+        assertTrue(report.required("warnings").toString().contains("PPTX_SOURCE_ORDER_UNVERIFIED"));
+        var frozen = reopen(output);
+        assertFalse(frozen.reviewable());
+        assertTrue(frozen.chunks().stream().flatMap(c -> c.sourceRanges().stream()).allMatch(r -> r.pptxSlide() == null));
+    }
+
     private FrozenIndexDocument.Prepared reopen(Path output) throws IOException {
         var report = JSON.readTree(output.resolve("quality-report.json").toFile());
         return FrozenIndexDocument.read(output.getParent(), output.getFileName().toString(),

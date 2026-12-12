@@ -10,9 +10,14 @@ public record DocumentChunk(String id, int ordinal, List<String> headingPath, St
         sourceRanges = List.copyOf(sourceRanges);
     }
 
-    /** Half-open UTF-16 range with a verified PDF page or an approximate Word pagination hint. */
+    /** Half-open UTF-16 range with format-specific source attribution when verified. */
     public record SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
-                              Integer docxPageHint) {
+                              Integer docxPageHint, Integer pptxSlide) {
+        public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd, Integer pdfPage,
+                           Integer docxPageHint) {
+            this(blockOrdinal, markdownStart, markdownEnd, pdfPage, docxPageHint, null);
+        }
+
         public SourceRange(int blockOrdinal, int markdownStart, int markdownEnd) {
             this(blockOrdinal, markdownStart, markdownEnd, null);
         }
@@ -22,7 +27,8 @@ public record DocumentChunk(String id, int ordinal, List<String> headingPath, St
         }
 
         public SourceRange {
-            if (pdfPage != null && (pdfPage < 1 || docxPageHint != null) || docxPageHint != null && docxPageHint < 1) {
+            if (pdfPage != null && (pdfPage < 1 || docxPageHint != null) || docxPageHint != null && docxPageHint < 1
+                    || pptxSlide != null && (pptxSlide < 1 || pdfPage != null || docxPageHint != null)) {
                 throw new IllegalArgumentException("Invalid source page or pagination hint");
             }
         }

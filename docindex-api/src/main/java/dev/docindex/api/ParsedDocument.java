@@ -5,8 +5,14 @@ import java.util.Objects;
 
 /** Minimal document IR whose block ranges refer to the parser's Markdown output. */
 public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
-                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
+                             ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints,
+                             PptxSlideCoverage pptxSlideCoverage) {
     public static final int SCHEMA_VERSION = 1;
+
+    public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks, PdfPageCoverage pdfPageCoverage,
+                          ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
+        this(schemaVersion, input, blocks, pdfPageCoverage, diagnostics, docxPageHints, null);
+    }
 
     public ParsedDocument(int schemaVersion, InputSnapshot input, List<Block> blocks) {
         this(schemaVersion, input, blocks, null);
@@ -43,7 +49,12 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
 
     /** Half-open UTF-16 range in the Markdown artifact, with the exact text at that range. */
     public record Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
-                        int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint) {
+                        int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint, Integer pptxSlide) {
+        public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
+                     int markdownStart, int markdownEnd, Integer pdfPage, Integer docxPageHint) {
+            this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, pdfPage, docxPageHint, null);
+        }
+
         public Block(int ordinal, Kind kind, List<String> headingPath, String rawContent,
                      int markdownStart, int markdownEnd) {
             this(ordinal, kind, headingPath, rawContent, markdownStart, markdownEnd, null);
@@ -61,7 +72,8 @@ public record ParsedDocument(int schemaVersion, InputSnapshot input, List<Block>
             if (ordinal < 0 || markdownStart < 0 || markdownEnd <= markdownStart
                     || markdownEnd - markdownStart != rawContent.length()
                     || pdfPage != null && (pdfPage < 1 || docxPageHint != null)
-                    || docxPageHint != null && docxPageHint < 1) {
+                    || docxPageHint != null && docxPageHint < 1
+                    || pptxSlide != null && (pptxSlide < 1 || pdfPage != null || docxPageHint != null)) {
                 throw new IllegalArgumentException("Invalid document block range");
             }
         }

@@ -3,6 +3,7 @@ package dev.docindex.core.parser;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.ParserDiagnostics;
 import dev.docindex.api.PdfPageCoverage;
+import dev.docindex.api.PptxSlideCoverage;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -32,7 +33,7 @@ public final class TextParserWorker {
         }
         ParserFiles.write(attempt.resolve(ParserFiles.RESULT), limit,
                 new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(), content.markdown(),
-                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints()));
+                        content.pdfPageCoverage(), content.diagnostics(), content.docxPageHints(), content.pptxSlideCoverage()));
     }
 
     @FunctionalInterface
@@ -46,7 +47,12 @@ public final class TextParserWorker {
     }
 
     public record Content(String markdown, PdfPageCoverage pdfPageCoverage, ParserDiagnostics diagnostics,
-                          List<DocxPageHint> docxPageHints) {
+                          List<DocxPageHint> docxPageHints, PptxSlideCoverage pptxSlideCoverage) {
+        public Content(String markdown, PdfPageCoverage pdfPageCoverage,
+                ParserDiagnostics diagnostics, List<DocxPageHint> docxPageHints) {
+            this(markdown, pdfPageCoverage, diagnostics, docxPageHints, null);
+        }
+
         public Content(String markdown, PdfPageCoverage pdfPageCoverage) {
             this(markdown, pdfPageCoverage, ParserDiagnostics.EMPTY);
         }

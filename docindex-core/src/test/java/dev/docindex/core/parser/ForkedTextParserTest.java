@@ -121,18 +121,18 @@ class ForkedTextParserTest {
                 case "oversized" -> Files.writeString(result, "x".repeat(8192));
                 case "mismatch" -> ParserFiles.write(result, 4096,
                         new ParserFiles.Response(ParserFiles.VERSION, "0".repeat(64), "unrelated", null,
-                                ParserDiagnostics.EMPTY, List.of()));
+                                ParserDiagnostics.EMPTY, List.of(), null));
                 case "wrong-version" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
                     ParserFiles.write(result, 4096, new ParserFiles.Response(99, request.inputSha256(), "content", null,
-                            ParserDiagnostics.EMPTY, List.of()));
+                            ParserDiagnostics.EMPTY, List.of(), null));
                 }
                 case "invalid-hint" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                             ParserFiles.Request.class);
                     ParserFiles.write(result, 4096, new ParserFiles.Response(ParserFiles.VERSION, request.inputSha256(),
-                            "content", null, ParserDiagnostics.EMPTY, List.of(new DocxPageHint(2, 0, 2048))));
+                            "content", null, ParserDiagnostics.EMPTY, List.of(new DocxPageHint(2, 0, 2048)), null));
                 }
                 case "wrong-type" -> {
                     var request = ParserFiles.read(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
@@ -140,7 +140,7 @@ class ForkedTextParserTest {
                     Files.writeString(result, "{\"version\":" + ParserFiles.VERSION + ",\"inputSha256\":\""
                             + request.inputSha256() + "\",\"markdown\":123,\"pdfPageCoverage\":null,"
                             + "\"diagnostics\":{\"warningCount\":0,\"warnings\":[],\"ocrFailureCount\":0,\"ocrFailures\":[]},"
-                            + "\"docxPageHints\":[]}");
+                            + "\"docxPageHints\":[],\"pptxSlideCoverage\":null}");
                 }
                 case "mutate" -> TextParserWorker.run(attempt, input -> {
                     Files.writeString(input, "XYZ");

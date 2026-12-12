@@ -1,6 +1,10 @@
 package dev.docindex.core.parser;
 
+import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.InputSnapshot;
+import dev.docindex.api.ParserDiagnostics;
+import dev.docindex.api.PptxSlideCoverage;
+import dev.docindex.core.chunk.HeadingChunker;
 import dev.docindex.api.ParsedDocument.Kind;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +32,22 @@ class MarkdownIrParserTest {
         assertEquals("额定值 001.50 bar 😀\r\n第二行", blocks.get(2).rawContent());
         blocks.forEach(block -> assertEquals(block.rawContent(),
                 markdown.substring(block.markdownStart(), block.markdownEnd())));
+    }
+
+    @Test
+    void keepsTitlesAndParagraphsWithinTheirVerifiedSlides() {
+        String markdown = "# Only slide one\n\nFirst.\n\nSecond.\n\nThird.";
+        int next = markdown.indexOf("Second.");
+        int last = markdown.indexOf("Third.");
+        var slides = new PptxSlideCoverage(3, true, List.of(
+                new PptxSlideCoverage.Slide(1, false, null, new PptxSlideCoverage.Range(0, next)),
+                new PptxSlideCoverage.Slide(2, true, null, new PptxSlideCoverage.Range(next, last)),
+                new PptxSlideCoverage.Slide(3, false, null, new PptxSlideCoverage.Range(last, markdown.length()))));
+        var document = parser.parse(input, markdown, null, ParserDiagnostics.EMPTY, List.of(), slides);
+        var chunks = new HeadingChunker(256).chunk(document, new Scope("test", "decks", "example", 1));
+        assertEquals(List.of("First.", "Second.", "Third."), chunks.stream().map(c -> c.text()).toList());
+        assertEquals("Second.", chunks.get(1).embeddingInput());
+        assertEquals("Third.", chunks.get(2).embeddingInput());
     }
 
     @Test

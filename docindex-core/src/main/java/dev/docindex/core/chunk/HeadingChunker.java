@@ -39,7 +39,8 @@ public final class HeadingChunker {
                 flushGroup(group, scope, chunks);
                 continue;
             }
-            if (!group.isEmpty() && !group.getFirst().headingPath().equals(block.headingPath())) {
+            if (!group.isEmpty() && (!group.getFirst().headingPath().equals(block.headingPath())
+                    || !Objects.equals(group.getFirst().pptxSlide(), block.pptxSlide()))) {
                 flushGroup(group, scope, chunks);
             }
             group.add(block);
@@ -147,7 +148,7 @@ public final class HeadingChunker {
             body.append(block.rawContent(), start, end);
             bodyPoints += length;
             ranges.add(new SourceRange(block.ordinal(), block.markdownStart() + start, block.markdownStart() + end,
-                    block.pdfPage(), block.docxPageHint()));
+                    block.pdfPage(), block.docxPageHint(), block.pptxSlide()));
         }
 
         private void flush() {
