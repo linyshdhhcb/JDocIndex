@@ -57,6 +57,11 @@ jobs:
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
             -Dmdep.outputFile=target/host.cp -DincludeScope=runtime
           python scripts/check-maven-host.py
+          ./mvnw -B -ntp -f integrations/ai-retrievers/pom.xml test-compile \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+            -Dmdep.outputFile=target/host.cp -DincludeScope=test
+          (cd integrations/ai-retrievers && java --enable-preview \
+            -cp "target/classes:target/test-classes:$(cat target/host.cp)" dev.docindex.integration.FrameworkIT)
           python scripts/package-release.py
           cd .build/release
           unzip -q JDocIndex-*.zip

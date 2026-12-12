@@ -89,3 +89,20 @@ var matches = bm25.retrieve("索引", 20);
 Set vector weight to zero for model-free queries. Bm25 can also run independently on passages with a custom analyzer. The lazy lexical index rebuilds after mutations. Add ranked ID lanes via Retrieval.Lane. Each lane contributes weight × 61 / (60 + rank) once per active ID, divided by total weight. RRF is relative rank, not confidence. Slots are limited to 16 lanes and 1,000 candidates per lane. Rerankers must return one bounded score per authorized candidate. HttpReranker sends text to POST rerank and requires indexed relevance_score values. No live HTTP reranker has been verified.
 
 单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java --enable-preview -cp "docindex-rag/target/classes;docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
+
+## 42 应用接入 / Application integration
+
+```java
+SearchPort port = (q, k) -> index.search(q, k, Math.max(k, 50), 1, 1, List.of(), null);
+var lang = new LangChainRetriever(port, 5);
+var spring = new SpringRetriever(port, 5);
+server.createContext("/retrieval", new DifyKnowledge("manual", System.getenv("DIFY_KEY"), port, 4));
+```
+
+[宿主模块](../../integrations/ai-retrievers/pom.xml)独立构建。先在仓库根目录运行 `./mvnw -pl docindex-rag-adapters -am install`，再运行 `./mvnw -f integrations/ai-retrievers/pom.xml install`。按需提供对应框架。检索适配器位于 dev.docindex.integration 包，分别实现 ContentRetriever 和 DocumentRetriever。每个 SearchPort 绑定已授权租户。参考[运行验证](../../integrations/ai-retrievers/src/test/java/dev/docindex/integration/FrameworkIT.java)。
+
+The optional host artifact has provided framework dependencies. Supply the framework you use. The core, parent and BOM remain Spring-free. Real LangChain4j 1.0.1 and Spring AI 1.0.0 JVM checks compared returned text, ID and score. Build commands are above. Wire the port to one authorized collection.
+
+Dify 端登记 HTTPS 根 URL、密钥和知识库 ID manual。服务端使用宿主 JDK HttpServer 与带超时、限流和 TLS 的反向代理，独立配置随机密钥。仅开放 POST /retrieval，top_k 1–100，阈值 0–1。未实现的 metadata_condition 直接拒绝。只对接可公开来源名的集合。禁止把本地绝对路径当作标题。
+
+Register the HTTPS base URL, token and knowledge ID in Dify. Protect the JDK server with TLS, read deadlines and rate limits. Use public-safe source titles. Unsupported filters fail closed. [API specification](https://docs.dify.ai/en/cloud/use-dify/knowledge/external-knowledge-api). The HTTP test uses a real local index and server. A full Dify deployment remains unverified.

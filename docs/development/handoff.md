@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 · 生态接入 / Framework adapters。真实 LangChain4j 1.0.1、Spring AI 1.0.0 JAR 编译运行并核对 ID、正文和分数。Dify 协议走真实回环 HTTP，未运行 Dify 应用。
+
 2026-12-13 · 检索与重排 / Retrieval and reranking。verify 15 项通过，跳过远程服务。单次 JDK 25 合成基准一万条，500 次首位命中 500，P95 3.802 ms。
 
 2026-12-13 · 远程向量后端 / Remote projections。本机 verify 13 通过，RemoteStoreIT 跳过。Compose 配置和 YAML 已检查。Docker Desktop 引擎管道拒绝访问，待三项真实服务验收。

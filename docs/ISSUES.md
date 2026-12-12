@@ -76,7 +76,7 @@
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 支持兼容接口、批处理、按 index 还原和维度校验。实测本机 Ollama 兼容端点，未连接 OpenAI 云端。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 41 | 能否支持 BM25、混合检索和 Rerank？ | 支持向量、BM25、自定义召回、加权 RRF、词组重排与自定义精排。外部 HTTP 重排未连接实际供应商。 [指南](development/rag.md) | 🟡 P2 | 是 |
-| 42 | 能否集成 LangChain4j、Spring AI、Dify？ | 可使用 SDK 或 HTTP 接入，尚无上述框架的完整集成示例。 | 🟠 P1 | 否 |
+| 42 | 能否集成 LangChain4j、Spring AI、Dify？ | LangChain4j 和 Spring AI 检索器已在真实框架运行。Dify 提供外部知识库接口，HTTP 验证通过，尚未用 Dify 实例联调。 [指南](development/rag.md) | 🟠 P1 | 否 |
 | 43 | 能否只输出标准化 JSON、Markdown 和 Chunk，不负责入库？ | 原 process 继续输出 parsed.json、document.md、chunks.jsonl。独立分块支持额外的范围 JSONL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 
 ## 性能、可靠性与生产运维
