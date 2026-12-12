@@ -113,12 +113,13 @@ final class IndexCommands {
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey)
             throws IOException, SQLException {
+        var ocr = OcrProfile.fromEnvironment();
         var dataSource = IndexDatabase.openDataSource();
         var profile = new PostgresCollections(dataSource).require(namespace(), collection);
         Path root = dataRoot().resolve("snapshots");
         var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
         var submission = new PostgresIngestRequests(dataSource).accept(profile, sourceKey, idempotencyKey,
-                root, snapshot, PIPELINE_VERSION);
+                root, snapshot, ocr.pipelineVersion());
         if (!submission.retainedInputSnapshot()) {
             try {
                 Files.deleteIfExists(snapshot.path());
@@ -141,15 +142,16 @@ final class IndexCommands {
         return JSON.writeValueAsString(work.approve(namespace(), UUID.fromString(id), hash, actor));
     }
 
-    static void worker() throws InterruptedException {
+    static void worker() throws IOException, InterruptedException {
         var dataSource = IndexDatabase.openDataSource();
         dataSource.setSocketTimeout(30);
         var work = new PostgresIndexWork(dataSource);
         Path root = dataRoot();
-        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"));
+        var ocr = OcrProfile.fromEnvironment();
+        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), ocr);
         try (var transport = transport();
              var runtime = DbSchedulerWorker.start(dataSource,
-                     new IndexJobProcessor(work, processor, client(transport), root)::execute)) {
+                     new IndexJobProcessor(work, processor, client(transport), root, ocr.pipelineVersion())::execute)) {
             var shutdown = new Thread(runtime::close, "docindex-worker-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdown);
             try {

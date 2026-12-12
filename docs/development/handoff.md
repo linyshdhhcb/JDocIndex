@@ -19,8 +19,8 @@
 | 运行诊断 | `docindex doctor` 检查 JDK、产物目录、PostgreSQL/pgvector 版本、迁移和默认 Ollama 模型。Xberg 原生验证由实际文档测试执行 |
 | CI 门禁 | GitHub Actions 增加 Windows/Linux 的 JDK 25.0.2 和 Maven Wrapper 验证，Linux 启动固定 PostgreSQL/pgvector 服务执行数据库和调度用例。工作流尚待远程运行 |
 | 已验证 | Windows x64 使用本机 Maven 3.9.6 与 Oracle JDK 25.0.2 执行完整 `verify`，8 个模块成功。35 项通过，包括 Xberg 1.5.4 的 DOCX 原生加载和 CLI 的 DOCX/PDF 解析，4 项数据库验收跳过。独立 Java consumer 用打包后的解析适配器再次验证两份文件。构建日志、有效 POM、依赖树和 consumer 日志位于 `.build/evidence/system-maven/` |
-| 验收样本 | DOCX、数字 PDF 和中文 OCR PNG 已准备。PDF 已按文本层和渲染校验，PNG 已检查尺寸与文字。真实 CLI 冒烟覆盖 DOCX、PDF，中文图片待 OCR 资源 |
-| 当前待验收 | Maven Wrapper 3.10.3 与目标 Linux 的原生构建，中文 OCR，真实 PostgreSQL/pgvector、db-scheduler 与 Ollama 的索引闭环。本次系统 Maven 验证使用会话代理、Central 和工作区可写缓存 |
+| 验收样本 | Windows 使用 Xberg 子 JVM 验证 DOCX、数字 PDF 和中文 PNG。Tesseract fast 4.1.0 配置 `chi_sim+eng` 后，CLI 识别 `原生文档解析验证` 并保留 `001.50 bar`。本轮带 OCR 的 `verify` 有 36 项通过、4 项数据库测试跳过，日志为 `.build/evidence/system-maven/verify-ocr.log` |
+| 当前待验收 | Maven Wrapper 3.10.3 与目标 Linux 的原生构建，真实 PostgreSQL/pgvector、db-scheduler 与 Ollama 的索引闭环 |
 | 下一条验证 | 在可访问 Maven Central 和 Docker 引擎的环境，启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
 批次推进时更新本页的已完成行为、验证命令及结果、证据位置、未决事项和下一条可执行命令。

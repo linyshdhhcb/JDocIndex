@@ -64,7 +64,9 @@ P0-B 两份新增样本均由项目合成。数字 PDF 使用标准 Helvetica �
 | 样本 | SHA-256 | 预期与验收 |
 | --- | --- | --- |
 | `p0b-digital.pdf` | `667efc73acb44fc78cd1ff9058d0c2ddb58fee517b549c31f258985fef844cc6` | 一页有文本层。CLI 冒烟断言标题 `JDocIndex PDF native smoke` 与分块中的 `001.50 bar` |
-| `p0b-ocr-zh.png` | `b1c6fbefd22b41b6a267debd97d870521d27ce3e2889fd27f46e0d7cf2d8f651` | 960×300 灰度图。中文 OCR 应读出 `原生文档解析验证` 与 `额定压力 001.50 bar`，待加载 OCR 资源后验收 |
+| `p0b-ocr-zh.png` | `b1c6fbefd22b41b6a267debd97d870521d27ce3e2889fd27f46e0d7cf2d8f651` | 960×300 灰度图。Windows 原生 CLI 验收已识别 `原生文档解析验证` 并保留 `001.50 bar` |
+
+将 `chi_sim.traineddata` 和 `eng.traineddata` 放在同一目录，再设置 `DOCINDEX_OCR_TESSDATA_DIR` 和 `DOCINDEX_OCR_LANGUAGES=chi_sim+eng`。使用相同的 `process` 命令处理 PNG。Maven `verify` 会在配置了语言数据目录时执行 OCR 样本验收。本次验收使用 Tesseract fast 4.1.0。 [训练数据](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)
 
 Wrapper 使用 Apache Maven Wrapper 3.3.4 的发布版脚本。 [源代码](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4) · [许可](../licenses/MavenWrapper-LICENSE.txt) · [声明](../licenses/MavenWrapper-NOTICE.txt)
 

@@ -116,14 +116,14 @@ class PostgresWorkerIT {
         var collections = new PostgresCollections(db);
         var requests = new PostgresIngestRequests(db);
         var work = new PostgresIndexWork(db);
-        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"));
+        var parser = DocIndexMain.processor(data.resolve("snapshots"), data.resolve("attempts"), OcrProfile.disabled());
         String endpoint = System.getenv().getOrDefault("DOCINDEX_TEST_OLLAMA_URL", "http://127.0.0.1:11434");
         try (var transport = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var ollama = new OllamaEmbeddingClient(URI.create(endpoint), transport, Duration.ofSeconds(60),
                     4 * 1024 * 1024, 16, 1);
             var model = ollama.probe(System.getenv("DOCINDEX_TEST_OLLAMA_MODEL"));
             var collection = collections.create(namespace, "docs", model.modelId(), model.digest(), model.dimensions());
-            var processor = new IndexJobProcessor(work, parser, ollama, data);
+            var processor = new IndexJobProcessor(work, parser, ollama, data, IndexCommands.PIPELINE_VERSION);
             try (var scheduler = DbSchedulerWorker.start(db, processor::execute)) {
                 for (String fixture : List.of("p0a-sample.docx", "p0b-digital.pdf")) {
                     Path input = data.resolve(fixture);

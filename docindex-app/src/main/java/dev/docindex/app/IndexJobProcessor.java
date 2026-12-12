@@ -27,14 +27,16 @@ final class IndexJobProcessor {
     private final OllamaEmbeddingClient embedding;
     private final Path snapshotRoot;
     private final Path artifactRoot;
+    private final String pipelineVersion;
 
     IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
-                      Path dataRoot) {
+                      Path dataRoot, String pipelineVersion) {
         this.work = work;
         this.processor = processor;
         this.embedding = embedding;
         this.snapshotRoot = dataRoot.resolve("snapshots");
         this.artifactRoot = dataRoot.resolve("artifacts");
+        this.pipelineVersion = pipelineVersion;
     }
 
     void execute(Claim claim) throws SQLException, IOException, InterruptedException {
@@ -42,7 +44,7 @@ final class IndexJobProcessor {
         if (attempt == null) {
             return;
         }
-        if (!attempt.matchesPipeline(IndexCommands.PIPELINE_VERSION)) {
+        if (!attempt.matchesPipeline(pipelineVersion)) {
             throw new IOException("Accepted generation uses a different pipeline version");
         }
         var collection = attempt.collection();

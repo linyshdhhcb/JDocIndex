@@ -4,6 +4,7 @@ import io.xberg.ExtractInput;
 import io.xberg.ExtractInputKind;
 import io.xberg.ExtractedDocument;
 import io.xberg.ExtractionConfig;
+import io.xberg.OcrConfig;
 import io.xberg.OutputFormat;
 import io.xberg.Xberg;
 import io.xberg.XbergRsException;
@@ -26,6 +27,13 @@ public final class XbergTextExtractor {
         return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown()).build());
     }
 
+    public String extractMarkdown(Path snapshot, Path tessdata, List<String> languages) throws IOException {
+        var ocr = OcrConfig.builder().withBackend("tesseract").withTessdataPath(tessdata)
+                .withLanguage(languages).build();
+        return extract(snapshot, ExtractionConfig.builder().withOutputFormat(new OutputFormat.Markdown())
+                .withOcr(ocr).build());
+    }
+
     private String extract(Path snapshot, ExtractionConfig config) throws IOException {
         Path localFile = snapshot.toRealPath();
         if (!Files.isRegularFile(localFile)) {
@@ -46,7 +54,11 @@ public final class XbergTextExtractor {
         if (documents == null || documents.size() != 1 || documents.getFirst() == null) {
             throw new IOException("Xberg did not return one document for " + localFile.getFileName());
         }
-        String content = documents.getFirst().content();
+        var document = documents.getFirst();
+        if (document.ocrPageFailures() != null && !document.ocrPageFailures().isEmpty()) {
+            throw new IOException("Xberg reported OCR failures on " + document.ocrPageFailures().size() + " page(s)");
+        }
+        String content = document.content();
         if (content == null || content.isBlank()) {
             throw new IOException("Xberg returned empty text for " + localFile.getFileName());
         }

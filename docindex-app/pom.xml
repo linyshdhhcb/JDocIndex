@@ -74,6 +74,7 @@
                 <includes>
                     <include>fixtures/p0a-sample.docx</include>
                     <include>fixtures/p0b-digital.pdf</include>
+                    <include>fixtures/p0b-ocr-zh.png</include>
                 </includes>
             </testResource>
         </testResources>

@@ -12,9 +12,25 @@ public final class XbergWorkerMain {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 0) {
+        Path attempt = Path.of("").toAbsolutePath();
+        var extractor = new XbergTextExtractor();
+        if (args.length == 0) {
+            TextParserWorker.run(attempt, extractor::extractMarkdown);
+            return;
+        }
+        if (args.length != 4 || !args[0].equals("--ocr")) {
             throw new IllegalArgumentException("Set the working directory to the parser attempt");
         }
-        TextParserWorker.run(Path.of("").toAbsolutePath(), new XbergTextExtractor()::extractMarkdown);
+        var profile = OcrProfile.load(Path.of(args[1]), args[2]);
+        if (!profile.digest().equals(args[3])) {
+            throw new IOException("OCR language data changed after configuring the parser");
+        }
+        TextParserWorker.run(attempt, source -> {
+            String markdown = extractor.extractMarkdown(source, profile.tessdata(), profile.languages());
+            if (!OcrProfile.load(profile.tessdata(), args[2]).digest().equals(profile.digest())) {
+                throw new IOException("OCR language data changed during parsing");
+            }
+            return markdown;
+        });
     }
 }

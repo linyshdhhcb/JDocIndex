@@ -2,6 +2,7 @@ package dev.docindex.app;
 
 import dev.docindex.core.parser.ParserProcessRunner;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
@@ -34,6 +35,16 @@ class DocIndexNativeIT {
     void processesDigitalPdfWithoutLosingNumericPrecision() throws Exception {
         Path output = processFixture("p0b-digital.pdf");
         assertTrue(Files.readString(output.resolve("document.md")).contains("JDocIndex PDF native smoke"));
+        assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DOCINDEX_OCR_TESSDATA_DIR", matches = ".+")
+    void recognizesChineseAndPreservesNumericPrecisionThroughTheCli() throws Exception {
+        Path output = processFixture("p0b-ocr-zh.png");
+        String markdown = Files.readString(output.resolve("document.md"));
+        assertTrue(markdown.replaceAll("\\s+", "").contains("原生文档解析验证"), markdown);
+        assertTrue(markdown.contains("001.50 bar"), markdown);
         assertTrue(Files.readString(output.resolve("chunks.jsonl")).contains("001.50 bar"));
     }
 

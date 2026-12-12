@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -93,27 +94,31 @@ public final class DocIndexMain {
         Path input = Path.of(args[1]);
         Path output = Path.of(args[3]).toAbsolutePath().normalize();
         Path work = output.resolve(".work");
-        var processor = processor(work.resolve("snapshots"), work.resolve("attempts"));
+        var processor = processor(work.resolve("snapshots"), work.resolve("attempts"), OcrProfile.fromEnvironment());
         if (args[0].equals("parse")) {
             return processor.parse(input, output);
         }
         return processor.process(input, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
     }
 
-    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot) {
+    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, OcrProfile ocr) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
-        var parser = new ForkedTextParser(workerCommand(), attemptRoot, Duration.ofMinutes(2),
+        var parser = new ForkedTextParser(workerCommand(ocr), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, 2048);
     }
 
-    private static List<String> workerCommand() {
+    private static List<String> workerCommand(OcrProfile ocr) {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
                 .collect(Collectors.joining(File.pathSeparator));
-        return List.of(java.toString(), "-Xmx512m", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
-                "-cp", classPath, XBERG_WORKER_MAIN);
+        var command = new ArrayList<>(List.of(java.toString(), "-Xmx512m", "--enable-preview",
+                "--enable-native-access=ALL-UNNAMED", "-cp", classPath, XBERG_WORKER_MAIN));
+        if (ocr.enabled()) {
+            command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
+        }
+        return List.copyOf(command);
     }
 }
