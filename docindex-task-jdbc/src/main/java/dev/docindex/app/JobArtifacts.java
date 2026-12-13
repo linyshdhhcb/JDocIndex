@@ -81,7 +81,7 @@ final class JobArtifacts {
     }
 
     static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
-        var snapshots = new LocalInputSnapshotStore(snapshotRoot, DocIndexMain.MAX_INPUT_BYTES);
+        var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
@@ -107,5 +107,12 @@ final class JobArtifacts {
             command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
         }
         return List.copyOf(command);
+    }
+
+    static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
+    static dev.docindex.api.InputSnapshot capture(Path root, String name, dev.docindex.task.TaskStore.Source source) throws IOException {
+        try (var stream = source.open()) {
+            return new LocalInputSnapshotStore(root, MAX_INPUT_BYTES).capture(stream, name);
+        }
     }
 }

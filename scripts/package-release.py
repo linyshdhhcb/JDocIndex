@@ -202,17 +202,14 @@ def portable_runtime(dest, driver, version):
         "Source and license: https://github.com/h2database/h2database/tree/version-2.4.240\n", encoding="utf8")
     filename = f"docindex-job-contracts-{version}.jar"
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
-        src = Path(temp) / "sources/dev/docindex/store/postgres"
+        src = ROOT / "compat/src/main/java/dev/docindex/store/postgres"
         classes = Path(temp) / "classes"
-        subprocess.run(["java", str(ROOT / "scripts/PortableContracts.java"),
-                        str(ROOT / "docindex-store-postgres/src/main/java/dev/docindex/store/postgres"), str(src)],
-                       check=True)
         subprocess.run(["javac", "--release", "25", "--enable-preview", "-proc:none", "-encoding", "UTF-8",
                         "-cp", str(lib / "*"), "-d", str(classes), *map(str, src.glob("*.java"))], check=True)
         subprocess.run(["jar", "--create", "--file", str(lib / filename), "-C", str(classes), "."], check=True)
         with ZipFile(dest / "sdk/job-contracts-sources.jar", "w", ZIP_DEFLATED) as archive:
             for path in src.glob("*.java"):
-                archive.write(path, path.relative_to(Path(temp) / "sources"))
+                archive.write(path, path.relative_to(ROOT / "compat/src/main/java"))
     lines.append(f"dev.docindex:docindex-job-contracts:{version}\t{sha(lib / filename)}\tProject\t{filename}")
     inventory.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
     for unwanted in ("compose.offline.yaml", "Dockerfile", "smoke-isolated.py"):

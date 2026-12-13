@@ -2,10 +2,8 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.rag.adapters.JdbcRagKeys;
-import dev.docindex.store.postgres.PostgresHashes;
-import dev.docindex.store.postgres.PostgresCollections.*;
-import dev.docindex.store.postgres.PostgresIndexWork.*;
-import dev.docindex.store.postgres.PostgresIngestRequests.*;
+import dev.docindex.task.TaskHashes;
+import dev.docindex.task.TaskStore;
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,10 +14,10 @@ import static dev.docindex.app.JdbcJobs.*;
 import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */
-final class JdbcCatalog {
+public final class JdbcCatalog implements TaskStore {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
-    private final JDocIndex.Config config;
+    private final TaskSettings config;
     private final JobEmbeddings binding;
     private int next;
     private JdbcRagKeys.Session session;
@@ -40,20 +38,10 @@ final class JdbcCatalog {
 
     void restrict(JdbcRagKeys.Session credential) { session = credential; }
 
-    JdbcCatalog(DataSource db, JDocIndex.Config config, JobEmbeddings binding) {
+    JdbcCatalog(DataSource db, TaskSettings config, JobEmbeddings binding) {
         this.db = db;
         this.config = config;
         this.binding = binding;
-    }
-
-    static boolean portable(DataSource db) throws SQLException {
-        try (var c = db.getConnection()) {
-            return switch (c.getMetaData().getDatabaseProductName()) {
-                case "H2" -> true;
-                case "PostgreSQL" -> false;
-                default -> throw new SQLException("unsupported task database", "0A000");
-            };
-        }
     }
 
     JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
@@ -64,10 +52,11 @@ final class JdbcCatalog {
                 binding.portable(profile), session, p.maxInputTokens());
     }
 
-    CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
+    public CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
+        if (session != null) throw new SecurityException("host only");
         var model = binding.probe(config.model());
         var max = binding.contextLength(model);
-        var hash = PostgresHashes.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
+        var hash = TaskHashes.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
         var p = new CollectionProfile(UUID.randomUUID(), config.namespace(), name, model.modelId(),
                 model.digest(), model.dimensions(), hash, max);
         var jobs = jobs(p, null);
@@ -104,7 +93,7 @@ final class JdbcCatalog {
     JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), session); }
     JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), session); }
 
-    boolean dispatch() throws SQLException, IOException, InterruptedException {
+    public boolean dispatch() throws SQLException, IOException, InterruptedException {
         var names = new ArrayList<String>();
         try (var c = db.getConnection(); var s = sql(c, """
                 SELECT collection_name FROM jdi_catalog_v1 c WHERE ns=? AND EXISTS (
@@ -149,7 +138,7 @@ final class JdbcCatalog {
         });
     }
 
-    JobInfo info(UUID id) throws SQLException {
+    public JobInfo info(UUID id) throws SQLException {
         var jobs = job(id);
         return jobs.checked(id, JOB_STATUS, c -> {
             try (var s = sql(c, """
@@ -193,7 +182,7 @@ final class JdbcCatalog {
         }
     }
 
-    Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
+    public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
         var jobs = job(id);
         return jobs.checked(id, JOB_REVIEW, c -> {
             lock(c, id);
@@ -228,7 +217,7 @@ final class JdbcCatalog {
         return seq;
     }
 
-    Recovery retry(UUID id, String request, String actor) throws SQLException {
+    public Recovery retry(UUID id, String request, String actor) throws SQLException {
         var jobs = job(id);
         return jobs.checked(id, JOB_RETRY, c -> {
             lock(c, id);
@@ -251,7 +240,7 @@ final class JdbcCatalog {
         });
     }
 
-    List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {
+    public List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {
         if (limit > 100) throw new IllegalArgumentException("invalid limit");
         var jobs = collection(name);
         var results = new ArrayList<SearchHit>();
@@ -262,5 +251,24 @@ final class JdbcCatalog {
                     chunk.text(), row.provenance(), 1 - hit.cosine()));
         }
         return List.copyOf(results);
+    }
+
+    @Override public String cancel(UUID id) throws SQLException {
+        return job(id).cancel(id) ? "CANCELLED" : "UNCHANGED";
+    }
+
+    @Override public IngestResult submit(String collection, String key, String request, String name, Source source)
+            throws IOException, SQLException {
+        var jobs = collection(collection);
+        var id = jobs.submit(key, request, name, source);
+        boolean same = unchanged(jobs, request);
+        return new IngestResult(same ? "UNCHANGED" : "ACCEPTED", sourceId(jobs, key),
+                generation(jobs, id), same ? null : id);
+    }
+
+    @Override public Deletion delete(String collection, String key, String request) throws SQLException {
+        var jobs = collection(collection);
+        var id = jobs.delete(key, request);
+        return new Deletion("DELETED", sourceId(jobs, key), generation(jobs, id));
     }
 }

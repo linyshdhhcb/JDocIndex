@@ -37,7 +37,7 @@ import java.util.function.Consumer;
 public final class JDocIndex {
     private JDocIndex() {}
 
-    public record Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells) {
+    public record Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells) implements TaskSettings.Options {
         public Options {
             Objects.requireNonNull(policy);
             if (chunkLimit < 1) throw new IllegalArgumentException("Invalid chunk budget");
@@ -46,12 +46,11 @@ public final class JDocIndex {
             return new Options(2048, ReviewPolicy.MANUAL, null, "chi_sim+eng", false);
         }
         IndexPipeline pipeline() throws IOException {
-            var ocr = tessdata == null ? OcrProfile.disabled() : OcrProfile.load(tessdata, languages);
-            return new IndexPipeline(ocr, chunkLimit, excelCells ? IndexPipeline.excelReader().version() : null, policy);
+            return TaskSettings.pipeline(this);
         }
     }
 
-    public record Config(String namespace, Path directory, URI ollama, String model, Options options) {
+    public record Config(String namespace, Path directory, URI ollama, String model, JDocIndex.Options options) implements TaskSettings {
         public Config {
             if (namespace == null || namespace.isBlank() || namespace.length() > 256 || model == null || model.isBlank()) {
                 throw new IllegalArgumentException("Namespace and model required");
@@ -63,7 +62,7 @@ public final class JDocIndex {
     }
 
     @FunctionalInterface
-    public interface Source {
+    public interface Source extends dev.docindex.task.TaskStore.Source {
         /** The library closes the stream returned by open after snapshotting it. */
         InputStream open() throws IOException;
     }
@@ -102,9 +101,7 @@ public final class JDocIndex {
     }
 
     static dev.docindex.api.InputSnapshot capture(Path root, String name, Source source) throws IOException {
-        try (var stream = source.open()) {
-            return new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(stream, name);
-        }
+        return JobArtifacts.capture(root, name, source);
     }
 
     /** Explicit schema operation, never called on open or worker construction. */
@@ -124,15 +121,7 @@ public final class JDocIndex {
 
     public static int migrate(DataSource db) {
         try {
-            if (!JdbcCatalog.portable(db)) return IndexDatabase.migrate(db);
-            boolean installed;
-            try (var c = db.getConnection(); var r = c.getMetaData().getTables(null, c.getSchema(), "%", null)) {
-                installed = false;
-                while (r.next()) if ("jdi_catalog_v1".equalsIgnoreCase(r.getString("TABLE_NAME"))) installed = true;
-            }
-            migrateJobs(db);
-            dev.docindex.rag.adapters.JdbcRagKeys.install(db);
-            return installed ? 0 : 1;
+            return TaskBackend.resolve(db).migrate(db);
         } catch (SQLException e) { throw new IllegalStateException("task migration failed", e); }
     }
 
@@ -199,7 +188,7 @@ public final class JDocIndex {
         /** Administrative operation. Provision JdbcRagKeys.install(db) on the PostgreSQL database first. */
         public JdbcRagKeys jobKeys(String name) throws SQLException {
             if (session != null) throw new SecurityException("host only");
-            if (catalog() != null) return catalog.keys(name);
+            if (catalog() != null) return catalog().keys(name);
             var p = collection(name);
             if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
             return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
@@ -211,7 +200,7 @@ public final class JDocIndex {
             var client = new DocumentIndexer(config, db, binding);
             client.session = credential;
             client.boundCollection = name;
-            if (client.catalog() != null) client.catalog.restrict(credential);
+            client.store();
             return client;
         }
 
@@ -225,23 +214,16 @@ public final class JDocIndex {
             }
         }
 
-        private void checkJob(UUID id, Action action) throws SQLException {
-            if (session != null) {
-                var job = new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
-                require(job.collection(), job.sourceKey(), action);
-            }
+        private dev.docindex.task.TaskStore tasks;
+
+        private synchronized dev.docindex.task.TaskStore store() throws SQLException {
+            database();
+            if (tasks == null) tasks = TaskBackend.resolve(db).open(db, new TaskBackend.Context(config, binding, session));
+            return tasks;
         }
 
-        private volatile Boolean portable;
-        private JdbcCatalog catalog;
-
-        synchronized JdbcCatalog catalog() throws SQLException {
-            database();
-            if (portable == null) {
-                portable = JdbcCatalog.portable(db);
-                if (portable) catalog = new JdbcCatalog(db, config, binding);
-            }
-            return catalog;
+        private JdbcCatalog catalog() throws SQLException {
+            return store() instanceof JdbcCatalog jdbc ? jdbc : null;
         }
 
         JobEmbeddings binding() { return binding; }
@@ -257,12 +239,7 @@ public final class JDocIndex {
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
             if (session != null) throw new SecurityException("host only");
-            if (catalog() != null) return catalog.create(name);
-            var store = new PostgresCollections(database());
-            var client = binding;
-            var model = client.probe(config.model());
-            return store.create(config.namespace(), name, model.modelId(), model.digest(), model.dimensions(),
-                    client.contextLength(model), client.provider());
+            return LegacyTypes.legacy(store().create(name));
         }
 
         public PostgresIngestRequests.IngestResult submit(String collection, String key, String request, Path file)
@@ -273,29 +250,11 @@ public final class JDocIndex {
         public PostgresIngestRequests.IngestResult submit(String collection, String key, String request,
                                                          String name, Source source) throws IOException, SQLException {
             require(collection, key, Action.JOB_SUBMIT);
-            if (catalog() != null) {
-                var jobs = catalog.collection(collection);
-                var id = jobs.submit(key, request, name, source);
-                boolean unchanged = JdbcCatalog.unchanged(jobs, request);
-                return new PostgresIngestRequests.IngestResult(unchanged ? "UNCHANGED" : "ACCEPTED",
-                        JdbcCatalog.sourceId(jobs, key), JdbcCatalog.generation(jobs, id), unchanged ? null : id);
-            }
-            var profile = collection(collection);
-            String version = config.options().pipeline().version();
-            Path root = config.directory().resolve("snapshots");
-            var input = capture(root, name, source);
-            var submission = new PostgresIngestRequests(db).accept(profile, key, request, root, input, version);
-            if (!submission.retainedInputSnapshot()) {
-                Files.deleteIfExists(input.path());
-                Files.deleteIfExists(input.path().getParent());
-            }
-            return submission.result();
+            return LegacyTypes.legacy(store().submit(collection, key, request, name, source));
         }
 
         public PostgresIngestRequests.JobInfo getJob(UUID id) throws SQLException {
-            if (catalog() != null) return catalog.info(id);
-            checkJob(id, Action.JOB_STATUS);
-            return new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
+            return LegacyTypes.legacy(store().info(id));
         }
 
         /** Observe the initial snapshot and subsequent changes at one-second intervals. */
@@ -333,7 +292,7 @@ public final class JDocIndex {
         public ScanResult scan(Path root, String name, boolean prune) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
             var backend = catalog();
-            var result = DirectoryScan.run(db, backend == null ? collection(name) : backend.profile(name),
+            var result = DirectoryScan.run(db, backend == null ? collection(name) : LegacyTypes.legacy(backend.profile(name)),
                     root, config.directory().resolve("snapshots"), DocIndexMain.MAX_INPUT_BYTES,
                     config.options().pipeline().version(), prune, backend == null ? null : backend.collection(name));
             return new ScanResult(result.scanId(), result.files(), result.pruned());
@@ -342,49 +301,37 @@ public final class JDocIndex {
         public GcResult gc(String name, int days, boolean apply) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
             if (days < 0) throw new IllegalArgumentException("invalid retention");
-            if (catalog() != null) return JdbcScan.gc(catalog.collection(name), config.directory(), days, apply);
+            if (catalog() != null) return JdbcScan.gc(catalog().collection(name), config.directory(), days, apply);
             var result = GenerationGc.run(db, config.directory(), collection(name).id(), days, apply);
             return new GcResult(result.applied(), result.candidates(), result.purged(), result.expiredCacheEntries());
         }
 
         public String cancel(UUID id) throws SQLException {
-            if (catalog() != null) return catalog.job(id).cancel(id) ? "CANCELLED" : "UNCHANGED";
-            checkJob(id, Action.JOB_CANCEL);
-            return new PostgresIndexWork(database()).cancel(config.namespace(), id);
+            return store().cancel(id);
         }
 
         public PostgresIndexWork.Recovery retry(UUID id, String request, String actor) throws SQLException {
-            if (catalog() != null) return catalog.retry(id, request, actor);
-            checkJob(id, Action.JOB_RETRY);
-            if (session != null) actor = session.principal().toString();
-            return new PostgresIndexWork(database()).retry(config.namespace(), id, request, actor);
+            return LegacyTypes.legacy(store().retry(id, request, actor));
         }
 
         public PostgresIndexWork.Review review(UUID id, String hash, String actor, String request,
                                                boolean approve, String reason) throws SQLException {
-            if (catalog() != null) return catalog.review(id, hash, actor, Objects.requireNonNull(request), approve, reason);
-            checkJob(id, Action.JOB_REVIEW);
-            if (session != null) actor = session.principal().toString();
-            return new PostgresIndexWork(database()).decide(config.namespace(), id, hash, actor, request,
-                    approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason);
+            return LegacyTypes.legacy(store().review(id, hash, actor, Objects.requireNonNull(request), approve, reason));
         }
 
         public PostgresIngestRequests.Deletion delete(String collection, String key, String request) throws SQLException {
             require(collection, key, Action.JOB_DELETE);
-            if (catalog() != null) {
-                var jobs = catalog.collection(collection);
-                var id = jobs.delete(key, request);
-                return new PostgresIngestRequests.Deletion("DELETED", JdbcCatalog.sourceId(jobs, key),
-                        JdbcCatalog.generation(jobs, id));
-            }
-            return new PostgresIngestRequests(database()).delete(collection(collection), key, request);
+            return LegacyTypes.legacy(store().delete(collection, key, request));
+        }
+
+        PostgresIndexWork.Review decision(UUID id) throws SQLException {
+            return LegacyTypes.legacy(store().review(id, null, null, null, false, null));
         }
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
-            var policy = require(collection, "", Action.JOB_QUERY);
-            if (catalog() != null) return catalog.search(collection, query, limit);
-            return IndexCommands.search(database(), config.namespace(), collection, query, limit, binding, policy);
+            require(collection, "", Action.JOB_QUERY);
+            return store().search(collection, query, limit).stream().map(LegacyTypes::legacy).toList();
         }
 
         @Override public void close() {
@@ -442,8 +389,7 @@ public final class JDocIndex {
                 throw new IllegalStateException("Host executor already shut down");
             }
             try {
-                if (JdbcCatalog.portable(db)) {
-                    var catalog = new JdbcCatalog(db, config, binding);
+                if (TaskBackend.resolve(db).open(db, new TaskBackend.Context(config, binding, null)) instanceof JdbcCatalog catalog) {
                     // H2 AUTO_SERVER stops when its last connection closes. Do not borrow a pool slot.
                     if (db.getClass().getName().equals("org.h2.jdbcx.JdbcDataSource")) keeper = db.getConnection();
                     try {

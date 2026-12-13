@@ -29,10 +29,10 @@ public final class JdbcJobs {
     private final DataSource db;
     final String ns, collection, scope;
     private final Path root, snapshots, artifacts;
-    private final JDocIndex.Options options;
+    private final TaskSettings.Options options;
     private final EmbeddingModel model;
 
-    JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
+    JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
              EmbeddingModel model) {
         this(db, directory, namespace, collection, options, model, null, null);
     }
@@ -40,7 +40,7 @@ public final class JdbcJobs {
     private final JdbcRagKeys.Session session;
     private final Integer maxTokens;
 
-    JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
+    JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
                      EmbeddingModel model, JdbcRagKeys.Session session, Integer maxTokens) {
         this.maxTokens = maxTokens;
         this.session = session;
@@ -199,15 +199,15 @@ public final class JdbcJobs {
         return submit(source, request, file.getFileName().toString(), () -> Files.newInputStream(file));
     }
 
-    UUID submit(String source, String request, String name, JDocIndex.Source stream) throws IOException, SQLException {
+    UUID submit(String source, String request, String name, dev.docindex.task.TaskStore.Source stream) throws IOException, SQLException {
         key(source);
         key(request);
         if (session != null) tx(c -> require(c, source, Action.JOB_SUBMIT));
-        var input = JDocIndex.capture(snapshots, name, stream);
+        var input = JobArtifacts.capture(snapshots, name, stream);
         var proposed = UUID.randomUUID();
         UUID result;
         try {
-            result = accept(source, request, input, options.pipeline().version(), proposed);
+            result = accept(source, request, input, TaskSettings.pipeline(options).version(), proposed);
         } catch (IllegalArgumentException | SecurityException conflict) {
             discard(input);
             throw conflict;
@@ -351,7 +351,7 @@ public final class JdbcJobs {
     /** Run at most one durable dispatch. Poll again after review, retry or lease expiry. */
     public boolean runNext() throws IOException, InterruptedException, SQLException {
         if (session != null) throw new SecurityException("worker only");
-        var pipeline = options.pipeline();
+        var pipeline = TaskSettings.pipeline(options);
         var t = tx(c -> claim(c, pipeline.version()));
         if (t == null) return false;
         try {

@@ -3,7 +3,7 @@ package dev.docindex.app;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaHttpException;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
+import dev.docindex.task.TaskStore.CollectionProfile;
 
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -15,7 +15,7 @@ import java.util.Objects;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Bound at composition time. A job can never select a network destination. */
-interface JobEmbeddings {
+public interface JobEmbeddings {
     record Profile(String modelId, String digest, int dimensions) {}
     record Batch(List<List<Float>> vectors, Integer actualTokens) {}
     final class TooLong extends IOException {}

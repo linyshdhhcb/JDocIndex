@@ -132,7 +132,7 @@ class RagPgIT {
                  var worker = JDocIndex.workerBound(config, db, binding)) {
                 var profile = index.createCollection("docs");
                 assertTrue(profile.usesProvider("openai"));
-                assertThrows(java.io.IOException.class, () -> nativeModel.bind(profile));
+                assertThrows(java.io.IOException.class, () -> nativeModel.bind(LegacyTypes.task(profile)));
                 var file = java.nio.file.Files.writeString(dir.resolve("doc.txt"), "Safety valve 001.50 bar");
                 var job = index.submit("docs", "manual", "first", file).jobId();
                 worker.start();

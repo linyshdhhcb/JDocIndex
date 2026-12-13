@@ -28,7 +28,7 @@ final class PostgresMigration {
 
     static int run(DataSource pg, Path root, DataSource target, JDocIndex.Config config,
                    JobEmbeddings binding, String name) throws IOException, SQLException {
-        if (!JdbcCatalog.portable(target)) throw new IllegalArgumentException("destination must be H2");
+        if (!(TaskBackend.resolve(target) instanceof H2Tasks)) throw new IllegalArgumentException("destination must be H2");
         Path from = root.toRealPath();
         Path to = Files.createDirectories(config.directory()).toRealPath();
         if (from.startsWith(to) || to.startsWith(from)) throw new IOException("use separate data directories");
@@ -38,7 +38,7 @@ final class PostgresMigration {
                 throw new IOException("unsafe destination");
         }
         var profile = new PostgresCollections(pg).require(config.namespace(), name);
-        var jobs = new JdbcCatalog(target, config, binding).jobs(profile, null);
+        var jobs = new JdbcCatalog(target, config, binding).jobs(LegacyTypes.task(profile), null);
         var version = config.options().pipeline().version();
         String json = JSON.writeValueAsString(profile);
         try (var guard = PostgresMaintenance.lease(pg, null, false); var out = target.getConnection()) {

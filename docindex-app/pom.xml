@@ -40,6 +40,11 @@
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-task-jdbc</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-core</artifactId>
             <version>${project.version}</version>
         </dependency>

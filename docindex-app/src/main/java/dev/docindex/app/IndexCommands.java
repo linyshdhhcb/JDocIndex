@@ -154,7 +154,7 @@ final class IndexCommands {
         }
         var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
         List<Float> vector;
-        var model = client.bind(profile);
+        var model = client.bind(LegacyTypes.task(profile));
         if (cached == null) {
             var response = client.embedMeasured(model, List.of(input));
             vector = response.vectors().getFirst();
@@ -262,9 +262,7 @@ final class IndexCommands {
         UUID id = UUID.fromString(args[2]);
         if (args.length == 3 && args[1].equals("get")) {
             try (var transport = transport(); var index = index(transport)) {
-                return JSON.writeValueAsString(index.catalog() == null
-                        ? new PostgresIndexWork(IndexDatabase.openDataSource()).review(namespace(), id)
-                        : index.catalog().review(id, null, null, null, false, null));
+                return JSON.writeValueAsString(index.decision(id));
             }
         }
         var decision = switch (args[1]) {
