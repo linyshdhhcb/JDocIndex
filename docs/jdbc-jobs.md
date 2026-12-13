@@ -27,3 +27,7 @@ PostgreSQL 17 也通过了 [同一 JDBC 任务后端的冒烟测试](../integrat
 ## 原 SDK / Existing SDK
 
 JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。为兼容原 Java 方法签名，返回类型仍在 store-postgres JAR 中。
+
+## CLI 与 HTTP
+
+将 H2 2.4.240 的驱动 JAR 加入运行时 classpath。设置 DOCINDEX_JDBC_URL 为 jdbc:h2:file:/absolute/path/index;AUTO_SERVER=TRUE，设置 DOCINDEX_JDBC_USER、DOCINDEX_JDBC_PASSWORD、DOCINDEX_DATA_DIR 与 DOCINDEX_EMBEDDING_PROVIDER=local。数据库放在数据目录外。多进程使用完全相同的配置。在原命令上依次执行 migrate、collection create docs、serve --worker。也可独立运行 worker。ingest、job、review、search 和 source delete 与 HTTP 共用 DocumentIndexer 和同一队列。PostgreSQL URL 保持原语义。不要接受请求提供的 JDBC URL。

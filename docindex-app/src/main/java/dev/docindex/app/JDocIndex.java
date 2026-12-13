@@ -344,7 +344,7 @@ public final class JDocIndex {
         private final DataSource db;
         private final JobEmbeddings binding;
         private final Executor executor;
-        private DbSchedulerWorker scheduler;
+        private PostgresDispatch scheduler;
         private Thread dispatcher;
         private volatile boolean stopped;
         private volatile String error;
@@ -396,23 +396,37 @@ public final class JDocIndex {
         }
 
         private void startPostgres() throws IOException {
-            var root = config.directory();
-            var pipeline = config.options().pipeline();
-            var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
-            var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding,
-                    root, pipeline.version());
-            DbSchedulerWorker.Handler jobs = handler::execute;
-            scheduler = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
+            scheduler = new PostgresDispatch(config, db, binding, executor);
             dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
+        }
+
+        private static final class PostgresDispatch {
+            private final DbSchedulerWorker worker;
+
+            PostgresDispatch(Config config, DataSource db, JobEmbeddings binding, Executor executor) throws IOException {
+                var root = config.directory();
+                var pipeline = config.options().pipeline();
+                var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
+                var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding,
+                        root, pipeline.version());
+                DbSchedulerWorker.Handler jobs = handler::execute;
+                worker = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
+            }
+
+            boolean idle(String namespace) throws SQLException {
+                return worker.dispatch(namespace) == PostgresOutbox.Outcome.IDLE;
+            }
+
+            void close() { worker.close(); }
         }
 
         private void dispatch() {
             try {
                 while (!stopped) {
                     try {
-                        var result = scheduler.dispatch(config.namespace());
+                        boolean idle = scheduler.idle(config.namespace());
                         error = null;
-                        if (result == PostgresOutbox.Outcome.IDLE) Thread.sleep(250);
+                        if (idle) Thread.sleep(250);
                     } catch (SQLException failure) {
                         error = failure.getSQLState();
                         Thread.sleep(2000);

@@ -10,7 +10,28 @@ final class IndexDatabase {
     private IndexDatabase() {
     }
 
+    static boolean h2() { return System.getenv().getOrDefault("DOCINDEX_JDBC_URL", "").startsWith("jdbc:h2:"); }
+
+    static DataSource tasks() {
+        if (!h2()) {
+            var source = openDataSource();
+            source.setSocketTimeout(30);
+            return source;
+        }
+        String password = System.getenv("DOCINDEX_JDBC_PASSWORD");
+        if (password == null || password.isBlank()) throw new IllegalArgumentException("DOCINDEX_JDBC_PASSWORD required");
+        try {
+            var type = Class.forName("org.h2.jdbcx.JdbcDataSource");
+            var source = type.getConstructor().newInstance();
+            type.getMethod("setURL", String.class).invoke(source, System.getenv("DOCINDEX_JDBC_URL"));
+            type.getMethod("setUser", String.class).invoke(source, System.getenv().getOrDefault("DOCINDEX_JDBC_USER","docindex"));
+            type.getMethod("setPassword", String.class).invoke(source, password);
+            return (DataSource) source;
+        } catch (ReflectiveOperationException e) { throw new IllegalArgumentException("H2 JDBC driver required", e); }
+    }
+
     static PGSimpleDataSource openDataSource() {
+        if (h2()) throw new IllegalArgumentException("PostgreSQL operation unavailable on H2");
         String password = System.getenv("DOCINDEX_JDBC_PASSWORD");
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException("DOCINDEX_JDBC_PASSWORD is required for database commands");
@@ -25,7 +46,8 @@ final class IndexDatabase {
     }
 
     static int migrate() {
-        return migrate(openDataSource());
+        try { return JDocIndex.migrate(tasks()); }
+        catch (RuntimeException e) { throw new IllegalArgumentException("database migration failed", e); }
     }
 
     static int migrate(DataSource dataSource) {
@@ -39,6 +61,12 @@ final class IndexDatabase {
     }
 
     static Health inspect() throws SQLException {
+        if (h2()) {
+            try (var c = tasks().getConnection(); var s = c.createStatement()) {
+                s.executeQuery("SELECT scope_id FROM jdi_catalog_v1 WHERE 1=0").close();
+                return new Health(true, "H2 " + c.getMetaData().getDatabaseProductVersion(), null, true, null);
+            }
+        }
         var source = openDataSource();
         source.setSocketTimeout(5);
         try (var connection = source.getConnection();

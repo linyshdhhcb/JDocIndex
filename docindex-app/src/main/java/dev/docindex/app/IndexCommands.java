@@ -2,7 +2,6 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
@@ -10,12 +9,9 @@ import dev.docindex.app.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JsonEndpoint;
 import dev.docindex.rag.adapters.OpenAiModels;
-import dev.docindex.job.dbscheduler.DbSchedulerWorker;
 import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresCollections;
-import dev.docindex.store.postgres.PostgresIngestRequests;
 import dev.docindex.store.postgres.PostgresIndexWork;
-import dev.docindex.store.postgres.PostgresOutbox.Outcome;
 
 import java.io.IOException;
 import java.net.URI;
@@ -112,20 +108,15 @@ final class IndexCommands {
     }
 
     static String createCollection(String name) throws IOException, InterruptedException, SQLException {
-        var collections = new PostgresCollections(IndexDatabase.openDataSource());
-        try (var transport = transport()) {
-            var client = client(transport);
-            var profile = client.probe(configuredModel());
-            return JSON.writeValueAsString(collections.create(namespace(), name, profile.modelId(),
-                    profile.digest(), profile.dimensions(), client.contextLength(profile), client.provider()));
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(index.createCollection(name));
         }
     }
 
     static String search(String collection, String query, int limit)
             throws IOException, InterruptedException, SQLException {
-        try (var transport = transport()) {
-            return JSON.writeValueAsString(hits(search(IndexDatabase.openDataSource(), namespace(), collection,
-                    query, limit, client(transport))));
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(hits(index.search(collection, query, limit)));
         }
     }
 
@@ -171,36 +162,22 @@ final class IndexCommands {
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey, int waitSeconds)
             throws IOException, SQLException, InterruptedException {
-        var pipeline = IndexPipeline.fromEnvironment();
-        var dataSource = IndexDatabase.openDataSource();
-        var profile = new PostgresCollections(dataSource).require(namespace(), collection);
-        Path root = dataRoot().resolve("snapshots");
-        var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
-        var submission = new PostgresIngestRequests(dataSource).accept(profile, sourceKey, idempotencyKey,
-                root, snapshot, pipeline.version());
-        if (!submission.retainedInputSnapshot()) {
-            try {
-                Files.deleteIfExists(snapshot.path());
-                Files.deleteIfExists(snapshot.path().getParent());
-            } catch (IOException failure) {
-                System.err.println("Could not remove the unused input snapshot");
-            }
-        }
-        var id = submission.result().jobId();
-        if (waitSeconds > 0 && id != null) {
-            var requests = new PostgresIngestRequests(dataSource);
-            long deadline = System.nanoTime() + Duration.ofSeconds(waitSeconds).toNanos();
-            while (true) {
-                var job = requests.requireJob(namespace(), id);
-                boolean pending = job.status().equals("ACCEPTED") || job.status().equals("RUNNING");
-                if (!pending || System.nanoTime() >= deadline) {
-                    return JSON.writeValueAsString(java.util.Map.of("submission", submission.result(),
-                            "job", job, "timedOut", pending));
+        try (var transport = transport(); var index = index(transport)) {
+            var submission = index.submit(collection, sourceKey, idempotencyKey, input);
+            if (waitSeconds > 0 && submission.jobId() != null) {
+                long deadline = System.nanoTime() + Duration.ofSeconds(waitSeconds).toNanos();
+                while (true) {
+                    var job = index.getJob(submission.jobId());
+                    boolean pending = job.status().equals("ACCEPTED") || job.status().equals("RUNNING");
+                    if (!pending || System.nanoTime() >= deadline) {
+                        return JSON.writeValueAsString(java.util.Map.of("submission", submission,
+                                "job", job, "timedOut", pending));
+                    }
+                    Thread.sleep(200);
                 }
-                Thread.sleep(200);
             }
+            return JSON.writeValueAsString(submission);
         }
-        return JSON.writeValueAsString(submission.result());
     }
 
     static String scan(Path root, String name, boolean prune) throws IOException, SQLException {
@@ -224,34 +201,38 @@ final class IndexCommands {
     }
 
     static String delete(String source, String collection, String key) throws IOException, SQLException {
-        var db = IndexDatabase.openDataSource();
-        var profile = new PostgresCollections(db).require(namespace(), collection);
-        return JSON.writeValueAsString(new PostgresIngestRequests(db).delete(profile, source, key));
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(index.delete(collection, source, key));
+        }
     }
 
     static String cancel(String id) throws IOException, SQLException {
-        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
-        String status = work.cancel(namespace(), UUID.fromString(id));
-        return JSON.writeValueAsString(java.util.Map.of("id", id, "status", status));
+        try (var transport = transport(); var index = index(transport)) {
+            String status = index.cancel(UUID.fromString(id));
+            return JSON.writeValueAsString(java.util.Map.of("id", id, "status", status));
+        }
     }
 
     static String retry(String id, String key) throws IOException, SQLException {
-        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
-        return JSON.writeValueAsString(work.retry(namespace(), UUID.fromString(id), key,
-                System.getProperty("user.name", "local")));
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(index.retry(UUID.fromString(id), key, System.getProperty("user.name", "local")));
+        }
     }
 
     static String job(String id) throws IOException, SQLException {
-        UUID jobId = UUID.fromString(id);
-        var requests = new PostgresIngestRequests(IndexDatabase.openDataSource());
-        return JSON.writeValueAsString(requests.requireJob(namespace(), jobId));
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(index.getJob(UUID.fromString(id)));
+        }
     }
 
     static String review(String[] args) throws IOException, SQLException {
         UUID id = UUID.fromString(args[2]);
-        var work = new PostgresIndexWork(IndexDatabase.openDataSource());
         if (args.length == 3 && args[1].equals("get")) {
-            return JSON.writeValueAsString(work.review(namespace(), id));
+            try (var transport = transport(); var index = index(transport)) {
+                return JSON.writeValueAsString(index.catalog() == null
+                        ? new PostgresIndexWork(IndexDatabase.openDataSource()).review(namespace(), id)
+                        : index.catalog().review(id, null, null, null, false, null));
+            }
         }
         var decision = switch (args[1]) {
             case "approve" -> PostgresIndexWork.Decision.APPROVE;
@@ -265,9 +246,11 @@ final class IndexCommands {
                 throw new IllegalArgumentException("Invalid or repeated review option");
             }
         }
-        return JSON.writeValueAsString(work.decide(namespace(), id, options.get("--report-hash"),
+        try (var transport = transport(); var index = index(transport)) {
+            return JSON.writeValueAsString(index.review(id, options.get("--report-hash"),
                 options.getOrDefault("--actor", System.getProperty("user.name", "local")),
-                options.getOrDefault("--idempotency-key", "job:" + id), decision, options.get("--reason")));
+                options.getOrDefault("--idempotency-key", "job:" + id), decision == PostgresIndexWork.Decision.APPROVE, options.get("--reason")));
+        }
     }
 
     static void serve(String[] args) throws IOException, InterruptedException {
@@ -275,14 +258,8 @@ final class IndexCommands {
         int end = args.length - (startWorker ? 1 : 0);
         if (end != 1 && !(end == 3 && args[1].equals("--port"))) throw new IllegalArgumentException("Invalid serve flags");
         int port = end == 1 ? 8080 : Integer.parseInt(args[2]);
-        var pipeline = IndexPipeline.fromEnvironment();
-        var options = new JDocIndex.Options(pipeline.maxChunkCodePoints(), pipeline.policy(), pipeline.ocr().tessdata(),
-                String.join("+", pipeline.ocr().languages()), pipeline.excelProvider() != null);
-        var config = new JDocIndex.Config(namespace(), dataRoot(),
-                URI.create(System.getenv().getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
-                configuredModel(), options);
-        var db = IndexDatabase.openDataSource();
-        db.setSocketTimeout(30);
+        var config = config();
+        var db = IndexDatabase.tasks();
         try (var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
              var worker = JDocIndex.workerBound(config, db, index.binding());
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
@@ -299,36 +276,31 @@ final class IndexCommands {
     }
 
     static void worker() throws IOException, InterruptedException {
-        var dataSource = IndexDatabase.openDataSource();
-        dataSource.setSocketTimeout(30);
-        var work = new PostgresIndexWork(dataSource);
-        Path root = dataRoot();
-        var pipeline = IndexPipeline.fromEnvironment();
-        var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
         try (var transport = transport();
-             var runtime = DbSchedulerWorker.start(dataSource,
-                     new IndexJobProcessor(work, processor, client(transport), root, pipeline.version())::execute)) {
-            var shutdown = new Thread(runtime::close, "docindex-worker-shutdown");
+             var worker = JDocIndex.workerBound(config(), IndexDatabase.tasks(), client(transport))) {
+            worker.start();
+            var shutdown = new Thread(worker::close, "docindex-worker-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdown);
             try {
                 System.err.println("JDocIndex worker started");
-                while (!Thread.currentThread().isInterrupted()) {
-                    Outcome outcome;
-                    try {
-                        outcome = runtime.dispatch(namespace());
-                    } catch (SQLException failure) {
-                        System.err.println("Outbox polling failed (SQLSTATE " + failure.getSQLState() + ")");
-                        Thread.sleep(Duration.ofSeconds(2));
-                        continue;
-                    }
-                    if (outcome == Outcome.IDLE) {
-                        Thread.sleep(Duration.ofMillis(250));
-                    }
-                }
+                new java.util.concurrent.CountDownLatch(1).await();
             } finally {
                 Runtime.getRuntime().removeShutdownHook(shutdown);
             }
         }
+    }
+
+    private static JDocIndex.DocumentIndexer index(HttpClient http) throws IOException {
+        return JDocIndex.openBound(config(), IndexDatabase.tasks(), client(http));
+    }
+
+    private static JDocIndex.Config config() throws IOException {
+        var pipeline = IndexPipeline.fromEnvironment();
+        var options = new JDocIndex.Options(pipeline.maxChunkCodePoints(), pipeline.policy(), pipeline.ocr().tessdata(),
+                String.join("+", pipeline.ocr().languages()), pipeline.excelProvider() != null);
+        return new JDocIndex.Config(namespace(), dataRoot(),
+                URI.create(System.getenv().getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
+                configuredModel(), options);
     }
 
     private static Path dataRoot() {
