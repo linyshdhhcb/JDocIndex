@@ -6,6 +6,8 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 
 ## 可组合 RAG / Composable RAG
 
+[真实文档检索与并发实测](docs/rag-evaluation.md)包含 14 个证据问题、128 个客户端的双租户读写、未命中项和复跑方法。
+
 [中英文接入指南 / Integration guide](docs/development/rag.md) · [源码调研与架构决策](docs/development/rag-plan.md) · [验收状态](docs/ISSUES.md)
 
 | 使用场景 | 入口 | 依赖与边界 |

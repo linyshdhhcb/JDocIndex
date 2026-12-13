@@ -1,5 +1,7 @@
 # 当前交接
 
+CorpusLoad 通过 65,536 次 HTTP 查询和 512 次并发更新，见 .build/load64.log 和 docs/rag-evaluation.md。检索质量样本仍有 3 个未命中；不要把合成 BM25 结果当作真实语料上的表现。
+
 SiliconFlowCheck 使用两个指定云模型，仅发送合成的英文问题与两条候选，2 次 HTTP 请求，4096 维和精排顺序通过。macOS 按用户要求暂缓。
 
 RagApiKeys 与 DifyKnowledge 新构造器支持绑定租户的短期令牌。真实回环 HTTP 和 H2 双租户同名来源测试通过，覆盖撤销前已绑定的句柄。
