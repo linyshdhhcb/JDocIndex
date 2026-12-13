@@ -41,15 +41,15 @@ public final class JdbcRagKeys {
             defaults = Set.copyOf(defaults);
             var copy = new HashMap<String, Set<Action>>();
             overrides.forEach((key, actions) -> {
-                if (key.isBlank() || key.length() > 512 || actions.contains(Action.QUERY))
+                if (key.isBlank() || key.length() > 512 || actions.contains(Action.QUERY) || actions.contains(Action.JOB_QUERY))
                     throw new IllegalArgumentException("invalid source grant");
                 copy.put(key, Set.copyOf(actions));
             });
             if (copy.size() > 4096) throw new IllegalArgumentException("too many overrides");
             overrides = Map.copyOf(copy);
         }
-        boolean permits(String source, Action action) {
-            return (action == Action.QUERY ? defaults : overrides.getOrDefault(source, defaults)).contains(action);
+        public boolean permits(String source, Action action) {
+            return (action == Action.QUERY || action == Action.JOB_QUERY ? defaults : overrides.getOrDefault(source, defaults)).contains(action);
         }
     }
 
@@ -117,6 +117,33 @@ public final class JdbcRagKeys {
             }
         }
     }
+
+    /** Revalidate on the caller's own database transaction, retaining only the token digest. */
+    public final class Session {
+        private final String hash;
+        private final UUID principal;
+        private Session(String token) {
+            if (token == null || token.length() != 80) throw new SecurityException("invalid credential");
+            hash = digest(token);
+            try { principal = UUID.fromString(token.substring(0, 36)); }
+            catch (IllegalArgumentException invalid) { throw new SecurityException("invalid credential"); }
+        }
+
+        public UUID principal() { return principal; }
+
+        public Policy verify(Connection c, String tenant, String collection) throws SQLException {
+            try {
+                Grant grant = read(c, hash);
+                if (!grant.tenant.equals(tenant) || !grant.collection.equals(collection))
+                    throw new SecurityException("wrong job scope");
+                return grant.policy;
+            } catch (IOException invalid) {
+                throw new SQLException("invalid stored grant", "28000");
+            }
+        }
+    }
+
+    public Session session(String token) { return new Session(token); }
 
     public JdbcRagIndex authenticate(String token) {
         if (token == null || token.length() != 80) throw new SecurityException("invalid credential");

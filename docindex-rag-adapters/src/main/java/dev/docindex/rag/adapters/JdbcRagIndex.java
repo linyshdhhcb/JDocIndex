@@ -15,7 +15,8 @@ import java.util.*;
  * Connections belong to the supplied pool. No driver or global catalog is retained by this adapter.
  */
 public final class JdbcRagIndex implements SearchPort {
-    public enum Action { QUERY, SEARCH, PUT, DELETE }
+    public enum Action { QUERY, SEARCH, PUT, DELETE,
+        JOB_SUBMIT, JOB_STATUS, JOB_REVIEW, JOB_CANCEL, JOB_RETRY, JOB_DELETE, JOB_QUERY, JOB_SEARCH }
     @FunctionalInterface public interface Access {
         boolean permits(String tenant, String collection, String source, Action action);
     }

@@ -5,6 +5,8 @@ import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.rag.EmbeddingModel;
+import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.adapters.JdbcRagIndex.Action;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -32,6 +34,14 @@ public final class JdbcJobs {
 
     JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
              EmbeddingModel model) {
+        this(db, directory, namespace, collection, options, model, null);
+    }
+
+    private final JdbcRagKeys.Session session;
+
+    private JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
+                     EmbeddingModel model, JdbcRagKeys.Session session) {
+        this.session = session;
         this.db = Objects.requireNonNull(db);
         this.ns = key(namespace);
         this.collection = key(collection);
@@ -125,15 +135,44 @@ public final class JdbcJobs {
         update(c, "INSERT INTO jdi_profile_v1 VALUES(?,?,?)", scope, model.identity(), model.dimensions());
     }
 
+    /** Bind an untrusted client to this scope. Only the host can dispatch work. */
+    public JdbcJobs authorized(String token) throws SQLException {
+        if (session != null) throw new SecurityException("already bound");
+        var bound = new JdbcRagKeys(db, model).session(token);
+        tx(c -> bound.verify(c, ns, collection));
+        return new JdbcJobs(db, root, ns, collection, options, model, bound);
+    }
+
+    private JdbcRagKeys.Policy require(Connection c, String source, Action action) throws SQLException {
+        if (session == null) return null;
+        var policy = session.verify(c, ns, collection);
+        if (!policy.permits(source, action)) throw new SecurityException("job access denied");
+        return policy;
+    }
+
+    private <T> T checked(UUID id, Action action, Tx<T> task) throws SQLException {
+        return tx(c -> {
+            if (session != null) {
+                try (var s = sql(c, "SELECT src FROM jdi_job_v1 WHERE scope_id=? AND id=?", scope, id);
+                     var rows = s.executeQuery()) {
+                    if (!rows.next()) throw new SecurityException("job access denied");
+                    require(c, rows.getString(1), action);
+                }
+            }
+            return task.execute(c);
+        });
+    }
+
     public UUID submit(String source, String request, Path file) throws IOException, SQLException {
         key(source);
         key(request);
+        if (session != null) tx(c -> require(c, source, Action.JOB_SUBMIT));
         var input = JDocIndex.capture(snapshots, file.getFileName().toString(), () -> Files.newInputStream(file));
         var proposed = UUID.randomUUID();
         UUID result;
         try {
             result = accept(source, request, input, options.pipeline().version(), proposed);
-        } catch (IllegalArgumentException conflict) {
+        } catch (IllegalArgumentException | SecurityException conflict) {
             discard(input);
             throw conflict;
         }
@@ -157,6 +196,7 @@ public final class JdbcJobs {
         for (int attempt = 0; ; attempt++) {
             try {
                 return tx(c -> {
+                    require(c, source, input == null ? Action.JOB_DELETE : Action.JOB_SUBMIT);
                     profile(c, true);
                     try (var s = sql(c, "SELECT id,src,input_hash,input_name,pipeline FROM jdi_job_v1 WHERE scope_id=? AND request_id=?",
                             scope, request); var r = s.executeQuery()) {
@@ -208,23 +248,23 @@ public final class JdbcJobs {
         }
     }
 
-    public Status status(UUID id) throws SQLException { return tx(c -> read(c, id).status); }
+    public Status status(UUID id) throws SQLException { return checked(id, Action.JOB_STATUS, c -> read(c, id).status); }
 
     public boolean review(UUID id, String quality, String actor, boolean approve) throws SQLException {
-        return tx(c -> update(c, """
+        return checked(id, Action.JOB_REVIEW, c -> update(c, """
             UPDATE jdi_job_v1 SET reviewer=?,stage=? WHERE scope_id=? AND id=? AND quality=? AND stage='REVIEW_REQUIRED'
-            """, key(actor), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
+            """, session == null ? key(actor) : session.principal().toString(), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
     }
 
     public boolean cancel(UUID id) throws SQLException {
-        return tx(c -> update(c, """
+        return checked(id, Action.JOB_CANCEL, c -> update(c, """
             UPDATE jdi_job_v1 SET stage='CANCELLED',claim=NULL WHERE scope_id=? AND id=?
             AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
             """, scope, id) == 1);
     }
 
     public boolean retry(UUID id) throws SQLException {
-        return tx(c -> update(c, "UPDATE jdi_job_v1 SET stage='READY' WHERE scope_id=? AND id=? AND stage='FAILED'",
+        return checked(id, Action.JOB_RETRY, c -> update(c, "UPDATE jdi_job_v1 SET stage='READY' WHERE scope_id=? AND id=? AND stage='FAILED'",
                 scope, id) == 1);
     }
 
@@ -252,6 +292,7 @@ public final class JdbcJobs {
 
     /** Run at most one durable dispatch. Poll again after review, retry or lease expiry. */
     public boolean runNext() throws IOException, InterruptedException, SQLException {
+        if (session != null) throw new SecurityException("worker only");
         var pipeline = options.pipeline();
         var t = tx(c -> claim(c, pipeline.version()));
         if (t == null) return false;
@@ -321,11 +362,12 @@ public final class JdbcJobs {
 
     public List<Hit> search(String query, int limit) throws IOException, SQLException, InterruptedException {
         if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException();
-        tx(c -> { profile(c, false); return true; });
+        tx(c -> { require(c, "", Action.JOB_QUERY); profile(c, false); return true; });
         var vector = model.embed(List.of(query)).getFirst();
         var best = new PriorityQueue<Hit>(Comparator.comparingDouble(Hit::cosine));
         try (var c = db.getConnection()) {
             c.setAutoCommit(false);
+            var policy = require(c, "", Action.JOB_QUERY);
             try (var s = sql(c, """
                 SELECT h.src,e.job_id,e.chunk_json,e.embedding FROM jdi_head_v1 h
                 JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
@@ -333,6 +375,7 @@ public final class JdbcJobs {
                 s.setFetchSize(64);
                 try (var r = s.executeQuery()) {
                     while (r.next()) {
+                        if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
                         var buffer = ByteBuffer.wrap(r.getBytes(4));
                         var other = new ArrayList<Float>(model.dimensions());
                         while (buffer.hasRemaining()) other.add(buffer.getFloat());

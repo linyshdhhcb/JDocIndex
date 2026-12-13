@@ -19,3 +19,5 @@ var status = jobs.status(id);
 The H2 path shares the supervised Xberg parser and frozen evidence checks with the PostgreSQL processor. Provision the database separately, keep the same pipeline and model identity across workers, and schedule runNext in the host. A false return means no dispatch was acquired on that poll. Use a dedicated account and protect the directory. Do not trust caller-provided tenant or reviewer names. This path does not migrate existing PostgreSQL data, provide the PostgreSQL maintenance CLI, or garbage-collect old generations. Back up the database and artifacts together while idle.
 
 The [portable test](../scripts/PortableJobs.java) requires the SDK, H2 and JDK 25 with preview and native access. Exclude the PostgreSQL store, JDBC driver, Flyway, db-scheduler and scheduler adapter from the runtime classpath. The test rejects a classpath containing the original store or scheduler.
+
+客户端通过 [jobs.authorized(token)](shared-authorization.md) 使用集中授权。原始 jobs 对象仅用于可信宿主和后台工作者。

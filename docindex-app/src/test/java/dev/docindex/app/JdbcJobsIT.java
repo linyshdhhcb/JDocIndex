@@ -1,6 +1,10 @@
 package dev.docindex.app;
 
 import dev.docindex.rag.EmbeddingModel;
+import dev.docindex.rag.adapters.JdbcRagKeys;
+import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import java.util.Map;
+import java.util.Set;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,7 +67,18 @@ class JdbcJobsIT {
         var first = JDocIndex.jobs(db, root, "tenant", "manual", options, unreliable);
         var file = Files.writeString(root.resolve("doc.md"), "# Pressure\nPump pressure is 1.5 bar.\n\n" +
                 "# Safety\nFollow instructions.\n\n" + "Documentation about equipment. ".repeat(640));
-        var id = first.submit("pump", "1", file);
+        JdbcRagKeys.install(db);
+        var keys = new JdbcRagKeys(db, base);
+        var issued = keys.issue("tenant", "manual", new JdbcRagKeys.Policy(Set.of(JOB_QUERY),
+                Map.of("pump", Set.of(JOB_SEARCH, JOB_SUBMIT, JOB_STATUS, JOB_REVIEW))),
+                java.time.Instant.now().plusSeconds(300));
+        var client = first.authorized(issued.token());
+        assertThrows(SecurityException.class, () -> client.submit("other", "other", root.resolve("absent")));
+        assertThrows(SecurityException.class, client::runNext);
+        var id = client.submit("pump", "1", file);
+        assertThrows(SecurityException.class, () -> client.cancel(id));
+        assertThrows(SecurityException.class, () -> client.retry(id));
+        assertThrows(SecurityException.class, () -> client.delete("pump", "remove"));
         assertEquals(id, first.submit("pump", "1", file));
         try (var files = Files.list(root.resolve("snapshots"))) { assertEquals(1, files.count()); }
         assertTrue(first.runNext());
@@ -71,7 +86,8 @@ class JdbcJobsIT {
         assertEquals("REVIEW_REQUIRED", status.state());
         assertTrue(status.total() > 1);
         assertFalse(first.review(id, "bad", "operator", true));
-        assertTrue(first.review(id, status.qualityHash(), "operator", true));
+        assertTrue(client.review(id, status.qualityHash(), "operator", true));
+        assertEquals(issued.id().toString(), client.status(id).reviewer());
         assertThrows(IOException.class, first::runNext);
         assertEquals(1, first.status(id).completed());
         var second = JDocIndex.jobs(db, root, "tenant", "manual", options, base);
@@ -80,6 +96,14 @@ class JdbcJobsIT {
         assertTrue(second.runNext());
         assertEquals("PUBLISHED", second.status(id).state());
         assertEquals(id, second.search("pump", 1).getFirst().job());
+        var reader = second.authorized(issued.token());
+        assertEquals(id, reader.search("pump", 1).getFirst().job());
+        var limited = keys.issue("tenant", "manual", new JdbcRagKeys.Policy(Set.of(JOB_QUERY), Map.of()),
+                java.time.Instant.now().plusSeconds(300));
+        assertTrue(second.authorized(limited.token()).search("pump", 1).isEmpty());
+        assertTrue(keys.revoke(issued.id()));
+        assertThrows(SecurityException.class, () -> client.status(id));
+        assertThrows(SecurityException.class, () -> reader.search("pump", 1));
         var changed = Files.writeString(file, "Replacement");
         var replacement = second.submit("pump", "2", changed);
         assertTrue(second.runNext());
