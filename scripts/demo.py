@@ -176,8 +176,10 @@ def main(verify_restart=False):
     command = [*compose_command(), "-p", project, "-f", config]
 
     def run(*args, timeout=120):
+        # Stream build progress and diagnostics. Keep command results (including the token) private.
+        output = None if args[0] == "up" else subprocess.PIPE
         return subprocess.run([*command, *args], check=True, timeout=timeout, cwd=ROOT,
-                              env=dict(os.environ, DOCINDEX_HTTP_PORT="0"), stdout=subprocess.PIPE).stdout
+                              env=dict(os.environ, DOCINDEX_HTTP_PORT="0"), stdout=output).stdout
 
     def port():
         address = run("port", "app", "8080").decode().strip()
@@ -209,7 +211,12 @@ def main(verify_restart=False):
         check_api(port(), token, read_artifact, restart if verify_restart else None)
         print(f"Index and search: {time.monotonic()-ready:.2f} s", flush=True)
     except Exception:
-        print(run("logs", "--tail", "50").decode(errors="replace"))
+        try:
+            logs = run("logs", "--tail", "50").decode("utf8", errors="replace")
+            encoding = sys.stderr.encoding or "utf8"
+            print(logs.encode(encoding, errors="backslashreplace").decode(encoding), file=sys.stderr)
+        except (OSError, subprocess.SubprocessError) as log_error:
+            print(f"Compose logs unavailable: {log_error}", file=sys.stderr)
         raise
     finally:
         # Only disposable resources under the UUID project name.

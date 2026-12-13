@@ -17,6 +17,10 @@
 - The SDK now returns `dev.docindex.task.TaskStore` records. The pre-release `docindex-job-contracts` bridge was removed. Update imports and recompile against the [task API](docindex-task-api). 请替换旧类型并重新编译。
 - The [Dify integration](docs/development/rag.md) targets stock Dify 1.21.0. The 1.9.1 patch is no longer shipped. Dify 验收基线已升级，旧补丁已移除。
 
+### Fixed · 修复
+
+- [Compose demo](scripts/demo.py) now streams build output and preserves the original failure when logs contain characters unsupported by Windows GBK. 构建进度实时可见，日志中的特殊字符不再掩盖原始错误。
+
 ### Known limitations · 已知限制
 
 See the [tracking list](docs/ISSUES.md). The Lucene benchmark covers 100,000 chunks. 十万分块的检索结果不能推算十万份文档的导入耗时。

@@ -1,4 +1,5 @@
 """Offline contract tests. The Docker end-to-end test runs separately on Linux."""
+import io
 import json
 import subprocess
 import sys
@@ -8,11 +9,38 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import demo
 import install_offline as install
 
 prepare = runpy.run_path(str(Path(__file__).with_name("prepare-offline.py")))
 TAGS = {k: "jdocindex-offline/" + k + ":fixture" for k in install.SERVICES}
 PLATFORM = "linux/amd64"
+
+
+class DemoDiagnosticsTests(unittest.TestCase):
+    def test_gbk_output_preserves_compose_failure(self):
+        error = subprocess.CalledProcessError(17, ["compose", "up"])
+        stream = io.TextIOWrapper(io.BytesIO(), encoding="gbk", write_through=True)
+        self.addCleanup(stream.close)
+        calls = []
+
+        def run(command, **options):
+            action = command[5]
+            calls.append(action)
+            if action == "up":
+                self.assertIsNone(options["stdout"])
+                raise error
+            self.assertEqual(options["stdout"], subprocess.PIPE)
+            return subprocess.CompletedProcess(command, 0, "\u2819 model unavailable".encode())
+
+        with patch.object(demo, "compose_command", return_value=["compose"]), \
+                patch.object(sys, "argv", ["demo.py"]), patch.object(sys, "stderr", stream), \
+                patch.object(subprocess, "run", side_effect=run):
+            with self.assertRaises(subprocess.CalledProcessError) as failure:
+                demo.main()
+        self.assertIs(failure.exception, error)
+        self.assertIn(b"model unavailable", stream.buffer.getvalue())
+        self.assertEqual(calls, ["config", "up", "logs", "down"])
 
 
 class OfflineTests(unittest.TestCase):

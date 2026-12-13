@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **20 项**，未完成 **30 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **21 项**，未完成 **29 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 8 | 11 |
+| 🔴 P0 | 19 | 9 | 10 |
 | 🟠 P1 | 28 | 11 | 17 |
 | 🟡 P2 | 3 | 1 | 2 |
 
@@ -24,7 +24,7 @@
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
 | 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | 可用本机 Maven 替换构建命令中的 `./mvnw`。已用 Maven 3.9.6 和本地缓存完成[离线构建](development/handoff.md)。无缓存时仍需下载依赖，尚未确认失败与 VPN 或所在地区有关。 | 🔴 P0 | 否 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
-| 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。配置校验和本机业务测试已通过，Linux 容器冷启动与重建仍待验证。 | 🔴 P0 | 是 |
+| 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。Docker Desktop Linux x64 容器已实测启动、复核、发布、重建与检索。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
@@ -44,7 +44,7 @@
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
 | 18 | SDK 能否提供处理进度和事件回调？ | [SDK 进度订阅](development/p4-release.md#订阅索引进度)支持状态、阶段、分块进度和错误码回调。已验证跨 JVM 发布 65 个分块、复核、停止订阅和异常隔离。按间隔读取已提交快照，短暂变化可能合并。[示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
 | 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
-| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。两种监听模式已通过本机鉴权和索引测试，待[容器端口转发验收](../scripts/check-quickstart.py)。 | 🔴 P0 | 否 |
+| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。[容器端口转发验收](../scripts/check-quickstart.py)通过，宿主机经随机回环端口完成鉴权、提交、复核和重建后检索。 | 🔴 P0 | 是 |
 
 ## 文档解析与准确率
 
