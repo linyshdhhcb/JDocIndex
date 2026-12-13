@@ -216,6 +216,11 @@ final class IndexCommands {
     }
 
     static String backup(Path archive, boolean restore) throws IOException, SQLException, InterruptedException {
+        if (IndexDatabase.h2()) {
+            var source = IndexDatabase.tasks();
+            return JSON.writeValueAsString(restore ? H2Archive.restore(source, dataRoot(), archive)
+                    : H2Archive.backup(source, dataRoot(), archive));
+        }
         var db = IndexDatabase.openDataSource();
         Path bin = Path.of(System.getenv().getOrDefault("DOCINDEX_PG_BIN", ""));
         return JSON.writeValueAsString(restore ? IndexBackup.restore(db, dataRoot(), archive, bin)

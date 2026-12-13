@@ -67,7 +67,8 @@ class UnifiedIT {
         }
     }
 
-    @Test void originalContracts(@TempDir Path root) throws Exception {
+    @Test void originalContracts(@TempDir Path parent) throws Exception {
+        var root = Files.createDirectory(parent.resolve("data"));
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("store"));
         var config = new JDocIndex.Config("tenant", root, URI.create("http://localhost"), "test",
@@ -101,6 +102,31 @@ class UnifiedIT {
             assertTrue(index.getJob(id).active());
             assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("1.50"));
             verifyShared(index, "tenant", "pump", id);
+            var archive = parent.resolve("archive");
+            var restored = parent.resolve("restore");
+            {
+                var target = new JdbcDataSource();
+                target.setURL("jdbc:h2:file:" + root.resolve("restored-db"));
+                var keys = index.jobKeys("docs");
+                var token = keys.issue("tenant", "docs", new JdbcRagKeys.Policy(Set.of(JOB_QUERY), Map.of()),
+                        Instant.now().plusSeconds(120));
+                assertEquals(1, H2Archive.backup(db, root, archive).generations());
+                assertTrue(keys.revoke(token.id()));
+                var dump = archive.resolve("index.dump");
+                var original = Files.readAllBytes(dump);
+                Files.writeString(dump, "broken");
+                assertThrows(java.io.IOException.class, () -> H2Archive.restore(target, restored, archive));
+                assertFalse(Files.exists(restored));
+                Files.write(dump, original);
+                assertEquals(1, H2Archive.restore(target, restored, archive).generations());
+                assertThrows(java.io.IOException.class, () -> H2Archive.restore(target, restored, archive));
+                var copy = new JDocIndex.Config("tenant", restored, config.ollama(), config.model(), config.options());
+                try (var reopened = JDocIndex.openWithModel(copy, target, model)) {
+                    assertThrows(SecurityException.class, () -> reopened.authorized("docs", token.token()));
+                    assertTrue(reopened.getJob(id).active());
+                    assertEquals(index.search("docs", "pressure", 1), reopened.search("docs", "pressure", 1));
+                }
+            }
             var another = index.submit("docs", "pump", "next", input);
             assertEquals("CANCELLED", index.cancel(another.jobId()));
             assertTrue(index.getJob(id).active());

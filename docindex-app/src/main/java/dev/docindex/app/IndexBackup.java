@@ -24,8 +24,8 @@ import java.util.concurrent.TimeUnit;
 /** One PostgreSQL snapshot for both project schemas and their immutable file references. */
 final class IndexBackup {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String DUMP = "index.dump";
-    private static final String INDEX = "backup.json";
+    static final String DUMP = "index.dump";
+    static final String INDEX = "backup.json";
     record Manifest(int version, Map<String,String> hashes) {}
     record Report(String operation, int generations, int files) {}
     record Ref(Scope scope, String snapshot, String name, long size, String inputHash,
@@ -150,7 +150,7 @@ final class IndexBackup {
         if (!Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) Files.copy(source, destination);
     }
 
-    private static Map<String,String> hashes(Path archive) throws IOException {
+    static Map<String,String> hashes(Path archive) throws IOException {
         var result = new TreeMap<String,String>();
         result.put(DUMP, hash(archive.resolve(DUMP)));
         try (var paths = Files.walk(archive.resolve("data"))) {
@@ -164,7 +164,7 @@ final class IndexBackup {
         return result;
     }
 
-    private static String portable(Path path) {
+    static String portable(Path path) {
         return path.toString().replace(java.io.File.separatorChar, '/');
     }
 

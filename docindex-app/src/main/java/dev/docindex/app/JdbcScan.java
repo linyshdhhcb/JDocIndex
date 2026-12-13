@@ -27,7 +27,7 @@ final class JdbcScan implements AutoCloseable {
         channel = lock(managed.resolve("scan-" + scope + ".lock"));
     }
 
-    private static FileChannel lock(Path path) throws IOException {
+    static FileChannel lock(Path path) throws IOException {
         var channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
         try {
             if (channel.tryLock() == null) throw new IOException("maintenance busy");
