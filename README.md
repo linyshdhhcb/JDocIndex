@@ -6,6 +6,8 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 
 ## 任务后端 / Task backends
 
+使用 `./mvnw -pl docindex-task-sdk -am verify` 可独立构建原 SDK、CLI、HTTP 和 H2 任务调度，无需 PostgreSQL 模块。新应用可直接使用 docindex-task-api 的 TaskStore 契约。原任务检索支持可选的 Lucene HNSW 快照，[构建、兼容性和检索示例](docs/jdbc-jobs.md)列出启用方式与回退条件。
+
 原 SDK、CLI、HTTP 和 worker 现在可以共用 H2 文件库或 PostgreSQL 17。默认 PostgreSQL 部署与原命令兼容。单机可直接使用带 `-h2.zip` 后缀的发行包，使用本地特征模型时不需要外部数据库或模型服务。两个发行包请分别解压，避免混用 JAR。
 
 ```powershell
@@ -24,7 +26,7 @@ The H2 distribution runs the existing Java task API, command line, HTTP routes a
 
 ## 可组合 RAG / Composable RAG
 
-[可选 Lucene HNSW 加速](integrations/lucene/README.md)适用于读多写少的 JdbcRagIndex。十万分块实测、授权回退和升级步骤见链接。
+[可选 Lucene HNSW 加速](integrations/lucene/README.md)适用于读多写少的 JdbcRagIndex 和 H2 原任务 DocumentIndexer。十万分块实测、授权回退和升级步骤见链接。
 
 [多副本集中授权](docs/shared-authorization.md)使用共享 JDBC 库，支持独立设置任务提交、复核和检索权限。
 
@@ -96,7 +98,7 @@ python scripts/demo.py
 docker compose -f compose.quickstart.yaml up -d --build --wait
 ```
 
-成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](docindex-app/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
+成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](docindex-task-sdk/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](docs/development/compose-quickstart.md)。
 
 ### 使用 Python 或 Go 调用 HTTP 服务
 

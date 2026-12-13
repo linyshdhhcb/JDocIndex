@@ -1,8 +1,8 @@
 package dev.docindex.app;
 
 import dev.docindex.api.InputSnapshot;
-import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
-import dev.docindex.store.postgres.PostgresHashes;
+import dev.docindex.task.TaskStore.CollectionProfile;
+import dev.docindex.task.TaskHashes;
 import java.io.IOException;
 import java.nio.channels.*;
 import java.nio.file.*;
@@ -11,7 +11,7 @@ import java.util.*;
 import static dev.docindex.app.JdbcJobs.*;
 
 /** One scan per managed root and rule. Never prune before a complete second inventory. */
-final class JdbcScan implements AutoCloseable {
+final class JdbcScan implements ScanFiles.Session {
     private final JdbcJobs jobs;
     private final UUID id = UUID.randomUUID();
     private final String scope;
@@ -22,7 +22,7 @@ final class JdbcScan implements AutoCloseable {
             throws IOException {
         this.jobs = jobs;
         this.prune = prune;
-        scope = PostgresHashes.hash(profile.id().toString(), root, rule);
+        scope = TaskHashes.hash(profile.id().toString(), root, rule);
         Files.createDirectories(managed);
         channel = lock(managed.resolve("scan-" + scope + ".lock"));
     }
@@ -40,8 +40,8 @@ final class JdbcScan implements AutoCloseable {
 
     @Override public void close() throws IOException { channel.close(); }
 
-    boolean ingest(String relative, InputSnapshot snapshot, String pipeline) throws SQLException {
-        String key = "scan:" + PostgresHashes.hash(scope, relative);
+    public boolean ingest(String relative, InputSnapshot snapshot, String pipeline) throws SQLException {
+        String key = "scan:" + TaskHashes.hash(scope, relative);
         long previous = jobs.tx(c -> {
             try (var s = sql(c, """
                     SELECT j.generation FROM jdi_job_v1 j JOIN jdi_head_v1 h
@@ -64,7 +64,7 @@ final class JdbcScan implements AutoCloseable {
         return previous == 0;
     }
 
-    DirectoryScan.Result complete(int size) throws SQLException {
+    public TaskBackend.Scan complete(int size) throws SQLException {
         int removed = !prune ? 0 : jobs.tx(c -> {
             int count = 0;
             try (var s = sql(c, "SELECT src,generation FROM jdi_scan_v1 WHERE scan_scope=? AND scan_id<>? ORDER BY src",
@@ -86,12 +86,12 @@ final class JdbcScan implements AutoCloseable {
             update(c, "DELETE FROM jdi_scan_v1 WHERE scan_scope=? AND scan_id<>?", scope, id);
             return count;
         });
-        return new DirectoryScan.Result(id, size, removed);
+        return new TaskBackend.Scan(id, size, removed);
     }
 
     private record Candidate(UUID id, String snapshot, String artifact) {}
 
-    static JDocIndex.GcResult gc(JdbcJobs jobs, Path root, int days, boolean apply) throws SQLException, IOException {
+    static TaskBackend.Gc gc(JdbcJobs jobs, Path root, int days, boolean apply) throws SQLException, IOException {
         var candidates = jobs.tx(c -> {
             var list = new ArrayList<Candidate>();
             try (var s = sql(c, """
@@ -107,7 +107,7 @@ final class JdbcScan implements AutoCloseable {
             }
             return list;
         });
-        if (!apply || candidates.isEmpty()) return new JDocIndex.GcResult(apply, candidates.size(), 0, 0);
+        if (!apply || candidates.isEmpty()) return new TaskBackend.Gc(apply, candidates.size(), 0, 0);
         int purged = 0;
         var managed = root.toRealPath();
         try (var guard = lock(managed.resolve("maintenance.lock"))) {
@@ -117,7 +117,7 @@ final class JdbcScan implements AutoCloseable {
                         AND stage IN ('PURGING','CANCELLED','SUPERSEDED','REJECTED','PUBLISHED')
                         AND NOT EXISTS (SELECT 1 FROM jdi_head_v1 WHERE active_id=?)
                         """, item.id, jobs.scope, item.id)) != 1) continue;
-                GenerationGc.remove(managed, item.snapshot, item.artifact);
+                ManagedFiles.remove(managed, item.snapshot, item.artifact);
                 jobs.tx(c -> {
                     update(c, "DELETE FROM jdi_entry_v1 WHERE job_id=?", item.id);
                     return update(c, """
@@ -128,6 +128,6 @@ final class JdbcScan implements AutoCloseable {
                 purged++;
             }
         }
-        return new JDocIndex.GcResult(true, candidates.size(), purged, 0);
+        return new TaskBackend.Gc(true, candidates.size(), purged, 0);
     }
 }

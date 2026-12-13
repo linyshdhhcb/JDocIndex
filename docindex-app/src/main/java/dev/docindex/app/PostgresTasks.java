@@ -1,7 +1,9 @@
 package dev.docindex.app;
 
-import dev.docindex.task.TaskStore;
+import dev.docindex.job.dbscheduler.DbSchedulerWorker;
+import dev.docindex.store.postgres.PostgresOutbox;
 import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIngestRequests;
 import dev.docindex.rag.adapters.JdbcRagIndex.Action;
@@ -14,11 +16,89 @@ import java.util.List;
 import java.util.UUID;
 
 public final class PostgresTasks implements TaskBackend {
-    @Override public boolean supports(String product) { return "PostgreSQL".equals(product); }
-    @Override public int migrate(DataSource db) { return IndexDatabase.migrate(db); }
-    @Override public TaskStore open(DataSource db, Context context) { return new Store(db, context); }
+    static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
+            String query, int limit, JobEmbeddings client, dev.docindex.rag.adapters.JdbcRagKeys.Policy policy)
+            throws IOException, InterruptedException, SQLException {
+        if (query.isBlank() || limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
+        }
+        var collections = new PostgresCollections(db);
+        var profile = collections.require(namespace, collection);
+        var cache = new PostgresEmbeddingCache(db);
+        String input = dev.docindex.api.EmbeddingText.query(query);
+        String hash;
+        try {
+            hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
+        List<Float> vector;
+        var model = client.bind(LegacyTypes.task(profile));
+        if (cached == null) {
+            var response = client.embedMeasured(model, List.of(input));
+            vector = response.vectors().getFirst();
+            cache.rememberQuery(profile, hash, new PostgresEmbeddingCache.Value(vector, response.actualTokens()));
+        } else {
+            client.verifyProfile(model);
+            vector = cached.vector();
+        }
+        if (policy == null) return collections.search(profile, vector, limit);
+        var search = dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_SEARCH;
+        boolean allowed = policy.defaults().contains(search);
+        var exceptions = policy.overrides().entrySet().stream()
+                .filter(e -> e.getValue().contains(search) != allowed).map(java.util.Map.Entry::getKey).toList();
+        return collections.search(profile, vector, limit, allowed, exceptions);
+    }
 
-    private record Store(DataSource db, Context context) implements TaskStore {
+    @Override public boolean supports(String product) { return "PostgreSQL".equals(product); }
+    @Override public int migrate(DataSource db) { return PostgresDatabase.migrate(db); }
+    @Override public Managed open(DataSource db, Context context) { return new Store(db, context); }
+
+    @Override public Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding,
+                                       java.util.concurrent.Executor executor) throws IOException {
+        var root = settings.directory();
+        var pipeline = TaskSettings.pipeline(settings.options());
+        var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
+        var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding, root, pipeline.version());
+        DbSchedulerWorker.Handler jobs = handler::execute;
+        var worker = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
+        return new Dispatcher() {
+            public boolean dispatch() throws SQLException {
+                return worker.dispatch(settings.namespace()) != PostgresOutbox.Outcome.IDLE;
+            }
+            public void close() { worker.close(); }
+        };
+    }
+
+    private record Store(DataSource db, Context context) implements Managed {
+        private void host() {
+            if (context.session() != null) throw new SecurityException("host only");
+        }
+
+        @Override public JdbcRagKeys keys(String name) throws SQLException {
+            host();
+            var p = profile(name);
+            var binding = context.embeddings();
+            if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
+            return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(
+                    p.modelId(), p.modelDigest(), p.dimensions())));
+        }
+
+        @Override public Scan scan(java.nio.file.Path root, String name, boolean prune) throws SQLException, IOException {
+            host();
+            return DirectoryScan.run(db, profile(name), root, context.settings().directory().resolve("snapshots"),
+                    JobArtifacts.MAX_INPUT_BYTES, TaskSettings.pipeline(context.settings().options()).version(), prune);
+        }
+
+        @Override public Gc gc(String name, int days, boolean apply) throws SQLException, IOException {
+            host();
+            if (days < 0) throw new IllegalArgumentException("invalid retention");
+            var result = GenerationGc.run(db, context.settings().directory(), profile(name).id(), days, apply);
+            return new Gc(result.applied(), result.candidates(), result.purged(), result.expiredCacheEntries());
+        }
+
         private String namespace() { return context.settings().namespace(); }
 
         private PostgresCollections.CollectionProfile profile(String name) throws SQLException {
@@ -78,11 +158,16 @@ public final class PostgresTasks implements TaskBackend {
             return LegacyTypes.task(new PostgresIndexWork(db).retry(namespace(), id, request, actor(actor)));
         }
 
+        @Override public java.util.Optional<Review> decision(UUID id) throws SQLException {
+            check(id, Action.JOB_REVIEW);
+            return java.util.Optional.of(LegacyTypes.task(new PostgresIndexWork(db).review(namespace(), id)));
+        }
+
         @Override public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason)
                 throws SQLException {
             check(id, Action.JOB_REVIEW);
             var work = new PostgresIndexWork(db);
-            if (request == null) return LegacyTypes.task(work.review(namespace(), id));
+            java.util.Objects.requireNonNull(request, "request");
             return LegacyTypes.task(work.decide(namespace(), id, hash, actor(actor), request,
                     approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason));
         }
@@ -95,7 +180,7 @@ public final class PostgresTasks implements TaskBackend {
         @Override public List<SearchHit> search(String name, String query, int limit)
                 throws SQLException, IOException, InterruptedException {
             var policy = require(name, "", Action.JOB_QUERY);
-            return IndexCommands.search(db, namespace(), name, query, limit, context.embeddings(), policy)
+            return PostgresTasks.search(db, namespace(), name, query, limit, context.embeddings(), policy)
                     .stream().map(LegacyTypes::task).toList();
         }
     }

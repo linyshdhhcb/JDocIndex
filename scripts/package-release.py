@@ -111,8 +111,9 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             raise ValueError(f"Missing {jar}, run package and dependency:list together")
         jars[f"{group}:{name}:{version}"] = jar
     copy_bom(dest, jars)
-    contract = ROOT / "docindex-app/src/main/resources/http/openapi.json"
-    with ZipFile(app) as compiled:
+    contract = ROOT / "docindex-task-sdk/src/main/resources/http/openapi.json"
+    sdk = next(path for coord, path in jars.items() if coord.startswith("dev.docindex:docindex-task-sdk:"))
+    with ZipFile(sdk) as compiled:
         if compiled.read("http/openapi.json") != contract.read_bytes():
             raise ValueError("Stale OpenAPI in docindex-app, rebuild before packaging")
     shutil.copyfile(contract, dest / "openapi.json")
@@ -190,7 +191,7 @@ def portable_runtime(dest, driver, version):
     for line in inventory.read_text(encoding="utf8").splitlines():
         parts = line.split("\t")
         if parts[0].startswith(("org.postgresql:", "com.pgvector:", "org.flywaydb:", "com.github.kagkarlsson:",
-                                "dev.docindex:docindex-job-dbscheduler:", "dev.docindex:docindex-store-postgres:")):
+                                "dev.docindex:docindex-app:", "dev.docindex:docindex-job-dbscheduler:", "dev.docindex:docindex-store-postgres:")):
             (lib / parts[-1]).unlink()
         else:
             lines.append(line)
@@ -201,15 +202,12 @@ def portable_runtime(dest, driver, version):
         "H2 Database Engine 2.4.240 (MPL 2.0 or EPL 1.0)\n"
         "Source and license: https://github.com/h2database/h2database/tree/version-2.4.240\n", encoding="utf8")
     filename = f"docindex-job-contracts-{version}.jar"
-    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
-        src = ROOT / "compat/src/main/java/dev/docindex/store/postgres"
-        classes = Path(temp) / "classes"
-        subprocess.run(["javac", "--release", "25", "--enable-preview", "-proc:none", "-encoding", "UTF-8",
-                        "-cp", str(lib / "*"), "-d", str(classes), *map(str, src.glob("*.java"))], check=True)
-        subprocess.run(["jar", "--create", "--file", str(lib / filename), "-C", str(classes), "."], check=True)
-        with ZipFile(dest / "sdk/job-contracts-sources.jar", "w", ZIP_DEFLATED) as archive:
-            for path in src.glob("*.java"):
-                archive.write(path, path.relative_to(ROOT / "compat/src/main/java"))
+    contracts = ROOT / "docindex-job-contracts"
+    shutil.copyfile(contracts / "target" / filename, lib / filename)
+    with ZipFile(dest / "sdk/job-contracts-sources.jar", "w", ZIP_DEFLATED) as archive:
+        src = contracts / "src/main/java"
+        for path in src.rglob("*.java"):
+            archive.write(path, path.relative_to(src))
     lines.append(f"dev.docindex:docindex-job-contracts:{version}\t{sha(lib / filename)}\tProject\t{filename}")
     inventory.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
     for unwanted in ("compose.offline.yaml", "Dockerfile", "smoke-isolated.py"):

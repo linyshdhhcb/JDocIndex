@@ -43,7 +43,7 @@
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | [Java SDK](development/p4-release.md#复用宿主连接池和线程池) 可借用 DataSource、HttpClient 和 Executor。已用真实 PostgreSQL 和 Ollama 验证宿主单线程池完成索引，关闭 worker 后三种资源均可继续使用。[接入示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
 | 18 | SDK 能否提供处理进度和事件回调？ | [SDK 进度订阅](development/p4-release.md#订阅索引进度)支持状态、阶段、分块进度和错误码回调。已验证跨 JVM 发布 65 个分块、复核、停止订阅和异常隔离。按间隔读取已提交快照，短暂变化可能合并。[示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
-| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../docindex-app/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
+| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
 | 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。两种监听模式已通过本机鉴权和索引测试，待[容器端口转发验收](../scripts/check-quickstart.py)。 | 🔴 P0 | 否 |
 
 ## 文档解析与准确率
@@ -70,12 +70,12 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。[原任务链路](jdbc-jobs.md)可选择 PostgreSQL 或 H2，已验证跨库迁移、SDK、CLI、HTTP、调度、扫描、GC 和备份恢复。 [指南](development/rag.md) | 🟠 P1 | 是 |
+| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 原任务公共契约、JDBC 后端与 SDK 可脱离 PostgreSQL 源码独立构建。 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。[原任务链路](jdbc-jobs.md)可选择 PostgreSQL 或 H2，已验证跨库迁移、SDK、CLI、HTTP、调度、扫描、GC 和备份恢复。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过真实写入、检索、更新、删除、重放和回滚。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。本机兼容端点经 Xberg、PG 发布和查询通过，硅基流动 Qwen3-VL-Embedding-8B 实测 4096 维。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 40 | 如何自定义分块策略、语义分块、父子分块？ | 支持 Markdown 结构、递归分隔、语义断点、父子组合及自定义策略。 [指南](development/rag.md) | 🟠 P1 | 是 |
-| 41 | 能否支持 BM25、混合检索和 Rerank？ | 支持 [JDBC + Lucene 加速](../integrations/lucene/README.md)、向量、BM25、自定义召回、加权 RRF、词组重排与自定义精排。硅基流动 Qwen3-VL-Reranker-8B 实测通过。 [指南](development/rag.md) | 🟡 P2 | 是 |
+| 41 | 能否支持 BM25、混合检索和 Rerank？ | [原任务 SDK](jdbc-jobs.md) 支持 Lucene 候选召回与 SQL 精确重排，十万合成分块首轮命中 298/300。 支持 [JDBC + Lucene 加速](../integrations/lucene/README.md)、向量、BM25、自定义召回、加权 RRF、词组重排与自定义精排。硅基流动 Qwen3-VL-Reranker-8B 实测通过。 [指南](development/rag.md) | 🟡 P2 | 是 |
 | 42 | 能否集成 LangChain4j、Spring AI、Dify？ | LangChain4j、Spring AI 实测通过。Dify 1.9.1 实例通过控制台外部知识库注册和检索对照。原版通用 /retrieve 不支持该路径，启用版本限定补丁后实测通过。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 43 | 能否只输出标准化 JSON、Markdown 和 Chunk，不负责入库？ | 原 process 继续输出 parsed.json、document.md、chunks.jsonl。独立分块支持额外的范围 JSONL。 [指南](development/rag.md) | 🟠 P1 | 是 |
 

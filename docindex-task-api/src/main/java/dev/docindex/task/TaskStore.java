@@ -38,6 +38,7 @@ public interface TaskStore {
     JobInfo info(UUID id) throws SQLException;
     String cancel(UUID id) throws SQLException;
     Recovery retry(UUID id, String request, String actor) throws SQLException;
+    java.util.Optional<Review> decision(UUID id) throws SQLException;
     Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException;
     Deletion delete(String collection, String key, String request) throws SQLException;
     List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException;

@@ -2,6 +2,10 @@
 
 在 JDK 25 下执行 `mvn -Plucene -pl integrations/lucene -am verify`。仅启用该 profile 时构建 docindex-lucene。宿主显式依赖此模块，默认 SDK、CLI 和 JDBC 精确检索均无需 Lucene。
 
+原任务表使用 `LuceneProjection.buildTasks(db, namespace, collection, path)` 和 `DocumentIndexer.projection(collection, snapshot)`。[构建示例与性能边界](../../docs/jdbc-jobs.md)包括 10 万合成分块验收方法。任务表通过活动任务 ID 验证版本，无需额外版本表。
+
+## JdbcRagIndex
+
 升级时停止旧写端，使用管理员账号重跑 `JdbcRagIndex.install(db)`，授予写端对 jdi_generation_v1 的读写权限，读端只读。保留原始数据。旧库在首次真实变更前没有版本标记，继续使用精确检索。禁止直接改表或混用旧写端。构建账户须能读取该范围全部向量，快照按敏感数据保护，目录不可由请求方指定。
 
 ```java

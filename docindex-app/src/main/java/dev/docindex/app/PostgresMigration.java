@@ -107,18 +107,18 @@ final class PostgresMigration {
             throw new IOException("drain workers and cancellations before migration");
         if (r.getTimestamp("purged_at") != null) return;
         if (r.getTimestamp("gc_started_at") != null) throw new IOException("finish pending GC");
-        var ref = new IndexBackup.Ref(new DocumentChunk.Scope(profile.namespace(), profile.name(),
+        var ref = new ArchiveFiles.Ref(new DocumentChunk.Scope(profile.namespace(), profile.name(),
                 r.getString("source_id"), r.getLong("generation")), r.getString("snapshot_ref"),
                 r.getString("input_name"), r.getLong("input_bytes"), r.getString("input_hash"),
                 r.getString("artifact_ref"), r.getString("manifest_hash"), r.getString("quality_hash"));
-        IndexBackup.validate(from, ref);
-        IndexBackup.copy(from, to, from.resolve("snapshots").resolve(ref.snapshot()));
+        ArchiveFiles.validate(from, ref);
+        ArchiveFiles.copy(from, to, from.resolve("snapshots").resolve(ref.snapshot()));
         if (ref.artifact() != null) {
             try (var files = Files.list(from.resolve("artifacts").resolve(ref.artifact()))) {
-                for (var file : files.toList()) IndexBackup.copy(from, to, file);
+                for (var file : files.toList()) ArchiveFiles.copy(from, to, file);
             }
         }
-        IndexBackup.validate(to, ref);
+        ArchiveFiles.validate(to, ref);
         if (ref.artifact() == null) {
             if ("PUBLISHED".equals(r.getString("business_status"))) throw new IOException("missing frozen document");
             return;

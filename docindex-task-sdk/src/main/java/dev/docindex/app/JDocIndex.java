@@ -2,18 +2,14 @@ package dev.docindex.app;
 
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.ReviewPolicy;
-import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JdbcRagKeys;
 import dev.docindex.rag.adapters.JdbcRagIndex.Action;
-import dev.docindex.job.dbscheduler.DbSchedulerWorker;
-import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
 import dev.docindex.store.postgres.PostgresCollections.SearchHit;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIngestRequests;
-import dev.docindex.store.postgres.PostgresOutbox;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -115,7 +111,7 @@ public final class JDocIndex {
     /** Offline import into a provisioned H2 database with a separate managed directory. */
     public static int importPostgres(DataSource source, Path sourceRoot, DataSource target, Config destination,
                                      EmbeddingModel model, String collection) throws IOException, SQLException {
-        return PostgresMigration.run(source, sourceRoot, target, destination,
+        return DatabaseExtension.installed().importData(source, sourceRoot, target, destination,
                 JobEmbeddings.fixed("custom", destination.model(), model), collection);
     }
 
@@ -190,7 +186,7 @@ public final class JDocIndex {
         /** Register a caller-owned immutable snapshot. Pass null to restore exact search. */
         public void projection(String name, dev.docindex.rag.adapters.JdbcRagIndex.Projection snapshot) throws SQLException {
             require(name, "", Action.JOB_QUERY);
-            if (catalog() == null) throw new UnsupportedOperationException("backend uses native retrieval");
+            projected();
             if (snapshot == null) projections.remove(name);
             else {
                 if (!TaskSnapshot.scope(config.namespace(), name).equals(snapshot.scopeId()))
@@ -202,10 +198,7 @@ public final class JDocIndex {
         /** Administrative operation. Provision JdbcRagKeys.install(db) on the PostgreSQL database first. */
         public JdbcRagKeys jobKeys(String name) throws SQLException {
             if (session != null) throw new SecurityException("host only");
-            if (catalog() != null) return catalog().keys(name);
-            var p = collection(name);
-            if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
-            return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
+            return store().keys(name);
         }
 
         public DocumentIndexer authorized(String name, String token) throws SQLException {
@@ -228,16 +221,17 @@ public final class JDocIndex {
             }
         }
 
-        private dev.docindex.task.TaskStore tasks;
+        private TaskBackend.Managed tasks;
 
-        private synchronized dev.docindex.task.TaskStore store() throws SQLException {
+        private synchronized TaskBackend.Managed store() throws SQLException {
             database();
             if (tasks == null) tasks = TaskBackend.resolve(db).open(db, new TaskBackend.Context(config, binding, session));
             return tasks;
         }
 
-        private JdbcCatalog catalog() throws SQLException {
-            return store() instanceof JdbcCatalog jdbc ? jdbc : null;
+        private TaskBackend.Projected projected() throws SQLException {
+            if (store() instanceof TaskBackend.Projected projected) return projected;
+            throw new UnsupportedOperationException("backend uses native retrieval");
         }
 
         JobEmbeddings binding() { return binding; }
@@ -245,10 +239,6 @@ public final class JDocIndex {
         private DataSource database() {
             if (closed) throw new IllegalStateException("Indexer closed");
             return db;
-        }
-
-        private CollectionProfile collection(String name) throws SQLException {
-            return new PostgresCollections(database()).require(config.namespace(), name);
         }
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
@@ -305,18 +295,14 @@ public final class JDocIndex {
 
         public ScanResult scan(Path root, String name, boolean prune) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
-            var backend = catalog();
-            var result = DirectoryScan.run(db, backend == null ? collection(name) : LegacyTypes.legacy(backend.profile(name)),
-                    root, config.directory().resolve("snapshots"), DocIndexMain.MAX_INPUT_BYTES,
-                    config.options().pipeline().version(), prune, backend == null ? null : backend.collection(name));
+            var result = store().scan(root, name, prune);
             return new ScanResult(result.scanId(), result.files(), result.pruned());
         }
 
         public GcResult gc(String name, int days, boolean apply) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
             if (days < 0) throw new IllegalArgumentException("invalid retention");
-            if (catalog() != null) return JdbcScan.gc(catalog().collection(name), config.directory(), days, apply);
-            var result = GenerationGc.run(db, config.directory(), collection(name).id(), days, apply);
+            var result = store().gc(name, days, apply);
             return new GcResult(result.applied(), result.candidates(), result.purged(), result.expiredCacheEntries());
         }
 
@@ -339,7 +325,7 @@ public final class JDocIndex {
         }
 
         PostgresIndexWork.Review decision(UUID id) throws SQLException {
-            return LegacyTypes.legacy(store().review(id, null, null, null, false, null));
+            return store().decision(id).map(LegacyTypes::legacy).orElse(null);
         }
 
         public List<SearchHit> search(String collection, String query, int limit)
@@ -347,7 +333,7 @@ public final class JDocIndex {
             require(collection, "", Action.JOB_QUERY);
             var snapshot = projections.get(collection);
             var hits = snapshot == null ? store().search(collection, query, limit)
-                    : catalog().search(collection, query, limit, snapshot);
+                    : projected().search(collection, query, limit, snapshot);
             return hits.stream().map(LegacyTypes::legacy).toList();
         }
 
@@ -387,8 +373,7 @@ public final class JDocIndex {
         private final DataSource db;
         private final JobEmbeddings binding;
         private final Executor executor;
-        private PostgresDispatch scheduler;
-        private java.sql.Connection keeper;
+        private TaskBackend.Dispatcher scheduler;
         private Thread dispatcher;
         private volatile boolean stopped;
         private volatile String error;
@@ -406,93 +391,29 @@ public final class JDocIndex {
                 throw new IllegalStateException("Host executor already shut down");
             }
             try {
-                if (TaskBackend.resolve(db).open(db, new TaskBackend.Context(config, binding, null)) instanceof JdbcCatalog catalog) {
-                    // H2 AUTO_SERVER stops when its last connection closes. Do not borrow a pool slot.
-                    if (db.getClass().getName().equals("org.h2.jdbcx.JdbcDataSource")) keeper = db.getConnection();
-                    try {
-                        dispatcher = Thread.ofVirtual().name("docindex-jdbc-worker").start(() -> dispatch(catalog));
-                    } catch (RuntimeException | Error failure) {
-                        closeKeeper();
-                        throw failure;
-                    }
-                    return;
+                scheduler = TaskBackend.resolve(db).start(db, config, binding, executor);
+                try {
+                    dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
+                } catch (RuntimeException | Error failure) {
+                    try { scheduler.close(); } catch (SQLException e) { failure.addSuppressed(e); }
+                    throw failure;
                 }
-            } catch (SQLException e) { throw new IOException("cannot select task backend", e); }
-            startPostgres();
-        }
-
-        private void dispatch(JdbcCatalog catalog) {
-            try {
-                while (!stopped) {
-                    try {
-                        boolean ran;
-                        if (executor == null) ran = catalog.dispatch();
-                        else {
-                            var task = new java.util.concurrent.FutureTask<Boolean>(catalog::dispatch);
-                            try {
-                                executor.execute(task);
-                                ran = task.get();
-                            } finally { task.cancel(true); }
-                        }
-                        error = null;
-                        if (!ran) Thread.sleep(250);
-                    } catch (SQLException | IOException | RuntimeException | java.util.concurrent.ExecutionException e) {
-                        var cause = e instanceof java.util.concurrent.ExecutionException ? e.getCause() : e;
-                        error = cause instanceof SQLException sql ? sql.getSQLState() : "JOB_FAILURE";
-                        Thread.sleep(1000);
-                    }
-                }
-            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        }
-
-        private void startPostgres() throws IOException {
-            scheduler = new PostgresDispatch(config, db, binding, executor);
-            dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
-        }
-
-        private static final class PostgresDispatch {
-            private final DbSchedulerWorker worker;
-
-            PostgresDispatch(Config config, DataSource db, JobEmbeddings binding, Executor executor) throws IOException {
-                var root = config.directory();
-                var pipeline = config.options().pipeline();
-                var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
-                var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding,
-                        root, pipeline.version());
-                DbSchedulerWorker.Handler jobs = handler::execute;
-                worker = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
-            }
-
-            boolean idle(String namespace) throws SQLException {
-                return worker.dispatch(namespace) == PostgresOutbox.Outcome.IDLE;
-            }
-
-            void close() { worker.close(); }
+            } catch (SQLException e) { throw new IOException("cannot start task backend", e); }
         }
 
         private void dispatch() {
             try {
                 while (!stopped) {
                     try {
-                        boolean idle = scheduler.idle(config.namespace());
+                        boolean ran = scheduler.dispatch();
                         error = null;
-                        if (idle) Thread.sleep(250);
-                    } catch (SQLException failure) {
-                        error = failure.getSQLState();
-                        Thread.sleep(2000);
+                        if (!ran) Thread.sleep(250);
+                    } catch (SQLException | IOException | RuntimeException failure) {
+                        error = failure instanceof SQLException sql ? sql.getSQLState() : "JOB_FAILURE";
+                        Thread.sleep(1000);
                     }
                 }
-            } catch (InterruptedException stopped) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        private void closeKeeper() {
-            if (keeper != null) {
-                try { keeper.close(); }
-                catch (SQLException failure) { error = failure.getSQLState(); }
-                keeper = null;
-            }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
 
         public String lastDispatchSqlState() { return error; }
@@ -501,12 +422,13 @@ public final class JDocIndex {
             if (stopped) return;
             stopped = true;
             if (dispatcher != null) dispatcher.interrupt();
-            if (scheduler != null) scheduler.close();
+            if (scheduler != null) {
+                try { scheduler.close(); } catch (SQLException failure) { error = failure.getSQLState(); }
+            }
             if (dispatcher != null && dispatcher != Thread.currentThread()) {
                 try { dispatcher.join(10000); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
-            closeKeeper();
         }
     }
 }

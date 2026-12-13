@@ -9,7 +9,6 @@ import dev.docindex.app.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JsonEndpoint;
 import dev.docindex.rag.adapters.OpenAiModels;
-import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresIndexWork;
 
@@ -129,48 +128,6 @@ final class IndexCommands {
         return List.copyOf(hits);
     }
 
-    static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
-                                                      String query, int limit, JobEmbeddings client)
-            throws IOException, InterruptedException, SQLException {
-        return search(db, namespace, collection, query, limit, client, null);
-    }
-
-    static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
-            String query, int limit, JobEmbeddings client, dev.docindex.rag.adapters.JdbcRagKeys.Policy policy)
-            throws IOException, InterruptedException, SQLException {
-        if (query.isBlank() || limit < 1 || limit > 100) {
-            throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
-        }
-        var collections = new PostgresCollections(db);
-        var profile = collections.require(namespace, collection);
-        var cache = new PostgresEmbeddingCache(db);
-        String input = dev.docindex.api.EmbeddingText.query(query);
-        String hash;
-        try {
-            hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
-        var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
-        List<Float> vector;
-        var model = client.bind(LegacyTypes.task(profile));
-        if (cached == null) {
-            var response = client.embedMeasured(model, List.of(input));
-            vector = response.vectors().getFirst();
-            cache.rememberQuery(profile, hash, new PostgresEmbeddingCache.Value(vector, response.actualTokens()));
-        } else {
-            client.verifyProfile(model);
-            vector = cached.vector();
-        }
-        if (policy == null) return collections.search(profile, vector, limit);
-        var search = dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_SEARCH;
-        boolean allowed = policy.defaults().contains(search);
-        var exceptions = policy.overrides().entrySet().stream()
-                .filter(e -> e.getValue().contains(search) != allowed).map(java.util.Map.Entry::getKey).toList();
-        return collections.search(profile, vector, limit, allowed, exceptions);
-    }
-
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey, int waitSeconds)
             throws IOException, SQLException, InterruptedException {
         try (var transport = transport(); var index = index(transport)) {
@@ -199,12 +156,10 @@ final class IndexCommands {
 
     static int importPostgres(String name) throws IOException, SQLException {
         if (!IndexDatabase.h2()) throw new IllegalArgumentException("H2 destination required");
-        var source = new org.postgresql.ds.PGSimpleDataSource();
-        source.setUrl(required("DOCINDEX_SOURCE_JDBC_URL"));
-        source.setUser(required("DOCINDEX_SOURCE_JDBC_USER"));
-        source.setPassword(required("DOCINDEX_SOURCE_JDBC_PASSWORD"));
+        var source = DatabaseExtension.installed().source(required("DOCINDEX_SOURCE_JDBC_URL"),
+                required("DOCINDEX_SOURCE_JDBC_USER"), required("DOCINDEX_SOURCE_JDBC_PASSWORD"));
         try (var transport = transport()) {
-            return PostgresMigration.run(source, Path.of(required("DOCINDEX_SOURCE_DATA_DIR")),
+            return DatabaseExtension.installed().importData(source, Path.of(required("DOCINDEX_SOURCE_DATA_DIR")),
                     IndexDatabase.tasks(), config(), client(transport), name);
         }
     }
@@ -221,10 +176,7 @@ final class IndexCommands {
             return JSON.writeValueAsString(restore ? H2Archive.restore(source, dataRoot(), archive)
                     : H2Archive.backup(source, dataRoot(), archive));
         }
-        var db = IndexDatabase.openDataSource();
-        Path bin = Path.of(System.getenv().getOrDefault("DOCINDEX_PG_BIN", ""));
-        return JSON.writeValueAsString(restore ? IndexBackup.restore(db, dataRoot(), archive, bin)
-                : IndexBackup.backup(db, dataRoot(), archive, bin));
+        return JSON.writeValueAsString(DatabaseExtension.installed().archive(dataRoot(), archive, restore));
     }
 
     static String gc(String name, int days, boolean apply) throws IOException, SQLException {

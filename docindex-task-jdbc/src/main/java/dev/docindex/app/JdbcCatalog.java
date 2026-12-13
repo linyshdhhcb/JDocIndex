@@ -14,7 +14,7 @@ import static dev.docindex.app.JdbcJobs.*;
 import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */
-public final class JdbcCatalog implements TaskStore {
+public final class JdbcCatalog implements TaskBackend.Projected {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
     private final TaskSettings config;
@@ -30,7 +30,28 @@ public final class JdbcCatalog implements TaskStore {
                 || binding.provider().equals("local") && p.usesProvider("custom"));
     }
 
-    JdbcRagKeys keys(String name) throws SQLException {
+    private void host() {
+        if (session != null) throw new SecurityException("host only");
+    }
+
+    @Override public TaskBackend.Scan scan(java.nio.file.Path root, String name, boolean prune)
+            throws SQLException, IOException {
+        host();
+        var profile = profile(name);
+        var jobs = jobs(profile, null);
+        return ScanFiles.run(root, config.directory().resolve("snapshots"), JobArtifacts.MAX_INPUT_BYTES,
+                TaskSettings.pipeline(config.options()).version(),
+                (managed, path, rule) -> new JdbcScan(jobs, profile, managed, path, rule, prune));
+    }
+
+    @Override public TaskBackend.Gc gc(String name, int days, boolean apply) throws SQLException, IOException {
+        host();
+        if (days < 0) throw new IllegalArgumentException("invalid retention");
+        return JdbcScan.gc(collection(name), config.directory(), days, apply);
+    }
+
+    @Override public JdbcRagKeys keys(String name) throws SQLException {
+        host();
         var p = lookup(name, null);
         if (!accepts(p)) throw new IllegalArgumentException("provider mismatch");
         return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
@@ -94,6 +115,7 @@ public final class JdbcCatalog implements TaskStore {
     JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), session); }
 
     public boolean dispatch() throws SQLException, IOException, InterruptedException {
+        host();
         var names = new ArrayList<String>();
         try (var c = db.getConnection(); var s = sql(c, """
                 SELECT collection_name FROM jdi_catalog_v1 c WHERE ns=? AND EXISTS (
@@ -182,12 +204,16 @@ public final class JdbcCatalog implements TaskStore {
         }
     }
 
+    @Override public Optional<Review> decision(UUID id) throws SQLException {
+        return job(id).checked(id, JOB_REVIEW, c -> Optional.ofNullable(decision(c, id)));
+    }
+
     public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
         var jobs = job(id);
         return jobs.checked(id, JOB_REVIEW, c -> {
             lock(c, id);
             var old = decision(c, id);
-            if (request == null) return old;
+            Objects.requireNonNull(request, "request");
             String principal = jobs.actor(actor);
             var decision = approve ? Decision.APPROVE : Decision.REJECT;
             if (old != null) {

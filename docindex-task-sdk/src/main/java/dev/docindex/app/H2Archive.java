@@ -10,7 +10,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.zip.ZipFile;
-import static dev.docindex.app.IndexBackup.*;
+import static dev.docindex.app.ArchiveFiles.*;
 
 /** Trusted, whole-database backups for a dedicated local H2 file store. */
 final class H2Archive {

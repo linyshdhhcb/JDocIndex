@@ -40,8 +40,14 @@
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>
-            <artifactId>docindex-task-jdbc</artifactId>
+            <artifactId>docindex-task-sdk</artifactId>
             <version>${project.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>dev.docindex</groupId>
+                    <artifactId>docindex-job-contracts</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>

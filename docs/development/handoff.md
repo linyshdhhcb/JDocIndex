@@ -1,5 +1,7 @@
 # 当前交接
 
+任务链路已拆分为 docindex-task-api、docindex-task-jdbc、docindex-job-contracts 与 docindex-task-sdk。完整 docindex-app 负责 PostgreSQL 后端、调度、迁移和运维扩展。旧 SDK 在 classpath 下保留签名，完整应用排除 job-contracts，禁止手工同时加载两套同名类型。独立验证见 StandaloneSdkTest，后端选择见 TaskBackend。原任务检索压测使用 TaskScaleTest，独立目录索引的 ScaleTest 不能替代此项。
+
 2026-12-13 最终验收（663656e）。JDK 25，mvn -Plucene verify 耗时 9 分 44 秒，162 项全通过，未跳过。报告 .build/full10.log。10 万分块 HNSW 命中精确前十的 296/300，8 并发 585.1 QPS。该性能数字不代表任务表搜索。
 
 - 完整包 SHA-256 前缀，Windows x64 91bf566a4003、Linux x64 64e1010a1fdd、通用 de9d575d41a2、Linux ARM64 118d8f9fd8c5。ARM64 仅归档与原生字节检查。Windows 与断网 Linux x64 实跑。未执行 macOS。Qdrant、Milvus、Elasticsearch 生命周期以及 Dify 1.9.1 兼容模式双路径通过。日志 .build/dify10.out、linux10.log、arm10.log、vec10.out。

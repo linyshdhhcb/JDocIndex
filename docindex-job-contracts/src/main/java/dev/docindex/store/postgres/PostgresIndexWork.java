@@ -1,5 +1,4 @@
 package dev.docindex.store.postgres;
-import dev.docindex.api.EmbeddingText;
 
 import java.util.UUID;
 
