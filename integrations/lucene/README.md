@@ -34,3 +34,18 @@ These measurements include local encoding and catalog access. They exclude remot
 ## PostgreSQL 17
 
 PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/target/classes and lucene-core 9.12.3. Set DOCINDEX_TEST_JDBC_URL, DOCINDEX_TEST_JDBC_USER and DOCINDEX_TEST_JDBC_PASSWORD for a disposable test database with CREATE SCHEMA permission. Run `java --enable-preview --enable-native-access=ALL-UNNAMED --source 25 -cp "$cp" integrations/lucene/PostgresCheck.java` from the project root. The check creates a random schema, submits a real Xberg job through a scoped grant, approves and publishes it, builds a separate multi-page vector snapshot, replaces its source, checks revocation on both handles and drops the schema. This verifies interoperability, not PostgreSQL throughput.
+
+## 原任务文件库实测 / File-backed task benchmark
+
+```sh
+./mvnw -Plucene -pl integrations/lucene -am -Dtest=TaskScaleTest,TaskProjectionTest -Dsurefire.failIfNoSpecifiedTests=false -Dtask.scale.file=true test
+```
+
+2026-12-14，在 Windows x64、JDK 25、H2 2.4.240 文件库和 Lucene 9.12.3 上运行。构建目录中没有 PostgreSQL 模块。100 个已发布任务按 SQL 批量装入 100,000 个合成分块，向量为 64 维。数据装载 1.30 秒，建图 35.04 秒。30 次查询以 SDK 精确余弦结果作为对照。
+
+| DocumentIndexer.search | P50 ms | P95 ms | 与精确前十重合 |
+| --- | ---: | ---: | ---: |
+| 精确 | 100.54 | 124.07 | 300/300 |
+| Lucene + SQL | 11.98 | 15.48 | 298/300 |
+
+另测 8 线程 240 次查询，695.2 QPS，P95 14.22 毫秒。结果只描述本次运行，受文件缓存、并发负载和图构建影响。未计入远程模型延时。TaskProjectionTest 独立使用真实解析器、文件库和 worker，覆盖待审、换版、新来源和删除。

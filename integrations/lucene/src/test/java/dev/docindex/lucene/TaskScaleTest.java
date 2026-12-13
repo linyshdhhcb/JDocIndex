@@ -63,7 +63,9 @@ class TaskScaleTest {
     }
 
     @Test void originalSdk(@TempDir Path root) throws Exception {
-        var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
+        String url = Boolean.getBoolean("task.scale.file") ? "jdbc:h2:file:" + root.resolve("catalog")
+                : "jdbc:h2:mem:" + UUID.randomUUID();
+        var db = JdbcConnectionPool.create(url, "sa", "");
         try {
             JDocIndex.migrate(db);
             var config = new JDocIndex.Config("a", root, URI.create("http://localhost"), "random64",

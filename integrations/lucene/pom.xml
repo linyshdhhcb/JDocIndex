@@ -20,7 +20,7 @@
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>
-            <artifactId>docindex-app</artifactId>
+            <artifactId>docindex-task-sdk</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
