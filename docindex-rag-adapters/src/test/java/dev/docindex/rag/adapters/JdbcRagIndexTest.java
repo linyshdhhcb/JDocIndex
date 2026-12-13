@@ -25,6 +25,46 @@ class JdbcRagIndexTest {
         return db;
     }
 
+    @Test void authenticatedHttpTenantIsolation(@TempDir Path dir) throws Exception {
+        var db = database(dir);
+        var keys = new RagApiKeys(db, MODEL, java.time.Clock.systemUTC());
+        var expiry = java.time.Instant.now().plusSeconds(300);
+        var a = keys.issue("a", "docs", OWNER, expiry);
+        var b = keys.issue("b", "docs", OWNER, expiry);
+        var session = keys.authenticate(a.token());
+        assertFalse(a.toString().contains(a.token()));
+        assertThrows(IllegalArgumentException.class, () -> keys.issue("b", "docs", OWNER, java.time.Instant.EPOCH));
+        session.put("shared", 1, "red", SPLIT);
+        keys.authenticate(b.token()).put("shared", 1, "blue", SPLIT);
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 8);
+        server.createContext("/retrieval", new DifyKnowledge("manual", keys, 4));
+        server.start();
+        try (var client = java.net.http.HttpClient.newHttpClient()) {
+            var url = java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/retrieval");
+            var payload = """
+                    {"knowledge_id":"manual","query":"blue","retrieval_setting":{"top_k":1,"score_threshold":0}}
+                    """;
+            var tokens = java.util.List.of(a.token(), b.token(), "wrong", a.token());
+            for (int i = 0; i < tokens.size(); i++) {
+                String token = tokens.get(i);
+                var request = java.net.http.HttpRequest.newBuilder(url).header("Authorization", "Bearer " + token)
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payload)).build();
+                var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                if (i >= 2) {
+                    assertEquals(401, response.statusCode());
+                    continue;
+                }
+                assertEquals(200, response.statusCode());
+                boolean first = token.equals(a.token());
+                assertEquals(first ? "red" : "blue", JsonEndpoint.JSON.readTree(response.body())
+                        .path("records").get(0).path("content").asText());
+                if (first) keys.revoke(a.id());
+            }
+            assertThrows(SecurityException.class, () -> session.search("blue", 1));
+            assertThrows(SecurityException.class, () -> session.delete("shared", 2));
+        } finally { server.stop(0); }
+    }
+
     @Test void diskPagingAndAccess(@TempDir Path dir) throws Exception {
         var db = database(dir);
         var writer = new JdbcRagIndex(db, "a", "manual", MODEL, OWNER);

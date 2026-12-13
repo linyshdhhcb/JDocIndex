@@ -1,5 +1,7 @@
 # 当前交接
 
+RagApiKeys 与 DifyKnowledge 新构造器支持绑定租户的短期令牌。真实回环 HTTP 和 H2 双租户同名来源测试通过，覆盖撤销前已绑定的句柄。
+
 JdbcRagIndex 使用宿主 JDBC 和可撤销来源权限，H2 2.4.240 文件库通过 64 个并发任务、分页、同版本竞争、事务回滚、墓碑与租户测试。见 .build/jdbc.log。
 
 Milvus 分布式容器与查询节点、全进程强杀恢复通过，见 .build/fault.out。单机测试未模拟物理掉电。

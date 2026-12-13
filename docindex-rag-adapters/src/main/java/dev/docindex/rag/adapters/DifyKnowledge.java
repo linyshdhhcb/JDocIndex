@@ -17,15 +17,27 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Mount under /retrieval behind a TLS terminator with read and request deadlines. */
 public final class DifyKnowledge implements HttpHandler {
     private final String knowledgeId;
-    private final byte[] bearer;
-    private final SearchPort port;
+    private final java.util.function.Function<String, SearchPort> authenticate;
     private final Semaphore permits;
 
     public DifyKnowledge(String knowledgeId, String token, SearchPort port, int concurrency) {
         if (knowledgeId.isBlank() || token.isBlank() || concurrency < 1) throw new IllegalArgumentException();
         this.knowledgeId = knowledgeId;
-        this.bearer = ("Bearer " + token).getBytes(UTF_8);
-        this.port = Objects.requireNonNull(port);
+        var bearer = ("Bearer " + token).getBytes(UTF_8);
+        Objects.requireNonNull(port);
+        authenticate = value -> {
+            if (!MessageDigest.isEqual(bearer, value.getBytes(UTF_8))) throw new SecurityException();
+            return port;
+        };
+        permits = new Semaphore(concurrency);
+    }
+
+    /** The knowledge ID is a public route alias. Only the credential selects tenant and collection. */
+    public DifyKnowledge(String knowledgeId, RagApiKeys keys, int concurrency) {
+        if (knowledgeId.isBlank() || concurrency < 1) throw new IllegalArgumentException();
+        this.knowledgeId = knowledgeId;
+        Objects.requireNonNull(keys);
+        authenticate = value -> keys.authenticate(value.substring(7));
         permits = new Semaphore(concurrency);
     }
 
@@ -45,6 +57,8 @@ public final class DifyKnowledge implements HttpHandler {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     response = error(503, 3002, "Interrupted");
+                } catch (SecurityException denied) {
+                    response = error(401, 1002, "Unauthorized");
                 } catch (IOException | RuntimeException e) {
                     response = error(503, 3003, "Retrieval unavailable");
                 } finally {
@@ -64,7 +78,7 @@ public final class DifyKnowledge implements HttpHandler {
         if (!"POST".equals(exchange.getRequestMethod())) return error(405, 3004, "POST required");
         var auth = exchange.getRequestHeaders().getOrDefault("Authorization", List.of());
         if (auth.size() != 1 || !auth.getFirst().startsWith("Bearer ")) return error(401, 1001, "Bearer required");
-        if (!MessageDigest.isEqual(bearer, auth.getFirst().getBytes(UTF_8))) return error(401, 1002, "Unauthorized");
+        var port = authenticate.apply(auth.getFirst());
         var body = exchange.getRequestBody().readNBytes(65537);
         if (body.length > 65536) return error(413, 3005, "Request too large");
         // Older clients probe with an empty POST. Never run a query for a registration probe.

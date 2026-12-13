@@ -258,3 +258,18 @@ var result = index.search("pump pressure", 5);
 写端需单独授权 PUT 和 DELETE。先在事务外编码，再按来源加行锁，事务提交正文、范围与向量。重复修订且正文和范围不变时返回 false，旧修订或冲突内容被拒绝。删除保留墓碑。模型身份和维度参与隔离，切换模型需要重新建库。库中含明文，使用受限目录、最小权限和加密备份。调用方拥有连接池。
 
 This independent SearchPort uses versioned tables jdi_source_v1 and jdi_chunk_v1. H2 was tested on disk. No driver is required by the core. It scans cosine distances exactly in bounded pages under a serializable transaction and fetches source bodies for the top results. Scores are (cosine + 1) / 2. A returned Passage includes its entire authorized source. Memory depends on the winning documents, driver buffers and in-flight writes. Per write limits are 16 million UTF-16 units and 16 million vector components. This is a linear scan, intended for bounded collections. Use the existing ANN adapters for approximate search. No automatic migration, workflow lease, approval or outbox is implied. Keep original catalogs unchanged and reingest from verified sources when switching.
+
+## Scoped API keys
+
+RagApiKeys 在宿主进程内签发随机凭据，只保存摘要、授权策略和过期时间。管理员单独保管签发器。用 issue(tenant, collection, access, expiry) 生成专用密钥，安全交付一次，禁止日志记录 token()。用 revoke(id) 立即阻止后续认证与授权检查。定期调用 purgeExpired()。重启后全部失效，已开始的操作不会自动取消。
+
+```java
+var keys = new RagApiKeys(db, model, java.time.Clock.systemUTC());
+var issued = keys.issue("tenant-a", "manuals", (t, c, source, action) ->
+    action == JdbcRagIndex.Action.QUERY ||
+    action == JdbcRagIndex.Action.SEARCH && source.equals("pump"),
+    java.time.Instant.now().plusSeconds(3600));
+server.createContext("/retrieval", new DifyKnowledge("manual", keys, 8));
+```
+
+The public knowledge ID is a route alias. Only the bearer credential selects the tenant and collection. The host owns the issuer, passes a trusted authorization policy and protects the HTTP endpoint with TLS and deadlines. For multiple replicas use centralized authorization and revocation. This API does not change the single-token workflow HTTP example.
