@@ -22,7 +22,6 @@
         <module>docindex-job-dbscheduler</module>
         <module>docindex-task-api</module>
         <module>docindex-task-jdbc</module>
-        <module>docindex-job-contracts</module>
         <module>docindex-task-sdk</module>
         <module>docindex-app</module>
     </modules>

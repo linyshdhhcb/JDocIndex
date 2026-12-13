@@ -1,10 +1,9 @@
 package dev.docindex.app;
 
+import dev.docindex.task.TaskStore.*;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.docindex.store.postgres.PostgresCollections;
-import dev.docindex.store.postgres.PostgresIndexWork;
-import dev.docindex.store.postgres.PostgresIngestRequests;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -51,13 +50,13 @@ class HttpDocumentationTest {
                     "/v1/jobs/{id}/retry", "/v1/jobs/{id}/review", "/v1/jobs/{id}/cancel", "/v1/search",
                     "/v1/sources/{sourceKey}"), names(spec.required("paths")));
             checkReferences(spec, spec);
-            checkSchema(spec, "Collection", PostgresCollections.CollectionProfile.class);
-            checkSchema(spec, "Submission", PostgresIngestRequests.IngestResult.class);
-            checkSchema(spec, "Job", PostgresIngestRequests.JobInfo.class, "businessStatus");
-            checkSchema(spec, "Recovery", PostgresIndexWork.Recovery.class);
-            checkSchema(spec, "Review", PostgresIndexWork.Review.class);
+            checkSchema(spec, "Collection", CollectionProfile.class);
+            checkSchema(spec, "Submission", IngestResult.class);
+            checkSchema(spec, "Job", JobInfo.class, "businessStatus");
+            checkSchema(spec, "Recovery", Recovery.class);
+            checkSchema(spec, "Review", Review.class);
             checkSchema(spec, "Hit", IndexCommands.Hit.class);
-            checkSchema(spec, "Deletion", PostgresIngestRequests.Deletion.class);
+            checkSchema(spec, "Deletion", Deletion.class);
         }
     }
 

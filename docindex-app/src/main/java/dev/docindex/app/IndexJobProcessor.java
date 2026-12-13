@@ -89,7 +89,7 @@ final class IndexJobProcessor {
 
         var prepared = approvedArtifacts(attempt, scope);
         var chunks = prepared.chunks();
-        var profile = embedding.bind(LegacyTypes.task(collection));
+        var profile = embedding.bind(PostgresMapping.task(collection));
         for (int cursor = attempt.checkpoint().completedChunks(); cursor < chunks.size(); cursor += BATCH_SIZE) {
             if (!work.current(attempt)) return;
             var batch = chunks.subList(cursor, Math.min(cursor + BATCH_SIZE, chunks.size()));

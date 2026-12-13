@@ -201,14 +201,6 @@ def portable_runtime(dest, driver, version):
     (dest / "licenses/h2.txt").write_text(
         "H2 Database Engine 2.4.240 (MPL 2.0 or EPL 1.0)\n"
         "Source and license: https://github.com/h2database/h2database/tree/version-2.4.240\n", encoding="utf8")
-    filename = f"docindex-job-contracts-{version}.jar"
-    contracts = ROOT / "docindex-job-contracts"
-    shutil.copyfile(contracts / "target" / filename, lib / filename)
-    with ZipFile(dest / "sdk/job-contracts-sources.jar", "w", ZIP_DEFLATED) as archive:
-        src = contracts / "src/main/java"
-        for path in src.rglob("*.java"):
-            archive.write(path, path.relative_to(src))
-    lines.append(f"dev.docindex:docindex-job-contracts:{version}\t{sha(lib / filename)}\tProject\t{filename}")
     inventory.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
     for unwanted in ("compose.offline.yaml", "Dockerfile", "smoke-isolated.py"):
         (dest / unwanted).unlink(missing_ok=True)

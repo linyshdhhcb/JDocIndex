@@ -38,7 +38,7 @@ final class PostgresMigration {
                 throw new IOException("unsafe destination");
         }
         var profile = new PostgresCollections(pg).require(config.namespace(), name);
-        var jobs = new JdbcCatalog(target, config, binding).jobs(LegacyTypes.task(profile), null);
+        var jobs = new JdbcCatalog(target, config, binding).jobs(PostgresMapping.task(profile), null);
         var version = config.options().pipeline().version();
         String json = JSON.writeValueAsString(profile);
         try (var guard = PostgresMaintenance.lease(pg, null, false); var out = target.getConnection()) {

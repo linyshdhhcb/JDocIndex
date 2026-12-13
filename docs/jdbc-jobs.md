@@ -53,7 +53,7 @@ PostgreSQL 17 也通过了 [同一 JDBC 任务后端的冒烟测试](../integrat
 
 ## 原 SDK / Existing SDK
 
-JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。为兼容原 Java 方法签名，H2 使用单独编译的 docindex-job-contracts 提供旧返回类型。不要同时加载 job-contracts 与 store-postgres。
+JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。SDK 的集合、任务、复核和检索返回类型均为 dev.docindex.task.TaskStore 的公共记录。
 
 ## CLI 与 HTTP
 
@@ -79,20 +79,9 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 
 运行 `python scripts/check-h2-release.py PATH_TO_ZIP`。只使用解压包的 lib/* 编译原客户端和 UnifiedConsumer，验证 SDK 受理、HTTP worker、CLI 复核、跨进程授权撤销及恢复前后的证据。Linux x64 已在 Docker 断网容器中验收。AUTO_SERVER 需要主机名可解析，断网测试设置 --hostname localhost 与 JAVA_TOOL_OPTIONS=-Dh2.bindAddress=127.0.0.1，仅供同主机访问。单 JVM 可省略 AUTO_SERVER。H2 文件库不用于跨主机共享文件调度。
 
-## 二进制兼容性 / Binary compatibility
-
-运行 `python scripts/check-task-compat.py OLD_FULL.zip NEW_FULL.zip NEW_H2.zip`，在 JDK 25 下核对 22 个公开类型的成员描述符并运行旧客户端。仅使用可信发行包。
-
-用改造前完整 ZIP 的 lib/* 和 H2 驱动编译 scripts/LegacyTaskClient.java。运行时只加载编译产物和新 H2 发行包 lib/*，传入一个空临时目录。测试覆盖 JDocIndex.migrate、openWithModel、createCollection、submit、workerWithModel、getJob、review、search 与 delete。H2 包没有旧 PostgreSQL 实现类，直接实例化存储适配器的程序仍使用完整包。
-
-```powershell
-javac --enable-preview --release 25 -cp "$old/lib/*;$new/lib/h2-2.4.240.jar" -d "$work/classes" scripts/LegacyTaskClient.java
-java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$new/lib/*;$work/classes" LegacyTaskClient "$work"
-```
-
 ## 独立源码构建 / Independent build
 
-`./mvnw -pl docindex-task-sdk -am verify` builds the SDK, CLI, HTTP server and H2 worker without the PostgreSQL store, driver, Flyway or db-scheduler. Add H2 2.4.240 to the runtime classpath. The full `docindex-app` distribution excludes `docindex-job-contracts` and supplies the original nested types from `docindex-store-postgres`. Use one distribution per class loader. The legacy packages span JARs, so use the classpath.
+`./mvnw -pl docindex-task-sdk -am verify` builds the SDK, CLI, HTTP server and H2 worker without the PostgreSQL store, driver, Flyway or db-scheduler. Add H2 2.4.240 to the runtime classpath. Recompile pre-release clients against dev.docindex.task.TaskStore records. The SQL schema and HTTP payloads are unchanged.
 
 - 新调用方使用 `dev.docindex.task.TaskStore`。公共记录、任务操作和 `TaskProvider` 位于 docindex-task-api。
 - docindex-task-jdbc 提供 `TaskBackend`、H2 持久队列、文件扫描和维护。为 JDBC 产品实现 `TaskBackend` 后，在 META-INF/services/dev.docindex.app.TaskBackend 注册提供者。产品名匹配必须唯一。启动调度器的调用方负责关闭它，连接池和外部线程池仍由宿主关闭。

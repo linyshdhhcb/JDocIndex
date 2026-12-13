@@ -35,7 +35,7 @@ public final class PostgresTasks implements TaskBackend {
         }
         var cached = cache.lookup(profile, PostgresEmbeddingCache.Purpose.QUERY, List.of(hash)).get(hash);
         List<Float> vector;
-        var model = client.bind(LegacyTypes.task(profile));
+        var model = client.bind(PostgresMapping.task(profile));
         if (cached == null) {
             var response = client.embedMeasured(model, List.of(input));
             vector = response.vectors().getFirst();
@@ -117,7 +117,7 @@ public final class PostgresTasks implements TaskBackend {
         private JobInfo check(UUID id, Action action) throws SQLException {
             var job = new PostgresIngestRequests(db).requireJob(namespace(), id);
             require(job.collection(), job.sourceKey(), action);
-            return LegacyTypes.task(job);
+            return PostgresMapping.task(job);
         }
 
         private String actor(String supplied) {
@@ -128,7 +128,7 @@ public final class PostgresTasks implements TaskBackend {
             if (context.session() != null) throw new SecurityException("host only");
             var client = context.embeddings();
             var model = client.probe(context.settings().model());
-            return LegacyTypes.task(new PostgresCollections(db).create(namespace(), name, model.modelId(),
+            return PostgresMapping.task(new PostgresCollections(db).create(namespace(), name, model.modelId(),
                     model.digest(), model.dimensions(), client.contextLength(model), client.provider()));
         }
 
@@ -144,7 +144,7 @@ public final class PostgresTasks implements TaskBackend {
                 Files.deleteIfExists(input.path());
                 Files.deleteIfExists(input.path().getParent());
             }
-            return LegacyTypes.task(submission.result());
+            return PostgresMapping.task(submission.result());
         }
 
         @Override public JobInfo info(UUID id) throws SQLException { return check(id, Action.JOB_STATUS); }
@@ -155,12 +155,12 @@ public final class PostgresTasks implements TaskBackend {
 
         @Override public Recovery retry(UUID id, String request, String actor) throws SQLException {
             check(id, Action.JOB_RETRY);
-            return LegacyTypes.task(new PostgresIndexWork(db).retry(namespace(), id, request, actor(actor)));
+            return PostgresMapping.task(new PostgresIndexWork(db).retry(namespace(), id, request, actor(actor)));
         }
 
         @Override public java.util.Optional<Review> decision(UUID id) throws SQLException {
             check(id, Action.JOB_REVIEW);
-            return java.util.Optional.of(LegacyTypes.task(new PostgresIndexWork(db).review(namespace(), id)));
+            return java.util.Optional.of(PostgresMapping.task(new PostgresIndexWork(db).review(namespace(), id)));
         }
 
         @Override public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason)
@@ -168,20 +168,20 @@ public final class PostgresTasks implements TaskBackend {
             check(id, Action.JOB_REVIEW);
             var work = new PostgresIndexWork(db);
             java.util.Objects.requireNonNull(request, "request");
-            return LegacyTypes.task(work.decide(namespace(), id, hash, actor(actor), request,
+            return PostgresMapping.task(work.decide(namespace(), id, hash, actor(actor), request,
                     approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason));
         }
 
         @Override public Deletion delete(String collection, String key, String request) throws SQLException {
             require(collection, key, Action.JOB_DELETE);
-            return LegacyTypes.task(new PostgresIngestRequests(db).delete(profile(collection), key, request));
+            return PostgresMapping.task(new PostgresIngestRequests(db).delete(profile(collection), key, request));
         }
 
         @Override public List<SearchHit> search(String name, String query, int limit)
                 throws SQLException, IOException, InterruptedException {
             var policy = require(name, "", Action.JOB_QUERY);
             return PostgresTasks.search(db, namespace(), name, query, limit, context.embeddings(), policy)
-                    .stream().map(LegacyTypes::task).toList();
+                    .stream().map(PostgresMapping::task).toList();
         }
     }
 }

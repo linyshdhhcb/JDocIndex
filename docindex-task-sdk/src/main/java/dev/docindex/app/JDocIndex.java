@@ -1,15 +1,13 @@
 package dev.docindex.app;
 
+import dev.docindex.task.TaskStore.*;
+
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.ReviewPolicy;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JdbcRagKeys;
 import dev.docindex.rag.adapters.JdbcRagIndex.Action;
-import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
-import dev.docindex.store.postgres.PostgresCollections.SearchHit;
-import dev.docindex.store.postgres.PostgresIndexWork;
-import dev.docindex.store.postgres.PostgresIngestRequests;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -141,7 +139,7 @@ public final class JDocIndex {
     public record JobProgress(UUID jobId, long generation, long dispatchSeq, String status, String stage,
                               int completedChunks, int chunkCount, String errorCode, String qualityReportSha256,
                               boolean active) {
-        static JobProgress from(PostgresIngestRequests.JobInfo job) {
+        static JobProgress from(JobInfo job) {
             return new JobProgress(job.id(), job.generation(), job.dispatchSeq(), job.status(), job.stage(),
                     job.completedChunks(), job.chunkCount(), job.errorCode(), job.qualityReportSha256(), job.active());
         }
@@ -243,22 +241,22 @@ public final class JDocIndex {
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
             if (session != null) throw new SecurityException("host only");
-            return LegacyTypes.legacy(store().create(name));
+            return store().create(name);
         }
 
-        public PostgresIngestRequests.IngestResult submit(String collection, String key, String request, Path file)
+        public IngestResult submit(String collection, String key, String request, Path file)
                 throws IOException, SQLException {
             return submit(collection, key, request, file.getFileName().toString(), () -> Files.newInputStream(file));
         }
 
-        public PostgresIngestRequests.IngestResult submit(String collection, String key, String request,
+        public IngestResult submit(String collection, String key, String request,
                                                          String name, Source source) throws IOException, SQLException {
             require(collection, key, Action.JOB_SUBMIT);
-            return LegacyTypes.legacy(store().submit(collection, key, request, name, source));
+            return store().submit(collection, key, request, name, source);
         }
 
-        public PostgresIngestRequests.JobInfo getJob(UUID id) throws SQLException {
-            return LegacyTypes.legacy(store().info(id));
+        public JobInfo getJob(UUID id) throws SQLException {
+            return store().info(id);
         }
 
         /** Observe the initial snapshot and subsequent changes at one-second intervals. */
@@ -310,22 +308,22 @@ public final class JDocIndex {
             return store().cancel(id);
         }
 
-        public PostgresIndexWork.Recovery retry(UUID id, String request, String actor) throws SQLException {
-            return LegacyTypes.legacy(store().retry(id, request, actor));
+        public Recovery retry(UUID id, String request, String actor) throws SQLException {
+            return store().retry(id, request, actor);
         }
 
-        public PostgresIndexWork.Review review(UUID id, String hash, String actor, String request,
+        public Review review(UUID id, String hash, String actor, String request,
                                                boolean approve, String reason) throws SQLException {
-            return LegacyTypes.legacy(store().review(id, hash, actor, Objects.requireNonNull(request), approve, reason));
+            return store().review(id, hash, actor, Objects.requireNonNull(request), approve, reason);
         }
 
-        public PostgresIngestRequests.Deletion delete(String collection, String key, String request) throws SQLException {
+        public Deletion delete(String collection, String key, String request) throws SQLException {
             require(collection, key, Action.JOB_DELETE);
-            return LegacyTypes.legacy(store().delete(collection, key, request));
+            return store().delete(collection, key, request);
         }
 
-        PostgresIndexWork.Review decision(UUID id) throws SQLException {
-            return store().decision(id).map(LegacyTypes::legacy).orElse(null);
+        Review decision(UUID id) throws SQLException {
+            return store().decision(id).orElse(null);
         }
 
         public List<SearchHit> search(String collection, String query, int limit)
@@ -334,7 +332,7 @@ public final class JDocIndex {
             var snapshot = projections.get(collection);
             var hits = snapshot == null ? store().search(collection, query, limit)
                     : projected().search(collection, query, limit, snapshot);
-            return hits.stream().map(LegacyTypes::legacy).toList();
+            return hits;
         }
 
         @Override public void close() {

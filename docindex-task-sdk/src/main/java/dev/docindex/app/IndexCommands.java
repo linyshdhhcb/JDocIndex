@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.task.TaskStore.*;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.parser.ParserProcessRunner;
@@ -9,8 +11,6 @@ import dev.docindex.app.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JsonEndpoint;
 import dev.docindex.rag.adapters.OpenAiModels;
-import dev.docindex.store.postgres.PostgresCollections;
-import dev.docindex.store.postgres.PostgresIndexWork;
 
 import java.io.IOException;
 import java.net.URI;
@@ -119,7 +119,7 @@ final class IndexCommands {
         }
     }
 
-    static List<Hit> hits(List<PostgresCollections.SearchHit> results) throws IOException {
+    static List<Hit> hits(List<SearchHit> results) throws IOException {
         var hits = new ArrayList<Hit>();
         for (var hit : results) {
             hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
@@ -218,8 +218,8 @@ final class IndexCommands {
             }
         }
         var decision = switch (args[1]) {
-            case "approve" -> PostgresIndexWork.Decision.APPROVE;
-            case "reject" -> PostgresIndexWork.Decision.REJECT;
+            case "approve" -> Decision.APPROVE;
+            case "reject" -> Decision.REJECT;
             default -> throw new IllegalArgumentException("Expected review approve, reject or get");
         };
         var options = new java.util.HashMap<String, String>();
@@ -232,7 +232,7 @@ final class IndexCommands {
         try (var transport = transport(); var index = index(transport)) {
             return JSON.writeValueAsString(index.review(id, options.get("--report-hash"),
                 options.getOrDefault("--actor", System.getProperty("user.name", "local")),
-                options.getOrDefault("--idempotency-key", "job:" + id), decision == PostgresIndexWork.Decision.APPROVE, options.get("--reason")));
+                options.getOrDefault("--idempotency-key", "job:" + id), decision == Decision.APPROVE, options.get("--reason")));
         }
     }
 

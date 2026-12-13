@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 开发阶段取消旧二进制兼容目标。移除 job-contracts、LegacyTypes 和旧版 ABI 验收。SDK 返回 TaskStore 记录，早期客户端需重编。以下历史验收按各自提交解释。
+
 ## 2026-12-14 独立任务 SDK 验收
 
 - ff36431，JDK 25，Maven 3.9.6 离线 `-Plucene verify`，10 分 29 秒，165 项全部通过，零跳过。日志 .build/fullsdk.log。仅含 SDK 依赖源码的隔离目录通过 StandaloneSdkTest 和 Lucene 测试，见 .build/source-verify.log、.build/file-verify.log。
