@@ -1,5 +1,6 @@
 """Run the configured backend through the real JDocIndex CLI. No model substitutes."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,10 @@ FIXTURES = ROOT / "docindex-parser-xberg/src/test/resources/fixtures"
 
 
 def check(command, backend, sample, expected):
+    cases = json.loads((ROOT / "evaluation/cases.json").read_bytes())
+    case = next((row for row in cases if ROOT / row["file"] == sample), None)
+    if case and hashlib.sha256(sample.read_bytes()).hexdigest() != case["sha256"]:
+        raise ValueError("Evaluation document changed")
     with tempfile.TemporaryDirectory(prefix="jdi-parser-") as temp:
         output = Path(temp, "out")
         result = subprocess.run([*command, "process", str(sample), "--out", str(output)],
@@ -33,6 +38,16 @@ def check(command, backend, sample, expected):
                 if page["number"] != number or phrase not in content or not any(
                         r["pdfPage"] == number for chunk in chunks for r in chunk["sourceRanges"]):
                     raise ValueError("Invalid page attribution")
+                if backend == "paddleocr" and number == len(expected):
+                    # Ignore layout whitespace, but compare every character, zero and decimal point.
+                    truth = "原生文档解析验证额定压力001.50bar"
+                    if "".join(content.split()) != truth:
+                        raise ValueError("OCR character regression")
+                    if not any("额定压力001.50bar" in "".join(chunk["text"].split()) and any(
+                            r["pdfPage"] == number and r["markdownStart"] >= span["start"]
+                            and r["markdownEnd"] <= span["end"] for r in chunk["sourceRanges"])
+                            for chunk in chunks):
+                        raise ValueError("Missing OCR evidence in the indexed text")
         print(backend, sample.name, len(chunks), "chunks, review and evidence OK")
 
 
