@@ -218,7 +218,7 @@ Each run logs stage transitions in its own JSONL file. Failure diagnostics colle
 
 2026-12-13 · Qdrant 1.13.4 and Elasticsearch 8.17.3 passed the Windows ZIP gate. After one acknowledged remote batch the test interrupts local encoding, reopens with rollback, then repeats with replay. It checks both remote cardinality and active revisions. This tests client recovery, not server crash durability.
 
-Milvus 2.5.4 以单机模式通过同一验收。容器使用内嵌 etcd 和本地存储，测试结束后删除。未验证分布式部署或外部对象存储。
+Milvus 2.5.4 以单机模式通过同一验收。容器使用内嵌 etcd 和本地存储，测试结束后删除。另见下方的单机分布式故障测试。
 
 Milvus 2.5.4 passed the same gate in standalone mode with embedded etcd and local storage. The disposable test does not cover distributed operation or external object storage.
 
@@ -233,3 +233,9 @@ The stock service route failed on 1.9.1. The opt-in overlay patches only a match
 Linux x64 的发行包需带 ONNX 或由宿主提供动态库。已在 Docker Desktop 的 WSL2 Linux 内核、Debian glibc 2.36 上断网实跑，使用实际 JAR 与校验锁检查精简结果。
 
 Build with `python scripts/package-release.py --platform linux-x64 --bundle-onnx`. On the target Linux host run `python scripts/check-platform.py linux-x64` from the build checkout. The runtime inventory must point to the original Xberg JAR on that host. The native checks passed with JDK 25.0.5.1. ARM64 and macOS require their own runners.
+
+### Milvus cluster recovery
+
+运行 `python scripts/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
+
+The single-host distributed gate verifies the real release contract, individual query node loss and simultaneous process termination followed by recovery from persistent volumes. The cold read timer starts after readiness. It does not simulate physical power loss, multi-host network partitions, storage loss or quorum failover. Kafka, etcd and object storage each run a single instance.

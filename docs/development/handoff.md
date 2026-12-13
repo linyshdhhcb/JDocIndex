@@ -1,5 +1,7 @@
 # 当前交接
 
+Milvus 分布式容器与查询节点、全进程强杀恢复通过，见 .build/fault.out。单机测试未模拟物理掉电。
+
 Linux x64 已在断网容器运行 check-platform.py linux-x64，JDK 25.0.5.1、glibc 2.36、ONNX 1.24.2。CLI、SDK、Dify 直连和三项原生加载失败检查通过，见 .build/native-linux.log。macOS 仍缺 Apple Silicon 运行机。
 
 Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build/dify191.out。原版行为未改变。
