@@ -86,7 +86,21 @@ python scripts/demo.py
 
 ## 接入现有 Java 项目
 
-要先验证 SDK，可将[首页示例](../README.md#在-java-中处理文档)保存为解压目录下的 `IndexExample.java`，使用 JDK 25 在该目录运行。Windows PowerShell 命令如下。
+要先验证 SDK，可将以下示例保存为解压目录下的 `IndexExample.java`，使用 JDK 25 在该目录运行。Windows PowerShell 命令如下。
+
+```java
+import dev.docindex.app.JDocIndex;
+import java.nio.file.Path;
+
+public class IndexExample {
+    public static void main(String[] args) throws Exception {
+        try (var processor = JDocIndex.processor(JDocIndex.Options.defaults())) {
+            var result = processor.process(Path.of(args[0]), Path.of(args[1]));
+            System.out.println(result);
+        }
+    }
+}
+```
 
 ```powershell
 javac -cp "lib/*" IndexExample.java

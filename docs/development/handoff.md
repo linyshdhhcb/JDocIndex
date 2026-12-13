@@ -1,5 +1,8 @@
 # 当前交接
 
+2026-12-14 · [中](../../README.md) / [英](../../README.en.md)首页共用[快速入门](../quickstart.md)和[架构图](../architecture.md)。Windows x64 与 Linux x64 容器实跑 Consumer，确认 Markdown 原文和 JSONL 分块。本地临时 PostgreSQL 17、Ollama 与 Windows 发行包演示通过。两张 Mermaid 图已在本机浅色和深色主题渲染。社区入口见[变更记录](../../CHANGELOG.md)与[安全策略](../../SECURITY.md)。发布前检查 GitHub 私密报告设置。
+
+
 2026-12-14 · GitHub 首页保留检索示例与接入导航。原详细操作移至[使用指南](../guide.md)。自有代码采用 [MIT](../../LICENSE)，发行包和两套 Docker 构建均纳入许可文件。
 
 ## 2026-12-14 开发版新基线（7839ad6）

@@ -1,0 +1,22 @@
+# Changelog · 变更记录
+
+## Unreleased · 未发布
+
+`0.1.0-SNAPSHOT` is a development build. The entries below describe the current source tree.
+当前为开发快照，以下内容尚未正式发布。
+
+### Added · 新增
+
+- [Transactional indexing](docs/jdbc-jobs.md) with H2 or PostgreSQL, review gates, retries and versioned publication. 支持两种任务后端、复核、重试与版本发布。
+- [Standalone processing](examples/consumer/Stages.java) and [composable retrieval](docs/development/rag.md) with BM25, vector search, fusion and reranking. 支持独立文档处理、混合召回与精排。
+- [Shared authorization](docs/shared-authorization.md) and [incremental Lucene indexes](integrations/lucene/README.md). 支持集中授权与按查询增量刷新的 Lucene 索引。
+- [MIT licensing](LICENSE), [quickstart](docs/quickstart.md) and [security policy](SECURITY.md). 补齐许可、快速入门和安全报告流程。
+
+### Breaking changes · 不兼容变更
+
+- The SDK now returns `dev.docindex.task.TaskStore` records. The pre-release `docindex-job-contracts` bridge was removed. Update imports and recompile against the [task API](docindex-task-api). 请替换旧类型并重新编译。
+- The [Dify integration](docs/development/rag.md) targets stock Dify 1.21.0. The 1.9.1 patch is no longer shipped. Dify 验收基线已升级，旧补丁已移除。
+
+### Known limitations · 已知限制
+
+See the [tracking list](docs/ISSUES.md). The Lucene benchmark covers 100,000 chunks. 十万分块的检索结果不能推算十万份文档的导入耗时。
