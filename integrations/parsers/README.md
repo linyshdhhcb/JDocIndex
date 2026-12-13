@@ -6,7 +6,9 @@
 | --- | --- | --- |
 | docling | `python -m pip install docling==2.48.0` | DOCX、Markdown、文本 PDF。PDF 需预置 Docling 布局模型，不开启 OCR。 |
 | paddleocr | `python -m pip install paddleocr==2.9.1 paddlepaddle==2.6.2 "numpy<2" pypdfium2` | 中文 CPU OCR，PNG、JPEG 和 PDF。PDF 逐页二倍渲染，每页最多 2500 万像素。 |
-| mineru | `python -m pip install "mineru[pipeline]==2.5.4"` | 本地 pipeline 模式 PDF。预先使用 MinerU 模型下载工具准备 pipeline 权重，`MINERU_TOOLS_CONFIG_JSON` 指向含 `models-dir.pipeline` 绝对路径的配置。 |
+| mineru / mineru-text | `python -m pip install "mineru[pipeline]==2.5.4"` | 本地 pipeline 模式 PDF。预先使用 MinerU 模型下载工具准备 pipeline 权重，`MINERU_TOOLS_CONFIG_JSON` 指向含 `models-dir.pipeline` 绝对路径的配置。 |
+
+使用 `mineru-text` 时关闭公式识别，保留布局、表格与 OCR。使用 `mineru` 时还需 YOLO 公式检测和 UniMERNet 权重。某页的 MinerU Markdown 完全为空时，只尝试该页原 PDF 的嵌入文本，以 REVIEW 警告记录恢复页号。没有文本层时保留缺失状态。可通过 `OMP_NUM_THREADS`、`MKL_NUM_THREADS` 限制 CPU 并行，并设置 `MINERU_DEVICE_MODE=cpu`。首次加载大模型可能需要提高 `DOCINDEX_PARSER_TIMEOUT_SECONDS`。
 
 ## 运行
 
@@ -28,6 +30,6 @@ SDK 通过 `PythonParser.load(backend, python, script, revision)` 构建配置�
 
 ## 可靠性边界
 
-脚本 SHA-256、后端与部署版本参与处理指纹。父进程限制运行时间为两分钟、结果为 16 MiB，并校验快照哈希。空页不作为确认空白，未通过解析的任务不会自动降级到其他后端。解析结果必须人工复核，OCR 空格与标点可能变化。外部进程仍有运行账号的文件访问权限，应使用受限账号及只读模型目录。项目不附带第三方模型，部署方需单独核对许可证。
+脚本 SHA-256、后端与部署版本参与处理指纹。父进程默认限制运行时间为两分钟、结果为 16 MiB，并校验快照哈希。空页不作为确认空白，未通过解析的任务不会自动降级到其他后端。解析结果必须人工复核，OCR 空格与标点可能变化。外部进程仍有运行账号的文件访问权限，应使用受限账号及只读模型目录。项目不附带第三方模型，部署方需单独核对许可证。
 
 The optional Python worker uses the same snapshot, timeout, review and publication pipeline as the Java CLI. Configure one trusted environment per backend. Pin dependency and model revisions, provision weights before starting workers, and rerun `check.py` after changes. This is process isolation, not an operating-system sandbox.

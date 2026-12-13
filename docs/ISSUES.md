@@ -62,7 +62,7 @@
 | 30 | 能否支持 EPUB、WPS、OFD、EML、ZIP？ | 上述格式尚未逐一完成解析、证据定位和发布验收。 | 🟡 P2 | 否 |
 | 31 | 手机拍照、阴影、弯曲文档识别效果差 | 合成倾斜样例已通过，仍缺真实手机拍摄、阴影和页面弯曲样本。 | 🟠 P1 | 否 |
 | 32 | 能否提取图片内容、图表含义和流程图语义？ | 能保留部分图片资源并提取文字，尚未提供通用图表和流程图语义理解。 | 🟠 P1 | 否 |
-| 33 | 能否接入 MinerU、PaddleOCR、Docling？ | [本地进程适配器](../integrations/parsers/README.md)已接入 SDK 与任务入口。CLI 实测 Docling 2.48.0 DOCX、PaddleOCR 2.9.1 中文和混合页 PDF 通过。MinerU 2.5.4 尚待完整模型推理验收。 | 🟠 P1 | 否 |
+| 33 | 能否接入 MinerU、PaddleOCR、Docling？ | [本地进程适配器](../integrations/parsers/README.md)已接入 SDK 与任务入口。CLI 实测 Docling 2.48.0 DOCX、PaddleOCR 2.9.1 中文和混合页 PDF 通过。MinerU 2.5.4 的 mineru-text 模式已通过同一组 PDF，完整公式模式仍待验收。 | 🟠 P1 | 否 |
 | 34 | 能否保留原始坐标 Bounding Box 用于高亮？ | 当前检索以 Markdown 区间、原页、幻灯片和工作表等为主，缺少统一的坐标高亮接口。 | 🟠 P1 | 否 |
 | 35 | 页眉、页脚、水印、目录重复进入索引怎么办？ | 已有[清洗与复核流程](development/p2-acceptance.md)，仍需验证跨页重复内容过滤和正文误删率。 | 🟠 P1 | 否 |
 

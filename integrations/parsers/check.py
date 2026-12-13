@@ -59,8 +59,8 @@ if __name__ == "__main__":
     cli = ["java", "-cp", args.classpath, "dev.docindex.app.DocIndexMain"]
     if name == "docling":
         check(cli, name, FIXTURES / "p0a-sample.docx", ["原生文档解析验证"])
-    elif name in ("paddleocr", "mineru"):
+    elif name in ("paddleocr", "mineru", "mineru-text"):
         check(cli, name, ROOT / "evaluation/zh.pdf", ["额定压力"])
         check(cli, name, FIXTURES / "p1-pdf-mixed.pdf", ["003.50", "额定压力"])
     else:
-        parser.error("Select docling, paddleocr or mineru")
+        parser.error("Select docling, paddleocr, mineru or mineru-text")

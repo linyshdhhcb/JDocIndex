@@ -69,7 +69,7 @@ final class IndexCommands {
             error = failure.getMessage() != null && failure.getMessage().startsWith("NATIVE_LOAD_FAILED:")
                     ? failure.getMessage() : "PARSER_PROBE_FAILED: check the configured parser runtime";
         }
-        boolean miner = pipeline.external() != null && pipeline.external().backend().equals("mineru");
+        boolean miner = pipeline.external() != null && pipeline.external().backend().startsWith("mineru");
         return new ParserHealth(error == null, profile, pipeline.ocr().languages(),
                 miner ? (error == null ? "ENABLED" : "UNAVAILABLE") : "DISABLED", error);
     }

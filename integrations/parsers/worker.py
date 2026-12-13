@@ -78,7 +78,7 @@ def paddleocr(source, count):
         return [recognize(image)]
 
 
-def mineru(source, count):
+def mineru(source, count, *, formula, recovered):
     os.environ["MINERU_MODEL_SOURCE"] = "local"
     from mineru.cli.common import do_parse
     from mineru.backend.pipeline.pipeline_middle_json_mkcontent import union_make
@@ -88,8 +88,11 @@ def mineru(source, count):
     if not root or not Path(root).is_absolute() or not Path(root).is_dir():
         raise ValueError("Missing local MinerU pipeline models")
     from mineru.utils.enum_class import ModelPath
-    for key in ("doclayout_yolo", "layout_reader", "pytorch_paddle", "slanet_plus", "unet_structure",
-                "paddle_table_cls", "paddle_orientation_classification", "yolo_v8_mfd", "unimernet_small"):
+    models = ["doclayout_yolo", "layout_reader", "pytorch_paddle", "slanet_plus", "unet_structure",
+              "paddle_table_cls", "paddle_orientation_classification"]
+    if formula:
+        models.extend(["yolo_v8_mfd", "unimernet_small"])
+    for key in models:
         if not (Path(root) / getattr(ModelPath, key)).exists():
             raise ValueError("Missing MinerU model " + key)
     if source is None:
@@ -97,7 +100,7 @@ def mineru(source, count):
     if not count:
         raise ValueError("Expected PDF")
     with tempfile.TemporaryDirectory(dir=".") as out:
-        do_parse(out, ["input"], [source.read_bytes()], ["ch"], backend="pipeline",
+        do_parse(out, ["input"], [source.read_bytes()], ["ch"], backend="pipeline", formula_enable=formula,
                  f_draw_layout_bbox=False, f_draw_span_bbox=False, f_dump_md=False,
                  f_dump_model_output=False, f_dump_orig_pdf=False, f_dump_content_list=False)
         data = Path(out, "input/auto/input_middle.json")
@@ -106,7 +109,28 @@ def mineru(source, count):
         pages = json.loads(data.read_bytes())["pdf_info"]
         if [p["page_idx"] for p in pages] != list(range(count)):
             raise ValueError("Unexpected MinerU page set")
-        return [union_make([p], MakeMode.NLP_MD, "images") for p in pages]
+        output = [union_make([p], MakeMode.NLP_MD, "images") for p in pages]
+        # A page containing only a title can be entirely suppressed as furniture by MinerU.
+        # Recover only the same page's embedded text. Do not append duplicates or invent OCR.
+        if any(not page.strip() for page in output):
+            import pypdfium2 as pdfium
+            with pdfium.PdfDocument(source) as pdf:
+                for index, text in enumerate(output):
+                    if text.strip():
+                        continue
+                    page = pdf[index]
+                    try:
+                        layer = page.get_textpage()
+                        try:
+                            original = layer.get_text_bounded().strip()
+                        finally:
+                            layer.close()
+                    finally:
+                        page.close()
+                    if original:
+                        recovered.append(index + 1)
+                        output[index] = original
+        return output
 
 
 def response(req, pages, count):
@@ -131,10 +155,14 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(name) != VERSIONS[name]:
+    package = "mineru" if name == "mineru-text" else name
+    if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
-    backend = {"docling": docling, "paddleocr": paddleocr, "mineru": mineru}[name]
+    from functools import partial
+    recovered = []
+    backend = {"docling": docling, "paddleocr": paddleocr,
+               "mineru": partial(mineru, formula=name == "mineru", recovered=recovered)}[package]
     if mode == "probe":
         backend(None, 0)
         return
@@ -152,7 +180,12 @@ def main(name, digest, mode):
             count = len(pdf)
         if not 1 <= count <= 2000:
             raise ValueError("Invalid page count")
-    data = json.dumps(response(req, backend(source, count), count), ensure_ascii=False).encode()
+    result = response(req, backend(source, count), count)
+    if recovered:
+        result["diagnostics"].update(warningCount=len(recovered), warnings=[
+            dict(source="mineru", message=f"Using PDF text layer for omitted page {page}",
+                 impact="REVIEW", shortened=False) for page in recovered[:64]])
+    data = json.dumps(result, ensure_ascii=False).encode()
     if len(data) > req["maxResultBytes"]:
         raise ValueError("Result too large")
     with Path("result.json").open("xb") as out:

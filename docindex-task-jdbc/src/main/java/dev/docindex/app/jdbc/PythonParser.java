@@ -12,7 +12,7 @@ import java.util.Set;
 
 /** Trusted deployment settings. The revision identifies pinned models and Python dependencies. */
 public record PythonParser(String backend, Path python, Path script, String revision, String digest) {
-    private static final Set<String> BACKENDS = Set.of("docling", "paddleocr", "mineru");
+    private static final Set<String> BACKENDS = Set.of("docling", "paddleocr", "mineru", "mineru-text");
 
     public PythonParser {
         if (!BACKENDS.contains(backend) || !python.isAbsolute() || !script.isAbsolute()
@@ -38,7 +38,7 @@ public record PythonParser(String backend, Path python, Path script, String revi
         String name = env.getOrDefault("DOCINDEX_PARSER", "xberg");
         if ("xberg".equals(name)) return null;
         if (!BACKENDS.contains(name)) {
-            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, docling, paddleocr or mineru");
+            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, docling, paddleocr, mineru or mineru-text");
         }
         return load(name, Path.of(required(env, "DOCINDEX_PARSER_PYTHON")),
                 Path.of(required(env, "DOCINDEX_PARSER_SCRIPT")), required(env, "DOCINDEX_PARSER_REVISION"));

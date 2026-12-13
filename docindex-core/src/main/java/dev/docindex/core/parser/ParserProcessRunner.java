@@ -81,7 +81,7 @@ public final class ParserProcessRunner {
         if (command.size() > 2 && "-I".equals(command.get(1)) && "-B".equals(command.get(2))) {
             var allowed = Set.of("PATH", "SYSTEMROOT", "WINDIR", "HOME", "USERPROFILE", "TEMP", "TMP",
                     "TMPDIR", "LANG", "LC_ALL", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
-                    "HF_HOME", "DOCINDEX_PADDLE_MODELS", "MINERU_TOOLS_CONFIG_JSON", "CUDA_VISIBLE_DEVICES");
+                    "HF_HOME", "DOCINDEX_PADDLE_MODELS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "MINERU_DEVICE_MODE", "MINERU_TOOLS_CONFIG_JSON", "CUDA_VISIBLE_DEVICES");
             builder.environment().keySet().removeIf(k -> !allowed.contains(k.toUpperCase(java.util.Locale.ROOT)));
         }
         Process process = builder.start();
