@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 · 第 06 项验证已有 linux-x64 ZIP。Docker --network none，Linux 6.6.87.2 WSL2、glibc 2.36、JDK 25.0.5.1，解压后执行 `sh bin/docindex process examples/consumer/example.txt --out local`，Markdown 命中 001.50 bar，`python check-host.py` 报告 PASS。启动器自动加入包内 ONNX 路径。
+
 2026-12-14 · 第 33 项新增[独立解析进程](../../integrations/parsers/README.md)。20 项 Java 测试通过，Docling DOCX 与 PaddleOCR 两份 PDF 已通过真实 CLI 处理、分块和复核门禁。MinerU 权重验收独立跟踪。
 
 2026-12-14 · Docker Desktop Linux x64 + 独立 Compose v2.32.4。`python scripts/demo.py` 实测 77.22 秒，`python scripts/check-quickstart.py` 实测 68.06 秒，重建后通过新回环端口命中 `001.50 bar`。使用构建缓存，耗时不代表首次下载。修复构建输出被隐藏和 Windows GBK 重定向掩盖原始错误的问题。临时项目已清理。

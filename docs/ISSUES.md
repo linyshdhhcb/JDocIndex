@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **23 项**，未完成 **27 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **24 项**，未完成 **26 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 11 | 8 |
+| 🔴 P0 | 19 | 12 | 7 |
 | 🟠 P1 | 28 | 11 | 17 |
 | 🟡 P2 | 3 | 1 | 2 |
 
@@ -25,7 +25,7 @@
 | 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | [本机 Maven 构建](guide.md#本机-maven-构建)已实测 Windows PowerShell、Maven 3.9.6、JDK 25.0.2，复用缓存离线完成 office 与 pdf-evidence 多模块打包和 runtime.list 生成，不依赖 Wrapper。 | 🔴 P0 | 是 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。Docker Desktop Linux x64 容器已实测启动、复核、发布、重建与检索。 | 🔴 P0 | 是 |
-| 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |
+| 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | [Linux 运行手册](development/p4-release.md)的内置 ONNX 发行包在 Linux x64、glibc 2.36、JDK 25 的断网 Docker 容器内通过 check-host 和实际文档处理。仅覆盖 WSL2 Linux x64，不包含 ARM64 或 musl。 | 🔴 P0 | 是 |
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
 | 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
