@@ -190,7 +190,7 @@ python scripts/check-harness.py
 
 `docindex collection create NAME` 探测并冻结 Ollama 模型。`docindex search --collection NAME --query TEXT` 使用该 collection 的模型和已发布版本检索。可设置 `DOCINDEX_NAMESPACE`、`DOCINDEX_OLLAMA_URL`、`DOCINDEX_OLLAMA_MODEL`，默认分别为 `local`、`http://127.0.0.1:11434`、`embeddinggemma:300m`。`DOCINDEX_OLLAMA_MODEL` 用于创建 collection 和 `doctor` 探测。
 
-`docindex doctor` 输出 Java、产物目录、PostgreSQL、pgvector、迁移和 Ollama 模型的检查结果。运行时组件缺失或探测失败时返回非零状态。其中 `parser` 字段记录子 JVM 的 Xberg 原生探测、OCR 语言和增强器状态。MinerU 默认关闭，本构建未包含该可选运行时。
+`docindex doctor` 输出 Java、产物目录、PostgreSQL、pgvector、迁移和 Ollama 模型的检查结果。运行时组件缺失或探测失败时返回非零状态。其中 `parser` 字段记录子 JVM 的 Xberg 原生探测、OCR 语言和增强器状态。可配置[独立 Docling、PaddleOCR 或 MinerU 解析环境](../integrations/parsers/README.md)，默认不启用。
 
 启用中文 OCR 时，将 `DOCINDEX_OCR_TESSDATA_DIR` 指向已准备好的 Tesseract 语言数据目录。`DOCINDEX_OCR_LANGUAGES` 默认使用 `chi_sim+eng`。`parse`、`process` 和 `worker` 使用该配置，`ingest` 会把语言及训练数据哈希写入处理指纹。提交端与 worker 使用相同配置，语言数据变更后的文档需要重新提交。 [P0 样本和验证](development/p0-kickoff.md#本地解析与处理)
 

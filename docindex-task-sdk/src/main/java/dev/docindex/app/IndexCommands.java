@@ -63,13 +63,15 @@ final class IndexCommands {
         String error;
         try {
             var result = new ParserProcessRunner().run(DocIndexMain.workerCommand(pipeline, true),
-                    Path.of("").toAbsolutePath(), Duration.ofSeconds(45), 4096);
+                    Path.of("").toAbsolutePath(), Duration.ofSeconds(pipeline.external() == null ? 45 : 120), 4096);
             error = result.exitCode() == 0 ? null : ParserWorkerException.description(result.exitCode());
         } catch (IOException failure) {
             error = failure.getMessage() != null && failure.getMessage().startsWith("NATIVE_LOAD_FAILED:")
-                    ? failure.getMessage() : "PARSER_PROBE_FAILED: check the child JVM and Xberg runtime";
+                    ? failure.getMessage() : "PARSER_PROBE_FAILED: check the configured parser runtime";
         }
-        return new ParserHealth(error == null, profile, pipeline.ocr().languages(), "DISABLED", error);
+        boolean miner = pipeline.external() != null && pipeline.external().backend().equals("mineru");
+        return new ParserHealth(error == null, profile, pipeline.ocr().languages(),
+                miner ? (error == null ? "ENABLED" : "UNAVAILABLE") : "DISABLED", error);
     }
 
     private static boolean directoryWritable(Path directory) {
@@ -292,7 +294,7 @@ final class IndexCommands {
     private static JDocIndex.Config config() throws IOException {
         var pipeline = IndexPipeline.fromEnvironment();
         var options = new JDocIndex.Options(pipeline.maxChunkCodePoints(), pipeline.policy(), pipeline.ocr().tessdata(),
-                String.join("+", pipeline.ocr().languages()), pipeline.excelProvider() != null);
+                String.join("+", pipeline.ocr().languages()), pipeline.excelProvider() != null, pipeline.external());
         return new JDocIndex.Config(namespace(), dataRoot(),
                 URI.create(System.getenv().getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
                 configuredModel(), options);

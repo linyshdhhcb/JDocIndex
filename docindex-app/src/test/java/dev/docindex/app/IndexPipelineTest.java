@@ -14,6 +14,23 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IndexPipelineTest {
     @Test
+    void externalWorkerIsBoundToScriptAndDeployment(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        var script = java.nio.file.Files.writeString(root.resolve("worker with spaces.py"), "first");
+        var python = Path.of(ProcessHandle.current().info().command().orElseThrow());
+        var parser = PythonParser.load("docling", python, script, "model1");
+        var pipeline = new JDocIndex.Options(2048, dev.docindex.api.ReviewPolicy.MANUAL, null, "", false, parser).pipeline();
+        assertEquals(List.of(python.toString(), "-I", "-B", script.toString(), "docling", parser.digest(), "probe"),
+                JobArtifacts.workerCommand(pipeline, true));
+        assertNotEquals(IndexPipeline.DEFAULT.version(), pipeline.version());
+        assertNotEquals(parser, PythonParser.load("docling", python, script, "model2"));
+        java.nio.file.Files.writeString(script, "second");
+        assertNotEquals(parser, PythonParser.load("docling", python, script, "model1"));
+        assertThrows(IllegalArgumentException.class, () -> PythonParser.load("custom", python, script, "v1"));
+        assertThrows(IllegalArgumentException.class, () -> new IndexPipeline(OcrProfile.disabled(), 2048,
+                null, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED, parser));
+    }
+
+    @Test
     void slimGlibcBuildsRetainBothOriginalLinuxFingerprints() throws Exception {
         for (var arch : List.of("x86_64", "aarch64")) {
             var digest = java.security.MessageDigest.getInstance("SHA-256");

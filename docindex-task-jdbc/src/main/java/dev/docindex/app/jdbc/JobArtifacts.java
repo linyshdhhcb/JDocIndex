@@ -88,6 +88,7 @@ public final class JobArtifacts {
     }
 
     public static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
+        if (pipeline.external() != null) return pipeline.external().command(probe);
         var ocr = pipeline.ocr();
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");

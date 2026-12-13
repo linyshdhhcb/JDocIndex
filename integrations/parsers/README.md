@@ -1,0 +1,33 @@
+# 可选本地解析器 / Local parser backends
+
+默认解析仍为 Xberg。外部后端由部署方提供独立 Python 3.12 虚拟环境、模型与本目录的 `worker.py`，不通过 HTTP 接收命令或脚本地址。每个环境只安装一种后端。不要在共享系统 Python 里混装三个依赖树。
+
+| DOCINDEX_PARSER | 安装到独立环境 | 输入与边界 |
+| --- | --- | --- |
+| docling | `python -m pip install docling==2.48.0` | DOCX、Markdown、文本 PDF。PDF 需预置 Docling 布局模型，不开启 OCR。 |
+| paddleocr | `python -m pip install paddleocr==2.9.1 paddlepaddle==2.6.2 "numpy<2" pypdfium2` | 中文 CPU OCR，PNG、JPEG 和 PDF。PDF 逐页二倍渲染，每页最多 2500 万像素。 |
+| mineru | `python -m pip install "mineru[pipeline]==2.5.4"` | 本地 pipeline 模式 PDF。预先使用 MinerU 模型下载工具准备 pipeline 权重，`MINERU_TOOLS_CONFIG_JSON` 指向含 `models-dir.pipeline` 绝对路径的配置。 |
+
+## 运行
+
+以下命令在仓库根目录执行，将解释器、模型路径和已解压的新版发行包路径改成本机位置。使用 PaddleOCR 的官方 ch_PP-OCRv4_det_infer、ch_PP-OCRv4_rec_infer 和 ch_ppocr_mobile_v2.0_cls_infer 模型，分别解压到 `det`、`rec` 和 `cls` 子目录，目录内直接包含 `inference.pdmodel` 与 `inference.pdiparams`。
+
+```powershell
+$env:DOCINDEX_PARSER = "paddleocr"
+$env:DOCINDEX_PARSER_PYTHON = "D:\paddle\Scripts\python.exe"
+$env:DOCINDEX_PARSER_SCRIPT = (Resolve-Path integrations/parsers/worker.py).Path
+$env:DOCINDEX_PADDLE_MODELS = "D:\ocr-models"
+$env:DOCINDEX_PARSER_REVISION = "ch-v4-cpu-1"
+$env:DOCINDEX_REVIEW_POLICY = "MANUAL"
+python integrations/parsers/check.py --classpath "D:\JDocIndex\lib\*"
+```
+
+验证脚本实际执行 Java CLI、读取分块、检查质量门禁并校验 PDF 原页的 UTF-16 区间。切换后端需同时更换解释器与部署版本。不要同时启用 Xberg 的 Tesseract、Excel 坐标或旧的 `DOCINDEX_MINERU_ENABLED` 开关。
+
+SDK 通过 `PythonParser.load(backend, python, script, revision)` 构建配置并作为 `JDocIndex.Options` 第六个参数传入。默认构造不读取环境。任务提交、调度和处理进程必须使用相同部署版本及脚本内容。依赖或模型变更时更新 revision，重新提交受影响文档。
+
+## 可靠性边界
+
+脚本 SHA-256、后端与部署版本参与处理指纹。父进程限制运行时间为两分钟、结果为 16 MiB，并校验快照哈希。空页不作为确认空白，未通过解析的任务不会自动降级到其他后端。解析结果必须人工复核，OCR 空格与标点可能变化。外部进程仍有运行账号的文件访问权限，应使用受限账号及只读模型目录。项目不附带第三方模型，部署方需单独核对许可证。
+
+The optional Python worker uses the same snapshot, timeout, review and publication pipeline as the Java CLI. Configure one trusted environment per backend. Pin dependency and model revisions, provision weights before starting workers, and rerun `check.py` after changes. This is process isolation, not an operating-system sandbox.

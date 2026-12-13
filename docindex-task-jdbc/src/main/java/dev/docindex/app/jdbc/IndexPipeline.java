@@ -9,7 +9,12 @@ import java.util.ServiceLoader;
 import java.util.Objects;
 
 /** Content-affecting settings shared by local processing, ingest identity and the worker. */
-public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy) {
+public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy,
+                            PythonParser external) {
+    public IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy) {
+        this(ocr, maxChunkCodePoints, excelProvider, policy, null);
+    }
+
     public IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
         this(ocr, maxChunkCodePoints, excelProvider, ReviewPolicy.MANUAL);
     }
@@ -25,6 +30,9 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
     public IndexPipeline {
         Objects.requireNonNull(ocr);
         Objects.requireNonNull(policy);
+        if (external != null && (ocr.enabled() || excelProvider != null || policy != ReviewPolicy.MANUAL)) {
+            throw new IllegalArgumentException("External parsers require MANUAL review without Xberg OCR or Excel options");
+        }
         if (maxChunkCodePoints < 1) {
             throw new IllegalArgumentException(BUDGET_ENV + " must be a positive integer");
         }
@@ -44,13 +52,12 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
             case "true" -> excelReader().version();
             default -> throw new IllegalArgumentException("DOCINDEX_XLSX_CELLS must be true or false");
         };
-        return new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), provider, policy);
+        return new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), provider, policy, PythonParser.configured(System.getenv()));
     }
 
     public static void checkEnhancement(String enabled) {
         if ("true".equals(enabled)) {
-            throw new IllegalArgumentException("MINERU_NOT_CONFIGURED: this build only supports local Xberg"
-                    + " and optional Tesseract. Disable DOCINDEX_MINERU_ENABLED for manual review.");
+            throw new IllegalArgumentException("MINERU_NOT_CONFIGURED: disable DOCINDEX_MINERU_ENABLED and select DOCINDEX_PARSER=mineru.");
         }
         if (!"false".equals(enabled)) {
             throw new IllegalArgumentException("DOCINDEX_MINERU_ENABLED must be true or false");
@@ -174,6 +181,7 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
     }
 
     public String parserProfile() {
+        if (external != null) return external.profile();
         try {
             var temp = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));
             if (!java.nio.file.Files.isDirectory(temp)) {

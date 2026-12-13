@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 · 第 33 项新增[独立解析进程](../../integrations/parsers/README.md)。20 项 Java 测试通过，Docling DOCX 与 PaddleOCR 两份 PDF 已通过真实 CLI 处理、分块和复核门禁。MinerU 权重验收独立跟踪。
+
 2026-12-14 · Docker Desktop Linux x64 + 独立 Compose v2.32.4。`python scripts/demo.py` 实测 77.22 秒，`python scripts/check-quickstart.py` 实测 68.06 秒，重建后通过新回环端口命中 `001.50 bar`。使用构建缓存，耗时不代表首次下载。修复构建输出被隐藏和 Windows GBK 重定向掩盖原始错误的问题。临时项目已清理。
 
 2026-12-14 · [中](../../README.md) / [英](../../README.en.md)首页共用[快速入门](../quickstart.md)和[架构图](../architecture.md)。Windows x64 与 Linux x64 容器实跑 Consumer，确认 Markdown 原文和 JSONL 分块。本地临时 PostgreSQL 17、Ollama 与 Windows 发行包演示通过。两张 Mermaid 图已在本机浅色和深色主题渲染。社区入口见[变更记录](../../CHANGELOG.md)与[安全策略](../../SECURITY.md)。发布前检查 GitHub 私密报告设置。

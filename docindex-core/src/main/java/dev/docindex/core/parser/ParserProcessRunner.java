@@ -77,9 +77,14 @@ public final class ParserProcessRunner {
         }
 
         long deadline = System.nanoTime() + timeoutNanos;
-        Process process = new ProcessBuilder(List.copyOf(command))
-                .directory(attemptDirectory.toFile())
-                .start();
+        var builder = new ProcessBuilder(List.copyOf(command)).directory(attemptDirectory.toFile());
+        if (command.size() > 2 && "-I".equals(command.get(1)) && "-B".equals(command.get(2))) {
+            var allowed = Set.of("PATH", "SYSTEMROOT", "WINDIR", "HOME", "USERPROFILE", "TEMP", "TMP",
+                    "TMPDIR", "LANG", "LC_ALL", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+                    "HF_HOME", "DOCINDEX_PADDLE_MODELS", "MINERU_TOOLS_CONFIG_JSON", "CUDA_VISIBLE_DEVICES");
+            builder.environment().keySet().removeIf(k -> !allowed.contains(k.toUpperCase(java.util.Locale.ROOT)));
+        }
+        Process process = builder.start();
         Set<ProcessHandle> descendants = new HashSet<>();
 
         try (var stdin = process.getOutputStream();

@@ -34,7 +34,11 @@ import java.util.function.Consumer;
 public final class JDocIndex {
     private JDocIndex() {}
 
-    public record Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells) implements TaskSettings.Options {
+    public record Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells,
+                          PythonParser external) implements TaskSettings.Options {
+        public Options(int chunkLimit, ReviewPolicy policy, Path tessdata, String languages, boolean excelCells) {
+            this(chunkLimit, policy, tessdata, languages, excelCells, null);
+        }
         public Options {
             Objects.requireNonNull(policy);
             if (chunkLimit < 1) throw new IllegalArgumentException("Invalid chunk budget");
