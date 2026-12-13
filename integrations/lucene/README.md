@@ -22,6 +22,7 @@ Windows x64，JDK 25，H2 文件库，100 份文档共 100,000 个分块，64 �
 | 运行 | 精确 P50 / P95 | 加速 P50 / P95 | Recall@10 | 并发 QPS / P95 |
 | --- | --- | --- | --- | --- |
 | 独立 JVM，768 MiB 堆上限 | 308.11 / 527.78 | 16.14 / 41.15 | 296/300 | 389.6 / 28.98 |
+| 全量 mvn -Plucene verify | 143.88 / 151.31 | 11.29 / 17.73 | 296/300 | 537.6 / 24.00 |
 | Maven ScaleTest | 252.85 / 348.02 | 17.94 / 34.09 | 296/300 | 338.8 / 32.64 |
 
 These measurements include local encoding and catalog access. They exclude remote inference, network database latency and snapshot build time. The graph explores at least 512 neighbors and returns up to twice the requested count for JDBC checks. Approximate retrieval can miss evidence. Use the default exact path when completeness matters. Source isolation, cross-tenant rejection and post-build insertion and deletion are asserted separately. This test does not measure ingestion of 100,000 files or relevance on natural language queries.

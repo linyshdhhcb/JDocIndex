@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13，18beab3 验收。独占构建目录执行 mvn -Plucene verify，159 项全部通过，零跳过，耗时 9 分 41 秒，见 .build/full7.log。并行重建同一批 JAR 曾导致 RagPgIT 类加载失败，单独执行后 3 项通过。PostgresCheck 在独立 schema 完成 PostgreSQL 17 任务、授权、快照替换和撤销。Windows x64 b9f906c7fbc3、Linux x64 90e150470192 和通用包 e34d0dba7867 均核对 SHA-256、CRC、JAR 内容及依赖隔离。前两者通过原生 CLI 和 SDK。Dify 1.9.1 兼容模式双路径、三种向量服务均通过。证据 .build/dify7.out、linux7.log、vec7.out、quality7.log。
+
 JdbcRagIndex 写入前须重新 install 建立 jdi_generation_v1。禁止混用旧写端。可选 mvn -Plucene -pl integrations/lucene -am verify 含 10 万分块实测。变更后旧投影走精确检索，重建和替换由宿主执行。详见 integrations/lucene/README.md。
 
 JDocIndex.jobs 及 migrateJobs 通过 H2 文件库验证。原 PG 和新 JDBC worker 共用 JobArtifacts。JdbcJobsIT 和移除 PostgreSQL、Flyway、调度器后的 PortableJobs 原生解析通过。
@@ -12,9 +14,9 @@ JdbcJobs.authorized 按 JOB_* 单独授权，复核记录密钥 UUID。JdbcRagKe
 
 - JDK 25.0.2，Maven 3.9.6 离线 verify，155 项通过，0 失败、错误或跳过。包含真实 Qdrant、PostgreSQL 17、pgvector 0.8.7、pg_dump 17.12、OCR 中英文模型和本地 Ollama。日志 .build/full4.log。
 - Windows x64 ZIP 9eefbf711f40 通过三库串行验收和带兼容补丁的 Dify 双路径对照。Linux x64 ZIP dc42cf0efaa1 通过断网 Linux 原生检查。Linux arm64 ZIP a82f1c90e889 通过归档及 ELF 检查，未实机运行。Linux 包包含校验过的 ONNX Runtime。通用包 13916cf8a332 通过 CRC、摘要和依赖隔离检查。证据 .build/stores4.out、.build/dify4.out、.build/native-linux4.log 与 .build/arm4-retry.log。
-- 原目录仍为单写者。JdbcRagIndex 是独立的事务型磁盘索引，不自动迁移目录，也不替代原始 PostgreSQL 调度、审批与审计。密钥注册表为进程内实现。Dify 原版 1.9.1 未修复，需显式启用兼容层。尚未验证多物理主机容灾和实际掉电。
+- 原目录仍为单写者。JdbcRagIndex 是独立的事务型磁盘索引，不自动迁移目录，也不替代原始 PostgreSQL 调度、审批与审计。RagApiKeys 为进程内实现，JdbcRagKeys 使用集中授权。Dify 原版 1.9.1 未修复，需显式启用兼容层。尚未验证多物理主机容灾和实际掉电。
 
-CorpusLoad 通过 65,536 次 HTTP 查询和 512 次并发更新，见 .build/load64.log 和 docs/rag-evaluation.md。检索质量样本仍有 3 个未命中；不要把合成 BM25 结果当作真实语料上的表现。
+CorpusLoad 通过 65,536 次 HTTP 查询和 512 次并发更新，见 .build/load64.log 和 docs/rag-evaluation.md。未扩展的 BM25 有 3 个未命中，启用双语词表后全部命中；不要把合成 BM25 结果当作真实语料上的表现。
 
 SiliconFlowCheck 使用两个指定云模型，仅发送合成的英文问题与两条候选，2 次 HTTP 请求，4096 维和精排顺序通过。macOS 按用户要求暂缓。
 
