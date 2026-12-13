@@ -186,6 +186,12 @@ python scripts/check-platform.py windows-x64
 
 启用 PostgreSQL 集成测试时，DOCINDEX_TEST_JDBC_URL 指向管理连接。测试账号需要 CREATEDB 权限，每个测试 JVM 创建随机数据库，测试计划正常结束时只删除本轮创建的库，避免不同 worker 消费彼此的调度任务。
 
+## 多行表头
+
+当 XLSX 前几行共同描述列名或单位时，设置 `DOCINDEX_XLSX_HEADER_ROWS=2`。默认 1，可选 1–32，计数不包括 Markdown 分隔线。对已核验、超过单块预算且有足够数据行的工作表，分块时分别保留表头与数据行的出处。启用 `DOCINDEX_XLSX_CELLS=true` 并核对成功时还能返回单元格范围。
+
+该设置应用于本部署的所有工作表。请按工作簿结构分组处理，不要将正文误设为表头。未能核验的表格仍走常规分块。表头已耗尽预算时需提高分块预算或减少表头行数。变更配置后用新幂等键提交。
+
 ## 纯文本快速路径
 
 设置 `DOCINDEX_DIRECT_UTF8=true`，让内置处理链直接读取不超过 1 MiB 的 UTF-8 TXT 与 Markdown，省去为每份文本启动解析 JVM 的时间。仅移除开头 BOM。快照哈希、清洗、分块与人工复核照常执行。二进制控制字符、无效 UTF-8、空白、超限输入和其他格式仍走隔离解析。外部 Python 后端不使用此优化。

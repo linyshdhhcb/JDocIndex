@@ -28,6 +28,7 @@ public final class HeadingChunker {
 
     public static final int TARGET = 512;
     public static final int OVERLAP = 64;
+    private final int xlsxHeaderRows;
     private final int targetTokens;
     private final int overlapTokens;
 
@@ -36,6 +37,12 @@ public final class HeadingChunker {
     }
 
     public HeadingChunker(int maxCodePoints, int targetTokens, int overlapTokens) {
+        this(maxCodePoints, targetTokens, overlapTokens, 1);
+    }
+
+    public HeadingChunker(int maxCodePoints, int targetTokens, int overlapTokens, int xlsxHeaderRows) {
+        if (xlsxHeaderRows < 1 || xlsxHeaderRows > 32) throw new IllegalArgumentException("Expected 1..32 header rows");
+        this.xlsxHeaderRows = xlsxHeaderRows;
         if (targetTokens < 1 || overlapTokens < 0 || overlapTokens >= targetTokens) {
             throw new IllegalArgumentException("Token overlap must be nonnegative and smaller than the target");
         }
@@ -238,7 +245,7 @@ public final class HeadingChunker {
         return columns > 0 ? new XlsxSheet.Table(columns, rows) : null;
     }
 
-    private static boolean splitTable(Block block, int budget, Batch batch) {
+    private boolean splitTable(Block block, int budget, Batch batch) {
         if (batch.table == null || batch.table.rows().size() < 2) {
             return false;
         }
@@ -249,17 +256,20 @@ public final class HeadingChunker {
         }
         String text = batch.text;
         // Include the original column header and its Markdown divider. The next LF joins them to the data.
-        int headerEnd = rows.get(1).start() - origin - 1;
-        if (headerEnd < rows.getFirst().end() - origin || text.charAt(headerEnd) != '\n') {
+        int headers = batch.worksheet == null ? 1 : xlsxHeaderRows;
+        if (headers >= rows.size()) return false;
+        int headerEnd = rows.get(headers).start() - origin - 1;
+        if (headerEnd < rows.get(headers - 1).end() - origin || text.charAt(headerEnd) != '\n') {
             return false;
         }
         int headerPoints = text.codePointCount(0, headerEnd);
         int capacity = budget - headerPoints - 1;
         int tokenCapacity = batch.tokens - EmbeddingText.estimate(text.substring(0, headerEnd));
         if (capacity < 1 || tokenCapacity < 1) {
+            if (headers > 1) throw new BudgetExceeded("XLSX_HEADERS_EXHAUST_BUDGET");
             return false;
         }
-        for (int i = 1; i < rows.size();) {
+        for (int i = headers; i < rows.size();) {
             var row = rows.get(i++);
             int start = row.start() - origin;
             int end = row.end() - origin;

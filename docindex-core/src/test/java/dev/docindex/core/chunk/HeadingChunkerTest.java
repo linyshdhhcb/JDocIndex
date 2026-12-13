@@ -22,6 +22,30 @@ class HeadingChunkerTest {
     private final InputSnapshot input = new InputSnapshot(Path.of("source.docx"), "source.docx", 7, "a".repeat(64));
 
     @Test
+    void repeatsBothXlsxHeaderRowsWithExactSourceRanges() {
+        var ref = new XlsxSheet.Reference(1, "表", XlsxSheet.Visibility.VISIBLE);
+        String header = "| 产品 |\n| --- |\n| 规格 |";
+        String raw = header + "\n| 001.50 |\n| 002.50 |";
+        var rows = List.of(new XlsxSheet.Range(0, 6), new XlsxSheet.Range(header.lastIndexOf('|', header.length()-2), header.length()),
+                new XlsxSheet.Range(header.length()+1, raw.lastIndexOf('\n')),
+                new XlsxSheet.Range(raw.lastIndexOf('\n')+1, raw.length()));
+        var sheet = new XlsxSheet(ref, false, new XlsxSheet.Range(0, raw.length()), new XlsxSheet.Table(1, rows));
+        var block = new ParsedDocument.Block(0, ParsedDocument.Kind.TABLE, List.of(), raw, 0, raw.length(),
+                null, null, null, ref);
+        var document = new ParsedDocument(1, input, List.of(block), null, null, List.of(), null, List.of(sheet));
+        var chunks = new HeadingChunker(header.length() + 1 + "| 001.50 |".length(), 512, 64, 2).chunk(document, scope);
+        assertEquals(2, chunks.size());
+        for (int n = 0; n < 2; n++) {
+            var chunk = chunks.get(n);
+            assertTrue(chunk.text().startsWith(header + "\n"));
+            assertEquals(new XlsxSheet.TableRows(1, 2), chunk.sourceRanges().getFirst().xlsxTableRows());
+            assertEquals(new XlsxSheet.TableRows(n+3, n+3), chunk.sourceRanges().getLast().xlsxTableRows());
+        }
+        assertThrows(HeadingChunker.BudgetExceeded.class,
+                () -> new HeadingChunker(10, 512, 64, 2).chunk(document, scope));
+    }
+
+    @Test
     void mergesShortParagraphsWithinOneHeadingAndKeepsOriginalRanges() {
         String markdown = "# Spec\n\n001.50 bar\n\n保留。\n\n# Install\n\nStep one.\n";
         var document = new MarkdownIrParser().parse(input, markdown);

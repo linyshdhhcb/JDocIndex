@@ -80,7 +80,7 @@ public final class JobArtifacts {
         return artifact;
     }
 
-    private static int bounded(String name, int fallback, int low, int high) {
+    static int bounded(String name, int fallback, int low, int high) {
         String setting = System.getenv(name);
         if (setting == null) return fallback;
         try {
@@ -97,7 +97,7 @@ public final class JobArtifacts {
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot,
                 Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
                 64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8());
-        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
+        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy(), pipeline.xlsxHeaderRows());
     }
 
     public static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {

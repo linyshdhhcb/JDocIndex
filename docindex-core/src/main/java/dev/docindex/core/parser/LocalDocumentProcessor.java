@@ -47,6 +47,7 @@ public final class LocalDocumentProcessor {
     private final int maxChunkCodePoints;
     private final String parserProfile;
     private final ReviewPolicy policy;
+    private final int xlsxHeaderRows;
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser, int maxChunkCodePoints) {
         this(snapshots, parser, maxChunkCodePoints, "custom-worker-v" + ParserFiles.VERSION);
@@ -59,6 +60,12 @@ public final class LocalDocumentProcessor {
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
                                   int maxChunkCodePoints, String parserProfile, ReviewPolicy policy) {
+        this(snapshots, parser, maxChunkCodePoints, parserProfile, policy, 1);
+    }
+
+    public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
+                                  int maxChunkCodePoints, String parserProfile, ReviewPolicy policy, int xlsxHeaderRows) {
+        this.xlsxHeaderRows = xlsxHeaderRows;
         this.policy = Objects.requireNonNull(policy);
         this.parserProfile = Objects.requireNonNull(parserProfile);
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
@@ -127,7 +134,7 @@ public final class LocalDocumentProcessor {
         int targetTokens = maxInputTokens == null ? HeadingChunker.TARGET : Math.min(maxInputTokens, HeadingChunker.TARGET);
         var budget = new TokenBudget(targetTokens, Math.min(HeadingChunker.OVERLAP, targetTokens / 2), maxInputTokens,
                 EmbeddingText.ESTIMATOR, EmbeddingText.DOCUMENT, EmbeddingText.QUERY);
-        var chunker = new HeadingChunker(maxChunkCodePoints, targetTokens, budget.overlapTokens());
+        var chunker = new HeadingChunker(maxChunkCodePoints, targetTokens, budget.overlapTokens(), xlsxHeaderRows);
         var extraction = parser.extract(snapshot);
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
                 extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())

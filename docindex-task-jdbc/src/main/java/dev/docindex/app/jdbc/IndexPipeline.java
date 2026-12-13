@@ -77,8 +77,13 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         }
     }
 
+    int xlsxHeaderRows() {
+        return JobArtifacts.bounded("DOCINDEX_XLSX_HEADER_ROWS", 1, 1, 32);
+    }
+
     public String version() {
         String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v5-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
+        if (xlsxHeaderRows() > 1) identity += "-xlsx-headers-" + xlsxHeaderRows();
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
             return identity;
