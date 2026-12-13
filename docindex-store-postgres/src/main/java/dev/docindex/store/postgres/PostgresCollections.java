@@ -39,6 +39,7 @@ public final class PostgresCollections {
                 JOIN docindex.di_collection k ON k.id = c.collection_id
                 WHERE k.namespace = ? AND k.id = ? AND c.profile_hash = ? AND c.dimensions = ?
                     AND s.deleted_at IS NULL AND s.active_generation = c.generation
+                    AND (CAST(? AS boolean) <> (s.source_key = ANY(CAST(? AS text[]))))
             )
             SELECT id, source_key, generation, ordinal, content, provenance::text,
                    embedding OPERATOR(public.<=>) CAST(? AS public.vector) AS distance
@@ -129,6 +130,11 @@ public final class PostgresCollections {
     }
 
     public List<SearchHit> search(CollectionProfile collection, List<Float> queryVector, int limit) throws SQLException {
+        return search(collection, queryVector, limit, true, List.of());
+    }
+
+    public List<SearchHit> search(CollectionProfile collection, List<Float> queryVector, int limit,
+                                  boolean allowDefault, List<String> exceptions) throws SQLException {
         if (limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search limit must be between 1 and 100");
         }
@@ -140,8 +146,10 @@ public final class PostgresCollections {
                 query.setObject(2, collection.id());
                 query.setString(3, collection.profileHash());
                 query.setInt(4, collection.dimensions());
-                query.setObject(5, vector);
-                query.setInt(6, limit);
+                query.setBoolean(5, allowDefault);
+                query.setArray(6, connection.createArrayOf("text", exceptions.toArray()));
+                query.setObject(7, vector);
+                query.setInt(8, limit);
                 try (var rows = query.executeQuery()) {
                     var hits = new ArrayList<SearchHit>();
                     while (rows.next()) {

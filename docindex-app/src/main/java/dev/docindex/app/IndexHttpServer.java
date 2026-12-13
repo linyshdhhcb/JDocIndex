@@ -40,11 +40,15 @@ final class IndexHttpServer implements AutoCloseable {
     }
 
     IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind) throws IOException {
-        if (token == null || token.isBlank() || token.length() < 16) {
+        this(index, port, token, bind, false);
+    }
+
+    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind, boolean shared) throws IOException {
+        if (!shared && (token == null || token.isBlank() || token.length() < 16)) {
             throw new IllegalArgumentException("DOCINDEX_HTTP_TOKEN must contain at least 16 characters");
         }
         this.index = index;
-        credential = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        credential = shared ? null : ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
         server = HttpServer.create(new InetSocketAddress(bindAddress(bind), port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
@@ -69,11 +73,28 @@ final class IndexHttpServer implements AutoCloseable {
                 }
                 if (HttpDocumentation.serve(x, route)) return;
                 String auth = x.getRequestHeaders().getFirst("Authorization");
+                if (credential == null) {
+                    if (auth == null || !auth.startsWith("Bearer ") || auth.length() != 87) {
+                        reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
+                        return;
+                    }
+                    JDocIndex.DocumentIndexer client;
+                    try {
+                        client = index.authorized(header(x, "X-Collection"), auth.substring(7));
+                    } catch (SecurityException | IllegalArgumentException invalid) {
+                        reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
+                        return;
+                    }
+                    try (client) { route(x, route, client); }
+                    return;
+                }
                 if (auth == null || !MessageDigest.isEqual(credential, auth.getBytes(StandardCharsets.UTF_8))) {
                     reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
                     return;
                 }
-                route(x, route);
+                route(x, route, index);
+            } catch (SecurityException denied) {
+                reply(x, 403, Map.of("errorCode","FORBIDDEN"));
             } catch (InputTooLargeException large) {
                 reply(x, 413, Map.of("errorCode","BODY_TOO_LARGE"));
             } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
@@ -89,7 +110,7 @@ final class IndexHttpServer implements AutoCloseable {
         }
     }
 
-    private void route(HttpExchange x, String route) throws IOException, SQLException, InterruptedException {
+    private void route(HttpExchange x, String route, JDocIndex.DocumentIndexer index) throws IOException, SQLException, InterruptedException {
         switch (route) {
             case "POST /v1/collections" -> reply(x, 201, index.createCollection(field(json(x), "name")));
             case "POST /v1/index-jobs" -> {

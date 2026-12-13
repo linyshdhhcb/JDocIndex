@@ -31,3 +31,9 @@ var evidence = client.search("pressure", 5);
 ```
 
 Use static imports from JdbcRagIndex.Action. JOB_QUERY gates inference, JOB_SEARCH filters rows before scoring. Grant JOB_SUBMIT, JOB_DELETE, JOB_STATUS, JOB_REVIEW, JOB_CANCEL and JOB_RETRY separately per source. Review stores the issuing credential UUID and ignores the caller's actor label. Client handles cannot dispatch jobs or rebind. Revocation blocks subsequent operations on existing handles but does not cancel accepted work. Use a dedicated host identity to run workers. Unbound SDK handles and the original PostgreSQL HTTP example remain privileged. Never publish them as a multi-tenant endpoint.
+
+## 原任务 API / Original task clients
+
+可信管理员显式调用 JdbcRagKeys.install(db)，通过 index.jobKeys("docs").issue(namespace, "docs", policy, expiry) 签发，使用 jobKeys 的 revoke(id) 撤销。Java 请求用 index.authorized("docs", token)，请求结束后关闭该句柄。原 PostgreSQL 和 H2 均支持。禁用共享凭据创建集合或再次签发密钥。
+
+服务端显式设置 DOCINDEX_HTTP_AUTH=jdbc。每个业务请求带 Authorization: Bearer 与 X-Collection，使用 JOB_* 权限。该模式不会回退到 DOCINDEX_HTTP_TOKEN。默认 static 模式保留旧单令牌行为。部署在 TLS 终止代理之后。命令行和原始 SDK 对象作为可信管理员使用。已获准的在途操作可能在撤销后完成。PostgreSQL 在查询 LIMIT 前应用来源权限。

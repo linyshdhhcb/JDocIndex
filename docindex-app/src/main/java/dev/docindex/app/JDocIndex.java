@@ -5,6 +5,8 @@ import dev.docindex.api.ReviewPolicy;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.rag.EmbeddingModel;
+import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.adapters.JdbcRagIndex.Action;
 import dev.docindex.job.dbscheduler.DbSchedulerWorker;
 import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
@@ -181,6 +183,45 @@ public final class JDocIndex {
             this.binding = Objects.requireNonNull(binding);
         }
 
+        private JdbcRagKeys.Session session;
+        private String boundCollection;
+
+        /** Administrative operation. Provision JdbcRagKeys.install(db) on the PostgreSQL database first. */
+        public JdbcRagKeys jobKeys(String name) throws SQLException {
+            if (session != null) throw new SecurityException("host only");
+            if (catalog() != null) return catalog.keys(name);
+            var p = collection(name);
+            if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
+            return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
+        }
+
+        public DocumentIndexer authorized(String name, String token) throws SQLException {
+            var credential = jobKeys(name).session(token);
+            try (var c = database().getConnection()) { credential.verify(c, config.namespace(), name); }
+            var client = new DocumentIndexer(config, db, binding);
+            client.session = credential;
+            client.boundCollection = name;
+            if (client.catalog() != null) client.catalog.restrict(credential);
+            return client;
+        }
+
+        private JdbcRagKeys.Policy require(String name, String source, Action action) throws SQLException {
+            if (session == null) return null;
+            if (!boundCollection.equals(name)) throw new SecurityException("collection denied");
+            try (var c = database().getConnection()) {
+                var policy = session.verify(c, config.namespace(), name);
+                if (!policy.permits(source, action)) throw new SecurityException("operation denied");
+                return policy;
+            }
+        }
+
+        private void checkJob(UUID id, Action action) throws SQLException {
+            if (session != null) {
+                var job = new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
+                require(job.collection(), job.sourceKey(), action);
+            }
+        }
+
         private volatile Boolean portable;
         private JdbcCatalog catalog;
 
@@ -205,6 +246,7 @@ public final class JDocIndex {
         }
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
+            if (session != null) throw new SecurityException("host only");
             if (catalog() != null) return catalog.create(name);
             var store = new PostgresCollections(database());
             var client = binding;
@@ -220,6 +262,7 @@ public final class JDocIndex {
 
         public PostgresIngestRequests.IngestResult submit(String collection, String key, String request,
                                                          String name, Source source) throws IOException, SQLException {
+            require(collection, key, Action.JOB_SUBMIT);
             if (catalog() != null) {
                 var jobs = catalog.collection(collection);
                 var id = jobs.submit(key, request, name, source);
@@ -240,6 +283,7 @@ public final class JDocIndex {
 
         public PostgresIngestRequests.JobInfo getJob(UUID id) throws SQLException {
             if (catalog() != null) return catalog.info(id);
+            checkJob(id, Action.JOB_STATUS);
             return new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
         }
 
@@ -277,22 +321,28 @@ public final class JDocIndex {
 
         public String cancel(UUID id) throws SQLException {
             if (catalog() != null) return catalog.job(id).cancel(id) ? "CANCELLED" : "UNCHANGED";
+            checkJob(id, Action.JOB_CANCEL);
             return new PostgresIndexWork(database()).cancel(config.namespace(), id);
         }
 
         public PostgresIndexWork.Recovery retry(UUID id, String request, String actor) throws SQLException {
             if (catalog() != null) return catalog.retry(id, request, actor);
+            checkJob(id, Action.JOB_RETRY);
+            if (session != null) actor = session.principal().toString();
             return new PostgresIndexWork(database()).retry(config.namespace(), id, request, actor);
         }
 
         public PostgresIndexWork.Review review(UUID id, String hash, String actor, String request,
                                                boolean approve, String reason) throws SQLException {
             if (catalog() != null) return catalog.review(id, hash, actor, Objects.requireNonNull(request), approve, reason);
+            checkJob(id, Action.JOB_REVIEW);
+            if (session != null) actor = session.principal().toString();
             return new PostgresIndexWork(database()).decide(config.namespace(), id, hash, actor, request,
                     approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason);
         }
 
         public PostgresIngestRequests.Deletion delete(String collection, String key, String request) throws SQLException {
+            require(collection, key, Action.JOB_DELETE);
             if (catalog() != null) {
                 var jobs = catalog.collection(collection);
                 var id = jobs.delete(key, request);
@@ -304,8 +354,9 @@ public final class JDocIndex {
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
+            var policy = require(collection, "", Action.JOB_QUERY);
             if (catalog() != null) return catalog.search(collection, query, limit);
-            return IndexCommands.search(database(), config.namespace(), collection, query, limit, binding);
+            return IndexCommands.search(database(), config.namespace(), collection, query, limit, binding, policy);
         }
 
         @Override public void close() {

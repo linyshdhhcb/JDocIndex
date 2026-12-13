@@ -35,6 +35,8 @@ class RagPgIT {
             for (int i = 0; i < 300 && !index.getJob(job).active(); i++) Thread.sleep(200);
             assertTrue(index.getJob(job).active(), () -> "unpublished " + job);
             assertTrue(index.search("docs", "storage", 1).getFirst().content().contains("001.50"));
+            dev.docindex.rag.adapters.JdbcRagKeys.install(db);
+            UnifiedIT.verifyShared(index, config.namespace(), "manual", job);
             var wrong = new EmbeddingModel("other-model", 128, 1, _ -> fail("must reject before sending text"));
             try (var other = JDocIndex.openWithModel(config, db, wrong)) {
                 assertThrows(java.io.IOException.class, () -> other.search("docs", "storage", 1));

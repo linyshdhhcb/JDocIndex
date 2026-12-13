@@ -4,13 +4,44 @@ import dev.docindex.rag.EmbeddingModel;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import dev.docindex.rag.adapters.JdbcRagKeys;
 import java.net.URI;
+import java.net.http.*;
+import java.time.Instant;
+import java.util.*;
+import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UnifiedIT {
+    static void verifyShared(JDocIndex.DocumentIndexer index, String ns, String source, UUID id) throws Exception {
+        var keys = index.jobKeys("docs");
+        var token = keys.issue(ns, "docs", new JdbcRagKeys.Policy(Set.of(JOB_QUERY),
+                Map.of(source, Set.of(JOB_SEARCH, JOB_STATUS))), Instant.now().plusSeconds(120));
+        var denied = keys.issue(ns, "docs", new JdbcRagKeys.Policy(Set.of(JOB_QUERY), Map.of()),
+                Instant.now().plusSeconds(120));
+        try (var server = new IndexHttpServer(index, 0, null, null, true);
+             var http = HttpClient.newHttpClient();
+             var reader = index.authorized("docs", token.token());
+             var limited = index.authorized("docs", denied.token())) {
+            server.start();
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/v1/jobs/" + id))
+                    .header("X-Collection", "docs").header("Authorization", "Bearer " + token.token()).build();
+            assertEquals(200, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+            assertTrue(limited.search("docs", "pressure", 1).isEmpty());
+            assertEquals(source, reader.search("docs", "pressure", 1).getFirst().sourceKey());
+            assertThrows(SecurityException.class, () -> reader.delete("docs", source, "denied"));
+            assertThrows(SecurityException.class, () -> reader.jobKeys("docs"));
+            assertThrows(SecurityException.class, () -> reader.createCollection("forbidden"));
+            assertThrows(SecurityException.class, () -> reader.cancel(id));
+            assertTrue(keys.revoke(token.id()));
+            assertThrows(SecurityException.class, () -> reader.getJob(id));
+            assertEquals(401, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+    }
+
     @Test void originalContracts(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("store"));
@@ -44,6 +75,7 @@ class UnifiedIT {
             }
             assertTrue(index.getJob(id).active());
             assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("1.50"));
+            verifyShared(index, "tenant", "pump", id);
             var another = index.submit("docs", "pump", "next", input);
             assertEquals("CANCELLED", index.cancel(another.jobId()));
             assertTrue(index.getJob(id).active());

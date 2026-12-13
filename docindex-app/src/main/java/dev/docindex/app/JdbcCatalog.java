@@ -22,6 +22,15 @@ final class JdbcCatalog {
     private final JDocIndex.Config config;
     private final JobEmbeddings binding;
     private int next;
+    private JdbcRagKeys.Session session;
+
+    JdbcRagKeys keys(String name) throws SQLException {
+        var p = lookup(name, null);
+        if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
+        return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
+    }
+
+    void restrict(JdbcRagKeys.Session credential) { session = credential; }
 
     JdbcCatalog(DataSource db, JDocIndex.Config config, JobEmbeddings binding) {
         this.db = db;
@@ -78,8 +87,8 @@ final class JdbcCatalog {
         } catch (IOException e) { throw new SQLException("invalid collection profile", e); }
     }
 
-    JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), null); }
-    JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), null); }
+    JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), session); }
+    JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), session); }
 
     boolean dispatch() throws SQLException, IOException, InterruptedException {
         var names = new ArrayList<String>();

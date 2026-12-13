@@ -132,6 +132,12 @@ final class IndexCommands {
     static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
                                                       String query, int limit, JobEmbeddings client)
             throws IOException, InterruptedException, SQLException {
+        return search(db, namespace, collection, query, limit, client, null);
+    }
+
+    static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
+            String query, int limit, JobEmbeddings client, dev.docindex.rag.adapters.JdbcRagKeys.Policy policy)
+            throws IOException, InterruptedException, SQLException {
         if (query.isBlank() || limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
         }
@@ -157,7 +163,12 @@ final class IndexCommands {
             client.verifyProfile(model);
             vector = cached.vector();
         }
-        return collections.search(profile, vector, limit);
+        if (policy == null) return collections.search(profile, vector, limit);
+        var search = dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_SEARCH;
+        boolean allowed = policy.defaults().contains(search);
+        var exceptions = policy.overrides().entrySet().stream()
+                .filter(e -> e.getValue().contains(search) != allowed).map(java.util.Map.Entry::getKey).toList();
+        return collections.search(profile, vector, limit, allowed, exceptions);
     }
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey, int waitSeconds)
@@ -263,7 +274,7 @@ final class IndexCommands {
         try (var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
              var worker = JDocIndex.workerBound(config, db, index.binding());
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
-                     System.getenv("DOCINDEX_HTTP_BIND"))) {
+                     System.getenv("DOCINDEX_HTTP_BIND"), sharedAuth())) {
             if (startWorker) worker.start();
             api.start();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -288,6 +299,14 @@ final class IndexCommands {
                 Runtime.getRuntime().removeShutdownHook(shutdown);
             }
         }
+    }
+
+    private static boolean sharedAuth() {
+        return switch (System.getenv().getOrDefault("DOCINDEX_HTTP_AUTH", "static")) {
+            case "static" -> false;
+            case "jdbc" -> true;
+            default -> throw new IllegalArgumentException("unknown HTTP authentication mode");
+        };
     }
 
     private static JDocIndex.DocumentIndexer index(HttpClient http) throws IOException {
