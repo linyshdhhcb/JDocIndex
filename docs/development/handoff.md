@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-13 原任务 API 双后端。JDocIndex.migrate/open/worker、CLI、HTTP、scan、gc、backup、restore 已接入 H2。详见 docs/jdbc-jobs.md 与 docs/shared-authorization.md。DOCINDEX_HTTP_AUTH=jdbc 使用 X-Collection 和 JOB_* 共享授权。保留默认 PostgreSQL 配置与静态令牌。完整发行包加 H2 2.4.240 驱动执行 migrate --from-postgres COLLECTION，离线单向导入，切换前停写，授权需重签。独立 -h2.zip 仅保留兼容返回类型，不含 PostgreSQL 存储实现。不要混用两套 lib。
+
 2026-12-13，18beab3 验收。独占构建目录执行 mvn -Plucene verify，159 项全部通过，零跳过，耗时 9 分 41 秒，见 .build/full7.log。并行重建同一批 JAR 曾导致 RagPgIT 类加载失败，单独执行后 3 项通过。PostgresCheck 在独立 schema 完成 PostgreSQL 17 任务、授权、快照替换和撤销。Windows x64 b9f906c7fbc3、Linux x64 90e150470192 和通用包 e34d0dba7867 均核对 SHA-256、CRC、JAR 内容及依赖隔离。前两者通过原生 CLI 和 SDK。Dify 1.9.1 兼容模式双路径、三种向量服务均通过。证据 .build/dify7.out、linux7.log、vec7.out、quality7.log。
 
 JdbcRagIndex 写入前须重新 install 建立 jdi_generation_v1。禁止混用旧写端。可选 mvn -Plucene -pl integrations/lucene -am verify 含 10 万分块实测。变更后旧投影走精确检索，重建和替换由宿主执行。详见 integrations/lucene/README.md。

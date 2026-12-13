@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **18 项**，未完成 **32 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-13，共整理 50 个潜在问题和功能建议。已完成 **19 项**，未完成 **31 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 6 | 13 |
+| 🔴 P0 | 19 | 7 | 12 |
 | 🟠 P1 | 28 | 11 | 17 |
 | 🟡 P2 | 3 | 1 | 2 |
 
@@ -70,7 +70,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。[H2 任务入口](jdbc-jobs.md)可执行快照、复核、续传、发布和查询。原 PostgreSQL 入口保留。 [指南](development/rag.md) | 🟠 P1 | 是 |
+| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。[原任务链路](jdbc-jobs.md)可选择 PostgreSQL 或 H2，已验证跨库迁移、SDK、CLI、HTTP、调度、扫描、GC 和备份恢复。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过真实写入、检索、更新、删除、重放和回滚。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。本机兼容端点经 Xberg、PG 发布和查询通过，硅基流动 Qwen3-VL-Embedding-8B 实测 4096 维。 [指南](development/rag.md) | 🔴 P0 | 是 |
@@ -88,5 +88,5 @@
 | 46 | 50 MB 文件限制如何调整？能否处理超大 PDF？ | 当前单文件输入上限为 50 MiB，仍需可配置上限和大文件压力测试。 | 🟠 P1 | 否 |
 | 47 | 如何配置并发数、Worker 数量和资源限制？ | 单个调度 Worker 当前配置为一个执行线程，尚缺统一的并发与资源参数配置。 | 🔴 P0 | 否 |
 | 48 | 能否提供 Prometheus、Grafana 和链路追踪？ | 已有诊断和任务状态查询，尚无完整的指标采集、监控面板和追踪示例。 | 🟠 P1 | 否 |
-| 49 | 如何实现多租户、API Key 权限和数据隔离？ | JdbcRagKeys 支持跨 JVM 集中签发和撤销，JdbcJobs.authorized 覆盖任务及来源权限，[双进程与租户隔离验收](shared-authorization.md)通过。原任务 HTTP 示例仍使用单令牌。 | 🔴 P0 | 否 |
+| 49 | 如何实现多租户、API Key 权限和数据隔离？ | JdbcRagKeys 支持跨 JVM 集中签发和撤销，JdbcJobs.authorized 覆盖任务及来源权限，[双进程与租户隔离验收](shared-authorization.md)通过。原 SDK 和 HTTP 均支持共享授权、来源过滤与撤销。旧单令牌模式兼容保留。 | 🔴 P0 | 是 |
 | 50 | 项目采用什么开源协议？能否商业使用？ | 仓库已整理第三方依赖许可，尚未在根目录声明项目自身的 LICENSE。 | 🔴 P0 | 否 |

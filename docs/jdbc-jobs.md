@@ -1,7 +1,34 @@
 
 # JDBC 任务后端 / JDBC job backend
 
-在 Java SDK 中可用 H2 2.4.240 文件库运行任务。由宿主提供驱动、专用 DataSource、受保护的共享数据目录和定期调用 runNext 的执行器。构造函数不创建表或线程。保持默认 PostgreSQL 和 CLI 入口不变。
+使用原 JDocIndex API 即可切换后端。H2 发行包使用 JDK 25 和 H2 2.4.240。执行 migrate 时建表或升级结构，构造函数不创建表或线程。已有 H2 库升级前先离线备份，再执行 migrate。新发布的检索结果包含完整出处对象；旧 H2 数据未记录的质量结论与推理统计不会补造。
+
+```java
+var db = new org.h2.jdbcx.JdbcDataSource();
+db.setURL("jdbc:h2:file:" + root.resolve("jobs").toAbsolutePath() + ";AUTO_SERVER=TRUE");
+db.setUser("docindex");
+db.setPassword(System.getenv("DOCINDEX_JDBC_PASSWORD"));
+JDocIndex.migrate(db);
+var config = new JDocIndex.Config("local", root.resolve("data"), URI.create("http://127.0.0.1:11434"),
+        "char-bigram-v1", JDocIndex.Options.defaults());
+var model = EmbeddingModel.characterNgrams(512);
+try (var index = JDocIndex.openWithModel(config, db, model);
+     var worker = JDocIndex.workerWithModel(config, db, model)) {
+    index.createCollection("manuals");
+    var id = index.submit("manuals", "pump", "import-01", file).jobId();
+    worker.start();
+    // A reviewer must inspect the report and submit the decision via a separate client.
+    try (var sub = index.subscribe(id, event -> System.out.println(event.status()))) {
+        sub.completion().toCompletableFuture().get(30, java.util.concurrent.TimeUnit.MINUTES);
+    }
+}
+```
+
+Keep the same provider, namespace, managed directory and pipeline configuration on every worker. The local encoder uses the same profile as the CLI local provider. The URI in the example is unused by openWithModel. H2 uses a durable job row for dispatch. PostgreSQL retains its transactional outbox. Inspect status before approving a quality report. For remote PostgreSQL deployments use the full package. Use a separate H2 database for each deployment, not a shared network filesystem.
+
+### 低层任务控制
+
+如需自行轮询，可使用以下低层接口。由宿主提供专用 DataSource、受保护的数据目录和调用 runNext 的执行器。
 
 ```java
 JDocIndex.migrateJobs(db);
@@ -47,3 +74,16 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 使用独占的 H2 本地文件数据库。停写并停止 worker、GC 与扫描后执行 backup --out NEW_DIR。备份包含整个数据库及已登记任务引用的快照和冻结文件，包含敏感内容，必须保护。使用相同版本 H2、相同用户名和密码，指定全新绝对 jdbc:h2:file: 路径以及独立的新数据目录，执行 restore --from DIR。仅从可信来源恢复。校验清单与冻结产物，撤销备份中的授权，再发布数据库文件。恢复完成后重新签发密钥。目标已存在时拒绝覆盖。失败可能留下未登记的数据目录。仅验收普通未加密文件库。
 
 打包命令为 python scripts/package-release.py --platform windows-x64 --h2-driver PATH_TO_H2_JAR。独立包使用 JDK 25 classpath lib/*，支持原 SDK 的任务接口。保持原返回类型的二进制名称，不提供直接调用 PostgreSQL 存储实现的能力。仅适用于 H2。
+
+## 发行验收 / Distribution checks
+
+运行 `python scripts/check-h2-release.py PATH_TO_ZIP`。只使用解压包的 lib/* 编译原客户端和 UnifiedConsumer，验证 SDK 受理、HTTP worker、CLI 复核、跨进程授权撤销及恢复前后的证据。Linux x64 已在 Docker 断网容器中验收。AUTO_SERVER 需要主机名可解析，断网测试设置 --hostname localhost 与 JAVA_TOOL_OPTIONS=-Dh2.bindAddress=127.0.0.1，仅供同主机访问。单 JVM 可省略 AUTO_SERVER。H2 文件库不用于跨主机共享文件调度。
+
+## 二进制兼容性 / Binary compatibility
+
+用改造前完整 ZIP 的 lib/* 和 H2 驱动编译 scripts/LegacyTaskClient.java。运行时只加载编译产物和新 H2 发行包 lib/*，传入一个空临时目录。测试覆盖 JDocIndex.migrate、openWithModel、createCollection、submit、workerWithModel、getJob、review、search 与 delete。H2 包没有旧 PostgreSQL 实现类，直接实例化存储适配器的程序仍使用完整包。
+
+```powershell
+javac --enable-preview --release 25 -cp "$old/lib/*;$new/lib/h2-2.4.240.jar" -d "$work/classes" scripts/LegacyTaskClient.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$new/lib/*;$work/classes" LegacyTaskClient "$work"
+```

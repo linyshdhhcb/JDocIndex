@@ -30,7 +30,7 @@ var client = jobs.authorized(issued.token());
 var evidence = client.search("pressure", 5);
 ```
 
-Use static imports from JdbcRagIndex.Action. JOB_QUERY gates inference, JOB_SEARCH filters rows before scoring. Grant JOB_SUBMIT, JOB_DELETE, JOB_STATUS, JOB_REVIEW, JOB_CANCEL and JOB_RETRY separately per source. Review stores the issuing credential UUID and ignores the caller's actor label. Client handles cannot dispatch jobs or rebind. Revocation blocks subsequent operations on existing handles but does not cancel accepted work. Use a dedicated host identity to run workers. Unbound SDK handles and the original PostgreSQL HTTP example remain privileged. Never publish them as a multi-tenant endpoint.
+Use static imports from JdbcRagIndex.Action. JOB_QUERY gates inference, JOB_SEARCH filters rows before scoring. Grant JOB_SUBMIT, JOB_DELETE, JOB_STATUS, JOB_REVIEW, JOB_CANCEL and JOB_RETRY separately per source. Review stores the issuing credential UUID and ignores the caller's actor label. Client handles cannot dispatch jobs or rebind. Revocation blocks subsequent operations on existing handles but does not cancel accepted work. Use a dedicated host identity to run workers. Unbound SDK handles and HTTP in static-token mode remain privileged. Never publish them as a multi-tenant endpoint.
 
 ## 原任务 API / Original task clients
 

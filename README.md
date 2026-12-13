@@ -4,6 +4,24 @@ JDocIndex 是一个独立 Java 离线文档索引项目。它使用 Xberg 提取
 
 Windows 本机已跑通文档受理、后台解析、人工复核、向量入库和检索，[P1 格式验收](docs/development/p1-acceptance.md)列出每种输入的定位精度、验收样本与失败处理方式。真实 DOCX/PDF 的端到端验证见 [P0 开工清单](docs/development/p0-kickoff.md)。
 
+## 任务后端 / Task backends
+
+原 SDK、CLI、HTTP 和 worker 现在可以共用 H2 文件库或 PostgreSQL 17。默认 PostgreSQL 部署与原命令兼容。单机可直接使用带 `-h2.zip` 后缀的发行包，使用本地特征模型时不需要外部数据库或模型服务。两个发行包请分别解压，避免混用 JAR。
+
+```powershell
+# 在 H2 发行包根目录执行。通过部署环境提供 DOCINDEX_JDBC_PASSWORD。
+$env:DOCINDEX_JDBC_URL = "jdbc:h2:file:$PWD/store/tasks;AUTO_SERVER=TRUE"
+$env:DOCINDEX_DATA_DIR = "$PWD/data"
+$env:DOCINDEX_EMBEDDING_PROVIDER = "local"
+./bin/docindex.cmd migrate
+./bin/docindex.cmd collection create manuals
+./bin/docindex.cmd worker
+```
+
+[原入口、迁移与备份恢复](docs/jdbc-jobs.md) · [HTTP 集中授权](docs/shared-authorization.md) · [跨进程发行包验收](scripts/check-h2-release.py)
+
+The H2 distribution runs the existing Java task API, command line, HTTP routes and worker without a PostgreSQL driver, pgvector, Flyway or db-scheduler. Use the full distribution with both drivers for offline migration. Keep the source database intact until cutover checks pass.
+
 ## 可组合 RAG / Composable RAG
 
 [可选 Lucene HNSW 加速](integrations/lucene/README.md)适用于读多写少的 JdbcRagIndex。十万分块实测、授权回退和升级步骤见链接。
@@ -17,10 +35,10 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | 使用场景 | 入口 | 依赖与边界 |
 | --- | --- | --- |
 | 只做分块、向量化或召回 | `docindex-rag` | JDK 25，支持自定义模型、父子分块、BM25、RRF 和重排 |
-| 多写入者磁盘索引 | [JdbcRagIndex](docs/development/rag.md#jdbc-disk-index) | 宿主提供 DataSource 和授权策略，支持来源级事务、按版本更新、分页精确向量检索。H2 文件库实测，运行包不携带驱动 |
+| 多写入者磁盘索引 | [JdbcRagIndex](docs/development/rag.md#jdbc-disk-index) | 宿主提供 DataSource 和授权策略，支持来源级事务、按版本更新、精确向量检索。H2 文件库实测，独立 H2 包包含驱动 |
 | 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](scripts/check-vector-services.py)，另有[分布式故障验收](scripts/check-milvus-cluster.py) |
 | 嵌入式任务队列 | [JDocIndex.jobs](docs/jdbc-jobs.md) | H2 文件库，持久快照、复核、续传和发布。可不加载 PostgreSQL、Flyway 和 db-scheduler |
-| 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
+| 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector 或 H2，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
 | 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.9.1 已验证控制台检索和可选补丁下的 /v1 检索，支持[临时实例验收](docs/development/rag.md#dify-数据集对照--dify-dataset-comparison) |
 
 | 入口 | 用途 |
