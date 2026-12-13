@@ -1,5 +1,0 @@
-services:
-  api:
-    volumes:
-      - ./compat_191.py:/opt/jdi/compat_191.py:ro
-    entrypoint: ["/bin/bash", "-ec", "python /opt/jdi/compat_191.py && exec /bin/bash /entrypoint.sh"]

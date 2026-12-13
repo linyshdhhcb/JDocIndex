@@ -1,4 +1,6 @@
 """Register a disposable external dataset on local Docker Desktop and compare its evidence."""
+import base64
+from http.cookiejar import CookieJar
 import json
 import os
 from pathlib import Path
@@ -11,12 +13,12 @@ import uuid
 
 from check_deployment import NoRedirect, check_deployment, check_direct
 
-COMPAT = os.getenv("JDI_DIFY_191_COMPAT") == "1"
 HERE = Path(__file__).resolve().parent
 
 
 def register(base, provider_port, key, expected):
-    client = request.build_opener(NoRedirect(), request.ProxyHandler({}))
+    cookies = CookieJar()
+    client = request.build_opener(NoRedirect(), request.ProxyHandler({}), request.HTTPCookieProcessor(cookies))
     headers = {"Content-Type": "application/json"}
 
     def call(route, payload=None):
@@ -38,8 +40,8 @@ def register(base, provider_port, key, expected):
         raise RuntimeError("Expected a fresh Dify installation")
     account = {"email": "fixture@example.com", "password": secrets.token_hex(16) + "Aa1"}
     call("setup", dict(account, name="Fixture"))
-    token = call("login", account)["data"]["access_token"]
-    headers["Authorization"] = "Bearer " + token
+    call("login", dict(account, password=base64.b64encode(account["password"].encode()).decode("ascii")))
+    headers["X-CSRF-Token"] = next(cookie.value for cookie in cookies if cookie.name == "csrf_token")
     api = call("datasets/external-knowledge-api", {
         "name": "JDocIndex", "settings": {"endpoint": f"http://host.docker.internal:{provider_port}", "api_key": key},
     })
@@ -48,11 +50,10 @@ def register(base, provider_port, key, expected):
         "external_retrieval_model": {"top_k": 1, "score_threshold": 0.5, "score_threshold_enabled": True,
                                      "reranking_enable": False},
     })
-    check_deployment(expected, base, dataset["id"], token, console=True)
-    if COMPAT:
-        api_key = call("datasets/api-keys", {})["token"]
-        check_deployment(expected, base.removesuffix("/console/api") + "/v1", dataset["id"], api_key)
-        print("Patched Dify 1.9.1 /v1 dataset retrieval passed")
+    check_deployment(expected, base, dataset["id"], None, console=True, session=call)
+    api_key = call("datasets/api-keys", {})["token"]
+    check_deployment(expected, base.removesuffix("/console/api") + "/v1", dataset["id"], api_key)
+    print("Unmodified Dify 1.21.0 /v1 dataset retrieval passed")
 
 
 def main():
@@ -70,8 +71,6 @@ def main():
     project = "jdi-dify-" + uuid.uuid4().hex
 
     files = ["-f", str(HERE / "compose.yaml")]
-    if COMPAT:
-        files.extend(["-f", str(HERE / "compat_191.yaml")])
 
     def run(*args, timeout=180):
         return subprocess.run([*compose, "-p", project, *files, *args],
@@ -87,7 +86,7 @@ def main():
         register(f"http://{address}/console/api", url.port, key, expected)
     finally:
         run("down", "-v")
-    print("Dify 1.9.1 registration, external retrieval, evidence comparison and cleanup passed")
+    print("Dify 1.21.0 registration, external retrieval, evidence comparison and cleanup passed")
 
 
 if __name__ == "__main__":

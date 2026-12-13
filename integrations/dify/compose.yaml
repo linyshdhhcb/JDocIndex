@@ -16,7 +16,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    image: langgenius/dify-api:1.9.1
+    image: langgenius/dify-api:1.21.0
     environment:
       MODE: api
       MIGRATION_ENABLED: "true"

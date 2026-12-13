@@ -78,14 +78,15 @@ def check_direct(base, token):
     }))
 
 
-def check_deployment(expected, base, dataset, token, *, console=False):
+def check_deployment(expected, base, dataset, token, *, console=False, session=None):
     operation = "external-hit-testing" if console else "retrieve"
     route = f"/datasets/{UUID(dataset)}/{operation}"
-    result = post(base, route, token, {
+    payload = {
         "query": "bar",
         "external_retrieval_model": {"top_k": 1, "score_threshold": 0.5, "score_threshold_enabled": True,
                                      "reranking_enable": False},
-    })
+    }
+    result = session(route.lstrip("/"), payload) if session else post(base, route, token, payload)
     actual = check_record(result)
     if actual[:-1] != expected[:-1] or not math.isclose(actual[-1], expected[-1], abs_tol=1e-6):
         raise RuntimeError("Dify and direct retrieval returned different evidence")

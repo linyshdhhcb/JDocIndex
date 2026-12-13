@@ -158,7 +158,7 @@ Follow the distribution guide to run the example against a sample file. The pack
 
 To check the deployed gateway, start the packaged example on the supplied example.txt with revision 1 and an empty private work directory. Configure a dedicated HTTPS base endpoint permitted by the Dify network policy. In the Dify API Python environment with the API package root on PYTHONPATH, set JDOCINDEX_DIFY_ENDPOINT and a dedicated DIFY_KEY and run [check_gateway.py](../../integrations/dify/check_gateway.py). This imports the upstream gateway with its original transport, requiring the services.knowledge.external layout. Never use production credentials for fixture checks.
 
-Dify 1.9.1 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外部知识库注册和检索。未覆盖工作流、网页界面或生产反向代理。
+Dify 1.21.0 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外部知识库注册和检索。未覆盖工作流、网页界面或生产反向代理。
 
 ## 真实后端验收 / Service gates
 
@@ -174,7 +174,7 @@ Dify 1.9.1 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外�
 python scripts/check-platform.py windows-x64 --dify-instance
 ```
 
-仅在可信的本地测试机使用。脚本启动发行包样本，创建随机 Compose 项目和凭据，启动 PostgreSQL 16、Redis 7、Dify API 1.9.1，初始化账号，注册接口和数据集，核对控制台外部检索结果，最后删除临时项目和卷。容器通过 host.docker.internal 访问宿主回环服务。默认使用 redis:7-alpine，可用 JDI_REDIS_IMAGE 指定可信缓存镜像。无需提供生产凭据。
+仅在可信的本地测试机使用。脚本启动发行包样本，创建随机 Compose 项目和凭据，启动 PostgreSQL 16、Redis 7、Dify API 1.21.0，初始化账号，注册接口和数据集，核对控制台和通用 API 检索结果，最后删除临时项目和卷。容器通过 host.docker.internal 访问宿主回环服务。默认使用 redis:7-alpine，可用 JDI_REDIS_IMAGE 指定可信缓存镜像。无需提供生产凭据。
 
 Use the command above on a trusted local Docker Desktop host with the Windows ZIP and JDK 25. The test creates a fresh Dify API installation, registers the external provider and dataset, compares the returned evidence and tears down its project. It requires host.docker.internal access to the loopback fixture. JDI_REDIS_IMAGE can select a cached Redis 7 Alpine image. No production credentials are required.
 
@@ -190,9 +190,9 @@ Start the packaged RagConsumer with the supplied example.txt, a fresh directory,
 | DIFY_DATASET_ID | Dify 分配的数据集 UUID / Dify dataset UUID, distinct from manual |
 | DIFY_DATASET_API_KEY | Dify 知识库 API 密钥 / Dify knowledge API token |
 
-Dify 1.9.1 使用 `python integrations/dify/check_deployment.py --console`。用 DIFY_CONSOLE_BASE（含 /console/api）和短期 DIFY_CONSOLE_TOKEN 替代数据集 API 地址和密钥，其他三项保留。只用专用测试账号。--direct-only 只验证 Java 服务。默认模式的通用 /v1 路径在该版本未通过，请勿混用两种令牌。
+基线为官方 langgenius/dify-api:1.21.0。临时实例通过登录 Cookie 和 CSRF 头完成注册与控制台验证，再单独签发知识库密钥请求 /v1/datasets/{id}/retrieve。两个响应均与 Java 直连结果逐项核对。1.9.1 的外部数据集通用检索不在支持范围内。
 
-Dify 1.9.1 passed registration and retrieval via the console external-hit-testing route using an isolated API server, PostgreSQL and Redis. Set DIFY_CONSOLE_BASE including /console/api and a short-lived DIFY_CONSOLE_TOKEN instead of the dataset API base and key. Use --console. The default /v1 route invoked internal model retrieval on this release and failed. The test does not cover the web UI or workflows.
+The unmodified 1.21.0 API image passed registration, console external hit testing and dataset-key retrieval against the same Java evidence. No controller files are mounted or patched.
 
 ## 本地 JDK / Test JDK
 
@@ -221,12 +221,6 @@ Each run logs stage transitions in its own JSONL file. Failure diagnostics colle
 Milvus 2.5.4 以单机模式通过同一验收。容器使用内嵌 etcd 和本地存储，测试结束后删除。另见下方的单机分布式故障测试。
 
 Milvus 2.5.4 passed the same gate in standalone mode with embedded etcd and local storage. The disposable test does not cover distributed operation or external object storage.
-
-### Dify 1.9.1 compatibility
-
-在 Docker Desktop 验收前设置 JDI_DIFY_191_COMPAT=1，再运行上述 --dify-instance 命令。仅对独立测试容器启用 compat_191.yaml，按上游控制器 SHA-256 核验，保留 API Key、租户、数据集权限校验和原内部检索路径。外部数据集使用 Dify 自身 external_retrieve。支持 query 与 external_retrieval_model，不接受附加过滤或精排。验证完成后清理实例。
-
-The stock service route failed on 1.9.1. The opt-in overlay patches only a matching controller inside the disposable API container. Both console and dataset-key /v1 retrieval passed against the same packaged source. Review the diff before building a custom deployment. Do not apply the overlay to other versions.
 
 ### Native Linux gate
 

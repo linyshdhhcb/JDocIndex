@@ -41,7 +41,7 @@ The H2 distribution runs the existing Java task API, command line, HTTP routes a
 | 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](scripts/check-vector-services.py)，另有[分布式故障验收](scripts/check-milvus-cluster.py) |
 | 嵌入式任务队列 | [JDocIndex.jobs](docs/jdbc-jobs.md) | H2 文件库，持久快照、复核、续传和发布。可不加载 PostgreSQL、Flyway 和 db-scheduler |
 | 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector 或 H2，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
-| 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.9.1 已验证控制台检索和可选补丁下的 /v1 检索，支持[临时实例验收](docs/development/rag.md#dify-数据集对照--dify-dataset-comparison) |
+| 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.21.0 官方镜像已验证控制台和 /v1 检索，支持[临时实例验收](docs/development/rag.md#dify-数据集对照--dify-dataset-comparison) |
 
 | 入口 | 用途 |
 | --- | --- |
