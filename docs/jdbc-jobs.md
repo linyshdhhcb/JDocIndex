@@ -81,6 +81,8 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 
 ## 二进制兼容性 / Binary compatibility
 
+运行 `python scripts/check-task-compat.py OLD_FULL.zip NEW_FULL.zip NEW_H2.zip`，在 JDK 25 下核对 22 个公开类型的成员描述符并运行旧客户端。仅使用可信发行包。
+
 用改造前完整 ZIP 的 lib/* 和 H2 驱动编译 scripts/LegacyTaskClient.java。运行时只加载编译产物和新 H2 发行包 lib/*，传入一个空临时目录。测试覆盖 JDocIndex.migrate、openWithModel、createCollection、submit、workerWithModel、getJob、review、search 与 delete。H2 包没有旧 PostgreSQL 实现类，直接实例化存储适配器的程序仍使用完整包。
 
 ```powershell

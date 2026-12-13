@@ -12,6 +12,7 @@ import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
 public class UnifiedConsumer {
     public static void main(String[] args) throws Exception {
         for (String name : List.of("org.postgresql.Driver", "org.flywaydb.core.Flyway",
+                "dev.docindex.app.PostgresTasks", "dev.docindex.app.PostgresDatabase",
                 "dev.docindex.store.postgres.PostgresOutbox", "dev.docindex.job.dbscheduler.DbSchedulerWorker",
                 "com.pgvector.PGvector")) {
             try { Class.forName(name); throw new AssertionError("unexpected dependency " + name); }
