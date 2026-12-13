@@ -192,10 +192,9 @@ final class IndexCommands {
     }
 
     static String scan(Path root, String name, boolean prune) throws IOException, SQLException {
-        var db = IndexDatabase.openDataSource();
-        var collection = new PostgresCollections(db).require(namespace(), name);
-        return JSON.writeValueAsString(DirectoryScan.run(db, collection, root, dataRoot().resolve("snapshots"),
-                DocIndexMain.MAX_INPUT_BYTES, IndexPipeline.fromEnvironment().version(), prune));
+        try (var http = transport(); var index = index(http)) {
+            return JSON.writeValueAsString(index.scan(root, name, prune));
+        }
     }
 
     static int importPostgres(String name) throws IOException, SQLException {
@@ -224,9 +223,9 @@ final class IndexCommands {
     }
 
     static String gc(String name, int days, boolean apply) throws IOException, SQLException {
-        var db = IndexDatabase.openDataSource();
-        var collection = new PostgresCollections(db).require(namespace(), name);
-        return JSON.writeValueAsString(GenerationGc.run(db, dataRoot(), collection.id(), days, apply));
+        try (var http = transport(); var index = index(http)) {
+            return JSON.writeValueAsString(index.gc(name, days, apply));
+        }
     }
 
     static String delete(String source, String collection, String key) throws IOException, SQLException {

@@ -25,6 +25,11 @@ final class DirectoryScan {
 
     static Result run(DataSource db, CollectionProfile collection, Path directory, Path snapshots,
                       long maxBytes, String pipeline, boolean prune) throws IOException, SQLException {
+        return run(db, collection, directory, snapshots, maxBytes, pipeline, prune, null);
+    }
+
+    static Result run(DataSource db, CollectionProfile collection, Path directory, Path snapshots,
+                      long maxBytes, String pipeline, boolean prune, JdbcJobs jobs) throws IOException, SQLException {
         if (Files.isSymbolicLink(directory)) throw new IOException("Scan root must not be a link");
         Path root = directory.toRealPath();
         Path managed = snapshots.toAbsolutePath().normalize().getParent();
@@ -32,7 +37,9 @@ final class DirectoryScan {
             throw new IOException("Scan root must be a directory outside the managed data store");
         }
         var store = new LocalInputSnapshotStore(snapshots, maxBytes);
-        try (var scan = new PostgresScan(db, collection, normalize(root.toString()), RULE, prune)) {
+        String path = normalize(root.toString());
+        try (var scan = jobs == null ? new PostgresScan(db, collection, path, RULE, prune) : null;
+             var jdbc = jobs == null ? null : new JdbcScan(jobs, collection, managed, path, RULE, prune)) {
             String current = null;
             try {
                 var rootBefore = Files.readAttributes(root, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
@@ -43,7 +50,8 @@ final class DirectoryScan {
                     if (!file.toRealPath().startsWith(root)) throw new IOException("Path escaped scan root");
                     try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
                         var snapshot = store.capture(input, file.getFileName().toString());
-                        if (!scan.ingest(current, snapshots, snapshot, pipeline)) {
+                        if (!(jdbc == null ? scan.ingest(current, snapshots, snapshot, pipeline)
+                                : jdbc.ingest(current, snapshot, pipeline))) {
                             Files.delete(snapshot.path());
                             Files.delete(snapshot.path().getParent());
                         }
@@ -55,9 +63,10 @@ final class DirectoryScan {
                         || !files.equals(inventory(root)) || Thread.currentThread().isInterrupted()) {
                     throw new IOException("Directory changed or scan interrupted");
                 }
+                if (jdbc != null) return jdbc.complete(files.size());
                 return new Result(scan.id(), files.size(), scan.complete(files.size()));
             } catch (IOException | RuntimeException | SQLException failure) {
-                scan.fail(current);
+                if (scan != null) scan.fail(current);
                 if (failure instanceof java.io.UncheckedIOException io) throw io.getCause();
                 throw failure;
             }

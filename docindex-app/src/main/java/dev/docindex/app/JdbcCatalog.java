@@ -87,6 +87,8 @@ final class JdbcCatalog {
         } catch (IOException e) { throw new SQLException("invalid collection profile", e); }
     }
 
+    CollectionProfile profile(String name) throws SQLException { return lookup(name, null); }
+
     JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), session); }
     JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), session); }
 

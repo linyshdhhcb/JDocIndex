@@ -27,38 +27,42 @@ final class GenerationGc {
                     if (guard == null) continue;
                     var candidate = gc.mark(collection, job, days);
                     if (candidate == null) continue;
-                    if (candidate.snapshot() != null) {
-                        var ref = candidate.snapshot();
-                        if (!ref.matches("input-[a-zA-Z0-9_-]+/document[.][a-zA-Z0-9]{1,16}")) {
-                            throw new IOException("Unsafe snapshot reference");
-                        }
-                        Path file = root.resolve("snapshots").resolve(ref);
-                        if (safeDirectory(root, file.getParent())) {
-                            Files.deleteIfExists(file);
-                            Files.deleteIfExists(file.getParent());
-                        }
-                    }
-                    if (candidate.artifact() != null) {
-                        String ref = candidate.artifact();
-                        if (!ref.matches("document-[0-9a-f-]{36}")) throw new IOException("Unsafe artifact reference");
-                        Path dir = root.resolve("artifacts").resolve(ref);
-                        if (safeDirectory(root, dir)) {
-                            try (var entries = Files.list(dir)) {
-                                for (var file : entries.toList()) {
-                                    if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                                        throw new IOException("Unexpected entry in artifact");
-                                    }
-                                    Files.deleteIfExists(file);
-                                }
-                            }
-                            Files.deleteIfExists(dir);
-                        }
-                    }
+                    remove(root, candidate.snapshot(), candidate.artifact());
                     gc.finish(candidate);
                     purged++;
                 }
             }
             return new Report(true, jobs.size(), purged, gc.expireCache(collection, days));
+        }
+    }
+
+    static void remove(Path root, String snapshot, String artifact) throws IOException {
+        if (snapshot != null) {
+            var ref = snapshot;
+            if (!ref.matches("input-[a-zA-Z0-9_-]+/document[.][a-zA-Z0-9]{1,16}")) {
+                throw new IOException("Unsafe snapshot reference");
+            }
+            Path file = root.resolve("snapshots").resolve(ref);
+            if (safeDirectory(root, file.getParent())) {
+                Files.deleteIfExists(file);
+                Files.deleteIfExists(file.getParent());
+            }
+        }
+        if (artifact != null) {
+            String ref = artifact;
+            if (!ref.matches("document-[0-9a-f-]{36}")) throw new IOException("Unsafe artifact reference");
+            Path dir = root.resolve("artifacts").resolve(ref);
+            if (safeDirectory(root, dir)) {
+                try (var entries = Files.list(dir)) {
+                    for (var file : entries.toList()) {
+                        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                            throw new IOException("Unexpected entry in artifact");
+                        }
+                        Files.deleteIfExists(file);
+                    }
+                }
+                Files.deleteIfExists(dir);
+            }
         }
     }
 

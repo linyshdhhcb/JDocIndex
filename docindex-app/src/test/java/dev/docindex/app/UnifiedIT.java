@@ -42,6 +42,31 @@ class UnifiedIT {
         }
     }
 
+    @Test void rescansAndPrunesOnlyOwnedSources(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("db"));
+        JDocIndex.migrate(db);
+        var config = new JDocIndex.Config("tenant", root.resolve("managed"), URI.create("http://localhost"),
+                "test", JDocIndex.Options.defaults());
+        Path scan = Files.createDirectory(root.resolve("inbox"));
+        Path file = Files.writeString(scan.resolve("test.txt"), "first");
+        try (var index = JDocIndex.openWithModel(config, db, EmbeddingModel.characterNgrams(64))) {
+            index.createCollection("docs");
+            var manual = index.submit("docs", "manual", "direct", file);
+            assertEquals(1, index.scan(scan, "docs", false).files());
+            assertEquals(0, index.scan(scan, "docs", true).pruned());
+            assertEquals(0, index.gc("docs", 0, false).candidates());
+            Files.writeString(file, "revision");
+            index.scan(scan, "docs", false);
+            assertEquals(1, index.gc("docs", 0, false).candidates());
+            Files.delete(file);
+            assertEquals(1, index.scan(scan, "docs", true).pruned());
+            assertEquals(2, index.gc("docs", 0, true).purged());
+            assertEquals(0, index.gc("docs", 0, true).purged());
+            assertEquals("ACCEPTED", index.getJob(manual.jobId()).status());
+        }
+    }
+
     @Test void originalContracts(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("store"));
@@ -79,6 +104,9 @@ class UnifiedIT {
             var another = index.submit("docs", "pump", "next", input);
             assertEquals("CANCELLED", index.cancel(another.jobId()));
             assertTrue(index.getJob(id).active());
+            assertEquals(1, index.gc("docs", 0, false).candidates());
+            assertEquals(1, index.gc("docs", 0, true).purged());
+            assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("1.50"));
             assertEquals("DELETED", index.delete("docs", "pump", "delete").status());
             assertTrue(index.search("docs", "pressure", 1).isEmpty());
         }

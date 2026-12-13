@@ -111,6 +111,12 @@ public final class JdbcJobs {
                   job_id UUID NOT NULL REFERENCES jdi_job_v1(id), result VARCHAR(16) NOT NULL,
                   PRIMARY KEY(scope_id,operation,request_id))
                 """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_scan_v1 (
+                  scan_scope CHAR(64) NOT NULL, src VARCHAR(256) NOT NULL, generation BIGINT NOT NULL,
+                  scan_id UUID NOT NULL, PRIMARY KEY(scan_scope,src))
+                """);
+            s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -216,7 +222,7 @@ public final class JdbcJobs {
         return accept(key(source), key(request), null, null, UUID.randomUUID());
     }
 
-    private UUID accept(String source, String request, InputSnapshot input, String pipeline, UUID id) throws SQLException {
+    UUID accept(String source, String request, InputSnapshot input, String pipeline, UUID id) throws SQLException {
         String hash = input == null ? null : input.sha256();
         String name = input == null ? null : input.originalFileName();
         String ref = input == null ? null : snapshots.relativize(input.path()).toString().replace('\\', '/');
@@ -256,6 +262,7 @@ public final class JdbcJobs {
                             AND generation=? AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
                             """, scope, source, generation - 1);
                     }
+                    if (input == null) retire(c, source);
                     if (input == null) update(c, "UPDATE jdi_head_v1 SET active_id=NULL WHERE scope_id=? AND src=?", scope, source);
                     update(c, """
                         INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage,input_ref,input_name,input_size,input_hash,pipeline)
@@ -270,9 +277,16 @@ public final class JdbcJobs {
         }
     }
 
-    private long lockHead(Connection c, String source) throws SQLException {
+    long lockHead(Connection c, String source) throws SQLException {
         try (var s = sql(c, "SELECT generation FROM jdi_head_v1 WHERE scope_id=? AND src=? FOR UPDATE", scope, source);
              var r = s.executeQuery()) { return r.next() ? r.getLong(1) : 0; }
+    }
+
+    void retire(Connection c, String source) throws SQLException {
+        update(c, """
+                UPDATE jdi_job_v1 SET retired_at=CURRENT_TIMESTAMP WHERE id=(
+                 SELECT active_id FROM jdi_head_v1 WHERE scope_id=? AND src=?)
+                """, scope, source);
     }
 
     private Task read(Connection c, UUID id) throws SQLException {
@@ -403,6 +417,7 @@ public final class JdbcJobs {
                 UPDATE jdi_job_v1 SET stage='PUBLISHED',claim=NULL WHERE id=? AND claim=? AND completed=total
                 AND total=(SELECT COUNT(*) FROM jdi_entry_v1 WHERE job_id=?)
                 """, job.id, t.token, job.id) != 1) throw new SQLException("incomplete generation");
+            retire(c, job.source);
             return update(c, "UPDATE jdi_head_v1 SET active_id=? WHERE scope_id=? AND src=?", job.id, scope, job.source) == 1;
         });
     }

@@ -163,7 +163,7 @@ public final class JDocIndex {
 
         public boolean terminal() {
             return switch (status) {
-                case "PUBLISHED", "FAILED", "CANCELLED", "SUPERSEDED" -> true;
+                case "PUBLISHED", "FAILED", "CANCELLED", "SUPERSEDED", "PURGED", "PURGING" -> true;
                 default -> false;
             };
         }
@@ -176,6 +176,9 @@ public final class JDocIndex {
         /** Stop observing without cancelling the job. An in-flight read or callback may finish. */
         @Override void close();
     }
+
+    public record ScanResult(UUID scanId, int files, int pruned) {}
+    public record GcResult(boolean applied, int candidates, int purged, int expiredCacheEntries) {}
 
     public static final class DocumentIndexer implements AutoCloseable {
         private final Config config;
@@ -325,6 +328,23 @@ public final class JDocIndex {
                 });
                 return subscription;
             }
+        }
+
+        public ScanResult scan(Path root, String name, boolean prune) throws SQLException, IOException {
+            if (session != null) throw new SecurityException("host only");
+            var backend = catalog();
+            var result = DirectoryScan.run(db, backend == null ? collection(name) : backend.profile(name),
+                    root, config.directory().resolve("snapshots"), DocIndexMain.MAX_INPUT_BYTES,
+                    config.options().pipeline().version(), prune, backend == null ? null : backend.collection(name));
+            return new ScanResult(result.scanId(), result.files(), result.pruned());
+        }
+
+        public GcResult gc(String name, int days, boolean apply) throws SQLException, IOException {
+            if (session != null) throw new SecurityException("host only");
+            if (days < 0) throw new IllegalArgumentException("invalid retention");
+            if (catalog() != null) return JdbcScan.gc(catalog.collection(name), config.directory(), days, apply);
+            var result = GenerationGc.run(db, config.directory(), collection(name).id(), days, apply);
+            return new GcResult(result.applied(), result.candidates(), result.purged(), result.expiredCacheEntries());
         }
 
         public String cancel(UUID id) throws SQLException {
