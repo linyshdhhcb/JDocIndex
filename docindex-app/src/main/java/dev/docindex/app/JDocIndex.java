@@ -424,6 +424,7 @@ public final class JDocIndex {
         private final JobEmbeddings binding;
         private final Executor executor;
         private PostgresDispatch scheduler;
+        private java.sql.Connection keeper;
         private Thread dispatcher;
         private volatile boolean stopped;
         private volatile String error;
@@ -443,7 +444,14 @@ public final class JDocIndex {
             try {
                 if (JdbcCatalog.portable(db)) {
                     var catalog = new JdbcCatalog(db, config, binding);
-                    dispatcher = Thread.ofVirtual().name("docindex-jdbc-worker").start(() -> dispatch(catalog));
+                    // H2 AUTO_SERVER stops when its last connection closes. Do not borrow a pool slot.
+                    if (db.getClass().getName().equals("org.h2.jdbcx.JdbcDataSource")) keeper = db.getConnection();
+                    try {
+                        dispatcher = Thread.ofVirtual().name("docindex-jdbc-worker").start(() -> dispatch(catalog));
+                    } catch (RuntimeException | Error failure) {
+                        closeKeeper();
+                        throw failure;
+                    }
                     return;
                 }
             } catch (SQLException e) { throw new IOException("cannot select task backend", e); }
@@ -516,6 +524,14 @@ public final class JDocIndex {
             }
         }
 
+        private void closeKeeper() {
+            if (keeper != null) {
+                try { keeper.close(); }
+                catch (SQLException failure) { error = failure.getSQLState(); }
+                keeper = null;
+            }
+        }
+
         public String lastDispatchSqlState() { return error; }
 
         @Override public synchronized void close() {
@@ -527,6 +543,7 @@ public final class JDocIndex {
                 try { dispatcher.join(10000); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
+            closeKeeper();
         }
     }
 }

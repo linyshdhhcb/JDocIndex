@@ -286,14 +286,15 @@ final class IndexCommands {
         }
     }
 
-    static void serve(String[] args) throws IOException, InterruptedException {
+    static void serve(String[] args) throws IOException, InterruptedException, SQLException {
         boolean startWorker = args[args.length - 1].equals("--worker");
         int end = args.length - (startWorker ? 1 : 0);
         if (end != 1 && !(end == 3 && args[1].equals("--port"))) throw new IllegalArgumentException("Invalid serve flags");
         int port = end == 1 ? 8080 : Integer.parseInt(args[2]);
         var config = config();
         var db = IndexDatabase.tasks();
-        try (var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
+        try (var keeper = !startWorker && IndexDatabase.h2() ? db.getConnection() : null;
+             var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
              var worker = JDocIndex.workerBound(config, db, index.binding());
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
                      System.getenv("DOCINDEX_HTTP_BIND"), sharedAuth())) {

@@ -24,6 +24,8 @@ def check(archive, root):
             if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
                 raise ValueError(name)
     env = {k: v for k, v in os.environ.items() if not k.startswith("DOCINDEX_")}
+    if (home / "onnx/libonnxruntime.so.1").is_file():
+        env["LD_LIBRARY_PATH"] = str(home / "onnx") + os.pathsep + env.get("LD_LIBRARY_PATH", "")
     env.update(DOCINDEX_JDBC_PASSWORD=secrets.token_hex(24), DOCINDEX_JDBC_USER="docindex",
                DOCINDEX_JDBC_URL=f"jdbc:h2:file:{root / 'tasks'};AUTO_SERVER=TRUE",
                DOCINDEX_DATA_DIR=str(root / "data"), DOCINDEX_EMBEDDING_PROVIDER="local",
@@ -56,7 +58,7 @@ def check(archive, root):
                 if match:
                     base = "http://127.0.0.1:" + match.group(1) + "/v1/"
                     headers = {"Authorization": "Bearer " + token, "X-Collection": "docs",
-                               "Content-Type": "application/json"}
+                               "Content-Type": "application/json", "Idempotency-Key": "permission-check"}
 
                     def request(path, data=None):
                         req = Request(base + path, headers=headers, data=data)
@@ -74,6 +76,16 @@ def check(archive, root):
             hits = request("search", b'{"collection":"docs","query":"pressure"}')
             if "2.47" not in hits[0]["content"]:
                 raise AssertionError("wrong evidence")
+            metadata = hits[0]["provenance"]
+            if (metadata["inputSha256"] != hashlib.sha256(text.read_bytes()).hexdigest()
+                    or not metadata["sourceRanges"] or not metadata["qualityConclusion"]):
+                raise AssertionError("incomplete evidence")
+            try:
+                request("jobs/" + job + "/cancel", b'{}')
+                raise AssertionError("query grant allowed cancellation")
+            except HTTPError as failure:
+                if failure.code != 403:
+                    raise
             run(*java, "UnifiedConsumer", "revoke", grant)
             try:
                 request("jobs/" + job)
