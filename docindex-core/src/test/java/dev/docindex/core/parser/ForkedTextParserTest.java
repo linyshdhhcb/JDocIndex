@@ -29,6 +29,24 @@ class ForkedTextParserTest {
     @TempDir Path root;
 
     @Test
+    void directTextOnlyAcceptsBoundedUtf8AndVerifiesInput() throws Exception {
+        var store = new LocalInputSnapshotStore(root.resolve("inputs"), 2_000_000);
+        var parser = new ForkedTextParser(List.of(root.resolve("no-worker").toString()),
+                root.resolve("attempts"), Duration.ofSeconds(10), 1024, 4096, true);
+        String text = "# 规格\r\n压力 001.50 bar 🌍";
+        var sample = store.capture(new ByteArrayInputStream(("\uFEFF" + text).getBytes(StandardCharsets.UTF_8)), "a.MD");
+        assertEquals(text, parser.extract(sample).markdown());
+        for (var bytes : List.of(new byte[]{-1}, new byte[]{0, 65}, new byte[1_048_577])) {
+            var rejected = store.capture(new ByteArrayInputStream(bytes), "binary.txt");
+            assertThrows(IOException.class, () -> parser.extract(rejected));
+        }
+        assertThrows(IOException.class, () -> parser.extract(capture("native")));
+        Files.writeString(sample.path(), "changed");
+        assertThrows(IOException.class, () -> parser.extract(sample));
+    }
+
+
+    @Test
     void readsValidatedMarkdownFileFromARealWorkerProcess() throws Exception {
         String markdown = "# 规格\n\n压力 001.50 bar。";
         var snapshot = capture(markdown);

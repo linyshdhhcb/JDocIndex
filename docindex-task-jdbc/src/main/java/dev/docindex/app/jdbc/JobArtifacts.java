@@ -96,7 +96,7 @@ public final class JobArtifacts {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, maxInputBytes());
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot,
                 Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
-                64 * 1024, 16 * 1024 * 1024);
+                64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8());
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
     }
 

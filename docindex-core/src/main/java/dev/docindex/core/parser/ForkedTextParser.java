@@ -47,9 +47,16 @@ public final class ForkedTextParser {
     private final Duration timeout;
     private final int maxLogBytes;
     private final int maxResultBytes;
+    private final boolean directUtf8;
 
     public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
                             int maxLogBytes, int maxResultBytes) {
+        this(command, attemptRoot, timeout, maxLogBytes, maxResultBytes, false);
+    }
+
+    public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
+                            int maxLogBytes, int maxResultBytes, boolean directUtf8) {
+        this.directUtf8 = directUtf8;
         this.workers = processSlots();
         this.command = List.copyOf(command);
         if (command.isEmpty() || maxLogBytes < 0) {
@@ -79,9 +86,16 @@ public final class ForkedTextParser {
         ParserFiles.write(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                 new ParserFiles.Request(ParserFiles.VERSION, snapshot.path().toString(), snapshot.sizeBytes(),
                         snapshot.sha256(), maxResultBytes));
-        var process = runner.run(command, attempt, timeout, maxLogBytes);
-        if (process.exitCode() != 0) {
-            throw new ParserWorkerException(process);
+        String text = directUtf8 ? smallText(snapshot) : null;
+        if (text != null) {
+            ParserFiles.write(attempt.resolve(ParserFiles.RESULT), maxResultBytes,
+                    new ParserFiles.Response(ParserFiles.VERSION, snapshot.sha256(), text, null,
+                            ParserDiagnostics.EMPTY, List.of(), null, List.of()));
+        } else {
+            var process = runner.run(command, attempt, timeout, maxLogBytes);
+            if (process.exitCode() != 0) {
+                throw new ParserWorkerException(process);
+            }
         }
         verifySnapshot(snapshot.path(), snapshot.sizeBytes(), snapshot.sha256());
 
@@ -150,6 +164,27 @@ public final class ForkedTextParser {
             }
         }
         return new Extraction(markdown, file, coverage, response.diagnostics(), hints, slides, sheets, response.structure());
+    }
+
+    // Only strict UTF-8 text. Other encodings, binary content and native formats stay isolated.
+    private static String smallText(InputSnapshot snapshot) throws IOException {
+        String name = snapshot.path().getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (snapshot.sizeBytes() > 1_048_576 || !(name.endsWith(".txt") || name.endsWith(".md"))) return null;
+        try (var in = Files.newInputStream(snapshot.path(), LinkOption.NOFOLLOW_LINKS)) {
+            byte[] data = in.readNBytes((int) snapshot.sizeBytes() + 1);
+            if (data.length != snapshot.sizeBytes()
+                    || !HexFormat.of().formatHex(sha256().digest(data)).equals(snapshot.sha256())) {
+                throw new IOException("Input snapshot changed");
+            }
+            String text = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(data)).toString();
+            if (text.startsWith("\uFEFF")) text = text.substring(1);
+            if (text.isBlank() || text.chars().anyMatch(ch -> Character.isISOControl(ch)
+                    && ch != '\n' && ch != '\r' && ch != '\t')) return null;
+            return text;
+        } catch (java.nio.charset.CharacterCodingException unsupported) {
+            return null;
+        }
     }
 
     static void verifySnapshot(Path path, long expectedSize, String expectedSha) throws IOException {

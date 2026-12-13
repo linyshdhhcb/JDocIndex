@@ -180,6 +180,15 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         }
     }
 
+    boolean directUtf8() {
+        if (external != null) return false;
+        return switch (System.getenv().getOrDefault("DOCINDEX_DIRECT_UTF8", "false")) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException("DOCINDEX_DIRECT_UTF8 must be true or false");
+        };
+    }
+
     public String parserProfile() {
         if (external != null) return external.profile();
         try {
@@ -191,6 +200,7 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
             throw new IllegalArgumentException("NATIVE_LOAD_FAILED: invalid java.io.tmpdir", failure);
         }
         String base = "xberg-1.5.4-markdown-ir2-v15-" + NativeBuild.id();
+        if (directUtf8()) base += "-direct-utf8-v1";
         var verifier = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (verifier.isPresent()) {
             base += "-" + verifier.get().version();

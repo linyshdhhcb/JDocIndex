@@ -186,6 +186,12 @@ python scripts/check-platform.py windows-x64
 
 启用 PostgreSQL 集成测试时，DOCINDEX_TEST_JDBC_URL 指向管理连接。测试账号需要 CREATEDB 权限，每个测试 JVM 创建随机数据库，测试计划正常结束时只删除本轮创建的库，避免不同 worker 消费彼此的调度任务。
 
+## 纯文本快速路径
+
+设置 `DOCINDEX_DIRECT_UTF8=true`，让内置处理链直接读取不超过 1 MiB 的 UTF-8 TXT 与 Markdown，省去为每份文本启动解析 JVM 的时间。仅移除开头 BOM。快照哈希、清洗、分块与人工复核照常执行。二进制控制字符、无效 UTF-8、空白、超限输入和其他格式仍走隔离解析。外部 Python 后端不使用此优化。
+
+默认关闭。直读保留原始 Markdown，Xberg 的格式转换可能产生不同分块。设置影响任务指纹，提交端与执行端请保持一致，切换后重新索引。复测可在仓库根目录运行 `python integrations/parsers/corpus.py --classpath "发行包绝对路径/lib/*" --root "测试目录" --suffix txt`，分别设置环境变量为 false 和 true。
+
 ## 并发与资源限制
 
 CLI 的 `worker`、`serve --worker` 和 SDK 的 `worker.start()` 使用以下部署参数。SDK 可直接使用 `worker.start(2)` 覆盖本实例的任务并发。任务存储 SPI 的 start 方法新增 parallelism 参数。PostgreSQL 使用一个调度器和 N 个执行线程，H2 使用 N 个可并发认领的循环。自定义模型和宿主资源须支持并发。
