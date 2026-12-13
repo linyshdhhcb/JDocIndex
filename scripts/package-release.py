@@ -90,6 +90,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     shutil.copytree(ROOT / "examples/consumer", dest / "examples/consumer",
                     ignore=shutil.ignore_patterns("*.class", "target"))
     shutil.copyfile(ROOT / "evaluation/zh.pdf", dest / "examples/zh.pdf")
+    shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
     shutil.copytree(ROOT / "docs/licenses", dest / "licenses", dirs_exist_ok=True)
     shutil.copyfile(ROOT / "docs/development/p4-release.md", dest / "README.md")
     for doc in ("p4-report.md", "p4-results.json"):
@@ -130,7 +131,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             group, name, _ = coord.split(":")
             digest = sha(jar)
             if group == "dev.docindex":
-                license_id = "Project"
+                license_id = "MIT"
                 module = ROOT / name
                 shutil.copyfile(module / "pom.xml", dest / "sdk" / (name + ".pom"))
                 for src in sorted(module.glob("src/main/java/**/*.java")):

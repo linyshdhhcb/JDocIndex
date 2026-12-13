@@ -48,4 +48,4 @@ python scripts/evaluate-release.py --pid PID --temp TEMP_DIR --output .build/eva
 python scripts/score-release.py .build/eval DATA_DIR
 ```
 
-Ollama 返回的 all-minilm:22m 许可为 Apache-2.0，摘要见 p4-results.json。OCR 使用 tessdata_fast 4.1.0，chi_sim 与 eng 的 SHA-256 分别为 a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730 和 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2。模型需单独准备并核对来源及许可。发行包不附模型或数据库。依赖版本和 SHA-256 见 distribution/runtime.lock 及包内 dependencies.tsv。原始 Xberg 第三方通知在 licenses 下。项目自身尚未指定对外发布许可，本包用于本地验收。
+Ollama 返回的 all-minilm:22m 许可为 Apache-2.0，摘要见 p4-results.json。OCR 使用 tessdata_fast 4.1.0，chi_sim 与 eng 的 SHA-256 分别为 a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730 和 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2。模型需单独准备并核对来源及许可。发行包不附模型或数据库。依赖版本和 SHA-256 见 distribution/runtime.lock 及包内 dependencies.tsv。原始 Xberg 第三方通知在 licenses 下。JDocIndex 自有代码采用 MIT 许可证，完整条款见发行包根目录的 LICENSE。
