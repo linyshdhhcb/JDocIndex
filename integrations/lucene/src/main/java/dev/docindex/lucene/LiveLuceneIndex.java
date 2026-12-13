@@ -1,0 +1,185 @@
+package dev.docindex.lucene;
+
+import dev.docindex.app.jdbc.TaskSnapshot;
+import dev.docindex.rag.adapters.JdbcRagIndex;
+import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
+import org.apache.lucene.index.*;
+import org.apache.lucene.store.FSDirectory;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.file.*;
+import java.sql.*;
+import java.util.*;
+
+/**
+ * Query-driven incremental projection. The source/job manifest is part of the same Lucene
+ * commit as its vectors. A failed refresh leaves the previous commit readable.
+ */
+public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoCloseable {
+    private static final String PREFIX = "job:";
+    private final DataSource db;
+    private final Path directory;
+    private final String scope;
+    private final boolean tasks;
+    private final java.util.concurrent.locks.ReadWriteLock lifecycle =
+            new java.util.concurrent.locks.ReentrantReadWriteLock();
+    private volatile LuceneProjection reader;
+    private volatile boolean closed;
+    private long indexed;
+
+    public static LiveLuceneIndex tasks(DataSource db, String namespace, String collection, Path directory) {
+        return new LiveLuceneIndex(db, TaskSnapshot.scope(namespace, collection), directory, true);
+    }
+
+    public static LiveLuceneIndex rag(DataSource db, JdbcRagIndex catalog, Path directory) {
+        return new LiveLuceneIndex(db, catalog.scopeId(), directory, false);
+    }
+
+    private LiveLuceneIndex(DataSource db, String scope, Path directory, boolean tasks) {
+        this.db = Objects.requireNonNull(db);
+        this.directory = directory.toAbsolutePath().normalize();
+        this.scope = scope;
+        this.tasks = tasks;
+    }
+
+    @Override public String scopeId() { return scope; }
+    @Override public UUID generation() {
+        var active = reader;
+        return active == null ? null : active.generation();
+    }
+    public synchronized long indexedChunks() { return indexed; }
+
+    private UUID current(Connection c) throws SQLException {
+        return tasks ? TaskSnapshot.generation(c, scope) : JdbcRagIndex.generation(c, scope);
+    }
+
+    private UUID current() throws SQLException {
+        try (var c = db.getConnection()) { return current(c); }
+    }
+
+    @Override public void refresh() throws SQLException, IOException {
+        if (closed) throw new IllegalStateException("index closed");
+        UUID tag = generation();
+        if (tag == null || !tag.equals(current())) rebuild();
+    }
+
+    private synchronized void rebuild() throws SQLException, IOException {
+        if (closed) throw new IllegalStateException("index closed");
+        if (reader != null && reader.generation().equals(current())) return;
+        Files.createDirectories(directory);
+        long added = 0;
+        try (var fs = FSDirectory.open(directory);
+             var writer = new IndexWriter(fs, new IndexWriterConfig().setCommitOnClose(false))) {
+            var previous = new HashMap<String,String>();
+            writer.getLiveCommitData().forEach(e -> previous.put(e.getKey(), e.getValue()));
+            if (DirectoryReader.indexExists(fs) && (!scope.equals(previous.get("jdi.scope"))
+                    || !"1".equals(previous.get("jdi.live"))))
+                throw new IllegalArgumentException("not a matching live task index");
+            var next = new HashMap<String,String>();
+            UUID tag;
+            try (var c = db.getConnection()) {
+                c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+                c.setAutoCommit(false);
+                tag = current(c);
+                if (tag == null) return;
+                try (var s = c.prepareStatement(tasks ? """
+                        SELECT src,active_id FROM jdi_head_v1 WHERE scope_id=? AND active_id IS NOT NULL
+                        """ : """
+                        SELECT source_id,rev,fingerprint FROM jdi_source_v1 WHERE scope_id=?
+                        """)) {
+                    s.setString(1, scope);
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) {
+                            String version = tasks ? rows.getObject(2, UUID.class).toString()
+                                    : rows.getLong(2) + ":" + rows.getString(3);
+                            next.put(PREFIX + rows.getString(1), version);
+                        }
+                    }
+                }
+                c.commit();
+            }
+            for (var entry : previous.entrySet()) {
+                var key = entry.getKey();
+                if (key.startsWith(PREFIX) && !entry.getValue().equals(next.get(key)))
+                    writer.deleteDocuments(new Term("source", key.substring(PREFIX.length())));
+            }
+            for (var entry : next.entrySet()) {
+                if (!entry.getValue().equals(previous.get(entry.getKey())))
+                    added += append(writer, entry.getKey().substring(PREFIX.length()), entry.getValue());
+            }
+            if (!tag.equals(current())) throw new IOException("active jobs changed while indexing");
+            next.put("jdi.scope", scope);
+            next.put("jdi.tag", tag.toString());
+            next.put("jdi.live", "1");
+            if (!next.equals(previous)) {
+                writer.setLiveCommitData(next.entrySet());
+                writer.commit();
+            }
+        }
+        var updated = new LuceneProjection(directory);
+        lifecycle.writeLock().lock();
+        try {
+            var old = reader;
+            reader = updated;
+            indexed += added;
+            if (old != null) old.close();
+        } finally {
+            lifecycle.writeLock().unlock();
+        }
+    }
+
+    private int append(IndexWriter writer, String source, String version) throws SQLException, IOException {
+        int cursor = -1;
+        int count = 0;
+        while (true) {
+            var page = new ArrayList<org.apache.lucene.document.Document>();
+            try (var c = db.getConnection(); var s = c.prepareStatement(tasks ? """
+                    SELECT seq,embedding FROM jdi_entry_v1 WHERE job_id=? AND seq>? ORDER BY seq LIMIT 1024
+                    """ : """
+                    SELECT ordinal_no,embedding FROM jdi_chunk_v1
+                    WHERE scope_id=? AND source_id=? AND ordinal_no>? ORDER BY ordinal_no LIMIT 1024
+                    """)) {
+                s.setQueryTimeout(60);
+                if (tasks) {
+                    s.setObject(1, UUID.fromString(version));
+                    s.setInt(2, cursor);
+                } else {
+                    s.setString(1, scope);
+                    s.setString(2, source);
+                    s.setInt(3, cursor);
+                }
+                try (var rows = s.executeQuery()) {
+                    while (rows.next()) {
+                        cursor = rows.getInt(1);
+                        page.add(LuceneProjection.document(source, cursor, rows.getBytes(2)));
+                    }
+                }
+            }
+            for (var document : page) writer.addDocument(document);
+            count += page.size();
+            if (page.size() < 1024) return count;
+        }
+    }
+
+    @Override public List<ChunkKey> nearest(List<Float> vector, int count) throws IOException {
+        lifecycle.readLock().lock();
+        try {
+            if (reader == null || closed) throw new IllegalStateException("live index unavailable");
+            return reader.nearest(vector, count);
+        } finally {
+            lifecycle.readLock().unlock();
+        }
+    }
+
+    @Override public synchronized void close() throws IOException {
+        lifecycle.writeLock().lock();
+        try {
+            if (closed) return;
+            closed = true;
+            if (reader != null) reader.close();
+        } finally {
+            lifecycle.writeLock().unlock();
+        }
+    }
+}

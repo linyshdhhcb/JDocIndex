@@ -455,8 +455,15 @@ public final class JdbcJobs {
         List<ChunkKey> candidates = List.of();
         if (projection != null) {
             if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("projection scope mismatch");
-            expected = projection.generation();
-            candidates = List.copyOf(projection.nearest(vector, 2 * limit));
+            try {
+                if (projection instanceof dev.docindex.rag.adapters.JdbcRagIndex.Refreshable live) live.refresh();
+                expected = projection.generation();
+                candidates = List.copyOf(projection.nearest(vector, 2 * limit));
+            } catch (IOException failure) {
+                expected = null;
+                System.getLogger(JdbcJobs.class.getName()).log(System.Logger.Level.WARNING,
+                        "Projection unavailable, using exact task search ({0})", failure.getClass().getSimpleName());
+            }
         }
         try (var c = db.getConnection()) {
             c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);

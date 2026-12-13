@@ -89,15 +89,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                             source = rows.getString(1);
                             ordinal = rows.getInt(2);
                             var bytes = rows.getBytes(3);
-                            if (bytes.length % 4 != 0 || bytes.length > 4096)
-                                throw new IOException("expected at most 1024 float dimensions");
-                            var vector = new float[bytes.length / 4];
-                            ByteBuffer.wrap(bytes).asFloatBuffer().get(vector);
-                            var doc = new Document();
-                            doc.add(new StoredField("source", source));
-                            doc.add(new StoredField("ordinal", ordinal));
-                            doc.add(new KnnFloatVectorField("v", vector, VectorSimilarityFunction.COSINE));
-                            page.add(doc);
+                            page.add(document(source, ordinal, bytes));
                         }
                     }
                 }
@@ -111,6 +103,18 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString()).entrySet());
             writer.commit();
         }
+    }
+
+    static Document document(String source, int ordinal, byte[] bytes) throws IOException {
+        if (bytes.length == 0 || bytes.length % 4 != 0 || bytes.length > 4096)
+            throw new IOException("expected 1 to 1024 float dimensions");
+        var vector = new float[bytes.length / 4];
+        ByteBuffer.wrap(bytes).asFloatBuffer().get(vector);
+        var doc = new Document();
+        doc.add(new StringField("source", source, Field.Store.YES));
+        doc.add(new StoredField("ordinal", ordinal));
+        doc.add(new KnnFloatVectorField("v", vector, VectorSimilarityFunction.COSINE));
+        return doc;
     }
 
     public List<ChunkKey> nearest(List<Float> query, int count) throws IOException {

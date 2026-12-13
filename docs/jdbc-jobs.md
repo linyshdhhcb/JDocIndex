@@ -90,6 +90,8 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 
 ## 原任务 Lucene 检索 / Task retrieval
 
+[自动增量模式](../integrations/lucene/README.md)使用 LiveLuceneIndex.tasks，首次查询自动建图，发布后只更新变化来源。以下为可选静态快照模式。
+
 Build with `./mvnw -Plucene -pl integrations/lucene -am package`. Add docindex-lucene and Lucene Core 9.12.3 to the SDK classpath. Use a new, private directory on each build. The caller owns each projection and must keep it open until all readers finish.
 
 ```java

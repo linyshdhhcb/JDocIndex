@@ -28,23 +28,32 @@ class TaskProjectionTest {
             var first = index.submit("docs", "pump", "first", Files.writeString(file, "Pressure 5 bar.")).jobId();
             approve(index, first);
             var path = root.resolve("snapshot");
-            LuceneProjection.buildTasks(db, "site", "docs", path);
-            try (var snapshot = new LuceneProjection(path)) {
+            try (var snapshot = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
                 index.projection("docs", snapshot);
                 assertEquals(1, index.search("docs", "pressure", 1).getFirst().generation());
+                assertEquals(1, snapshot.indexedChunks());
                 var second = index.submit("docs", "pump", "second", Files.writeString(file, "Pressure 9 bar.")).jobId();
                 await(index, second, "REVIEW_REQUIRED");
                 assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("5 bar"));
+                assertEquals(1, snapshot.indexedChunks());
                 approve(index, second);
                 var updated = index.search("docs", "pressure", 1).getFirst();
                 assertEquals(2, updated.generation());
                 assertTrue(updated.content().contains("9 bar"));
+                assertEquals(2, snapshot.indexedChunks());
                 var extra = index.submit("docs", "fan", "extra", Files.writeString(file, "Airflow velocity.")).jobId();
                 approve(index, extra);
                 assertEquals("fan", index.search("docs", "Airflow velocity.", 1).getFirst().sourceKey());
+                assertEquals(3, snapshot.indexedChunks());
+                try (var reopened = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
+                    reopened.refresh();
+                    assertEquals(0, reopened.indexedChunks());
+                    assertEquals(snapshot.generation(), reopened.generation());
+                }
                 index.delete("docs", "fan", "remove-extra");
                 index.delete("docs", "pump", "delete");
                 assertTrue(index.search("docs", "pressure", 1).isEmpty());
+                assertEquals(3, snapshot.indexedChunks());
             }
         } finally {
             db.dispose();

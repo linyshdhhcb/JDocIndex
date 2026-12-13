@@ -2,6 +2,25 @@
 
 在 JDK 25 下执行 `mvn -Plucene -pl integrations/lucene -am verify`。仅启用该 profile 时构建 docindex-lucene。宿主显式依赖此模块，默认 SDK、CLI 和 JDBC 精确检索均无需 Lucene。
 
+## 自动增量更新 / Live projection
+
+```java
+try (var live = LiveLuceneIndex.tasks(db, config.namespace(), "docs", privatePath);
+     var sdk = JDocIndex.openWithModel(config, db, model)) {
+    sdk.projection("docs", live);
+    var hits = sdk.search("docs", "pressure", 10);
+}
+try (var live = LiveLuceneIndex.rag(db, catalog, otherPrivatePath)) {
+    var hits = catalog.accelerated(live).search("pressure", 10);
+}
+```
+
+第一次查询自动建图。之后查询检测版本，只向 Lucene 提交变化的来源。任务表使用已发布任务 UUID，JdbcRagIndex 使用来源修订号与指纹。删除和替换使用来源字段删除旧向量。来源清单与索引原子提交，重启可直接复用。查询端读锁允许并发检索，写锁用于切换读取器和关闭。使用专属目录，不与静态快照混用。每个副本用自己的本地目录，宿主关闭前等待在途查询结束。
+
+The first query after publication refreshes the graph synchronously. Call refresh() to warm it before serving traffic. The builder requires read access to the entire scope. SQL checks current permissions and versions before returning evidence. The manifest scales with the number of sources. Lucene may merge segments internally. No background thread is required.
+
+## 静态投影 / Immutable snapshot
+
 原任务表使用 `LuceneProjection.buildTasks(db, namespace, collection, path)` 和 `DocumentIndexer.projection(collection, snapshot)`。[构建示例与性能边界](../../docs/jdbc-jobs.md)包括 10 万合成分块验收方法。任务表通过活动任务 ID 验证版本，无需额外版本表。
 
 ## JdbcRagIndex
@@ -41,11 +60,11 @@ PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/targe
 ./mvnw -Plucene -pl integrations/lucene -am -Dtest=TaskScaleTest,TaskProjectionTest -Dsurefire.failIfNoSpecifiedTests=false -Dtask.scale.file=true test
 ```
 
-2026-12-14，在 Windows x64、JDK 25、H2 2.4.240 文件库和 Lucene 9.12.3 上运行。构建目录中没有 PostgreSQL 模块。100 个已发布任务按 SQL 批量装入 100,000 个合成分块，向量为 64 维。数据装载 1.30 秒，建图 35.04 秒。30 次查询以 SDK 精确余弦结果作为对照。
+2026-12-14，在 Windows x64、JDK 25、H2 2.4.240 文件库和 Lucene 9.12.3 上运行。构建目录中没有 PostgreSQL 模块。100 个已发布任务按 SQL 批量装入 100,000 个合成分块，向量为 64 维。启用自动增量模式，数据装载 0.87 秒，建图 33.08 秒。30 次查询以 SDK 精确余弦结果作为对照。
 
 | DocumentIndexer.search | P50 ms | P95 ms | 与精确前十重合 |
 | --- | ---: | ---: | ---: |
-| 精确 | 100.54 | 124.07 | 300/300 |
-| Lucene + SQL | 11.98 | 15.48 | 298/300 |
+| 精确 | 93.98 | 175.72 | 300/300 |
+| Lucene + SQL | 10.34 | 11.95 | 297/300 |
 
-另测 8 线程 240 次查询，695.2 QPS，P95 14.22 毫秒。结果只描述本次运行，受文件缓存、并发负载和图构建影响。未计入远程模型延时。TaskProjectionTest 独立使用真实解析器、文件库和 worker，覆盖待审、换版、新来源和删除。
+另测 8 线程 240 次查询，757.6 QPS，P95 13.28 毫秒。结果只描述本次运行，受文件缓存、并发负载和图构建影响。未计入远程模型延时。TaskProjectionTest 独立使用真实解析器、文件库和 worker，覆盖待审、换版、新来源和删除。

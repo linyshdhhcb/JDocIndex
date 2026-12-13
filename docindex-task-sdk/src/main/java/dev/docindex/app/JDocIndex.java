@@ -184,7 +184,7 @@ public final class JDocIndex {
         private final java.util.concurrent.ConcurrentMap<String, dev.docindex.rag.adapters.JdbcRagIndex.Projection>
                 projections = new java.util.concurrent.ConcurrentHashMap<>();
 
-        /** Register a caller-owned immutable snapshot. Pass null to restore exact search. */
+        /** Register a caller-owned live or immutable projection. Pass null to restore exact search. */
         public void projection(String name, dev.docindex.rag.adapters.JdbcRagIndex.Projection snapshot) throws SQLException {
             require(name, "", Action.JOB_QUERY);
             projected();

@@ -79,10 +79,12 @@ class TaskScaleTest {
                 load(db);
                 long loaded = System.nanoTime();
                 var path = root.resolve("ann");
-                LuceneProjection.buildTasks(db, "a", "docs", path);
+                var live = LiveLuceneIndex.tasks(db, "a", "docs", path);
+                live.refresh();
                 System.out.printf("100000 load=%.2fs build=%.2fs%n", (loaded - beforeLoad) / 1e9,
                         (System.nanoTime() - loaded) / 1e9);
-                try (var ann = new LuceneProjection(path)) {
+                try (var ann = live) {
+                    assertEquals(100000, ann.indexedChunks());
                     fast.projection("docs", ann);
                     assertThrows(IllegalArgumentException.class, () -> fast.projection("other", ann));
                     var keys = index.jobKeys("docs");
@@ -136,6 +138,7 @@ class TaskScaleTest {
                     var remaining = index.search("docs", "10000000", 10);
                     assertTrue(remaining.stream().noneMatch(hit -> hit.sourceKey().equals("doc0")));
                     assertEquals(remaining, fast.search("docs", "10000000", 10));
+                    assertEquals(100000, ann.indexedChunks());
                 }
             }
         } finally {

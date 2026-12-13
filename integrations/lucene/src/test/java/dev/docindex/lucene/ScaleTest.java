@@ -30,8 +30,7 @@ class ScaleTest {
             }
             System.out.println("inserted 100000");
             var path = root.resolve("ann");
-            LuceneProjection.build(pool, index.scopeId(), path);
-            try (var ann = new LuceneProjection(path)) {
+            try (var ann = LiveLuceneIndex.rag(pool, index, path)) {
                 var fast = replica.accelerated(ann);
                 var denied = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> s.isEmpty());
                 if (!denied.accelerated(ann).search("10000000", 10).isEmpty()) throw new AssertionError();
@@ -80,6 +79,7 @@ class ScaleTest {
                 index.put("fresh", 1, "30000000", split);
                 if (!fast.search("30000000", 1).getFirst().passage().source().equals("fresh"))
                     throw new AssertionError();
+                if (ann.indexedChunks() != 100001) throw new AssertionError("unexpected reindex");
                 index.delete("fresh", 2);
                 if (!fast.search("30000000", 1).equals(index.search("30000000", 1))) throw new AssertionError();
                 System.out.println("PASS");

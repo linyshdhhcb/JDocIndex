@@ -263,6 +263,11 @@ public final class JdbcRagIndex implements SearchPort {
     }
 
     public record ChunkKey(String sourceId, int ordinal) {}
+    /** Refresh only after authorization and outside the SQL retrieval transaction. */
+    public interface Refreshable extends Projection {
+        void refresh() throws SQLException, IOException;
+    }
+
     public interface Projection {
         String scopeId();
         UUID generation();
@@ -278,7 +283,7 @@ public final class JdbcRagIndex implements SearchPort {
         }
     }
 
-    /** Optional, trusted immutable candidate index. Authorization and scoring stay in JDBC. */
+    /** Optional, trusted live or immutable candidate index. Authorization and scoring stay in JDBC. */
     public SearchPort accelerated(Projection projection) {
         if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("wrong projection scope");
         return (query, limit) -> search(query, limit, projection);
@@ -291,8 +296,17 @@ public final class JdbcRagIndex implements SearchPort {
             throw new IllegalArgumentException("invalid search");
         verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
-        UUID tag = projection == null ? null : Objects.requireNonNull(projection.generation());
-        var keys = projection == null ? Set.<ChunkKey>of()
+        if (projection instanceof Refreshable live) {
+            try {
+                live.refresh();
+            } catch (IOException | SQLException failure) {
+                System.getLogger(JdbcRagIndex.class.getName()).log(System.Logger.Level.WARNING,
+                        "Projection refresh failed, using exact search ({0})", failure.getClass().getSimpleName());
+                projection = null;
+            }
+        }
+        UUID tag = projection == null ? null : projection.generation();
+        var keys = tag == null ? Set.<ChunkKey>of()
                 : Set.copyOf(projection.nearest(vector, Math.min(2048, limit * 2)));
         return transaction(Connection.TRANSACTION_SERIALIZABLE, c -> {
             var best = new PriorityQueue<>(ORDER.reversed());
