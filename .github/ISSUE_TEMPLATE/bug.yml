@@ -1,0 +1,39 @@
+name: Bug report · 缺陷报告
+description: Report reproducible unexpected behavior · 提交可复现的问题
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public issue. Remove secrets and private documents. For vulnerabilities see [SECURITY.md](https://github.com/linyshdhhcb/JDocIndex/security/policy).
+        这里公开可见。请移除密钥和私人文档，安全问题请走私密报告流程。
+  - type: input
+    id: context
+    attributes:
+      label: "Version or commit · 版本或提交号"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "OS, JDK and backend · 操作系统、JDK 与后端"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Steps with synthetic input · 使用合成样例的复现步骤"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected result · 预期结果"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Observed result and redacted logs · 实际结果与脱敏日志"
+    validations:
+      required: true

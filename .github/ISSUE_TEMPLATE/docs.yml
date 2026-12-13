@@ -1,0 +1,27 @@
+name: Documentation · 文档反馈
+description: Report a missing or unclear instruction · 反馈缺失或不清晰的说明
+title: "[docs] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public issue. Remove secrets and private documents. For vulnerabilities see [SECURITY.md](https://github.com/linyshdhhcb/JDocIndex/security/policy).
+        这里公开可见。请移除密钥和私人文档，安全问题请走私密报告流程。
+  - type: input
+    id: context
+    attributes:
+      label: "Page URL or file path · 页面链接或文件路径"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "What was unclear or missing? · 哪里不清楚或有遗漏？"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Suggested change · 改进建议"
+    validations:
+      required: false

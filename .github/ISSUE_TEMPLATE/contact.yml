@@ -1,0 +1,12 @@
+name: Private channel request · 请求私密联系渠道
+description: Public request for a private channel only · 仅请求联系渠道
+title: "Request for a private reporting channel"
+body:
+  - type: checkboxes
+    id: request
+    attributes:
+      label: Public request · 公开请求
+      description: Keep the default title. Do not add details or attachments. 请保留默认标题，勿添加细节或附件。
+      options:
+        - label: Please provide a private reporting channel. 请提供私密报告渠道。
+          required: true

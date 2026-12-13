@@ -1,0 +1,27 @@
+name: Feature request · 功能建议
+description: Describe a use case and success criteria · 描述场景与验收标准
+title: "[feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public issue. Remove secrets and private documents. For vulnerabilities see [SECURITY.md](https://github.com/linyshdhhcb/JDocIndex/security/policy).
+        这里公开可见。请移除密钥和私人文档，安全问题请走私密报告流程。
+  - type: input
+    id: context
+    attributes:
+      label: "Problem and use case · 问题与使用场景"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "Proposed behavior · 期望行为"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "How to verify success · 如何验证"
+    validations:
+      required: true
