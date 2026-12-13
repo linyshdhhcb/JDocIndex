@@ -186,6 +186,14 @@ python scripts/check-platform.py windows-x64
 
 启用 PostgreSQL 集成测试时，DOCINDEX_TEST_JDBC_URL 指向管理连接。测试账号需要 CREATEDB 权限，每个测试 JVM 创建随机数据库，测试计划正常结束时只删除本轮创建的库，避免不同 worker 消费彼此的调度任务。
 
+## 输入大小与解析预算
+
+SDK、CLI、HTTP、目录扫描和两种任务后端使用同一进程环境变量 `DOCINDEX_MAX_INPUT_BYTES`。默认 52,428,800 字节。可设为 1 至 2,147,483,647 的十进制字节数，例如 PowerShell 使用 `$env:DOCINDEX_MAX_INPUT_BYTES = "104857600"` 后再启动服务。提交端和 worker 使用一致配置。HTTP 会预检 Content-Length，实际读取仍按流计数。
+
+上限仅控制输入快照，不保证能处理接近 2 GiB 的文档。原生解析保留图片和原始结果各自的 64 MiB 预算，超限报 `PARSER_RESOURCE_LIMIT`。请拆分文档或压缩图片。两分钟进程超时、2000 页上限及结果 JSON 大小限制仍有效。
+
+[大文件复测](../scripts/check-large-pdf.py)使用合成 64 页灰度图 PDF。使用默认 Xberg 配置运行 `python scripts/check-large-pdf.py --classpath "发行包绝对路径/lib/*"`，覆盖默认拒绝、边界、完整页数和图片超限。
+
 ## 开发环境
 
 在仓库根目录打开终端，检查本地环境与开发配置。PowerShell 7、Python 3.11+ 和 Node.js 用于这些准备工具。Java 运行只需遵循蓝图中的运行环境要求。

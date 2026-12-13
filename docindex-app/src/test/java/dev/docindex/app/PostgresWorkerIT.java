@@ -906,7 +906,7 @@ class PostgresWorkerIT {
     private UUID accept(PostgresIngestRequests requests, CollectionProfile collection, Path input, String key,
                         IndexPipeline pipeline) throws Exception {
         Path root = data.resolve("snapshots");
-        var snapshot = new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(input);
+        var snapshot = new LocalInputSnapshotStore(root, dev.docindex.app.jdbc.JobArtifacts.maxInputBytes()).capture(input);
         return requests.accept(collection, key, UUID.randomUUID().toString(), root, snapshot,
                 pipeline.version()).result().jobId();
     }

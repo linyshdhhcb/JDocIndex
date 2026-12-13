@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IndexPipelineTest {
     @Test
+    void inputLimitDefaultsAndBounds() {
+        assertEquals(50L << 20, JobArtifacts.inputLimit(null));
+        assertEquals(100L << 20, JobArtifacts.inputLimit("104857600"));
+        for (var bad : List.of("0", "-1", "", "50MB", "2147483648", "99999999999999999999999")) {
+            assertThrows(IllegalArgumentException.class, () -> JobArtifacts.inputLimit(bad));
+        }
+    }
+
+    @Test
     void externalWorkerIsBoundToScriptAndDeployment(@org.junit.jupiter.api.io.TempDir Path root) throws Exception {
         var script = java.nio.file.Files.writeString(root.resolve("worker with spaces.py"), "first");
         var python = Path.of(ProcessHandle.current().info().command().orElseThrow());

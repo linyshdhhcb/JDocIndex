@@ -41,7 +41,6 @@ public final class DocIndexMain {
                    docindex review reject ID --report-hash HASH --reason TEXT [--actor NAME] [--idempotency-key KEY]
                    docindex review get ID
                    docindex search --collection NAME --query TEXT [--limit N]""";
-    static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
 
     private DocIndexMain() {
     }

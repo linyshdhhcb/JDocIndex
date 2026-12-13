@@ -39,7 +39,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
         host();
         var profile = profile(name);
         var jobs = jobs(profile, null);
-        return ScanFiles.run(root, config.directory().resolve("snapshots"), JobArtifacts.MAX_INPUT_BYTES,
+        return ScanFiles.run(root, config.directory().resolve("snapshots"), JobArtifacts.maxInputBytes(),
                 TaskSettings.pipeline(config.options()).version(),
                 (managed, path, rule) -> new JdbcScan(jobs, profile, managed, path, rule, prune));
     }

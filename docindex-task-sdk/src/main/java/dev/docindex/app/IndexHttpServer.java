@@ -119,8 +119,9 @@ final class IndexHttpServer implements AutoCloseable {
                     throw new IllegalArgumentException("Invalid filename");
                 }
                 String length = x.getRequestHeaders().getFirst("Content-Length");
-                if (length != null && Long.parseLong(length) > DocIndexMain.MAX_INPUT_BYTES) {
-                    throw new InputTooLargeException(DocIndexMain.MAX_INPUT_BYTES);
+                long maxBytes = dev.docindex.app.jdbc.JobArtifacts.maxInputBytes();
+                if (length != null && Long.parseLong(length) > maxBytes) {
+                    throw new InputTooLargeException(maxBytes);
                 }
                 var result = index.submit(header(x,"X-Collection"), header(x,"X-Source-Key"),
                         header(x,"Idempotency-Key"), name, x::getRequestBody);

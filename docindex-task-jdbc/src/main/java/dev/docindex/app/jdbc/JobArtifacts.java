@@ -81,7 +81,7 @@ public final class JobArtifacts {
     }
 
     public static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
-        var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
+        var snapshots = new LocalInputSnapshotStore(snapshotRoot, maxInputBytes());
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
@@ -120,10 +120,25 @@ public final class JobArtifacts {
         return List.copyOf(command);
     }
 
-    public static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
+    /** Deployment admission limit. Never accept the limit from request metadata. */
+    public static long maxInputBytes() {
+        return inputLimit(System.getenv("DOCINDEX_MAX_INPUT_BYTES"));
+    }
+
+    public static long inputLimit(String configured) {
+        if (configured == null) return 50L * 1024 * 1024;
+        try {
+            long limit = Long.parseLong(configured);
+            if (limit >= 1 && limit <= Integer.MAX_VALUE) return limit;
+        } catch (NumberFormatException invalid) {
+            // Report the same range for malformed values and overflow.
+        }
+        throw new IllegalArgumentException("DOCINDEX_MAX_INPUT_BYTES must be 1..2147483647");
+    }
+
     public static dev.docindex.api.InputSnapshot capture(Path root, String name, dev.docindex.task.TaskStore.Source source) throws IOException {
         try (var stream = source.open()) {
-            return new LocalInputSnapshotStore(root, MAX_INPUT_BYTES).capture(stream, name);
+            return new LocalInputSnapshotStore(root, maxInputBytes()).capture(stream, name);
         }
     }
 }

@@ -51,7 +51,7 @@
         "tags": ["索引"],
         "summary": "提交文档",
         "operationId": "submit",
-        "description": "请求体直接发送文件字节，上限 50 MiB。不要使用 multipart/form-data。",
+        "description": "请求体直接发送文件字节，默认上限 50 MiB，部署方可通过 DOCINDEX_MAX_INPUT_BYTES 设置字节上限。不要使用 multipart/form-data。",
         "parameters": [
           {"$ref":"#/components/parameters/Collection"},
           {"$ref":"#/components/parameters/Source"},

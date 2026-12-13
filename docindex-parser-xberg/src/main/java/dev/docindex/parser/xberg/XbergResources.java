@@ -2,6 +2,7 @@ package dev.docindex.parser.xberg;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import dev.docindex.api.ParserInputException;
 import dev.docindex.api.ParserResources;
 import dev.docindex.api.ParserResources.FileRef;
 import dev.docindex.api.ParserResources.Image;
@@ -30,14 +31,17 @@ final class XbergResources {
     static ParserResources write(ExtractedDocument document, Path attempt) throws IOException {
         var images = document.images() == null ? List.<ExtractedImage>of() : document.images();
         if (images.size() > ParserResources.MAX_IMAGES) {
-            throw new IOException("Too many extracted images");
+            throw new ParserInputException(ParserInputException.Reason.PARSER_RESOURCE_LIMIT, null);
         }
         var result = new ArrayList<Image>();
         long total = 0;
         for (var image : images) {
             byte[] bytes = image.data();
-            if (bytes == null || bytes.length == 0 || (total += bytes.length) > ParserResources.MAX_BYTES) {
-                throw new IOException("Missing image data or image byte limit exceeded");
+            if (bytes == null || bytes.length == 0) {
+                throw new IOException("Missing image data");
+            }
+            if ((total += bytes.length) > ParserResources.MAX_BYTES) {
+                throw new ParserInputException(ParserInputException.Reason.PARSER_RESOURCE_LIMIT, null);
             }
             String name = "image-" + result.size() + ".bin";
             Files.write(attempt.resolve(name), bytes, StandardOpenOption.CREATE_NEW);
@@ -58,7 +62,7 @@ final class XbergResources {
                  @Override
                  public void write(byte[] bytes, int offset, int length) throws IOException {
                      if (length > remaining) {
-                         throw new IOException("Native output exceeds byte limit");
+                         throw new ParserInputException(ParserInputException.Reason.PARSER_RESOURCE_LIMIT, null);
                      }
                      remaining -= length;
                      out.write(bytes, offset, length);
@@ -67,7 +71,7 @@ final class XbergResources {
                  @Override
                  public void write(int value) throws IOException {
                      if (remaining-- == 0) {
-                         throw new IOException("Native output exceeds byte limit");
+                         throw new ParserInputException(ParserInputException.Reason.PARSER_RESOURCE_LIMIT, null);
                      }
                      out.write(value);
                  }

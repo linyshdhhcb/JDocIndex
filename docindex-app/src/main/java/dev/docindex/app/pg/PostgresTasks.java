@@ -92,7 +92,7 @@ public final class PostgresTasks implements TaskBackend {
         @Override public Scan scan(java.nio.file.Path root, String name, boolean prune) throws SQLException, IOException {
             host();
             return DirectoryScan.run(db, profile(name), root, context.settings().directory().resolve("snapshots"),
-                    JobArtifacts.MAX_INPUT_BYTES, TaskSettings.pipeline(context.settings().options()).version(), prune);
+                    JobArtifacts.maxInputBytes(), TaskSettings.pipeline(context.settings().options()).version(), prune);
         }
 
         @Override public Gc gc(String name, int days, boolean apply) throws SQLException, IOException {

@@ -12,6 +12,7 @@ public final class ParserWorkerException extends IOException {
             case OCR_NOT_CONFIGURED -> 72;
             case PDF_PASSWORD_REQUIRED -> 73;
             case DOCUMENT_PARSE_FAILED -> 74;
+            case PARSER_RESOURCE_LIMIT -> 75;
         };
     }
 
@@ -30,6 +31,7 @@ public final class ParserWorkerException extends IOException {
         return switch (code) {
             case NATIVE_LOAD_FAILED -> "NATIVE_LOAD_FAILED: check Xberg native libraries and JDK 25";
             case 73 -> "PDF_PASSWORD_REQUIRED: supply an unlocked copy of the PDF";
+            case 75 -> "PARSER_RESOURCE_LIMIT: split the document or reduce embedded image size";
             case 74 -> "DOCUMENT_PARSE_FAILED: the document could not be parsed";
             case 72 -> "OCR_NOT_CONFIGURED: set DOCINDEX_OCR_TESSDATA_DIR and DOCINDEX_OCR_LANGUAGES";
             default -> "Parser worker exited with status " + code;
