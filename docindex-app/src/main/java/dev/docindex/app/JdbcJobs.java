@@ -34,13 +34,15 @@ public final class JdbcJobs {
 
     JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
              EmbeddingModel model) {
-        this(db, directory, namespace, collection, options, model, null);
+        this(db, directory, namespace, collection, options, model, null, null);
     }
 
     private final JdbcRagKeys.Session session;
+    private final Integer maxTokens;
 
     JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
-                     EmbeddingModel model, JdbcRagKeys.Session session) {
+                     EmbeddingModel model, JdbcRagKeys.Session session, Integer maxTokens) {
+        this.maxTokens = maxTokens;
         this.session = session;
         this.db = Objects.requireNonNull(db);
         this.ns = key(namespace);
@@ -117,6 +119,7 @@ public final class JdbcJobs {
                   scan_id UUID NOT NULL, PRIMARY KEY(scan_scope,src))
                 """);
             s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
+            s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -169,7 +172,7 @@ public final class JdbcJobs {
         if (session != null) throw new SecurityException("already bound");
         var bound = new JdbcRagKeys(db, model).session(token);
         tx(c -> bound.verify(c, ns, collection));
-        return new JdbcJobs(db, root, ns, collection, options, model, bound);
+        return new JdbcJobs(db, root, ns, collection, options, model, bound, maxTokens);
     }
 
     private JdbcRagKeys.Policy require(Connection c, String source, Action action) throws SQLException {
@@ -375,7 +378,7 @@ public final class JdbcJobs {
         var identity = new DocumentChunk.Scope(ns, collection, source, job.generation);
         var processor = JobArtifacts.processor(snapshots, root.resolve("attempts"), pipeline);
         if (job.artifact == null) {
-            var output = JobArtifacts.parse(processor, input, artifacts, identity, null, () -> tx(c -> current(c, t)));
+            var output = JobArtifacts.parse(processor, input, artifacts, identity, maxTokens, () -> tx(c -> current(c, t)));
             if (output == null) return;
             var frozen = FrozenIndexDocument.read(artifacts, output.getFileName().toString(), identity, t.hash);
             if (frozen.policy() != processor.policy()) throw new IOException("review policy mismatch");
@@ -396,13 +399,18 @@ public final class JdbcJobs {
             var chunks = prepared.chunks().subList(start, Math.min(start + batch, job.total));
             var vectors = model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList());
             var data = new ArrayList<String>();
-            for (var chunk : chunks) data.add(JSON.writeValueAsString(chunk));
+            var evidence = new ArrayList<String>();
+            for (var chunk : chunks) {
+                data.add(JSON.writeValueAsString(chunk));
+                evidence.add(JobArtifacts.provenance(chunk, prepared, t.hash, null, false, maxTokens));
+            }
             if (!tx(c -> {
                 if (!current(c, t)) return false;
                 for (int i = 0; i < chunks.size(); i++) {
                     var buffer = ByteBuffer.allocate(model.dimensions() * 4);
                     vectors.get(i).forEach(buffer::putFloat);
-                    update(c, "INSERT INTO jdi_entry_v1 VALUES(?,?,?,?)", job.id, offset + i, data.get(i), buffer.array());
+                    update(c, "INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance) VALUES(?,?,?,?,?)",
+                            job.id, offset + i, data.get(i), buffer.array(), evidence.get(i));
                 }
                 if (update(c, "UPDATE jdi_job_v1 SET completed=? WHERE id=? AND completed=? AND claim=?",
                         offset + chunks.size(), job.id, offset, t.token) != 1) throw new SQLException("lost cursor");
@@ -422,16 +430,25 @@ public final class JdbcJobs {
         });
     }
 
+    record Evidence(Hit hit, long generation, String provenance) {}
+
     public List<Hit> search(String query, int limit) throws IOException, SQLException, InterruptedException {
+        return evidence(query, limit).stream().map(Evidence::hit).toList();
+    }
+
+    List<Evidence> evidence(String query, int limit) throws IOException, SQLException, InterruptedException {
         if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException();
         tx(c -> { require(c, "", Action.JOB_QUERY); profile(c, false); return true; });
         var vector = model.embed(List.of(query)).getFirst();
-        var best = new PriorityQueue<Hit>(Comparator.comparingDouble(Hit::cosine));
+        var order = Comparator.comparingDouble((Evidence e) -> e.hit.cosine).reversed()
+                .thenComparing(e -> e.hit.source).thenComparingInt(e -> e.hit.chunk.ordinal());
+        var best = new PriorityQueue<>(order.reversed());
         try (var c = db.getConnection()) {
             c.setAutoCommit(false);
             var policy = require(c, "", Action.JOB_QUERY);
             try (var s = sql(c, """
-                SELECT h.src,e.job_id,e.chunk_json,e.embedding FROM jdi_head_v1 h
+                SELECT h.src,e.job_id,e.chunk_json,e.embedding,j.generation,e.provenance,j.artifact,j.input_hash
+                FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id
                 JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
                 """, scope)) {
                 s.setFetchSize(64);
@@ -442,15 +459,23 @@ public final class JdbcJobs {
                         var other = new ArrayList<Float>(model.dimensions());
                         while (buffer.hasRemaining()) other.add(buffer.getFloat());
                         double score = EmbeddingModel.cosine(vector, other);
-                        if (best.size() >= limit && score <= best.element().cosine) continue;
-                        best.add(new Hit(r.getString(1), r.getObject(2, UUID.class),
-                                JSON.readValue(r.getString(3), DocumentChunk.class), score));
+                        if (best.size() >= limit && score < best.element().hit.cosine) continue;
+                        var chunk = JSON.readValue(r.getString(3), DocumentChunk.class);
+                        String metadata = r.getString(6);
+                        if (metadata == null) {
+                            // Older embedded rows did not persist parser warnings or inference counts.
+                            metadata = JSON.writeValueAsString(Map.of("sourceRanges", chunk.sourceRanges(),
+                                    "headingPath", chunk.headingPath(), "artifactRef", r.getString(7),
+                                    "inputSha256", r.getString(8), "precision", "MARKDOWN_UTF16"));
+                        }
+                        best.add(new Evidence(new Hit(r.getString(1), r.getObject(2, UUID.class), chunk, score),
+                                r.getLong(5), metadata));
                         if (best.size() > limit) best.remove();
                     }
                 }
                 c.commit();
             }
         }
-        return best.stream().sorted(Comparator.comparingDouble(Hit::cosine).reversed()).toList();
+        return best.stream().sorted(order).toList();
     }
 }

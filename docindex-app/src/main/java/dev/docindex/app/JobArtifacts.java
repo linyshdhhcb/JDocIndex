@@ -1,6 +1,8 @@
 package dev.docindex.app;
 
 import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.DocumentChunk;
+import java.util.Map;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
@@ -23,6 +25,22 @@ import java.sql.SQLException;
 /** Shared native execution, ownership polling and review evidence checks for both worker backends. */
 final class JobArtifacts {
     private JobArtifacts() {}
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    static String provenance(DocumentChunk chunk, Prepared prepared, String inputHash, Integer actualTokens,
+                             boolean cacheHit, Integer maxTokens) throws IOException {
+        var counts = new java.util.LinkedHashMap<String, Object>();
+        counts.put("estimatedTokens", chunk.estimatedTokens());
+        counts.put("actualTokens", actualTokens);
+        counts.put("cacheHit", cacheHit);
+        counts.put("maxInputTokens", maxTokens);
+        return JSON.writeValueAsString(Map.of(
+                "tokens", counts, "qualityConclusion", prepared.conclusion(), "limitations", prepared.warnings(),
+                "precision", "MARKDOWN_UTF16", "artifactRef", prepared.artifactRef(), "sourceRanges", chunk.sourceRanges(),
+                "kind", chunk.kind(), "codeLanguage", java.util.Objects.toString(chunk.codeLanguage(), ""),
+                "headingPath", chunk.headingPath(), "inputSha256", inputHash));
+    }
+
     @FunctionalInterface interface Current { boolean get() throws SQLException; }
 
     static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,

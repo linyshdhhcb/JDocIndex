@@ -1,6 +1,5 @@
 package dev.docindex.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.FrozenIndexDocument;
@@ -20,10 +19,8 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 final class IndexJobProcessor {
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static final int BATCH_SIZE = 16;
     private final PostgresIndexWork work;
     private final LocalDocumentProcessor processor;
@@ -127,22 +124,8 @@ final class IndexJobProcessor {
                     work.rejectOversizedInput(attempt);
                     return;
                 }
-                var counts = new java.util.LinkedHashMap<String, Object>();
-                counts.put("estimatedTokens", chunk.estimatedTokens());
-                counts.put("actualTokens", value.actualTokens());
-                counts.put("cacheHit", cached.containsKey(hash));
-                counts.put("maxInputTokens", collection.maxInputTokens());
-                String provenance = JSON.writeValueAsString(Map.of(
-                        "tokens", counts,
-                        "qualityConclusion", prepared.conclusion(),
-                        "limitations", prepared.warnings(),
-                        "precision", "MARKDOWN_UTF16",
-                        "artifactRef", prepared.artifactRef(),
-                        "sourceRanges", chunk.sourceRanges(),
-                        "kind", chunk.kind(),
-                        "codeLanguage", java.util.Objects.toString(chunk.codeLanguage(), ""),
-                        "headingPath", chunk.headingPath(),
-                        "inputSha256", attempt.input().hash()));
+                String provenance = JobArtifacts.provenance(chunk, prepared, attempt.input().hash(),
+                        value.actualTokens(), cached.containsKey(hash), collection.maxInputTokens());
                 entries.add(new IndexedChunk(chunk.id(), chunk.text(), provenance, value.vector()));
             }
             if (!work.append(attempt, cursor, entries, computed)) {

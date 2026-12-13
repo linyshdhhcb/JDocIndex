@@ -51,7 +51,7 @@ final class PostgresMigration {
             try (var stmt = out.createStatement()) {
                 stmt.execute("""
                         CREATE LOCAL TEMPORARY TABLE staged_chunks(
-                         job_id UUID, seq INT, chunk_json TEXT, embedding BYTEA, PRIMARY KEY(job_id,seq))
+                         job_id UUID, seq INT, chunk_json TEXT, embedding BYTEA, provenance TEXT, PRIMARY KEY(job_id,seq))
                         """);
             }
             try {
@@ -131,11 +131,11 @@ final class PostgresMigration {
         int offset = 0;
         while (offset < expected) {
             try (var s = sql(in, """
-                    SELECT ordinal,id,content,embedding::text,profile_hash FROM docindex.di_chunk
+                    SELECT ordinal,id,content,embedding::text,profile_hash,provenance::text FROM docindex.di_chunk
                     WHERE source_id=? AND generation=? AND ordinal>=? ORDER BY ordinal LIMIT 64
                     """, r.getObject("source_id"), r.getLong("generation"), offset);
                  var rows = s.executeQuery();
-                 var insert = sql(out, "INSERT INTO staged_chunks VALUES(?,?,?,?)")) {
+                 var insert = sql(out, "INSERT INTO staged_chunks VALUES(?,?,?,?,?)")) {
                 int start = offset;
                 while (rows.next()) {
                     if (offset >= expected) throw new IOException("unexpected vector");
@@ -152,6 +152,7 @@ final class PostgresMigration {
                     insert.setInt(2, offset++);
                     insert.setString(3, JSON.writeValueAsString(chunk));
                     insert.setBytes(4, bytes.array());
+                    insert.setString(5, rows.getString(6));
                     insert.addBatch();
                 }
                 if (start == offset) throw new IOException("missing vector");

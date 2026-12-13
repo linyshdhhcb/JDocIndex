@@ -61,7 +61,7 @@ final class JdbcCatalog {
             throw new IllegalArgumentException("collection profile mismatch");
         var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());
         return new JdbcJobs(db, config.directory(), p.namespace(), p.name(), config.options(),
-                binding.portable(profile), session);
+                binding.portable(profile), session, p.maxInputTokens());
     }
 
     CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
@@ -255,10 +255,11 @@ final class JdbcCatalog {
         if (limit > 100) throw new IllegalArgumentException("invalid limit");
         var jobs = collection(name);
         var results = new ArrayList<SearchHit>();
-        for (var hit : jobs.search(query, limit)) {
+        for (var row : jobs.evidence(query, limit)) {
+            var hit = row.hit();
             var chunk = hit.chunk();
-            results.add(new SearchHit(chunk.id(), hit.source(), generation(jobs, hit.job()), chunk.ordinal(),
-                    chunk.text(), JSON.writeValueAsString(chunk.sourceRanges()), 1 - hit.cosine()));
+            results.add(new SearchHit(chunk.id(), hit.source(), row.generation(), chunk.ordinal(),
+                    chunk.text(), row.provenance(), 1 - hit.cosine()));
         }
         return List.copyOf(results);
     }

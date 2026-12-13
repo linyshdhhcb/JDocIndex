@@ -61,6 +61,8 @@ class RagPgIT {
             assertEquals(first.sourceId(), target.getJob(id).sourceId());
             assertEquals(pending, target.submit("docs", "paper", "second", file).jobId());
             assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains("12"));
+            var evidence = target.search("docs", "pressure", 1).getFirst();
+            assertEquals(source.search("docs", "pressure", 1).getFirst().provenanceJson(), evidence.provenanceJson());
             var hash = source.getJob(pending).qualityReportSha256();
             target.review(pending, hash, "reviewer", "b", true, "ok");
             try (var worker = JDocIndex.workerWithModel(next, h2, model)) {

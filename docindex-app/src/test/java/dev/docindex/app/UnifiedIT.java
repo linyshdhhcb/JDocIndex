@@ -101,6 +101,9 @@ class UnifiedIT {
             }
             assertTrue(index.getJob(id).active());
             assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("1.50"));
+            var evidence = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                    index.search("docs", "pressure", 1).getFirst().provenanceJson());
+            assertTrue(evidence.has("inputSha256") && evidence.has("qualityConclusion") && evidence.has("tokens"));
             verifyShared(index, "tenant", "pump", id);
             var archive = parent.resolve("archive");
             var restored = parent.resolve("restore");
