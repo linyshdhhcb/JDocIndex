@@ -1,5 +1,11 @@
 # 当前交接
 
+## 2026-12-13 生产边界复验
+
+- JDK 25.0.2，Maven 3.9.6 离线 verify，155 项通过，0 失败、错误或跳过。包含真实 Qdrant、PostgreSQL 17、pgvector 0.8.7、pg_dump 17.12、OCR 中英文模型和本地 Ollama。日志 .build/full4.log。
+- Windows x64 ZIP 9eefbf711f40 通过三库串行验收和带兼容补丁的 Dify 双路径对照。Linux x64 ZIP dc42cf0efaa1 通过断网 Linux 原生检查。Linux arm64 ZIP a82f1c90e889 通过归档及 ELF 检查，未实机运行。Linux 包包含校验过的 ONNX Runtime。通用包 13916cf8a332 通过 CRC、摘要和依赖隔离检查。证据 .build/stores4.out、.build/dify4.out、.build/native-linux4.log 与 .build/arm4-retry.log。
+- 原目录仍为单写者。JdbcRagIndex 是独立的事务型磁盘索引，不自动迁移目录，也不替代原始 PostgreSQL 调度、审批与审计。密钥注册表为进程内实现。Dify 原版 1.9.1 未修复，需显式启用兼容层。尚未验证多物理主机容灾和实际掉电。
+
 CorpusLoad 通过 65,536 次 HTTP 查询和 512 次并发更新，见 .build/load64.log 和 docs/rag-evaluation.md。检索质量样本仍有 3 个未命中；不要把合成 BM25 结果当作真实语料上的表现。
 
 SiliconFlowCheck 使用两个指定云模型，仅发送合成的英文问题与两条候选，2 次 HTTP 请求，4096 维和精排顺序通过。macOS 按用户要求暂缓。
@@ -10,9 +16,11 @@ JdbcRagIndex 使用宿主 JDBC 和可撤销来源权限，H2 2.4.240 文件库�
 
 Milvus 分布式容器与查询节点、全进程强杀恢复通过，见 .build/fault.out。单机测试未模拟物理掉电。
 
-Linux x64 已在断网容器运行 check-platform.py linux-x64，JDK 25.0.5.1、glibc 2.36、ONNX 1.24.2。CLI、SDK、Dify 直连和三项原生加载失败检查通过，见 .build/native-linux.log。macOS 仍缺 Apple Silicon 运行机。
+Linux x64 已在断网容器运行 check-platform.py linux-x64，JDK 25.0.5.1、glibc 2.36、ONNX 1.24.2。CLI、SDK、Dify 直连和三项原生加载失败检查通过，见 .build/native-linux.log。macOS 按用户要求排除。
 
 Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build/dify191.out。原版行为未改变。
+
+## 先前批次（以顶部复验为准）
 
 2026-12-13 · 第 36–43 项按 [Issue 标题](../ISSUES.md) 的功能范围完成。参见[架构复核](rag-plan.md)和[使用指南](rag.md)。保留事务任务与独立目录的边界。Dify 1.9.1 通过控制台外部知识库路径，通用数据集 API 未通过。未覆盖分布式容灾、第三方云端精排、生产租户授权或 Dify 工作流。
 
