@@ -1,5 +1,12 @@
 # 当前交接
 
+## 2026-12-14 独立任务 SDK 验收
+
+- ff36431，JDK 25，Maven 3.9.6 离线 `-Plucene verify`，10 分 29 秒，165 项全部通过，零跳过。日志 .build/fullsdk.log。仅含 SDK 依赖源码的隔离目录通过 StandaloneSdkTest 和 Lucene 测试，见 .build/source-verify.log、.build/file-verify.log。
+- 原任务 10 万分块，文件库精确 P95 124.07 ms，Lucene 15.48 ms，8 线程 695.2 QPS。内存库最后一次分别为 69.64 ms、9.25 ms 和 965.0 QPS。两次都命中 298/300，使用批量装载的合成数据。另有真实解析器处理文件换版与删除。独立 JdbcRagIndex 的 296/300 不计入任务成绩。
+- .build/abi.log 记录 22 个旧类型的 202 个公开成员描述符检查和旧二进制运行。初始输入为 af66cdd 时保留的 .build/pre-task-spi.zip。Windows 与 Linux x64 的完整包和 H2 包分别通过原生和独立任务检查，见 .build/win-sdk.out、native-sdk.log、h2-abi.out、lhsdk.log。五个 ZIP（含通用包）均校验摘要、CRC 和重复项目类。Windows 完整与 H2 包 SHA-256 前缀 1df99016f6a9 和 ebcc510d6b03。
+- .build/transfer-sdk.out 记录 CLI 跨库迁移，分块 ID、正文、出处、距离一致。.build/vec-sdk.out 三库通过，cluster-sdk.out 记录同机 Milvus 两查询节点依次强杀及整体冷启动读回，未覆盖多物理主机或实际断电。difysdk.out 的 Dify 1.9.1 双路径验证使用兼容补丁。macOS 暂缓。
+
 任务链路已拆分为 docindex-task-api、docindex-task-jdbc、docindex-job-contracts 与 docindex-task-sdk。完整 docindex-app 负责 PostgreSQL 后端、调度、迁移和运维扩展。旧 SDK 在 classpath 下保留签名，完整应用排除 job-contracts，禁止手工同时加载两套同名类型。独立验证见 StandaloneSdkTest，后端选择见 TaskBackend。原任务检索压测使用 TaskScaleTest，独立目录索引的 ScaleTest 不能替代此项。
 
 2026-12-13 最终验收（663656e）。JDK 25，mvn -Plucene verify 耗时 9 分 44 秒，162 项全通过，未跳过。报告 .build/full10.log。10 万分块 HNSW 命中精确前十的 296/300，8 并发 585.1 QPS。该性能数字不代表任务表搜索。
