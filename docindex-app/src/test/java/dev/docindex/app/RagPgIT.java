@@ -17,6 +17,70 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(IsolatedIndexDatabase.class)
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
 class RagPgIT {
+    @Test void migrateFrozenReviewAndPublishedHead(@TempDir Path root) throws Exception {
+        var pg = PostgresIngestIT.testDatabase();
+        JDocIndex.migrate(pg);
+        var h2 = new org.h2.jdbcx.JdbcDataSource();
+        h2.setURL("jdbc:h2:file:" + root.resolve("newdb"));
+        JDocIndex.migrate(h2);
+        var model = EmbeddingModel.characterNgrams(128);
+        var old = new JDocIndex.Config("transfer", root.resolve("old"), java.net.URI.create("http://localhost"),
+                "offline", JDocIndex.Options.defaults());
+        var next = new JDocIndex.Config("transfer", root.resolve("new"), old.ollama(), old.model(), old.options());
+        var file = java.nio.file.Files.writeString(root.resolve("doc.txt"), "Pressure 12 bar");
+        try (var source = JDocIndex.openWithModel(old, pg, model);
+             var target = JDocIndex.openWithModel(next, h2, model)) {
+            source.createCollection("docs");
+            var first = source.submit("docs", "paper", "first", file);
+            var id = first.jobId();
+            java.util.UUID pending;
+            try (var worker = JDocIndex.workerWithModel(old, pg, model)) {
+                worker.start();
+                waitFor(source, id, "REVIEW_REQUIRED");
+                source.review(id, source.getJob(id).qualityReportSha256(), "reviewer", "a", true, "checked");
+                waitFor(source, id, "PUBLISHED");
+                java.nio.file.Files.writeString(file, "Pressure 24 bar");
+                pending = source.submit("docs", "paper", "second", file).jobId();
+                waitFor(source, pending, "REVIEW_REQUIRED");
+            }
+            var deleted = source.delete("docs", "obsolete", "remove");
+            var failed = new JDocIndex.Config("transfer", root.resolve("damaged"), old.ollama(), old.model(), old.options());
+            try (var paths = java.nio.file.Files.walk(old.directory().resolve("snapshots"))) {
+                var snapshot = paths.filter(java.nio.file.Files::isRegularFile).findFirst().orElseThrow();
+                var copy = failed.directory().resolve(old.directory().relativize(snapshot));
+                java.nio.file.Files.createDirectories(copy.getParent());
+                java.nio.file.Files.writeString(copy, "corrupted");
+                assertThrows(java.io.IOException.class,
+                        () -> JDocIndex.importPostgres(pg, old.directory(), h2, failed, model, "docs"));
+                assertThrows(IllegalArgumentException.class, () -> target.getJob(id));
+            }
+            assertEquals(2, JDocIndex.importPostgres(pg, old.directory(), h2, next, model, "docs"));
+            assertThrows(java.io.IOException.class,
+                    () -> JDocIndex.importPostgres(pg, old.directory(), h2, next, model, "docs"));
+            assertEquals(deleted, target.delete("docs", "obsolete", "remove"));
+            assertEquals(first.sourceId(), target.getJob(id).sourceId());
+            assertEquals(pending, target.submit("docs", "paper", "second", file).jobId());
+            assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains("12"));
+            var hash = source.getJob(pending).qualityReportSha256();
+            target.review(pending, hash, "reviewer", "b", true, "ok");
+            try (var worker = JDocIndex.workerWithModel(next, h2, model)) {
+                worker.start();
+                waitFor(target, pending, "PUBLISHED");
+            }
+            assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains("24"));
+            assertTrue(source.getJob(id).active());
+            assertFalse(target.getJob(id).active());
+        }
+    }
+
+    private static void waitFor(JDocIndex.DocumentIndexer index, java.util.UUID id, String status) throws Exception {
+        for (int i = 0; i < 240; i++) {
+            if (status.equals(index.getJob(id).status())) return;
+            Thread.sleep(250);
+        }
+        assertEquals(status, index.getJob(id).status());
+    }
+
     @Test void publishedJobWithoutOllamaAndProfileIsolation(@TempDir Path dir) throws Exception {
         var db = PostgresIngestIT.testDatabase();
         JDocIndex.migrate(db);

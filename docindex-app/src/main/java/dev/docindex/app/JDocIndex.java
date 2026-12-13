@@ -115,6 +115,13 @@ public final class JDocIndex {
         return new JdbcJobs(db, directory, namespace, collection, options, model);
     }
 
+    /** Offline import into a provisioned H2 database with a separate managed directory. */
+    public static int importPostgres(DataSource source, Path sourceRoot, DataSource target, Config destination,
+                                     EmbeddingModel model, String collection) throws IOException, SQLException {
+        return PostgresMigration.run(source, sourceRoot, target, destination,
+                JobEmbeddings.fixed("custom", destination.model(), model), collection);
+    }
+
     public static int migrate(DataSource db) {
         try {
             if (!JdbcCatalog.portable(db)) return IndexDatabase.migrate(db);
@@ -266,8 +273,9 @@ public final class JDocIndex {
             if (catalog() != null) {
                 var jobs = catalog.collection(collection);
                 var id = jobs.submit(key, request, name, source);
-                return new PostgresIngestRequests.IngestResult("ACCEPTED", JdbcCatalog.sourceId(jobs, key),
-                        JdbcCatalog.generation(jobs, id), id);
+                boolean unchanged = JdbcCatalog.unchanged(jobs, request);
+                return new PostgresIngestRequests.IngestResult(unchanged ? "UNCHANGED" : "ACCEPTED",
+                        JdbcCatalog.sourceId(jobs, key), JdbcCatalog.generation(jobs, id), unchanged ? null : id);
             }
             var profile = collection(collection);
             String version = config.options().pipeline().version();

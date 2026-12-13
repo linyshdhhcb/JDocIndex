@@ -198,6 +198,24 @@ final class IndexCommands {
                 DocIndexMain.MAX_INPUT_BYTES, IndexPipeline.fromEnvironment().version(), prune));
     }
 
+    static int importPostgres(String name) throws IOException, SQLException {
+        if (!IndexDatabase.h2()) throw new IllegalArgumentException("H2 destination required");
+        var source = new org.postgresql.ds.PGSimpleDataSource();
+        source.setUrl(required("DOCINDEX_SOURCE_JDBC_URL"));
+        source.setUser(required("DOCINDEX_SOURCE_JDBC_USER"));
+        source.setPassword(required("DOCINDEX_SOURCE_JDBC_PASSWORD"));
+        try (var transport = transport()) {
+            return PostgresMigration.run(source, Path.of(required("DOCINDEX_SOURCE_DATA_DIR")),
+                    IndexDatabase.tasks(), config(), client(transport), name);
+        }
+    }
+
+    private static String required(String key) {
+        String value = System.getenv(key);
+        if (value == null || value.isBlank()) throw new IllegalArgumentException(key + " required");
+        return value;
+    }
+
     static String backup(Path archive, boolean restore) throws IOException, SQLException, InterruptedException {
         var db = IndexDatabase.openDataSource();
         Path bin = Path.of(System.getenv().getOrDefault("DOCINDEX_PG_BIN", ""));

@@ -100,6 +100,17 @@ public final class JdbcJobs {
                   reason TEXT, seq BIGINT NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                   PRIMARY KEY(job_id,kind,request_id), UNIQUE(job_id,seq))
                 """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_origin_v1 (
+                  scope_id VARCHAR(530) NOT NULL, src VARCHAR(256) NOT NULL, source_id UUID NOT NULL,
+                  last_generation BIGINT NOT NULL, PRIMARY KEY(scope_id,src))
+                """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_alias_v1 (
+                  scope_id VARCHAR(530) NOT NULL, operation VARCHAR(16) NOT NULL, request_id VARCHAR(256) NOT NULL,
+                  job_id UUID NOT NULL REFERENCES jdi_job_v1(id), result VARCHAR(16) NOT NULL,
+                  PRIMARY KEY(scope_id,operation,request_id))
+                """);
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -214,6 +225,18 @@ public final class JdbcJobs {
                 return tx(c -> {
                     require(c, source, input == null ? Action.JOB_DELETE : Action.JOB_SUBMIT);
                     profile(c, true);
+                    try (var s = sql(c, """
+                            SELECT j.* FROM jdi_alias_v1 a JOIN jdi_job_v1 j ON j.id=a.job_id
+                            WHERE a.scope_id=? AND a.operation=? AND a.request_id=?
+                            """, scope, input == null ? "DELETE" : "INGEST", request); var r = s.executeQuery()) {
+                        if (r.next()) {
+                            if (!source.equals(r.getString("src")) || !Objects.equals(hash, r.getString("input_hash"))
+                                    || !Objects.equals(name, r.getString("input_name"))
+                                    || !Objects.equals(pipeline, r.getString("pipeline")))
+                                throw new IllegalArgumentException("legacy request conflict");
+                            return r.getObject("id", UUID.class);
+                        }
+                    }
                     try (var s = sql(c, "SELECT id,src,input_hash,input_name,pipeline FROM jdi_job_v1 WHERE scope_id=? AND request_id=?",
                             scope, request); var r = s.executeQuery()) {
                         if (r.next()) {
@@ -329,7 +352,13 @@ public final class JdbcJobs {
     private void execute(Task t, IndexPipeline pipeline) throws IOException, SQLException, InterruptedException {
         var job = t.status;
         var input = FrozenIndexDocument.snapshot(snapshots, t.ref, t.name, t.size, t.hash);
-        var identity = new DocumentChunk.Scope(ns, collection, job.source, job.generation);
+        String source = tx(c -> {
+            try (var s = sql(c, "SELECT source_id FROM jdi_origin_v1 WHERE scope_id=? AND src=? AND last_generation>=?",
+                    scope, job.source, job.generation); var r = s.executeQuery()) {
+                return r.next() ? r.getString(1) : job.source;
+            }
+        });
+        var identity = new DocumentChunk.Scope(ns, collection, source, job.generation);
         var processor = JobArtifacts.processor(snapshots, root.resolve("attempts"), pipeline);
         if (job.artifact == null) {
             var output = JobArtifacts.parse(processor, input, artifacts, identity, null, () -> tx(c -> current(c, t)));

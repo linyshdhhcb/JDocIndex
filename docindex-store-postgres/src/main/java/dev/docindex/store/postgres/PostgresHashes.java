@@ -6,11 +6,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-final class PostgresHashes {
+public final class PostgresHashes {
     private PostgresHashes() {
     }
 
-    static String hash(String... values) {
+    public static String hash(String... values) {
         final MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");

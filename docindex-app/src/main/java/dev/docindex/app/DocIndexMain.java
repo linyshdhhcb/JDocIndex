@@ -21,6 +21,7 @@ public final class DocIndexMain {
                    docindex (clean|chunk) FILE.md --out DIRECTORY
                    docindex doctor
                    docindex migrate
+                   docindex migrate --from-postgres COLLECTION
                    docindex collection create NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY] [--wait SECONDS]
                    docindex serve [--port PORT] [--worker]
@@ -54,6 +55,8 @@ public final class DocIndexMain {
                 }
             } else if (args.length == 1 && args[0].equals("migrate")) {
                 System.out.println("Migrations applied: " + IndexDatabase.migrate());
+            } else if (args.length == 3 && args[0].equals("migrate") && args[1].equals("--from-postgres")) {
+                System.out.println("Jobs imported: " + IndexCommands.importPostgres(args[2]));
             } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
                 System.out.println(IndexCommands.createCollection(args[2]));
             } else if (args.length >= 6 && args[0].equals("ingest")

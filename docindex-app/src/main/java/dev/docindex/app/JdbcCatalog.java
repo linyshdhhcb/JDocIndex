@@ -48,7 +48,7 @@ final class JdbcCatalog {
         }
     }
 
-    private JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
+    JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
         if (!p.namespace().equals(config.namespace()) || !p.usesProvider(binding.provider()))
             throw new IllegalArgumentException("collection profile mismatch");
         var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());
@@ -104,8 +104,25 @@ final class JdbcCatalog {
         return collection(names.get(Math.floorMod(next++, names.size()))).runNext();
     }
 
-    static UUID sourceId(JdbcJobs jobs, String key) {
+    static UUID sourceId(JdbcJobs jobs, String key) throws SQLException {
+        return jobs.tx(c -> sourceId(c, jobs, key));
+    }
+
+    private static UUID sourceId(Connection c, JdbcJobs jobs, String key) throws SQLException {
+        try (var s = sql(c, "SELECT source_id FROM jdi_origin_v1 WHERE scope_id=? AND src=?", jobs.scope, key);
+             var r = s.executeQuery()) {
+            if (r.next()) return r.getObject(1, UUID.class);
+        }
         return UUID.nameUUIDFromBytes((jobs.scope + ":" + key).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static boolean unchanged(JdbcJobs jobs, String request) throws SQLException {
+        return jobs.tx(c -> {
+            try (var s = sql(c, "SELECT result FROM jdi_alias_v1 WHERE scope_id=? AND operation='INGEST' AND request_id=?",
+                    jobs.scope, request); var r = s.executeQuery()) {
+                return r.next() && "UNCHANGED".equals(r.getString(1));
+            }
+        });
     }
 
     static long generation(JdbcJobs jobs, UUID id) throws SQLException {
@@ -135,7 +152,7 @@ final class JdbcCatalog {
                     default -> state;
                 };
                 String key = r.getString("src");
-                return new JobInfo(id, sourceId(jobs, key), key, jobs.collection, r.getLong("generation"),
+                return new JobInfo(id, sourceId(c, jobs, key), key, jobs.collection, r.getLong("generation"),
                         1 + r.getLong("actions"), status, status.equals("FAILED") ? state : null,
                         state, id.equals(r.getObject("active_id", UUID.class)), 0, null, r.getString("artifact"),
                         r.getString("quality"), r.getInt("completed"), r.getInt("total"), state, state, r.getInt("retries"));

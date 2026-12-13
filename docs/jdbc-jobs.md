@@ -31,3 +31,11 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 ## CLI 与 HTTP
 
 将 H2 2.4.240 的驱动 JAR 加入运行时 classpath。设置 DOCINDEX_JDBC_URL 为 jdbc:h2:file:/absolute/path/index;AUTO_SERVER=TRUE，设置 DOCINDEX_JDBC_USER、DOCINDEX_JDBC_PASSWORD、DOCINDEX_DATA_DIR 与 DOCINDEX_EMBEDDING_PROVIDER=local。数据库放在数据目录外。多进程使用完全相同的配置。在原命令上依次执行 migrate、collection create docs、serve --worker。也可独立运行 worker。ingest、job、review、search 和 source delete 与 HTTP 共用 DocumentIndexer 和同一队列。PostgreSQL URL 保持原语义。不要接受请求提供的 JDBC URL。
+
+## PostgreSQL 17 → H2 离线迁移 / Offline cutover
+
+1. 备份并停写源库，停所有调度器、扫描与维护，等待正在处理的任务及取消请求结束。保持源数据目录只读。源库须已升级至 v10。运行账号需有读取与 SHARE 锁权限。
+2. 在独立 H2 库及新数据目录设置原命名空间、模型身份和管线选项，执行 migrate。迁移时同时加载 PostgreSQL 与 H2 驱动。设置 DOCINDEX_SOURCE_JDBC_URL、DOCINDEX_SOURCE_JDBC_USER、DOCINDEX_SOURCE_JDBC_PASSWORD、DOCINDEX_SOURCE_DATA_DIR，执行 migrate --from-postgres COLLECTION。自定义模型可调用 JDocIndex.importPostgres。
+3. 检查 job get、review get、search 与来源 ID。重签授权，验证后再切流。回滚时先停新端，切回原配置。切流后新写入不会回传旧库。不要同时启用两边的 worker。
+
+导入保留源和任务 UUID、活动版本、快照、冻结产物、向量、复核与恢复记录及请求重放映射。按批验证向量维度、内容和块标识。故障时不发布部分集合。已复制但未登记的文件可能保留，修复后用干净目录重试。已有目标集合拒绝覆盖。旧队列租约、历史投递记录、缓存、扫描清单、密钥和已回收的文件不会迁移。导入后新请求按目标集合检查幂等键。此操作不支持在线双写。

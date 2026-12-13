@@ -28,7 +28,7 @@ final class IndexBackup {
     private static final String INDEX = "backup.json";
     record Manifest(int version, Map<String,String> hashes) {}
     record Report(String operation, int generations, int files) {}
-    private record Ref(Scope scope, String snapshot, String name, long size, String inputHash,
+    record Ref(Scope scope, String snapshot, String name, long size, String inputHash,
                        String artifact, String manifest, String quality) {}
 
     static Report backup(PGSimpleDataSource db, Path data, Path destination, Path bin)
@@ -130,7 +130,7 @@ final class IndexBackup {
         return refs;
     }
 
-    private static void validate(Path root, Ref ref) throws IOException {
+    static void validate(Path root, Ref ref) throws IOException {
         FrozenIndexDocument.snapshot(root.resolve("snapshots"), ref.snapshot(), ref.name(), ref.size(), ref.inputHash());
         if (ref.artifact() != null) {
             var doc = FrozenIndexDocument.read(root.resolve("artifacts"), ref.artifact(), ref.scope(), ref.inputHash());
@@ -140,11 +140,13 @@ final class IndexBackup {
         }
     }
 
-    private static void copy(Path root, Path target, Path source) throws IOException {
+    static void copy(Path root, Path target, Path source) throws IOException {
         if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) || !source.toRealPath().equals(source)
                 || !source.startsWith(root)) throw new IOException("Unsafe file in backup");
         var destination = target.resolve(root.relativize(source));
         Files.createDirectories(destination.getParent());
+        if (!destination.getParent().toRealPath().equals(destination.getParent()) || Files.isSymbolicLink(destination))
+            throw new IOException("Unsafe backup destination");
         if (!Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) Files.copy(source, destination);
     }
 
@@ -166,7 +168,7 @@ final class IndexBackup {
         return path.toString().replace(java.io.File.separatorChar, '/');
     }
 
-    private static String hash(Path path) throws IOException {
+    static String hash(Path path) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid backup entry");
         try (var stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
             var digest = MessageDigest.getInstance("SHA-256");
