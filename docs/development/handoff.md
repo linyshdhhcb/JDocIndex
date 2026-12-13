@@ -1,5 +1,11 @@
 # 当前交接
 
+2026-12-13 最终验收（663656e）。JDK 25，mvn -Plucene verify 耗时 9 分 44 秒，162 项全通过，未跳过。报告 .build/full10.log。10 万分块 HNSW 命中精确前十的 296/300，8 并发 585.1 QPS。该性能数字不代表任务表搜索。
+
+- 完整包 SHA-256 前缀，Windows x64 91bf566a4003、Linux x64 64e1010a1fdd、通用 de9d575d41a2、Linux ARM64 118d8f9fd8c5。ARM64 仅归档与原生字节检查。Windows 与断网 Linux x64 实跑。未执行 macOS。Qdrant、Milvus、Elasticsearch 生命周期以及 Dify 1.9.1 兼容模式双路径通过。日志 .build/dify10.out、linux10.log、arm10.log、vec10.out。
+- 独立 H2 ZIP，Windows x64 ba30c46ecc83、Linux x64 675fee90c9a7。check-h2-release.py 通过，见 .build/wh10.out 和 .build/lh10final.log。AUTO_SERVER 服务使用直连 JdbcDataSource 时保留常驻连接，避免最后一条连接关闭令锁服务退出。宿主连接池自行管理最小连接数。Linux 断网测试容器使用 --hostname localhost 和 -Dh2.bindAddress=127.0.0.1。
+- .build/legacy-final.log 记录 LegacyTaskClient 使用改造前发行包 a82f1c90e889 的 Java 库编译，换用最终 Windows H2 包执行。独立命令行通过 PostgreSQL 17 到 H2 实迁，分块 ID、正文、完整 provenance、余弦距离一致，见 .build/transfer-final.log。测试源库为独立容器，未迁移用户库。迁移窗口应提前停止写入并备份，旧版 H2 未持久化的警告字段无法追补。
+
 2026-12-13 原任务 API 双后端。JDocIndex.migrate/open/worker、CLI、HTTP、scan、gc、backup、restore 已接入 H2。详见 docs/jdbc-jobs.md 与 docs/shared-authorization.md。DOCINDEX_HTTP_AUTH=jdbc 使用 X-Collection 和 JOB_* 共享授权。保留默认 PostgreSQL 配置与静态令牌。完整发行包加 H2 2.4.240 驱动执行 migrate --from-postgres COLLECTION，离线单向导入，切换前停写，授权需重签。独立 -h2.zip 仅保留兼容返回类型，不含 PostgreSQL 存储实现。不要混用两套 lib。
 
 2026-12-13，18beab3 验收。独占构建目录执行 mvn -Plucene verify，159 项全部通过，零跳过，耗时 9 分 41 秒，见 .build/full7.log。并行重建同一批 JAR 曾导致 RagPgIT 类加载失败，单独执行后 3 项通过。PostgresCheck 在独立 schema 完成 PostgreSQL 17 任务、授权、快照替换和撤销。Windows x64 b9f906c7fbc3、Linux x64 90e150470192 和通用包 e34d0dba7867 均核对 SHA-256、CRC、JAR 内容及依赖隔离。前两者通过原生 CLI 和 SDK。Dify 1.9.1 兼容模式双路径、三种向量服务均通过。证据 .build/dify7.out、linux7.log、vec7.out、quality7.log。
