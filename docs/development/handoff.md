@@ -1,5 +1,7 @@
 # 当前交接
 
+Linux x64 已在断网容器运行 check-platform.py linux-x64，JDK 25.0.5.1、glibc 2.36、ONNX 1.24.2。CLI、SDK、Dify 直连和三项原生加载失败检查通过，见 .build/native-linux.log。macOS 仍缺 Apple Silicon 运行机。
+
 Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build/dify191.out。原版行为未改变。
 
 2026-12-13 · 第 36–43 项按 [Issue 标题](../ISSUES.md) 的功能范围完成。参见[架构复核](rag-plan.md)和[使用指南](rag.md)。保留事务任务与独立目录的边界。Dify 1.9.1 通过控制台外部知识库路径，通用数据集 API 未通过。未覆盖分布式容灾、第三方云端精排、生产租户授权或 Dify 工作流。

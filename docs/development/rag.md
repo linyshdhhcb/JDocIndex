@@ -227,3 +227,9 @@ Milvus 2.5.4 passed the same gate in standalone mode with embedded etcd and loca
 在 Docker Desktop 验收前设置 JDI_DIFY_191_COMPAT=1，再运行上述 --dify-instance 命令。仅对独立测试容器启用 compat_191.yaml，按上游控制器 SHA-256 核验，保留 API Key、租户、数据集权限校验和原内部检索路径。外部数据集使用 Dify 自身 external_retrieve。支持 query 与 external_retrieval_model，不接受附加过滤或精排。验证完成后清理实例。
 
 The stock service route failed on 1.9.1. The opt-in overlay patches only a matching controller inside the disposable API container. Both console and dataset-key /v1 retrieval passed against the same packaged source. Review the diff before building a custom deployment. Do not apply the overlay to other versions.
+
+### Native Linux gate
+
+Linux x64 的发行包需带 ONNX 或由宿主提供动态库。已在 Docker Desktop 的 WSL2 Linux 内核、Debian glibc 2.36 上断网实跑，使用实际 JAR 与校验锁检查精简结果。
+
+Build with `python scripts/package-release.py --platform linux-x64 --bundle-onnx`. On the target Linux host run `python scripts/check-platform.py linux-x64` from the build checkout. The runtime inventory must point to the original Xberg JAR on that host. The native checks passed with JDK 25.0.5.1. ARM64 and macOS require their own runners.
