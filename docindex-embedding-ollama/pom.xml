@@ -27,4 +27,23 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+    <build>
+        <plugins>
+            <!-- White-box tests share SDK packages or use test-only JDK modules.
+                 Production compilation stays on the module path. -->
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration><useModulePath>false</useModulePath></configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration><useModulePath>false</useModulePath></configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

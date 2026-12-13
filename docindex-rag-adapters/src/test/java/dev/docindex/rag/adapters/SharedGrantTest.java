@@ -40,7 +40,8 @@ public class SharedGrantTest {
             assertThrows(SecurityException.class, () -> index.delete("visible", 2));
             assertThrows(SecurityException.class, () -> index.put("other", 1, "secret", Splitters.recursive(32)));
             var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "--enable-preview", "-cp", System.getProperty("java.class.path"), SharedGrantTest.class.getName(), url)
+                    "--enable-preview", "-cp", System.getProperty("java.class.path") + java.io.File.pathSeparator
+                    + System.getProperty("jdk.module.path", ""), SharedGrantTest.class.getName(), url)
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             try {
                 var out = process.outputWriter();

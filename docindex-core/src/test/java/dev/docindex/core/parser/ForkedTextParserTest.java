@@ -116,8 +116,9 @@ class ForkedTextParserTest {
     static ForkedTextParser parser(Path attempts, String mode, int outputLimit) {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
-        String classPath = Arrays.stream(System.getProperty("surefire.test.class.path",
-                        System.getProperty("java.class.path")).split(Pattern.quote(File.pathSeparator)))
+        String runtime = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"))
+                + File.pathSeparator + System.getProperty("jdk.module.path", "");
+        String classPath = Arrays.stream(runtime.split(Pattern.quote(File.pathSeparator)))
                 .map(path -> Path.of(path).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
         return new ForkedTextParser(List.of(java.toString(), "-cp", classPath, Worker.class.getName(), mode),
                 attempts, Duration.ofSeconds(15), 1024, outputLimit);

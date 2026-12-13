@@ -151,6 +151,8 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
                 shutil.copyfile(jar, target)
             inventory.append(f"{coord}\t{digest}\t{license_id}\t{target.name}")
             with ZipFile(target) as z:
+                if group == "dev.docindex" and "module-info.class" not in z.namelist():
+                    raise ValueError(f"Missing JPMS descriptor in {name}")
                 for item in z.namelist():
                     if item.startswith("org/springframework/"):
                         raise ValueError("Spring class in " + jar.name)
@@ -160,6 +162,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
                         migrations = dest / "migrations"
                         migrations.mkdir(exist_ok=True)
                         (migrations / Path(item).name).write_bytes(z.read(item))
+    validate_modules(dest / "lib")
     if not (dest / "migrations/V10__artifact_retention.sql").exists():
         raise ValueError("Incomplete migration resources")
     if not (dest / "licenses/xberg-1.5.4-THIRD_PARTY_LICENSES.md").exists():
@@ -182,6 +185,11 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     ), encoding="utf8", newline="\n")
 
 
+def validate_modules(lib):
+    subprocess.run(["java", "--enable-preview", "--module-path", str(lib),
+                    "--add-modules", "ALL-MODULE-PATH", "--validate-modules"], check=True, timeout=90)
+
+
 def portable_runtime(dest, driver, version):
     """Derive a classpath distribution after checking every input against the full lock."""
     if sha(driver) != "29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0":
@@ -198,6 +206,7 @@ def portable_runtime(dest, driver, version):
             lines.append(line)
     h2 = lib / "h2-2.4.240.jar"
     shutil.copyfile(driver, h2)
+    validate_modules(lib)
     lines.append(f"com.h2database:h2:2.4.240\t{sha(h2)}\tMPL-2.0 OR EPL-1.0\t{h2.name}")
     (dest / "licenses/h2.txt").write_text(
         "H2 Database Engine 2.4.240 (MPL 2.0 or EPL 1.0)\n"

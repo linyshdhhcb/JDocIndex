@@ -6,7 +6,7 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 
 ## 任务后端 / Task backends
 
-使用 `./mvnw -pl docindex-task-sdk -am verify` 可独立构建原 SDK、CLI、HTTP 和 H2 任务调度，无需 PostgreSQL 模块。新应用可直接使用 docindex-task-api 的 TaskStore 契约。原任务检索支持可选的 Lucene HNSW 自动增量索引和静态快照，[构建、兼容性和检索示例](docs/jdbc-jobs.md)列出启用方式与回退条件。
+使用 `./mvnw -pl docindex-task-sdk -am verify` 可独立构建原 SDK、CLI、HTTP 和 H2 任务调度，无需 PostgreSQL 模块。SDK 直接返回 docindex-task-api 中的 TaskStore 记录。开发版调用方需要重新编译。项目提供 JPMS 模块描述符。原任务检索支持可选的 Lucene HNSW 自动增量索引和静态快照，[构建、兼容性和检索示例](docs/jdbc-jobs.md)列出启用方式与回退条件。
 
 原 SDK、CLI、HTTP 和 worker 现在可以共用 H2 文件库或 PostgreSQL 17。默认 PostgreSQL 部署与原命令兼容。单机可直接使用带 `-h2.zip` 后缀的发行包，使用本地特征模型时不需要外部数据库或模型服务。两个发行包请分别解压，避免混用 JAR。
 
