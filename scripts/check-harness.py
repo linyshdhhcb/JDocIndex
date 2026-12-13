@@ -71,7 +71,7 @@ def check_hook():
 
 def check_docs(roles, skills):
     development = ROOT / "docs" / "development"
-    docs = [ROOT / name for name in ("README.md", "AGENTS.md", "CONTRIBUTING.md")]
+    docs = [ROOT / name for name in ("README.md", "docs/guide.md", "AGENTS.md", "CONTRIBUTING.md")]
     docs.extend(sorted(development.glob("*.md")))
     for path in docs:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):

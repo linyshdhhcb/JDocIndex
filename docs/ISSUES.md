@@ -26,7 +26,7 @@
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。配置校验和本机业务测试已通过，Linux 容器冷启动与重建仍待验证。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |
-| 07 | 为什么发行包接近 300 MB？ | [分平台打包](../README.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
+| 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
 | 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
 | 10 | 内网环境如何一次性准备所有依赖和模型？ | 已提供[内网打包与安装](development/offline-kit.md)及 [x64 / ARM64 工作流](../.github/workflows/offline-kit.yml)。真实模型校验、Compose 配置和 7 项脚本测试通过，待真实镜像导入、启动和重建验收。 | 🟠 P1 | 否 |

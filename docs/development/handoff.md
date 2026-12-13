@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 · GitHub 首页保留检索示例与接入导航。原详细操作移至[使用指南](../guide.md)。自有代码采用 [MIT](../../LICENSE)，发行包和两套 Docker 构建均纳入许可文件。
+
 ## 2026-12-14 开发版新基线（7839ad6）
 
 - 取消旧 ABI。SDK 直接返回 TaskStore 记录，删除兼容 JAR 和旧签名转换。调用方重新编译。JDBC 位于 dev.docindex.app.jdbc，PostgreSQL 位于 dev.docindex.app.pg。主构建、Office、PDF、Lucene 均有显式 JPMS 描述符。完整发行包 14 个项目模块，H2 包 11 个，第三方仍有自动模块。Flyway 通过类加载器读取 db.migration，保留该资源包的 opens。
@@ -152,7 +154,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 2026-12-13 · 平台自检。五个 ZIP 均附 [check-host.py](../../distribution/check-host.py)。Windows x64、JDK 25.0.2 通过原生解析、清理检查、CLI、SDK 与三个负向用例。另三包执行 `scripts/check-platform.py <平台> --inspect-only`，通过二进制架构与上游字节校验。`python scripts/test-platform-host.py` 两项通过。证据在 `.build/evidence/system-maven/host-*.log`。GitHub 连接器仍返回 404，CLI 未登录。下一步查阅 [平台任务](../../.github/workflows/platform-packages.yml) 产出的 host.json，再确认 08、09。
 
-2026-12-13 · [分平台发行](../../README.md#构建独立发行包)。`python scripts/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
+2026-12-13 · [分平台发行](../guide.md#构建独立发行包)。`python scripts/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
 
 - Windows x64、JDK 25.0.2、本机 Maven 3.9.6 离线双 profile 定向 verify 通过 5 项 IndexPipelineTest 和 2 项 DocIndexNativeIT，含真实 DOCX / PDF 解析。Enforcer、依赖树和有效 POM 见 `.build/evidence/system-maven/platform-verify.log`、`platform-effective.xml`。
 - `python scripts/check-platform.py windows-x64` 在解压目录验证 CLI、SDK、三个原生错误分支。其他三个包用 `--inspect-only` 校验每个保留条目，完整版的 Xberg 哈希与原锁一致。见同目录 `platform-package.log` 和各 `platform-<平台>.log`。
