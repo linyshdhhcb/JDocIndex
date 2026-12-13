@@ -28,11 +28,13 @@ public interface TaskBackend extends TaskProvider<TaskBackend.Context, TaskBacke
     }
 
     interface Dispatcher extends AutoCloseable {
+        /** Only return more than one if dispatch can safely run concurrently. */
+        default int dispatchThreads() { return 1; }
         boolean dispatch() throws SQLException, IOException, InterruptedException;
         @Override void close() throws SQLException;
     }
 
-    Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding, Executor executor)
+    Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding, Executor executor, int parallelism)
             throws IOException, SQLException;
 
     record Context(TaskSettings settings, JobEmbeddings embeddings, JdbcRagKeys.Session session) {

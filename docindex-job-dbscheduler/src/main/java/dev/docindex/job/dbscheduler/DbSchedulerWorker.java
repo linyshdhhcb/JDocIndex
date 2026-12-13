@@ -36,6 +36,11 @@ public final class DbSchedulerWorker implements AutoCloseable {
     }
 
     public static DbSchedulerWorker start(DataSource dataSource, Handler handler) {
+        return start(dataSource, handler, 1);
+    }
+
+    public static DbSchedulerWorker start(DataSource dataSource, Handler handler, int parallelism) {
+        if (parallelism < 1 || parallelism > 64) throw new IllegalArgumentException("Expected 1..64 workers");
         Objects.requireNonNull(handler, "handler");
         var work = new PostgresIndexWork(dataSource);
         var task = Tasks.oneTime(TASK_NAME)
@@ -56,7 +61,7 @@ public final class DbSchedulerWorker implements AutoCloseable {
         var scheduler = Scheduler.create(dataSource, task)
                 .tableName("docindex_queue.scheduled_tasks")
                 .schedulerName(() -> schedulerId)
-                .threads(1)
+                .threads(parallelism)
                 .pollUsingLockAndFetch(0.5, 1.0)
                 .pollingInterval(Duration.ofSeconds(1))
                 .heartbeatInterval(Duration.ofSeconds(10))

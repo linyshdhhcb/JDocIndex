@@ -23,7 +23,24 @@ import java.util.Objects;
 /** Executes a configured text parser worker and validates its attempt-local result. */
 public final class ForkedTextParser {
     private static final int MAX_PAGES = 2000;
-    private static final java.util.concurrent.Semaphore WORKERS = new java.util.concurrent.Semaphore(2, true);
+    private static java.util.concurrent.Semaphore sharedWorkers;
+    private final java.util.concurrent.Semaphore workers;
+
+    private static synchronized java.util.concurrent.Semaphore processSlots() {
+        if (sharedWorkers == null) {
+            int slots;
+            try {
+                slots = Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_PARSER_PROCESSES", "2"));
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException("DOCINDEX_PARSER_PROCESSES must be 1..64", invalid);
+            }
+            if (slots < 1 || slots > 64) {
+                throw new IllegalArgumentException("DOCINDEX_PARSER_PROCESSES must be 1..64");
+            }
+            sharedWorkers = new java.util.concurrent.Semaphore(slots, true);
+        }
+        return sharedWorkers;
+    }
     private final ParserProcessRunner runner = new ParserProcessRunner();
     private final List<String> command;
     private final Path attemptRoot;
@@ -33,6 +50,7 @@ public final class ForkedTextParser {
 
     public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
                             int maxLogBytes, int maxResultBytes) {
+        this.workers = processSlots();
         this.command = List.copyOf(command);
         if (command.isEmpty() || maxLogBytes < 0) {
             throw new IllegalArgumentException("A parser command and nonnegative log limit are required");
@@ -47,11 +65,11 @@ public final class ForkedTextParser {
     }
 
     public Extraction extract(InputSnapshot snapshot) throws IOException, InterruptedException {
-        WORKERS.acquire();
+        workers.acquire();
         try {
             return extractIsolated(snapshot);
         } finally {
-            WORKERS.release();
+            workers.release();
         }
     }
 

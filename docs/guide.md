@@ -186,11 +186,24 @@ python scripts/check-platform.py windows-x64
 
 启用 PostgreSQL 集成测试时，DOCINDEX_TEST_JDBC_URL 指向管理连接。测试账号需要 CREATEDB 权限，每个测试 JVM 创建随机数据库，测试计划正常结束时只删除本轮创建的库，避免不同 worker 消费彼此的调度任务。
 
+## 并发与资源限制
+
+CLI 的 `worker`、`serve --worker` 和 SDK 的 `worker.start()` 使用以下部署参数。SDK 可直接使用 `worker.start(2)` 覆盖本实例的任务并发。任务存储 SPI 的 start 方法新增 parallelism 参数。PostgreSQL 使用一个调度器和 N 个执行线程，H2 使用 N 个可并发认领的循环。自定义模型和宿主资源须支持并发。
+
+| 参数 | 默认值 | 范围与作用 |
+| --- | ---: | --- |
+| DOCINDEX_WORKER_THREADS | 1 | 1–64，每个 worker 实例的并发任务数 |
+| DOCINDEX_PARSER_PROCESSES | 2 | 1–64，同一类加载器共享的解析子进程槽位 |
+| DOCINDEX_PARSER_HEAP_MIB | 512 | 128–4096，每个 Xberg 子 JVM 的最大 Java 堆，另计原生内存 |
+| DOCINDEX_PARSER_TIMEOUT_SECONDS | 120 | 1–240，单个解析进程的超时秒数，不含排队时间 |
+
+建议从两个任务、两个解析进程开始测量。按进程数乘以单个工作进程的实测峰值预留内存，另给宿主与数据库留余量。外部 Python 进程不受 JVM 堆限制。多副本的上限相加。宿主线程池、数据库连接池和模型服务的吞吐也会限制实际并发。
+
 ## 输入大小与解析预算
 
 SDK、CLI、HTTP、目录扫描和两种任务后端使用同一进程环境变量 `DOCINDEX_MAX_INPUT_BYTES`。默认 52,428,800 字节。可设为 1 至 2,147,483,647 的十进制字节数，例如 PowerShell 使用 `$env:DOCINDEX_MAX_INPUT_BYTES = "104857600"` 后再启动服务。提交端和 worker 使用一致配置。HTTP 会预检 Content-Length，实际读取仍按流计数。
 
-上限仅控制输入快照，不保证能处理接近 2 GiB 的文档。原生解析保留图片和原始结果各自的 64 MiB 预算，超限报 `PARSER_RESOURCE_LIMIT`。请拆分文档或压缩图片。两分钟进程超时、2000 页上限及结果 JSON 大小限制仍有效。
+上限仅控制输入快照，不保证能处理接近 2 GiB 的文档。原生解析保留图片和原始结果各自的 64 MiB 预算，超限报 `PARSER_RESOURCE_LIMIT`。请拆分文档或压缩图片。默认两分钟进程超时、2000 页上限及结果 JSON 大小限制仍有效。
 
 [大文件复测](../scripts/check-large-pdf.py)使用合成 64 页灰度图 PDF。使用默认 Xberg 配置运行 `python scripts/check-large-pdf.py --classpath "发行包绝对路径/lib/*"`，覆盖默认拒绝、边界、完整页数和图片超限。
 

@@ -19,7 +19,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     private final DataSource db;
     private final TaskSettings config;
     private final JobEmbeddings binding;
-    private int next;
+    private final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
     private JdbcRagKeys.Session session;
 
     private boolean accepts(CollectionProfile p) {
@@ -126,7 +126,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
             while (rows.next()) names.add(rows.getString(1));
         }
         if (names.isEmpty()) return false;
-        return collection(names.get(Math.floorMod(next++, names.size()))).runNext();
+        return collection(names.get(Math.floorMod(next.getAndIncrement(), names.size()))).runNext();
     }
 
     static UUID sourceId(JdbcJobs jobs, String key) throws SQLException {

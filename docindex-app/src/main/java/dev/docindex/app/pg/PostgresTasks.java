@@ -60,13 +60,13 @@ public final class PostgresTasks implements TaskBackend {
     @Override public Managed open(DataSource db, Context context) { return new Store(db, context); }
 
     @Override public Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding,
-                                       java.util.concurrent.Executor executor) throws IOException {
+                                       java.util.concurrent.Executor executor, int parallelism) throws IOException {
         var root = settings.directory();
         var pipeline = TaskSettings.pipeline(settings.options());
         var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
         var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding, root, pipeline.version());
         DbSchedulerWorker.Handler jobs = handler::execute;
-        var worker = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs));
+        var worker = DbSchedulerWorker.start(db, executor == null ? jobs : new HostJobExecutor(executor, jobs), parallelism);
         return new Dispatcher() {
             public boolean dispatch() throws SQLException {
                 return worker.dispatch(settings.namespace()) != PostgresOutbox.Outcome.IDLE;

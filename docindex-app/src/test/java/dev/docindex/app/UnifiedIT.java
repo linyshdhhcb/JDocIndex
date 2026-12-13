@@ -16,6 +16,45 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UnifiedIT {
+    @org.junit.jupiter.api.RepeatedTest(3) void boundedConcurrentClaims(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("queue"));
+        JDocIndex.migrate(db);
+        var config = new JDocIndex.Config("tenant", root.resolve("data"), URI.create("http://localhost"),
+                "test", JDocIndex.Options.defaults());
+        var model = EmbeddingModel.characterNgrams(128);
+        try (var index = JDocIndex.openWithModel(config, db, model);
+             var worker = JDocIndex.workerWithModel(config, db, model);
+             var connection = db.getConnection(); var sql = connection.createStatement()) {
+            index.createCollection("docs");
+            for (int i = 0; i < 3; i++) {
+                var file = Files.writeString(root.resolve(i + ".txt"), "pressure " + i);
+                index.submit("docs", "pump" + i, "id" + i, file);
+            }
+            assertThrows(IllegalArgumentException.class, () -> worker.start(0));
+            assertThrows(IllegalArgumentException.class, () -> worker.start(65));
+            worker.start(2);
+            assertThrows(IllegalStateException.class, () -> worker.start(2));
+            int peak = 0;
+            long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
+            while (true) {
+                try (var rows = sql.executeQuery("SELECT stage, COUNT(*) FROM jdi_job_v1 GROUP BY stage")) {
+                    int ready = 0;
+                    while (rows.next()) {
+                        assertNotEquals("FAILED", rows.getString(1), worker.lastDispatchSqlState());
+                        assertNotEquals("REJECTED", rows.getString(1));
+                        if ("RUNNING".equals(rows.getString(1))) peak = Math.max(peak, rows.getInt(2));
+                        if ("REVIEW_REQUIRED".equals(rows.getString(1))) ready = rows.getInt(2);
+                    }
+                    if (ready == 3) break;
+                }
+                assertTrue(System.nanoTime() < deadline, worker.lastDispatchSqlState());
+                Thread.sleep(50);
+            }
+            assertEquals(2, peak);
+        }
+    }
+
     static void verifyShared(JDocIndex.DocumentIndexer index, String ns, String source, UUID id) throws Exception {
         var keys = index.jobKeys("docs");
         var token = keys.issue(ns, "docs", new JdbcRagKeys.Policy(Set.of(JOB_QUERY),

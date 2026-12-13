@@ -379,9 +379,11 @@ public final class JDocIndex {
         private final JobEmbeddings binding;
         private final Executor executor;
         private TaskBackend.Dispatcher scheduler;
-        private Thread dispatcher;
+        private final java.util.List<Thread> dispatchers = new java.util.ArrayList<>();
         private volatile boolean stopped;
         private volatile String error;
+        private final java.util.concurrent.ConcurrentMap<Thread, String> laneErrors =
+                new java.util.concurrent.ConcurrentHashMap<>();
 
         private WorkerRuntime(Config config, DataSource db, JobEmbeddings binding, Executor executor) {
             this.executor = executor;
@@ -390,17 +392,35 @@ public final class JDocIndex {
             this.binding = Objects.requireNonNull(binding);
         }
 
-        public synchronized void start() throws IOException {
-            if (stopped || dispatcher != null) throw new IllegalStateException("Worker cannot be started twice");
+        public void start() throws IOException {
+            try {
+                start(Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_WORKER_THREADS", "1")));
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException("DOCINDEX_WORKER_THREADS must be 1..64", invalid);
+            }
+        }
+
+        /** Maximum simultaneous jobs per runtime. Shared host resources must be thread-safe. */
+        public synchronized void start(int parallelism) throws IOException {
+            if (parallelism < 1 || parallelism > 64) {
+                throw new IllegalArgumentException("DOCINDEX_WORKER_THREADS must be 1..64");
+            }
+            if (stopped || !dispatchers.isEmpty()) throw new IllegalStateException("Worker cannot be started twice");
             if (executor instanceof ExecutorService service && service.isShutdown()) {
                 throw new IllegalStateException("Host executor already shut down");
             }
             try {
-                scheduler = TaskBackend.resolve(db).start(db, config, binding, executor);
+                scheduler = TaskBackend.resolve(db).start(db, config, binding, executor, parallelism);
                 try {
-                    dispatcher = Thread.ofVirtual().name("docindex-dispatch").start(this::dispatch);
+                    int lanes = scheduler.dispatchThreads();
+                    if (lanes < 1 || lanes > parallelism) throw new IllegalStateException("Invalid dispatch concurrency");
+                    for (int i = 0; i < lanes; i++) {
+                        var thread = Thread.ofVirtual().name("docindex-dispatch-" + i).unstarted(this::dispatch);
+                        dispatchers.add(thread);
+                        thread.start();
+                    }
                 } catch (RuntimeException | Error failure) {
-                    try { scheduler.close(); } catch (SQLException e) { failure.addSuppressed(e); }
+                    close();
                     throw failure;
                 }
             } catch (SQLException e) { throw new IOException("cannot start task backend", e); }
@@ -411,28 +431,35 @@ public final class JDocIndex {
                 while (!stopped) {
                     try {
                         boolean ran = scheduler.dispatch();
-                        error = null;
+                        laneErrors.remove(Thread.currentThread());
                         if (!ran) Thread.sleep(250);
                     } catch (SQLException | IOException | RuntimeException failure) {
-                        error = failure instanceof SQLException sql ? sql.getSQLState() : "JOB_FAILURE";
+                        String state = failure instanceof SQLException sql ? sql.getSQLState() : null;
+                        laneErrors.put(Thread.currentThread(), state == null ? "JOB_FAILURE" : state);
                         Thread.sleep(1000);
                     }
                 }
             } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
 
-        public String lastDispatchSqlState() { return error; }
+        public String lastDispatchSqlState() {
+            return laneErrors.values().stream().findFirst().orElse(error);
+        }
 
         @Override public synchronized void close() {
             if (stopped) return;
             stopped = true;
-            if (dispatcher != null) dispatcher.interrupt();
+            dispatchers.forEach(Thread::interrupt);
             if (scheduler != null) {
                 try { scheduler.close(); } catch (SQLException failure) { error = failure.getSQLState(); }
             }
-            if (dispatcher != null && dispatcher != Thread.currentThread()) {
-                try { dispatcher.join(10000); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            for (var thread : dispatchers) {
+                if (thread == Thread.currentThread()) continue;
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) break;
+                try { thread.join(Duration.ofNanos(remaining)); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
             }
         }
     }

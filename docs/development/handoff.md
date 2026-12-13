@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 · 第 47 项，H2 三任务并发峰值 2。一次 90 秒等待超时，增加失败状态诊断后两轮各三次未复现，根因未确认。最终定向回归包含 PostgreSQL SDK、H2、宿主线程池、解析协议，双线程和 384 MiB 子堆配置通过。
+
 2026-12-14 · 第 46 项快照限制与原生资源错误分离。11 项定向测试及 Windows x64 实际 CLI 通过；67,141,824 字节 PDF 正好等于上限时 6.72 秒完成，另一份同尺寸高噪声样例返回 PARSER_RESOURCE_LIMIT。
 
 2026-12-14 · 第 06 项验证已有 linux-x64 ZIP。Docker --network none，Linux 6.6.87.2 WSL2、glibc 2.36、JDK 25.0.5.1，解压后执行 `sh bin/docindex process examples/consumer/example.txt --out local`，Markdown 命中 001.50 bar，`python check-host.py` 报告 PASS。启动器自动加入包内 ONNX 路径。

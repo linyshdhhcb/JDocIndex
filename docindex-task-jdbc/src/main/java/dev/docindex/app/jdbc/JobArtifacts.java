@@ -80,9 +80,22 @@ public final class JobArtifacts {
         return artifact;
     }
 
+    private static int bounded(String name, int fallback, int low, int high) {
+        String setting = System.getenv(name);
+        if (setting == null) return fallback;
+        try {
+            int value = Integer.parseInt(setting);
+            if (value >= low && value <= high) return value;
+        } catch (NumberFormatException invalid) {
+            // Report the supported range for all invalid values.
+        }
+        throw new IllegalArgumentException(name + " must be " + low + ".." + high);
+    }
+
     public static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, maxInputBytes());
-        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
+        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot,
+                Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
     }
@@ -105,7 +118,8 @@ public final class JobArtifacts {
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
                 .forEach(paths::add);
         String classPath = String.join(File.pathSeparator, paths);
-        var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP, "-Xmx512m", "--enable-preview",
+        var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP,
+                "-Xmx" + bounded("DOCINDEX_PARSER_HEAP_MIB", 512, 128, 4096) + "m", "--enable-preview",
                 "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());

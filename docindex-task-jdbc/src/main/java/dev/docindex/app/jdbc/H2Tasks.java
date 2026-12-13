@@ -13,11 +13,12 @@ public final class H2Tasks implements TaskBackend {
     }
 
     @Override public Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding,
-                                       java.util.concurrent.Executor executor) throws SQLException {
+                                       java.util.concurrent.Executor executor, int parallelism) throws SQLException {
         var catalog = open(db, new Context(settings, binding, null));
         // Keep AUTO_SERVER alive without consuming a pool slot.
         var keeper = db.getClass().getName().equals("org.h2.jdbcx.JdbcDataSource") ? db.getConnection() : null;
         return new Dispatcher() {
+            public int dispatchThreads() { return parallelism; }
             public boolean dispatch() throws SQLException, java.io.IOException, InterruptedException {
                 if (executor == null) return catalog.dispatch();
                 var task = new java.util.concurrent.FutureTask<Boolean>(catalog::dispatch);
