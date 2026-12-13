@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **22 项**，未完成 **28 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **23 项**，未完成 **27 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 10 | 9 |
+| 🔴 P0 | 19 | 11 | 8 |
 | 🟠 P1 | 28 | 11 | 17 |
 | 🟡 P2 | 3 | 1 | 2 |
 
@@ -22,7 +22,7 @@
 | --- | --- | --- | --- | --- |
 | 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | Xberg 1.5.4 的字节码要求 Java 25。JDK 17/21 项目可通过 [HTTP 接口](development/p4-release.md)调用独立服务，暂不能直接引入当前 SDK。 | 🔴 P0 | 否 |
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
-| 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | 可用本机 Maven 替换构建命令中的 `./mvnw`。已用 Maven 3.9.6 和本地缓存完成[离线构建](development/handoff.md)。无缓存时仍需下载依赖，尚未确认失败与 VPN 或所在地区有关。 | 🔴 P0 | 否 |
+| 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | [本机 Maven 构建](guide.md#本机-maven-构建)已实测 Windows PowerShell、Maven 3.9.6、JDK 25.0.2，复用缓存离线完成 office 与 pdf-evidence 多模块打包和 runtime.list 生成，不依赖 Wrapper。 | 🔴 P0 | 是 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。Docker Desktop Linux x64 容器已实测启动、复核、发布、重建与检索。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | Linux glibc 版需 ONNX Runtime 1.24.2。若 `platform.json` 中 `bundledOnnx` 为 `false`，按[运行手册](development/p4-release.md)补齐依赖。已配置自动打包，待核实 Linux 实机加载结果。 | 🔴 P0 | 否 |

@@ -139,9 +139,20 @@ python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-am
 
 将整个输出目录传入内网并核对摘要，在该目录执行 `python install.py`。内网端只需 Python 3.9+、Docker Linux 引擎和 Compose v2。镜像包含 JDK 25、应用及运行依赖、PostgreSQL / pgvector、Ollama、向量模型和中英文 OCR 数据。详见[内网部署及验收](development/offline-kit.md)。
 
+## 本机 Maven 构建
+
+Wrapper 首次下载失败时，先运行 `mvn -version`，核对 Maven 3.9.6 和 Java 25。以下命令直接使用本机 Maven，不下载 Wrapper。PowerShell 与 Bash 都应为含逗号的 profile 参数加引号。
+
+```bash
+mvn -B -ntp "-Poffice,pdf-evidence" -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list "-DincludeScope=runtime" "-DoutputFile=target/runtime.list" "-DoutputAbsoluteArtifactFilename=true"
+python scripts/package-release.py --platform windows-x64
+```
+
+Linux x64 改为 `--platform linux-x64 --bundle-onnx`。产物在 `.build/release/`。上述命令跳过测试，单独运行 `mvn -pl docindex-task-sdk -am verify` 验证独立 SDK。缓存完整时在 `mvn` 后加 `-o`。如果提示离线缺少插件或依赖，先在联网环境用相同的 settings 和仓库标识完成一次在线构建。指定镜像用 `-s /path/to/settings.xml`，不要把凭据提交到仓库。Linux ONNX 下载不受 Maven 离线选项控制。
+
 ## 构建独立发行包
 
-在 JDK 25 和 Python 3.11+ 下运行，Windows 将 ./mvnw 换成 .\mvnw.cmd，并在 PowerShell 中用单引号括起每个 -D 参数。
+在 JDK 25 和 Python 3.11+ 下运行，Windows 将 ./mvnw 换成 .\mvnw.cmd，并在 PowerShell 中用单引号括起每个 -D 参数及含逗号的 -P 参数。
 
 ```bash
 ./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
