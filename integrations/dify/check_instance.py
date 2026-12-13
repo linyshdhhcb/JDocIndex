@@ -11,6 +11,7 @@ import uuid
 
 from check_deployment import NoRedirect, check_deployment, check_direct
 
+COMPAT = os.getenv("JDI_DIFY_191_COMPAT") == "1"
 HERE = Path(__file__).resolve().parent
 
 
@@ -48,6 +49,10 @@ def register(base, provider_port, key, expected):
                                      "reranking_enable": False},
     })
     check_deployment(expected, base, dataset["id"], token, console=True)
+    if COMPAT:
+        api_key = call("datasets/api-keys", {})["token"]
+        check_deployment(expected, base.removesuffix("/console/api") + "/v1", dataset["id"], api_key)
+        print("Patched Dify 1.9.1 /v1 dataset retrieval passed")
 
 
 def main():
@@ -64,8 +69,12 @@ def main():
         compose = [shutil.which("docker-compose") or "docker-compose"]
     project = "jdi-dify-" + uuid.uuid4().hex
 
+    files = ["-f", str(HERE / "compose.yaml")]
+    if COMPAT:
+        files.extend(["-f", str(HERE / "compat_191.yaml")])
+
     def run(*args, timeout=180):
-        return subprocess.run([*compose, "-p", project, "-f", str(HERE / "compose.yaml"), *args],
+        return subprocess.run([*compose, "-p", project, *files, *args],
                               cwd=HERE, env=env, check=True, timeout=timeout, stdout=subprocess.PIPE,
                               text=True).stdout.strip()
 

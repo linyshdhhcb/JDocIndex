@@ -221,3 +221,9 @@ Each run logs stage transitions in its own JSONL file. Failure diagnostics colle
 Milvus 2.5.4 以单机模式通过同一验收。容器使用内嵌 etcd 和本地存储，测试结束后删除。未验证分布式部署或外部对象存储。
 
 Milvus 2.5.4 passed the same gate in standalone mode with embedded etcd and local storage. The disposable test does not cover distributed operation or external object storage.
+
+### Dify 1.9.1 compatibility
+
+在 Docker Desktop 验收前设置 JDI_DIFY_191_COMPAT=1，再运行上述 --dify-instance 命令。仅对独立测试容器启用 compat_191.yaml，按上游控制器 SHA-256 核验，保留 API Key、租户、数据集权限校验和原内部检索路径。外部数据集使用 Dify 自身 external_retrieve。支持 query 与 external_retrieval_model，不接受附加过滤或精排。验证完成后清理实例。
+
+The stock service route failed on 1.9.1. The opt-in overlay patches only a matching controller inside the disposable API container. Both console and dataset-key /v1 retrieval passed against the same packaged source. Review the diff before building a custom deployment. Do not apply the overlay to other versions.

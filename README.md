@@ -13,7 +13,7 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 | 只做分块、向量化或召回 | `docindex-rag` | JDK 25，支持自定义模型、父子分块、BM25、RRF 和重排 |
 | 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](scripts/check-vector-services.py)，脚本支持本地 ZIP 与分阶段诊断 |
 | 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
-| 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.9.1 已验证外部知识库注册与控制台检索，支持[临时实例验收](docs/development/rag.md#dify-数据集对照--dify-dataset-comparison) |
+| 应用集成 | [宿主适配器](integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.9.1 已验证控制台检索和可选补丁下的 /v1 检索，支持[临时实例验收](docs/development/rag.md#dify-数据集对照--dify-dataset-comparison) |
 
 | 入口 | 用途 |
 | --- | --- |
