@@ -1,5 +1,15 @@
 # 当前交接
 
+## 2026-12-14 开发版新基线（7839ad6）
+
+- 取消旧 ABI。SDK 直接返回 TaskStore 记录，删除兼容 JAR 和旧签名转换。调用方重新编译。JDBC 位于 dev.docindex.app.jdbc，PostgreSQL 位于 dev.docindex.app.pg。主构建、Office、PDF、Lucene 均有显式 JPMS 描述符。完整发行包 14 个项目模块，H2 包 11 个，第三方仍有自动模块。Flyway 通过类加载器读取 db.migration，保留该资源包的 opens。
+- .build/fullfinal14.log 记录 JDK 25、Maven 3.9.6 离线 -Plucene verify，10 分 53 秒，165 项通过，无跳过。此前测试模块缺少对 Jackson 的读取权限，已在 Lucene Surefire 配置中修复。应用和 Ollama 白盒测试使用 classpath，独立发行验收使用 module path。
+- .build/win14.out、lin14.log、new-pg14.out 分别记录 Windows、断网 Linux 的 H2 模块路径验收，以及 PostgreSQL 17 到 H2 的模块路径 CLI 实迁。分块 ID、正文、出处、距离全部一致。五包 SHA-256 前缀为 Windows e4967fbf76cf、H2 f3faa567c57b、Linux 794dc8d1ca9c、H2 304ecbab0c20、通用 c64370a0b0ff。校验 CRC、SHA-256、模块描述符及重复项目类通过。
+- LiveLuceneIndex.tasks 和 rag 在查询时自动刷新。来源清单与图原子提交，宿主管理目录与关闭。测试覆盖待审、发布、删除、新增、重启、无变化零重写。10 万合成分块，均为 297/300。任务文件库 .build/live3.log 精确与加速 P95 175.72/11.95 ms、757.6 QPS。隔离源码目录 .build/isolive.log 文件库 251.82/24.05 ms、463.5 QPS。全量回归内存库 314.59/30.30 ms、221.5 QPS。并发为 8 线程 240 请求，非生产容量承诺。
+- .build/dify14.out 使用未修改的官方 1.21.0 API 镜像，注册、控制台、通用 /v1 检索和证据核对通过，移除 1.9.1 补丁。native14.log 记录 Linux x64 原生验收。vec14.log 三库通过。cluster14.log 验证同机 Milvus 查询节点分别强停和全进程冷启动恢复。用户确认没有多物理机和可断电硬件，保留实机缺口。macOS 暂缓。
+
+## 历史记录
+
 2026-12-14 开发阶段取消旧二进制兼容目标。移除 job-contracts、LegacyTypes 和旧版 ABI 验收。SDK 返回 TaskStore 记录，早期客户端需重编。以下历史验收按各自提交解释。
 
 ## 2026-12-14 独立任务 SDK 验收

@@ -68,3 +68,5 @@ PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/targe
 | Lucene + SQL | 10.34 | 11.95 | 297/300 |
 
 另测 8 线程 240 次查询，757.6 QPS，P95 13.28 毫秒。结果只描述本次运行，受文件缓存、并发负载和图构建影响。未计入远程模型延时。TaskProjectionTest 独立使用真实解析器、文件库和 worker，覆盖待审、换版、新来源和删除。
+
+完整模块化后的独立源码构建复跑同一文件库测试，精确 P95 251.82 ms，加速 P95 24.05 ms，8 线程 463.5 QPS。全量回归使用内存库，分别为 314.59 ms、30.30 ms、221.5 QPS。三次重合均为 297/300。运行期间存在其他工作负载，不能据此推断存储介质之间的性能差异。
