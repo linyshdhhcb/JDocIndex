@@ -79,7 +79,7 @@ public final class JDocIndex {
         public Path parse(Path file, Path output) throws IOException, InterruptedException {
             if (closed) throw new IllegalStateException("Processor closed");
             Path work = output.resolve(".work");
-            return DocIndexMain.processor(work.resolve("snapshots"), work.resolve("attempts"), options.pipeline())
+            return JobArtifacts.processor(work.resolve("snapshots"), work.resolve("attempts"), options.pipeline())
                     .parse(file, output);
         }
 
@@ -91,7 +91,7 @@ public final class JDocIndex {
             if (closed) throw new IllegalStateException("Processor closed");
             var pipeline = options.pipeline();
             Path work = output.resolve(".work");
-            var processor = DocIndexMain.processor(work.resolve("snapshots"), work.resolve("attempts"), pipeline);
+            var processor = JobArtifacts.processor(work.resolve("snapshots"), work.resolve("attempts"), pipeline);
             var snapshot = capture(work.resolve("snapshots"), name, source);
             return processor.processSnapshot(snapshot, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
         }
@@ -99,13 +99,20 @@ public final class JDocIndex {
         @Override public void close() { closed = true; }
     }
 
-    private static dev.docindex.api.InputSnapshot capture(Path root, String name, Source source) throws IOException {
+    static dev.docindex.api.InputSnapshot capture(Path root, String name, Source source) throws IOException {
         try (var stream = source.open()) {
             return new LocalInputSnapshotStore(root, DocIndexMain.MAX_INPUT_BYTES).capture(stream, name);
         }
     }
 
     /** Explicit schema operation, never called on open or worker construction. */
+    public static void migrateJobs(DataSource db) throws SQLException { JdbcJobs.install(db); }
+
+    public static JdbcJobs jobs(DataSource db, Path directory, String namespace, String collection,
+                                Options options, EmbeddingModel model) {
+        return new JdbcJobs(db, directory, namespace, collection, options, model);
+    }
+
     public static int migrate(DataSource db) { return IndexDatabase.migrate(db); }
 
     public static DocumentIndexer open(Config config, DataSource db, HttpClient http) {
@@ -315,7 +322,7 @@ public final class JDocIndex {
             }
             var root = config.directory();
             var pipeline = config.options().pipeline();
-            var processor = DocIndexMain.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
+            var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
             var handler = new IndexJobProcessor(new PostgresIndexWork(db), processor, binding,
                     root, pipeline.version());
             DbSchedulerWorker.Handler jobs = handler::execute;

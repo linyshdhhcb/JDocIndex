@@ -70,7 +70,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。原任务调度及审计使用 PostgreSQL。 [指南](development/rag.md) | 🟠 P1 | 是 |
+| 36 | 为什么只能使用 PostgreSQL / pgvector？ | 独立 RagIndex 支持内存、本地目录重放、失败回滚、pgvector 和自定义 VectorStore。JdbcRagIndex 可用 H2 多写入者磁盘索引。[H2 任务入口](jdbc-jobs.md)可执行快照、复核、续传、发布和查询。原 PostgreSQL 入口保留。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 37 | 能否支持 Milvus、Qdrant、Elasticsearch？ | Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过真实写入、检索、更新、删除、重放和回滚。 [指南](development/rag.md) | 🟠 P1 | 是 |
 | 38 | 为什么必须安装 Ollama？能否直接调用 API？ | 独立 SDK、原任务 worker、CLI 和 HTTP 服务都支持替代模型。local 无需模型服务，自定义编码器可直接注入。 [指南](development/rag.md) | 🔴 P0 | 是 |
 | 39 | 能否支持 OpenAI Compatible Embedding API？ | 已支持兼容嵌入、批处理、维度校验、限流、总超时和重试。本机兼容端点经 Xberg、PG 发布和查询通过，硅基流动 Qwen3-VL-Embedding-8B 实测 4096 维。 [指南](development/rag.md) | 🔴 P0 | 是 |

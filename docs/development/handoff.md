@@ -1,5 +1,7 @@
 # 当前交接
 
+JDocIndex.jobs 及 migrateJobs 通过 H2 文件库验证。原 PG 和新 JDBC worker 共用 JobArtifacts。JdbcJobsIT 和移除 PostgreSQL、Flyway、调度器后的 PortableJobs 原生解析通过。
+
 JdbcRagKeys 和 DifyKnowledge 支持共享授权，SharedGrantTest 使用 H2 TCP、两套连接和两个 JVM 验证签发及撤销。
 
 双语词表扩展保持原语料与判定不变，14/14 段落证据命中，详见 docs/rag-evaluation.md。

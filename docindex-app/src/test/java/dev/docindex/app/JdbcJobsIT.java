@@ -1,0 +1,100 @@
+package dev.docindex.app;
+
+import dev.docindex.rag.EmbeddingModel;
+import org.h2.jdbcx.JdbcDataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.junit.jupiter.api.Assertions.*;
+
+class JdbcJobsIT {
+    @Test void reclaimExpiredWorkerAndFenceLateResult(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
+        JDocIndex.migrateJobs(db);
+        var model = EmbeddingModel.characterNgrams(128);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var paused = new EmbeddingModel(model.identity(), 128, 4, texts -> {
+            entered.countDown();
+            if (!release.await(30, java.util.concurrent.TimeUnit.SECONDS)) throw new IOException("timeout");
+            return model.embed(texts);
+        });
+        var options = JDocIndex.Options.defaults();
+        var first = JDocIndex.jobs(db, root, "tenant", "docs", options, paused);
+        var second = JDocIndex.jobs(db, root, "tenant", "docs", options, model);
+        var id = first.submit("manual", "first", Files.writeString(root.resolve("sample.txt"), "Pressure 1.5 bar"));
+        assertTrue(first.runNext());
+        assertTrue(first.review(id, first.status(id).qualityHash(), "operator", true));
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var late = pool.submit(first::runNext);
+            try {
+                assertTrue(entered.await(20, java.util.concurrent.TimeUnit.SECONDS));
+                assertFalse(second.runNext());
+                try (var c = db.getConnection(); var s = c.prepareStatement(
+                        "UPDATE jdi_job_v1 SET lease_end=CURRENT_TIMESTAMP - INTERVAL '1' MINUTE WHERE id=?")) {
+                    s.setObject(1, id);
+                    assertEquals(1, s.executeUpdate());
+                }
+                assertTrue(second.runNext());
+            } finally { release.countDown(); }
+            assertTrue(late.get());
+        }
+        assertEquals("PUBLISHED", second.status(id).state());
+        assertEquals(1, second.search("pressure", 10).size());
+        var isolated = JDocIndex.jobs(db, root, "another", "docs", options, model);
+        assertThrows(java.util.NoSuchElementException.class, () -> isolated.status(id));
+        assertFalse(isolated.cancel(id));
+    }
+
+    @Test void publishResumeAndFence(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
+        JDocIndex.migrateJobs(db);
+        var base = EmbeddingModel.characterNgrams(128);
+        var attempts = new AtomicInteger();
+        var unreliable = new EmbeddingModel(base.identity(), 128, 1, texts -> {
+            if (attempts.incrementAndGet() == 2) throw new IOException("inference failed");
+            return base.embed(texts);
+        });
+        var options = JDocIndex.Options.defaults();
+        var first = JDocIndex.jobs(db, root, "tenant", "manual", options, unreliable);
+        var file = Files.writeString(root.resolve("doc.md"), "# Pressure\nPump pressure is 1.5 bar.\n\n" +
+                "# Safety\nFollow instructions.\n\n" + "Documentation about equipment. ".repeat(640));
+        var id = first.submit("pump", "1", file);
+        assertEquals(id, first.submit("pump", "1", file));
+        try (var files = Files.list(root.resolve("snapshots"))) { assertEquals(1, files.count()); }
+        assertTrue(first.runNext());
+        var status = first.status(id);
+        assertEquals("REVIEW_REQUIRED", status.state());
+        assertTrue(status.total() > 1);
+        assertFalse(first.review(id, "bad", "operator", true));
+        assertTrue(first.review(id, status.qualityHash(), "operator", true));
+        assertThrows(IOException.class, first::runNext);
+        assertEquals(1, first.status(id).completed());
+        var second = JDocIndex.jobs(db, root, "tenant", "manual", options, base);
+        assertTrue(second.search("pump", 1).isEmpty());
+        assertTrue(second.retry(id));
+        assertTrue(second.runNext());
+        assertEquals("PUBLISHED", second.status(id).state());
+        assertEquals(id, second.search("pump", 1).getFirst().job());
+        var changed = Files.writeString(file, "Replacement");
+        var replacement = second.submit("pump", "2", changed);
+        assertTrue(second.runNext());
+        var pending = second.status(replacement);
+        assertTrue(second.review(replacement, pending.qualityHash(), "operator", true));
+        Files.writeString(root.resolve("artifacts").resolve(pending.artifact()).resolve("document.md"), "modified");
+        assertThrows(IOException.class, second::runNext);
+        assertEquals(id, second.search("pump", 1).getFirst().job());
+        var newer = second.submit("pump", "3", file);
+        assertEquals("SUPERSEDED", second.status(replacement).state());
+        assertTrue(second.cancel(newer));
+        assertFalse(second.runNext());
+        var tombstone = second.delete("pump", "4");
+        assertEquals(tombstone, second.delete("pump", "4"));
+        assertTrue(second.search("pump", 1).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> second.submit("pump", "4", file));
+    }
+}

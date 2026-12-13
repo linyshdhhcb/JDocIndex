@@ -1,9 +1,7 @@
 package dev.docindex.app;
 
 import dev.docindex.api.DocumentChunk.Scope;
-import dev.docindex.core.parser.ForkedTextParser;
 import dev.docindex.core.parser.MarkdownIrParser;
-import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.LocalDocumentProcessor;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import org.flywaydb.core.api.FlywayException;
@@ -13,13 +11,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /** Standalone entry point for local parsing and processing. */
 public final class DocIndexMain {
@@ -44,7 +37,6 @@ public final class DocIndexMain {
                    docindex review reject ID --report-hash HASH --reason TEXT [--actor NAME] [--idempotency-key KEY]
                    docindex review get ID
                    docindex search --collection NAME --query TEXT [--limit N]""";
-    private static final String XBERG_WORKER_MAIN = "dev.docindex.app.XbergWorkerMain";
     static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
 
     private DocIndexMain() {
@@ -150,31 +142,10 @@ public final class DocIndexMain {
     }
 
     static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
-        var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
-        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
-                64 * 1024, 16 * 1024 * 1024);
-        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
+        return JobArtifacts.processor(snapshotRoot, attemptRoot, pipeline);
     }
 
     static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
-        var ocr = pipeline.ocr();
-        Path bin = Path.of(System.getProperty("java.home"), "bin");
-        Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
-        String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
-                .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
-                .collect(Collectors.joining(File.pathSeparator));
-        var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP, "-Xmx512m", "--enable-preview",
-                "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
-        if (pipeline.excelProvider() != null) {
-            command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
-        }
-        String override = System.getProperty("xberg_ffi.library.path");
-        if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
-        command.add("-Ddocindex.parser.probe=" + probe);
-        command.add(XBERG_WORKER_MAIN);
-        if (ocr.enabled()) {
-            command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
-        }
-        return List.copyOf(command);
+        return JobArtifacts.workerCommand(pipeline, probe);
     }
 }

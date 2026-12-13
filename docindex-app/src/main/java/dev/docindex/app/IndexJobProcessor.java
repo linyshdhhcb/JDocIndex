@@ -158,28 +158,8 @@ final class IndexJobProcessor {
 
     private Path parseWhileOwned(Attempt attempt, dev.docindex.api.InputSnapshot snapshot, Scope scope)
             throws IOException, InterruptedException, SQLException {
-        // Interrupting this task also stops the supervised native child and its descendants.
-        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
-            var parse = executor.submit(() ->
-                    processor.processSnapshot(snapshot, artifactRoot, scope, attempt.collection().maxInputTokens()));
-            try {
-                while (true) {
-                    try {
-                        return parse.get(1, java.util.concurrent.TimeUnit.SECONDS);
-                    } catch (java.util.concurrent.TimeoutException pending) {
-                        if (!work.current(attempt)) return null;
-                    }
-                }
-            } catch (java.util.concurrent.ExecutionException failure) {
-                if (failure.getCause() instanceof IOException io) throw io;
-                if (failure.getCause() instanceof InterruptedException stop) throw stop;
-                if (failure.getCause() instanceof RuntimeException problem) throw problem;
-                if (failure.getCause() instanceof Error error) throw error;
-                throw new IOException("Parser execution failed", failure.getCause());
-            } finally {
-                parse.cancel(true);
-            }
-        }
+        return JobArtifacts.parse(processor, snapshot, artifactRoot, scope, attempt.collection().maxInputTokens(),
+                () -> work.current(attempt));
     }
 
     private Prepared approvedArtifacts(Attempt attempt, Scope scope) throws IOException {
@@ -187,12 +167,7 @@ final class IndexJobProcessor {
         if (!checkpoint.approved() || !checkpoint.reviewable()) {
             throw new IOException("This generation has no valid review approval");
         }
-        var artifact = FrozenIndexDocument.read(artifactRoot, checkpoint.artifactRef(), scope, attempt.input().hash());
-        if (!artifact.reviewable() || processor.policy() != artifact.policy() || !checkpoint.manifestHash().equals(artifact.manifestHash())
-                || !checkpoint.qualityHash().equals(artifact.qualityHash())
-                || checkpoint.chunkCount() != artifact.chunks().size()) {
-            throw new IOException("Frozen artifacts changed after review");
-        }
-        return artifact;
+        return JobArtifacts.approved(processor, artifactRoot, scope, attempt.input().hash(), checkpoint.artifactRef(),
+                checkpoint.manifestHash(), checkpoint.qualityHash(), checkpoint.chunkCount());
     }
 }

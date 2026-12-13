@@ -1,0 +1,93 @@
+package dev.docindex.app;
+
+import dev.docindex.api.DocumentChunk.Scope;
+import dev.docindex.api.InputSnapshot;
+import dev.docindex.core.parser.FrozenIndexDocument;
+import dev.docindex.core.parser.FrozenIndexDocument.Prepared;
+import dev.docindex.core.parser.LocalDocumentProcessor;
+import dev.docindex.core.parser.ForkedTextParser;
+import dev.docindex.core.parser.ParserProcessRunner;
+import dev.docindex.core.snapshot.LocalInputSnapshotStore;
+import java.io.File;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+
+/** Shared native execution, ownership polling and review evidence checks for both worker backends. */
+final class JobArtifacts {
+    private JobArtifacts() {}
+    @FunctionalInterface interface Current { boolean get() throws SQLException; }
+
+    static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,
+                      Integer maxTokens, Current current) throws IOException, InterruptedException, SQLException {
+        // Interrupting this task also stops the supervised native child and its descendants.
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var parse = executor.submit(() ->
+                    processor.processSnapshot(snapshot, artifactRoot, scope, maxTokens));
+            try {
+                while (true) {
+                    try {
+                        return parse.get(1, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (java.util.concurrent.TimeoutException pending) {
+                        if (!current.get()) return null;
+                    }
+                }
+            } catch (java.util.concurrent.ExecutionException failure) {
+                if (failure.getCause() instanceof IOException io) throw io;
+                if (failure.getCause() instanceof InterruptedException stop) throw stop;
+                if (failure.getCause() instanceof RuntimeException problem) throw problem;
+                if (failure.getCause() instanceof Error error) throw error;
+                throw new IOException("Parser execution failed", failure.getCause());
+            } finally {
+                parse.cancel(true);
+            }
+        }
+    }
+
+    static Prepared approved(LocalDocumentProcessor processor, Path artifactRoot, Scope scope,
+                             String inputHash, String ref, String manifest, String quality, int count) throws IOException {
+        var artifact = FrozenIndexDocument.read(artifactRoot, ref, scope, inputHash);
+        if (!artifact.reviewable() || processor.policy() != artifact.policy() || !manifest.equals(artifact.manifestHash())
+                || !quality.equals(artifact.qualityHash())
+                || count != artifact.chunks().size()) {
+            throw new IOException("Frozen artifacts changed after review");
+        }
+        return artifact;
+    }
+
+    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
+        var snapshots = new LocalInputSnapshotStore(snapshotRoot, DocIndexMain.MAX_INPUT_BYTES);
+        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
+                64 * 1024, 16 * 1024 * 1024);
+        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
+    }
+
+    static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
+        var ocr = pipeline.ocr();
+        Path bin = Path.of(System.getProperty("java.home"), "bin");
+        Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
+        String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
+                .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
+                .collect(Collectors.joining(File.pathSeparator));
+        var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP, "-Xmx512m", "--enable-preview",
+                "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
+        if (pipeline.excelProvider() != null) {
+            command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
+        }
+        String override = System.getProperty("xberg_ffi.library.path");
+        if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
+        command.add("-Ddocindex.parser.probe=" + probe);
+        command.add(XbergWorkerMain.class.getName());
+        if (ocr.enabled()) {
+            command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
+        }
+        return List.copyOf(command);
+    }
+}

@@ -1,0 +1,351 @@
+package dev.docindex.app;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk;
+import dev.docindex.api.InputSnapshot;
+import dev.docindex.core.parser.FrozenIndexDocument;
+import dev.docindex.rag.EmbeddingModel;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.file.*;
+import java.sql.*;
+import java.util.*;
+
+/**
+ * Host-driven durable worker. The job row is the transactional queue entry.
+ * Use a dedicated database and private shared artifact directory for all workers.
+ */
+public final class JdbcJobs {
+    public record Status(UUID id, String source, long generation, String state, String artifact,
+                         String qualityHash, int completed, int total, String reviewer) {}
+    public record Hit(String source, UUID job, DocumentChunk chunk, double cosine) {}
+    private record Task(Status status, String ref, String name, long size, String hash, String pipeline,
+                        String manifest, UUID token) {}
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final DataSource db;
+    private final String ns, collection, scope;
+    private final Path root, snapshots, artifacts;
+    private final JDocIndex.Options options;
+    private final EmbeddingModel model;
+
+    JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
+             EmbeddingModel model) {
+        this.db = Objects.requireNonNull(db);
+        this.ns = key(namespace);
+        this.collection = key(collection);
+        this.options = Objects.requireNonNull(options);
+        this.model = Objects.requireNonNull(model);
+        this.scope = ns.length() + ":" + ns + collection.length() + ":" + collection;
+        root = directory.toAbsolutePath().normalize();
+        snapshots = root.resolve("snapshots");
+        artifacts = root.resolve("artifacts");
+    }
+
+    private static String key(String value) {
+        if (value.isBlank() || value.length() > 256 || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(value))
+            throw new IllegalArgumentException("invalid identifier");
+        return value;
+    }
+
+    static void install(DataSource db) throws SQLException {
+        try (var c = db.getConnection(); var s = c.createStatement()) {
+            s.setQueryTimeout(30);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_profile_v1 (
+                  scope_id VARCHAR(530) PRIMARY KEY, model_id TEXT NOT NULL, dimensions INTEGER NOT NULL)
+                """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_head_v1 (
+                  scope_id VARCHAR(530) NOT NULL, src VARCHAR(256) NOT NULL, generation BIGINT NOT NULL,
+                  active_id UUID, PRIMARY KEY(scope_id,src))
+                """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_job_v1 (
+                  id UUID PRIMARY KEY, scope_id VARCHAR(530) NOT NULL, src VARCHAR(256) NOT NULL,
+                  generation BIGINT NOT NULL, request_id VARCHAR(256) NOT NULL, stage VARCHAR(32) NOT NULL,
+                  input_ref TEXT, input_name TEXT, input_size BIGINT, input_hash CHAR(64), pipeline TEXT,
+                  artifact TEXT, manifest CHAR(64), quality CHAR(64), reviewer VARCHAR(256),
+                  completed INTEGER DEFAULT 0 NOT NULL, total INTEGER DEFAULT 0 NOT NULL,
+                  claim UUID, lease_end TIMESTAMP WITH TIME ZONE,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                  UNIQUE(scope_id,request_id), UNIQUE(scope_id,src,generation))
+                """);
+            s.execute("CREATE INDEX IF NOT EXISTS jdi_ready_v1 ON jdi_job_v1(scope_id,stage,created_at)");
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_entry_v1 (
+                  job_id UUID NOT NULL REFERENCES jdi_job_v1(id), seq INTEGER NOT NULL,
+                  chunk_json TEXT NOT NULL, embedding BYTEA NOT NULL, PRIMARY KEY(job_id,seq))
+                """);
+            if (!c.getAutoCommit()) c.commit();
+        }
+    }
+
+    private static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
+        var s = c.prepareStatement(statement);
+        try {
+            s.setQueryTimeout(30);
+            for (int i = 0; i < args.length; i++) s.setObject(i + 1, args[i]);
+            return s;
+        } catch (SQLException e) { s.close(); throw e; }
+    }
+
+    private static int update(Connection c, String query, Object... args) throws SQLException {
+        try (var s = sql(c, query, args)) { return s.executeUpdate(); }
+    }
+
+    @FunctionalInterface private interface Tx<T> { T execute(Connection c) throws SQLException; }
+
+    private <T> T tx(Tx<T> task) throws SQLException {
+        try (var c = db.getConnection()) {
+            c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            c.setAutoCommit(false);
+            try {
+                T value = task.execute(c);
+                c.commit();
+                return value;
+            } catch (SQLException | RuntimeException e) {
+                try { c.rollback(); } catch (SQLException failure) { e.addSuppressed(failure); }
+                throw e;
+            }
+        }
+    }
+
+    private void profile(Connection c, boolean create) throws SQLException {
+        try (var s = sql(c, "SELECT model_id,dimensions FROM jdi_profile_v1 WHERE scope_id=?", scope);
+             var r = s.executeQuery()) {
+            if (r.next()) {
+                if (!model.identity().equals(r.getString(1)) || model.dimensions() != r.getInt(2))
+                    throw new IllegalStateException("model profile mismatch");
+                return;
+            }
+        }
+        if (!create) throw new IllegalStateException("unknown collection");
+        update(c, "INSERT INTO jdi_profile_v1 VALUES(?,?,?)", scope, model.identity(), model.dimensions());
+    }
+
+    public UUID submit(String source, String request, Path file) throws IOException, SQLException {
+        key(source);
+        key(request);
+        var input = JDocIndex.capture(snapshots, file.getFileName().toString(), () -> Files.newInputStream(file));
+        var proposed = UUID.randomUUID();
+        UUID result;
+        try {
+            result = accept(source, request, input, options.pipeline().version(), proposed);
+        } catch (IllegalArgumentException conflict) {
+            discard(input);
+            throw conflict;
+        }
+        if (!proposed.equals(result)) discard(input);
+        return result;
+    }
+
+    private static void discard(InputSnapshot input) throws IOException {
+        Files.deleteIfExists(input.path());
+        Files.deleteIfExists(input.path().getParent());
+    }
+
+    public UUID delete(String source, String request) throws SQLException {
+        return accept(key(source), key(request), null, null, UUID.randomUUID());
+    }
+
+    private UUID accept(String source, String request, InputSnapshot input, String pipeline, UUID id) throws SQLException {
+        String hash = input == null ? null : input.sha256();
+        String name = input == null ? null : input.originalFileName();
+        String ref = input == null ? null : snapshots.relativize(input.path()).toString().replace('\\', '/');
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return tx(c -> {
+                    profile(c, true);
+                    try (var s = sql(c, "SELECT id,src,input_hash,input_name,pipeline FROM jdi_job_v1 WHERE scope_id=? AND request_id=?",
+                            scope, request); var r = s.executeQuery()) {
+                        if (r.next()) {
+                            if (!source.equals(r.getString(2)) || !Objects.equals(hash, r.getString(3))
+                                    || !Objects.equals(name, r.getString(4)) || !Objects.equals(pipeline, r.getString(5)))
+                                throw new IllegalArgumentException("request conflict");
+                            return r.getObject(1, UUID.class);
+                        }
+                    }
+                    long generation = lockHead(c, source) + 1;
+                    if (generation == 1) {
+                        update(c, "INSERT INTO jdi_head_v1 VALUES(?,?,?,NULL)", scope, source, generation);
+                    } else {
+                        update(c, "UPDATE jdi_head_v1 SET generation=? WHERE scope_id=? AND src=?", generation, scope, source);
+                        update(c, """
+                            UPDATE jdi_job_v1 SET stage='SUPERSEDED',claim=NULL WHERE scope_id=? AND src=?
+                            AND generation=? AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
+                            """, scope, source, generation - 1);
+                    }
+                    if (input == null) update(c, "UPDATE jdi_head_v1 SET active_id=NULL WHERE scope_id=? AND src=?", scope, source);
+                    update(c, """
+                        INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage,input_ref,input_name,input_size,input_hash,pipeline)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                        """, id, scope, source, generation, request, input == null ? "DELETED" : "READY",
+                            ref, name, input == null ? 0 : input.sizeBytes(), hash, pipeline);
+                    return id;
+                });
+            } catch (SQLException e) {
+                if (attempt >= 2 || !"23505".equals(e.getSQLState())) throw e;
+            }
+        }
+    }
+
+    private long lockHead(Connection c, String source) throws SQLException {
+        try (var s = sql(c, "SELECT generation FROM jdi_head_v1 WHERE scope_id=? AND src=? FOR UPDATE", scope, source);
+             var r = s.executeQuery()) { return r.next() ? r.getLong(1) : 0; }
+    }
+
+    private Task read(Connection c, UUID id) throws SQLException {
+        try (var s = sql(c, "SELECT * FROM jdi_job_v1 WHERE scope_id=? AND id=?", scope, id);
+             var r = s.executeQuery()) {
+            if (!r.next()) throw new NoSuchElementException("unknown job");
+            var status = new Status(id, r.getString("src"), r.getLong("generation"), r.getString("stage"),
+                    r.getString("artifact"), r.getString("quality"), r.getInt("completed"), r.getInt("total"),
+                    r.getString("reviewer"));
+            return new Task(status, r.getString("input_ref"), r.getString("input_name"), r.getLong("input_size"),
+                    r.getString("input_hash"), r.getString("pipeline"), r.getString("manifest"), r.getObject("claim", UUID.class));
+        }
+    }
+
+    public Status status(UUID id) throws SQLException { return tx(c -> read(c, id).status); }
+
+    public boolean review(UUID id, String quality, String actor, boolean approve) throws SQLException {
+        return tx(c -> update(c, """
+            UPDATE jdi_job_v1 SET reviewer=?,stage=? WHERE scope_id=? AND id=? AND quality=? AND stage='REVIEW_REQUIRED'
+            """, key(actor), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
+    }
+
+    public boolean cancel(UUID id) throws SQLException {
+        return tx(c -> update(c, """
+            UPDATE jdi_job_v1 SET stage='CANCELLED',claim=NULL WHERE scope_id=? AND id=?
+            AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
+            """, scope, id) == 1);
+    }
+
+    public boolean retry(UUID id) throws SQLException {
+        return tx(c -> update(c, "UPDATE jdi_job_v1 SET stage='READY' WHERE scope_id=? AND id=? AND stage='FAILED'",
+                scope, id) == 1);
+    }
+
+    private static final String READY = "(stage='READY' OR (stage='RUNNING' AND lease_end<CURRENT_TIMESTAMP))";
+    private static final String LEASE = "CURRENT_TIMESTAMP + INTERVAL '5' MINUTE";
+
+    private Task claim(Connection c, String version) throws SQLException {
+        try (var s = sql(c, "SELECT id FROM jdi_job_v1 WHERE scope_id=? AND pipeline=? AND " + READY
+                + " ORDER BY created_at,id LIMIT 16", scope, version); var r = s.executeQuery()) {
+            while (r.next()) {
+                profile(c, false);
+                UUID id = r.getObject(1, UUID.class);
+                if (update(c, "UPDATE jdi_job_v1 SET stage='RUNNING',claim=?,lease_end=" + LEASE
+                        + " WHERE id=? AND " + READY, UUID.randomUUID(), id) == 1) return read(c, id);
+            }
+            return null;
+        }
+    }
+
+    private boolean current(Connection c, Task t) throws SQLException {
+        return update(c, "UPDATE jdi_job_v1 SET lease_end=" + LEASE +
+                " WHERE id=? AND claim=? AND stage='RUNNING' AND lease_end>=CURRENT_TIMESTAMP",
+                t.status.id, t.token) == 1;
+    }
+
+    /** Run at most one durable dispatch. Poll again after review, retry or lease expiry. */
+    public boolean runNext() throws IOException, InterruptedException, SQLException {
+        var pipeline = options.pipeline();
+        var t = tx(c -> claim(c, pipeline.version()));
+        if (t == null) return false;
+        try {
+            execute(t, pipeline);
+            return true;
+        } catch (IOException | SQLException | InterruptedException | RuntimeException e) {
+            try {
+                tx(c -> update(c, "UPDATE jdi_job_v1 SET stage='FAILED',claim=NULL WHERE id=? AND claim=?",
+                        t.status.id, t.token));
+            } catch (SQLException failure) { e.addSuppressed(failure); }
+            throw e;
+        }
+    }
+
+    private void execute(Task t, IndexPipeline pipeline) throws IOException, SQLException, InterruptedException {
+        var job = t.status;
+        var input = FrozenIndexDocument.snapshot(snapshots, t.ref, t.name, t.size, t.hash);
+        var identity = new DocumentChunk.Scope(ns, collection, job.source, job.generation);
+        var processor = JobArtifacts.processor(snapshots, root.resolve("attempts"), pipeline);
+        if (job.artifact == null) {
+            var output = JobArtifacts.parse(processor, input, artifacts, identity, null, () -> tx(c -> current(c, t)));
+            if (output == null) return;
+            var frozen = FrozenIndexDocument.read(artifacts, output.getFileName().toString(), identity, t.hash);
+            if (frozen.policy() != processor.policy()) throw new IOException("review policy mismatch");
+            String state = !frozen.reviewable() ? "REJECTED" : frozen.automatic() ? "READY" : "REVIEW_REQUIRED";
+            tx(c -> current(c, t) && update(c, """
+                UPDATE jdi_job_v1 SET artifact=?,manifest=?,quality=?,total=?,stage=?,claim=NULL WHERE id=? AND claim=?
+                """, frozen.artifactRef(), frozen.manifestHash(), frozen.qualityHash(), frozen.chunks().size(),
+                    state, job.id, t.token) == 1);
+            return;
+        }
+        var prepared = JobArtifacts.approved(processor, artifacts, identity, t.hash, job.artifact,
+                t.manifest, job.qualityHash, job.total);
+        if (!prepared.automatic() && job.reviewer == null) throw new IOException("missing approval");
+        int batch = Math.min(model.batchSize(), 16);
+        for (int start = job.completed; start < job.total; start += batch) {
+            if (!tx(c -> current(c, t))) return;
+            int offset = start;
+            var chunks = prepared.chunks().subList(start, Math.min(start + batch, job.total));
+            var vectors = model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList());
+            var data = new ArrayList<String>();
+            for (var chunk : chunks) data.add(JSON.writeValueAsString(chunk));
+            if (!tx(c -> {
+                if (!current(c, t)) return false;
+                for (int i = 0; i < chunks.size(); i++) {
+                    var buffer = ByteBuffer.allocate(model.dimensions() * 4);
+                    vectors.get(i).forEach(buffer::putFloat);
+                    update(c, "INSERT INTO jdi_entry_v1 VALUES(?,?,?,?)", job.id, offset + i, data.get(i), buffer.array());
+                }
+                if (update(c, "UPDATE jdi_job_v1 SET completed=? WHERE id=? AND completed=? AND claim=?",
+                        offset + chunks.size(), job.id, offset, t.token) != 1) throw new SQLException("lost cursor");
+                return true;
+            })) return;
+        }
+        JobArtifacts.approved(processor, artifacts, identity, t.hash, job.artifact, t.manifest, job.qualityHash, job.total);
+        FrozenIndexDocument.snapshot(snapshots, t.ref, t.name, t.size, t.hash);
+        tx(c -> {
+            if (lockHead(c, job.source) != job.generation || !current(c, t)) return false;
+            if (update(c, """
+                UPDATE jdi_job_v1 SET stage='PUBLISHED',claim=NULL WHERE id=? AND claim=? AND completed=total
+                AND total=(SELECT COUNT(*) FROM jdi_entry_v1 WHERE job_id=?)
+                """, job.id, t.token, job.id) != 1) throw new SQLException("incomplete generation");
+            return update(c, "UPDATE jdi_head_v1 SET active_id=? WHERE scope_id=? AND src=?", job.id, scope, job.source) == 1;
+        });
+    }
+
+    public List<Hit> search(String query, int limit) throws IOException, SQLException, InterruptedException {
+        if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException();
+        tx(c -> { profile(c, false); return true; });
+        var vector = model.embed(List.of(query)).getFirst();
+        var best = new PriorityQueue<Hit>(Comparator.comparingDouble(Hit::cosine));
+        try (var c = db.getConnection()) {
+            c.setAutoCommit(false);
+            try (var s = sql(c, """
+                SELECT h.src,e.job_id,e.chunk_json,e.embedding FROM jdi_head_v1 h
+                JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
+                """, scope)) {
+                s.setFetchSize(64);
+                try (var r = s.executeQuery()) {
+                    while (r.next()) {
+                        var buffer = ByteBuffer.wrap(r.getBytes(4));
+                        var other = new ArrayList<Float>(model.dimensions());
+                        while (buffer.hasRemaining()) other.add(buffer.getFloat());
+                        double score = EmbeddingModel.cosine(vector, other);
+                        if (best.size() >= limit && score <= best.element().cosine) continue;
+                        best.add(new Hit(r.getString(1), r.getObject(2, UUID.class),
+                                JSON.readValue(r.getString(3), DocumentChunk.class), score));
+                        if (best.size() > limit) best.remove();
+                    }
+                }
+                c.commit();
+            }
+        }
+        return best.stream().sorted(Comparator.comparingDouble(Hit::cosine).reversed()).toList();
+    }
+}
