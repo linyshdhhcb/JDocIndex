@@ -27,6 +27,13 @@ public final class DocumentCleaner {
     }
 
     public Result clean(ParsedDocument document) {
+        return clean(document, java.util.Set.of(), java.util.Set.of());
+    }
+
+    /** Exact raw PDF paragraphs approved for exclusion at the indicated repeated page edge only. */
+    public Result clean(ParsedDocument document, java.util.Set<String> headers, java.util.Set<String> footers) {
+        headers = java.util.Set.copyOf(headers);
+        footers = java.util.Set.copyOf(footers);
         var seen = new HashSet<String>();
         var pages = new HashMap<Integer, List<Block>>();
         for (var block : document.blocks()) {
@@ -58,7 +65,15 @@ public final class DocumentCleaner {
             }
             String edge = edges.get(block.ordinal());
             if (edge != null && counts.get(edge) >= 3) {
-                changes.add(note(block, "REPEATED_" + edge.substring(0, 6), "Same page edge on at least three pages"));
+                String side = edge.substring(0, 6);
+                boolean exclude = block.kind() == Kind.PARAGRAPH
+                        && (side.equals("HEADER") ? headers : footers).contains(raw);
+                changes.add(change(block, "REPEATED_" + side, "Same page edge on at least three pages",
+                        exclude ? "EXCLUDE" : "KEEP"));
+                if (exclude) {
+                    entries.add(new Entry(id, raw, "", List.copyOf(changes)));
+                    continue;
+                }
             }
             if (html && NAV.matcher(raw).find()) {
                 changes.add(note(block, "HTML_NAVIGATION", "Navigation element or adjacent links"));
@@ -99,6 +114,7 @@ public final class DocumentCleaner {
     /** Map each cleaned boundary to its original boundary, including removed discretionary wraps. */
     public static int[] boundaries(Entry entry) {
         String raw = entry.rawContent();
+        if (entry.cleanedContent().isEmpty()) return new int[] {0};
         if (entry.cleanedContent().equals(raw)) {
             return null;
         }

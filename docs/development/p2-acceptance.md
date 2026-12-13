@@ -48,3 +48,15 @@ docindex review reject ID --report-hash HASH --actor reviewer --reason "表格�
 - PostgreSQL 17.12、pgvector 0.8.7 和 Ollama 0.5.7（`all-minilm:22m`）实测。独立检查 26 个已保存检查点，19 个版本已发布，其中 16 个真实模型版本的 21 个分块均有来源和估算 token。其余 3 个版本的 5 条向量由复核和恢复测试构造。6 个预期失败和 1 个等待复核的版本均未写入分块，队列剩余 0 条。
 - 真实 CLI 对同一来源先批准第一版，再拒绝第二版。重放决定后仍能检索第一版。缺失图形内容、输入超限和拒绝复核均未替换原有生效版本。清洗用例另核对页眉页脚、相同正文和 HTML 导航的处理边界。
 - 本轮未验证 Linux、Maven Wrapper 3.10.3 或远程 CI。本机证据位置见 [交接记录](handoff.md)。
+
+## 按原文排除重复页眉和页脚
+
+在 Java 分阶段处理时，分别传入已确认的页眉和页脚原文集合。默认 clean(document) 只标记。
+
+```java
+var cleaned = new DocumentCleaner().clean(document,
+        java.util.Set.of("Internal manual"), java.util.Set.of("Company confidential"));
+var chunks = new HeadingChunker(800).chunk(document, scope, cleaned);
+```
+
+仅匹配有页码、至少三个块的 PDF 页面。同一侧至少三页出现、长度不超过 160 个 UTF-16 单元的段落才可排除。EXCLUDE 记录保留原文、块号与位置。请在模板变化后重新检查名单，正文若恰好处在页边且与名单一致也可能被排除。此选项只用于分阶段 SDK，任务默认策略不变。

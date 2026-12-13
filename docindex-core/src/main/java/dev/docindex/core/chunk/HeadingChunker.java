@@ -72,6 +72,13 @@ public final class HeadingChunker {
         var chunks = new ArrayList<DocumentChunk>();
         var group = new ArrayList<Block>();
         for (Block block : document.blocks()) {
+            var entry = cleaned.blocks().get(block.ordinal());
+            if (block.kind() == Kind.PARAGRAPH && entry.cleanedContent().isEmpty()
+                    && entry.rawContent().equals(block.rawContent())
+                    && entry.changes().stream().anyMatch(c -> c.action().equals("EXCLUDE"))) {
+                flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
+                continue;
+            }
             if (block.kind() != Kind.PARAGRAPH && block.kind() != Kind.FORMULA) {
                 flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
                 if (block.kind() != Kind.HEADING && block.kind() != Kind.OTHER) {

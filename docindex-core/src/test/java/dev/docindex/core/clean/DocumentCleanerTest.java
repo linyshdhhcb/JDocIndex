@@ -30,6 +30,14 @@ class DocumentCleanerTest {
                 new PdfPageCoverage(3, pages));
         var result = new DocumentCleaner().clean(document);
         assertEquals(9, result.blocks().size());
+        var filtered = new DocumentCleaner().clean(document, java.util.Set.of("Manual"), java.util.Set.of("Page footer"));
+        var chunks = new HeadingChunker(100).chunk(document, new Scope("test", "c", "s", 1), filtered);
+        assertEquals(List.of(1, 4, 7), chunks.stream().flatMap(c -> c.sourceRanges().stream())
+                .map(r -> r.blockOrdinal()).toList());
+        assertEquals(6, filtered.blocks().stream().filter(e -> e.cleanedContent().isEmpty()
+                && e.changes().stream().anyMatch(c -> c.action().equals("EXCLUDE"))).count());
+        assertEquals(result, new DocumentCleaner().clean(document,
+                java.util.Set.of("Page footer"), java.util.Set.of("Manual")));
         for (int i = 0; i < 9; i++) {
             var block = result.blocks().get(i);
             assertEquals(block.rawContent(), block.cleanedContent());
