@@ -10,6 +10,10 @@
 
 ## Docker Compose
 
+脚本自动识别 `docker compose` 或 `docker-compose`。如果只有后者，请将本页手动命令中的 `docker compose` 替换为 `docker-compose`。
+
+The demo detects both Compose command names. If only `docker-compose` is installed, use it in place of `docker compose` in the manual commands below.
+
 准备 x86-64 Linux 容器环境、支持 `--wait` 的 Docker Compose v2 和 Python 3.9+。首次构建需要联网下载镜像、依赖和模型。宿主机无需安装 Java。
 
 Use Linux containers on x86-64, Docker Compose v2 with `--wait` and Python 3.9+. The first run downloads images, dependencies and a model. No host JDK is required.

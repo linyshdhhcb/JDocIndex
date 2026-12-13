@@ -1,6 +1,6 @@
 # Docker Compose 本地启动
 
-在 JDocIndex 仓库根目录运行。需要支持 BuildKit 和 `up --wait` 的 Docker Compose v2，目标环境为 Linux x86-64。Windows 使用 Docker Desktop 的 Linux 容器模式。无需预先构建 ZIP、安装 Java 或创建密码文件。
+在 JDocIndex 仓库根目录运行。需要支持 BuildKit 和 `up --wait` 的 Docker Compose v2，目标环境为 Linux x86-64。Windows 使用 Docker Desktop 的 Linux 容器模式。无需预先构建 ZIP、安装 Java 或创建密码文件。若安装的是独立版 Compose v2，以下命令中的 `docker compose` 需换成 `docker-compose`。
 
 ```bash
 docker compose -f compose.quickstart.yaml up -d --build --wait
