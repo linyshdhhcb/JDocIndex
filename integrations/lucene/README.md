@@ -25,3 +25,7 @@ Windows x64，JDK 25，H2 文件库，100 份文档共 100,000 个分块，64 �
 | Maven ScaleTest | 252.85 / 348.02 | 17.94 / 34.09 | 296/300 | 338.8 / 32.64 |
 
 These measurements include local encoding and catalog access. They exclude remote inference, network database latency and snapshot build time. The graph explores at least 512 neighbors and returns up to twice the requested count for JDBC checks. Approximate retrieval can miss evidence. Use the default exact path when completeness matters. Source isolation, cross-tenant rejection and post-build insertion and deletion are asserted separately. This test does not measure ingestion of 100,000 files or relevance on natural language queries.
+
+## PostgreSQL 17
+
+PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/target/classes and lucene-core 9.12.3. Set DOCINDEX_TEST_JDBC_URL, DOCINDEX_TEST_JDBC_USER and DOCINDEX_TEST_JDBC_PASSWORD for a disposable test database with CREATE SCHEMA permission. Run `java --enable-preview --enable-native-access=ALL-UNNAMED --source 25 -cp "$cp" integrations/lucene/PostgresCheck.java` from the project root. The check creates a random schema, submits a real Xberg job through a scoped grant, approves and publishes it, builds a separate multi-page vector snapshot, replaces its source, checks revocation on both handles and drops the schema. This verifies interoperability, not PostgreSQL throughput.

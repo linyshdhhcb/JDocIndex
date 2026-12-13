@@ -21,3 +21,5 @@ The H2 path shares the supervised Xberg parser and frozen evidence checks with t
 The [portable test](../scripts/PortableJobs.java) requires the SDK, H2 and JDK 25 with preview and native access. Exclude the PostgreSQL store, JDBC driver, Flyway, db-scheduler and scheduler adapter from the runtime classpath. The test rejects a classpath containing the original store or scheduler.
 
 客户端通过 [jobs.authorized(token)](shared-authorization.md) 使用集中授权。原始 jobs 对象仅用于可信宿主和后台工作者。
+
+PostgreSQL 17 也通过了 [同一 JDBC 任务后端的冒烟测试](../integrations/lucene/README.md)。新任务表和原 PostgreSQL 调度表彼此独立，切换 API 不会自动转移任务。
