@@ -1,0 +1,225 @@
+package dev.docindex.app;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresCollections.*;
+import dev.docindex.store.postgres.PostgresIndexWork.*;
+import dev.docindex.store.postgres.PostgresIngestRequests.*;
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.*;
+import java.util.*;
+
+import static dev.docindex.app.JdbcJobs.*;
+import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+
+/** Maps the original SDK contracts to the portable transactional queue. */
+final class JdbcCatalog {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final DataSource db;
+    private final JDocIndex.Config config;
+    private final JobEmbeddings binding;
+    private int next;
+
+    JdbcCatalog(DataSource db, JDocIndex.Config config, JobEmbeddings binding) {
+        this.db = db;
+        this.config = config;
+        this.binding = binding;
+    }
+
+    static boolean portable(DataSource db) throws SQLException {
+        try (var c = db.getConnection()) {
+            return switch (c.getMetaData().getDatabaseProductName()) {
+                case "H2" -> true;
+                case "PostgreSQL" -> false;
+                default -> throw new SQLException("unsupported task database", "0A000");
+            };
+        }
+    }
+
+    private JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
+        if (!p.namespace().equals(config.namespace()) || !p.usesProvider(binding.provider()))
+            throw new IllegalArgumentException("collection profile mismatch");
+        var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());
+        return new JdbcJobs(db, config.directory(), p.namespace(), p.name(), config.options(),
+                binding.portable(profile), session);
+    }
+
+    CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
+        var model = binding.probe(config.model());
+        var max = binding.contextLength(model);
+        var hash = PostgresCollections.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
+        var p = new CollectionProfile(UUID.randomUUID(), config.namespace(), name, model.modelId(),
+                model.digest(), model.dimensions(), hash, max);
+        var jobs = jobs(p, null);
+        String json = JSON.writeValueAsString(p);
+        try {
+            jobs.tx(c -> {
+                jobs.profile(c, true);
+                return update(c, "INSERT INTO jdi_catalog_v1 VALUES (?,?,?,?)", jobs.scope, config.namespace(), name, json);
+            });
+        } catch (SQLException conflict) {
+            if (!"23505".equals(conflict.getSQLState())) throw conflict;
+        }
+        var stored = lookup(name, null);
+        if (!stored.profileHash().equals(hash)) throw new IllegalArgumentException("collection profile conflict");
+        return stored;
+    }
+
+    private CollectionProfile lookup(String name, UUID id) throws SQLException {
+        var query = id == null ? "SELECT profile FROM jdi_catalog_v1 WHERE ns=? AND collection_name=?"
+                : "SELECT profile FROM jdi_catalog_v1 c JOIN jdi_job_v1 j ON c.scope_id=j.scope_id WHERE ns=? AND j.id=?";
+        try (var c = db.getConnection(); var s = sql(c, query, config.namespace(), id == null ? name : id);
+             var r = s.executeQuery()) {
+            if (!r.next()) throw new IllegalArgumentException("unknown job or collection");
+            return JSON.readValue(r.getString(1), CollectionProfile.class);
+        } catch (IOException e) { throw new SQLException("invalid collection profile", e); }
+    }
+
+    JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), null); }
+    JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), null); }
+
+    boolean dispatch() throws SQLException, IOException, InterruptedException {
+        var names = new ArrayList<String>();
+        try (var c = db.getConnection(); var s = sql(c, """
+                SELECT collection_name FROM jdi_catalog_v1 c WHERE ns=? AND EXISTS (
+                  SELECT 1 FROM jdi_job_v1 j WHERE c.scope_id=j.scope_id AND
+                    (stage='READY' OR (stage='RUNNING' AND lease_end<CURRENT_TIMESTAMP)))
+                ORDER BY collection_name
+                """, config.namespace()); var rows = s.executeQuery()) {
+            while (rows.next()) names.add(rows.getString(1));
+        }
+        if (names.isEmpty()) return false;
+        return collection(names.get(Math.floorMod(next++, names.size()))).runNext();
+    }
+
+    static UUID sourceId(JdbcJobs jobs, String key) {
+        return UUID.nameUUIDFromBytes((jobs.scope + ":" + key).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static long generation(JdbcJobs jobs, UUID id) throws SQLException {
+        return jobs.tx(c -> {
+            try (var s = sql(c, "SELECT generation FROM jdi_job_v1 WHERE scope_id=? AND id=?", jobs.scope, id);
+                 var r = s.executeQuery()) {
+                if (!r.next()) throw new SQLException("unknown generation");
+                return r.getLong(1);
+            }
+        });
+    }
+
+    JobInfo info(UUID id) throws SQLException {
+        var jobs = job(id);
+        return jobs.checked(id, JOB_STATUS, c -> {
+            try (var s = sql(c, """
+                    SELECT j.*,h.active_id,(SELECT COUNT(*) FROM jdi_action_v1 a WHERE a.job_id=j.id) actions,
+                    (SELECT COUNT(*) FROM jdi_action_v1 a WHERE a.job_id=j.id AND kind='RETRY') retries
+                    FROM jdi_job_v1 j JOIN jdi_head_v1 h ON j.scope_id=h.scope_id AND j.src=h.src
+                    WHERE j.scope_id=? AND j.id=?
+                    """, jobs.scope, id); var r = s.executeQuery()) {
+                if (!r.next()) throw new IllegalArgumentException("unknown job");
+                String state = r.getString("stage");
+                String status = switch (state) {
+                    case "READY" -> "ACCEPTED";
+                    case "REJECTED" -> "FAILED";
+                    default -> state;
+                };
+                String key = r.getString("src");
+                return new JobInfo(id, sourceId(jobs, key), key, jobs.collection, r.getLong("generation"),
+                        1 + r.getLong("actions"), status, status.equals("FAILED") ? state : null,
+                        state, id.equals(r.getObject("active_id", UUID.class)), 0, null, r.getString("artifact"),
+                        r.getString("quality"), r.getInt("completed"), r.getInt("total"), state, state, r.getInt("retries"));
+            }
+        });
+    }
+
+    private static void lock(Connection c, UUID id) throws SQLException {
+        try (var s = sql(c, "SELECT id FROM jdi_job_v1 WHERE id=? FOR UPDATE", id); var r = s.executeQuery()) {
+            if (!r.next()) throw new IllegalArgumentException("unknown job");
+        }
+    }
+
+    private static Review decision(Connection c, UUID id) throws SQLException {
+        try (var s = sql(c, """
+                SELECT * FROM jdi_action_v1 a JOIN jdi_job_v1 j ON a.job_id=j.id
+                WHERE job_id=? AND kind IN ('APPROVE','REJECT')
+                """, id); var r = s.executeQuery()) {
+            if (!r.next()) return null;
+            var decision = Decision.valueOf(r.getString("kind"));
+            return new Review(id, r.getLong("generation"), r.getString("report"), decision, r.getString("actor"),
+                    r.getString("request_id"), r.getString("reason"), decision == Decision.APPROVE ? r.getLong("seq") : null,
+                    r.getString(8));
+        }
+    }
+
+    Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
+        var jobs = job(id);
+        return jobs.checked(id, JOB_REVIEW, c -> {
+            lock(c, id);
+            var old = decision(c, id);
+            if (request == null) return old;
+            String principal = jobs.actor(actor);
+            var decision = approve ? Decision.APPROVE : Decision.REJECT;
+            if (old != null) {
+                if (old.requestKey().equals(request) && old.actor().equals(principal) && old.decision() == decision
+                        && old.qualityReportSha256().equals(hash) && Objects.equals(old.reason(), reason)) return old;
+                throw new IllegalArgumentException("review conflict");
+            }
+            if (request.isBlank() || update(c, """
+                    UPDATE jdi_job_v1 SET reviewer=?,stage=? WHERE id=? AND quality=? AND stage='REVIEW_REQUIRED'
+                    """, principal, approve ? "READY" : "REJECTED", id, hash) != 1)
+                throw new IllegalArgumentException("invalid review");
+            recordAction(c, id, decision.name(), request, principal, hash, reason);
+            return decision(c, id);
+        });
+    }
+
+    private static long recordAction(Connection c, UUID id, String kind, String request, String actor,
+                                     String hash, String reason) throws SQLException {
+        long seq;
+        try (var s = sql(c, "SELECT COUNT(*) FROM jdi_action_v1 WHERE job_id=?", id); var r = s.executeQuery()) {
+            r.next();
+            seq = r.getLong(1) + 2;
+        }
+        update(c, """
+                INSERT INTO jdi_action_v1(job_id,kind,request_id,actor,report,reason,seq) VALUES(?,?,?,?,?,?,?)
+                """, id, kind, request, actor, hash, reason, seq);
+        return seq;
+    }
+
+    Recovery retry(UUID id, String request, String actor) throws SQLException {
+        var jobs = job(id);
+        return jobs.checked(id, JOB_RETRY, c -> {
+            lock(c, id);
+            String principal = jobs.actor(actor);
+            int count = 0;
+            try (var s = sql(c, "SELECT * FROM jdi_action_v1 WHERE job_id=? AND kind='RETRY' ORDER BY seq", id);
+                 var r = s.executeQuery()) {
+                while (r.next()) {
+                    count++;
+                    if (request.equals(r.getString("request_id"))) {
+                        if (!principal.equals(r.getString("actor"))) throw new IllegalArgumentException("retry conflict");
+                        return new Recovery(id, r.getLong("seq"), "FAILED", 3 - count);
+                    }
+                }
+            }
+            if (request.isBlank() || count >= 3 || update(c,
+                    "UPDATE jdi_job_v1 SET stage='READY' WHERE id=? AND stage='FAILED'", id) != 1)
+                throw new IllegalArgumentException("invalid retry");
+            return new Recovery(id, recordAction(c, id, "RETRY", request, principal, null, "FAILED"), "FAILED", 2 - count);
+        });
+    }
+
+    List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {
+        if (limit > 100) throw new IllegalArgumentException("invalid limit");
+        var jobs = collection(name);
+        var results = new ArrayList<SearchHit>();
+        for (var hit : jobs.search(query, limit)) {
+            var chunk = hit.chunk();
+            results.add(new SearchHit(chunk.id(), hit.source(), generation(jobs, hit.job()), chunk.ordinal(),
+                    chunk.text(), JSON.writeValueAsString(chunk.sourceRanges()), 1 - hit.cosine()));
+        }
+        return List.copyOf(results);
+    }
+}

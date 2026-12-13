@@ -31,6 +31,14 @@ interface JobEmbeddings {
         return new Profile(collection.modelId(), collection.modelDigest(), collection.dimensions());
     }
 
+    default EmbeddingModel portable(Profile profile) {
+        return new EmbeddingModel(provider() + ":" + profile.modelId() + ":" + profile.digest(),
+                profile.dimensions(), 16, texts -> {
+                    verifyProfile(profile);
+                    return embedMeasured(profile, texts).vectors();
+                });
+    }
+
     static JobEmbeddings nativeClient(OllamaEmbeddingClient client) {
         Objects.requireNonNull(client);
         return new JobEmbeddings() {
@@ -71,6 +79,10 @@ interface JobEmbeddings {
         }
         return new JobEmbeddings() {
             public String provider() { return provider; }
+            public EmbeddingModel portable(Profile profile) {
+                if (!expected.equals(profile)) throw new IllegalArgumentException("collection model mismatch");
+                return model;
+            }
             public Profile probe(String requested) throws IOException, InterruptedException {
                 if (!name.equals(requested)) throw new IOException("configured model mismatch");
                 model.embed(List.of("dimension check"));

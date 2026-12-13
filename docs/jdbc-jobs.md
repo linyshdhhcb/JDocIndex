@@ -23,3 +23,7 @@ The [portable test](../scripts/PortableJobs.java) requires the SDK, H2 and JDK 2
 客户端通过 [jobs.authorized(token)](shared-authorization.md) 使用集中授权。原始 jobs 对象仅用于可信宿主和后台工作者。
 
 PostgreSQL 17 也通过了 [同一 JDBC 任务后端的冒烟测试](../integrations/lucene/README.md)。新任务表和原 PostgreSQL 调度表彼此独立，切换 API 不会自动转移任务。
+
+## 原 SDK / Existing SDK
+
+JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。为兼容原 Java 方法签名，返回类型仍在 store-postgres JAR 中。

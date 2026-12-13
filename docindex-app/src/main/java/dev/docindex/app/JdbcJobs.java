@@ -27,7 +27,7 @@ public final class JdbcJobs {
                         String manifest, UUID token) {}
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
-    private final String ns, collection, scope;
+    final String ns, collection, scope;
     private final Path root, snapshots, artifacts;
     private final JDocIndex.Options options;
     private final EmbeddingModel model;
@@ -39,7 +39,7 @@ public final class JdbcJobs {
 
     private final JdbcRagKeys.Session session;
 
-    private JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
+    JdbcJobs(DataSource db, Path directory, String namespace, String collection, JDocIndex.Options options,
                      EmbeddingModel model, JdbcRagKeys.Session session) {
         this.session = session;
         this.db = Objects.requireNonNull(db);
@@ -88,11 +88,23 @@ public final class JdbcJobs {
                   job_id UUID NOT NULL REFERENCES jdi_job_v1(id), seq INTEGER NOT NULL,
                   chunk_json TEXT NOT NULL, embedding BYTEA NOT NULL, PRIMARY KEY(job_id,seq))
                 """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_catalog_v1 (
+                  scope_id VARCHAR(530) PRIMARY KEY, ns VARCHAR(256) NOT NULL, collection_name VARCHAR(256) NOT NULL,
+                  profile TEXT NOT NULL, UNIQUE(ns,collection_name))
+                """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_action_v1 (
+                  job_id UUID NOT NULL REFERENCES jdi_job_v1(id), kind VARCHAR(16) NOT NULL,
+                  request_id VARCHAR(256) NOT NULL, actor VARCHAR(256) NOT NULL, report CHAR(64),
+                  reason TEXT, seq BIGINT NOT NULL, created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                  PRIMARY KEY(job_id,kind,request_id), UNIQUE(job_id,seq))
+                """);
             if (!c.getAutoCommit()) c.commit();
         }
     }
 
-    private static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
+    static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
         var s = c.prepareStatement(statement);
         try {
             s.setQueryTimeout(30);
@@ -101,13 +113,13 @@ public final class JdbcJobs {
         } catch (SQLException e) { s.close(); throw e; }
     }
 
-    private static int update(Connection c, String query, Object... args) throws SQLException {
+    static int update(Connection c, String query, Object... args) throws SQLException {
         try (var s = sql(c, query, args)) { return s.executeUpdate(); }
     }
 
-    @FunctionalInterface private interface Tx<T> { T execute(Connection c) throws SQLException; }
+    @FunctionalInterface interface Tx<T> { T execute(Connection c) throws SQLException; }
 
-    private <T> T tx(Tx<T> task) throws SQLException {
+    <T> T tx(Tx<T> task) throws SQLException {
         try (var c = db.getConnection()) {
             c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             c.setAutoCommit(false);
@@ -122,7 +134,7 @@ public final class JdbcJobs {
         }
     }
 
-    private void profile(Connection c, boolean create) throws SQLException {
+    void profile(Connection c, boolean create) throws SQLException {
         try (var s = sql(c, "SELECT model_id,dimensions FROM jdi_profile_v1 WHERE scope_id=?", scope);
              var r = s.executeQuery()) {
             if (r.next()) {
@@ -150,7 +162,7 @@ public final class JdbcJobs {
         return policy;
     }
 
-    private <T> T checked(UUID id, Action action, Tx<T> task) throws SQLException {
+    <T> T checked(UUID id, Action action, Tx<T> task) throws SQLException {
         return tx(c -> {
             if (session != null) {
                 try (var s = sql(c, "SELECT src FROM jdi_job_v1 WHERE scope_id=? AND id=?", scope, id);
@@ -164,10 +176,14 @@ public final class JdbcJobs {
     }
 
     public UUID submit(String source, String request, Path file) throws IOException, SQLException {
+        return submit(source, request, file.getFileName().toString(), () -> Files.newInputStream(file));
+    }
+
+    UUID submit(String source, String request, String name, JDocIndex.Source stream) throws IOException, SQLException {
         key(source);
         key(request);
         if (session != null) tx(c -> require(c, source, Action.JOB_SUBMIT));
-        var input = JDocIndex.capture(snapshots, file.getFileName().toString(), () -> Files.newInputStream(file));
+        var input = JDocIndex.capture(snapshots, name, stream);
         var proposed = UUID.randomUUID();
         UUID result;
         try {
@@ -250,10 +266,12 @@ public final class JdbcJobs {
 
     public Status status(UUID id) throws SQLException { return checked(id, Action.JOB_STATUS, c -> read(c, id).status); }
 
+    String actor(String supplied) { return session == null ? key(supplied) : session.principal().toString(); }
+
     public boolean review(UUID id, String quality, String actor, boolean approve) throws SQLException {
         return checked(id, Action.JOB_REVIEW, c -> update(c, """
             UPDATE jdi_job_v1 SET reviewer=?,stage=? WHERE scope_id=? AND id=? AND quality=? AND stage='REVIEW_REQUIRED'
-            """, session == null ? key(actor) : session.principal().toString(), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
+            """, actor(actor), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
     }
 
     public boolean cancel(UUID id) throws SQLException {

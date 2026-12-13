@@ -180,7 +180,7 @@ public final class PostgresCollections {
         }
     }
 
-    private static String profileHash(String provider, String model, String digest, int dimensions, Integer maxTokens) {
+    public static String profileHash(String provider, String model, String digest, int dimensions, Integer maxTokens) {
         return PostgresHashes.hash(provider, "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
                 model, digest, Integer.toString(dimensions), EmbeddingText.ESTIMATOR, "none", String.valueOf(maxTokens));
     }

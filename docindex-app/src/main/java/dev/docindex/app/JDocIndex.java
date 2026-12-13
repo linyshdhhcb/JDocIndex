@@ -113,7 +113,19 @@ public final class JDocIndex {
         return new JdbcJobs(db, directory, namespace, collection, options, model);
     }
 
-    public static int migrate(DataSource db) { return IndexDatabase.migrate(db); }
+    public static int migrate(DataSource db) {
+        try {
+            if (!JdbcCatalog.portable(db)) return IndexDatabase.migrate(db);
+            boolean installed;
+            try (var c = db.getConnection(); var r = c.getMetaData().getTables(null, c.getSchema(), "%", null)) {
+                installed = false;
+                while (r.next()) if ("jdi_catalog_v1".equalsIgnoreCase(r.getString("TABLE_NAME"))) installed = true;
+            }
+            migrateJobs(db);
+            dev.docindex.rag.adapters.JdbcRagKeys.install(db);
+            return installed ? 0 : 1;
+        } catch (SQLException e) { throw new IllegalStateException("task migration failed", e); }
+    }
 
     public static DocumentIndexer open(Config config, DataSource db, HttpClient http) {
         return openBound(config, db, JobEmbeddings.nativeClient(client(config, http)));
@@ -169,6 +181,18 @@ public final class JDocIndex {
             this.binding = Objects.requireNonNull(binding);
         }
 
+        private volatile Boolean portable;
+        private JdbcCatalog catalog;
+
+        synchronized JdbcCatalog catalog() throws SQLException {
+            database();
+            if (portable == null) {
+                portable = JdbcCatalog.portable(db);
+                if (portable) catalog = new JdbcCatalog(db, config, binding);
+            }
+            return catalog;
+        }
+
         JobEmbeddings binding() { return binding; }
 
         private DataSource database() {
@@ -181,6 +205,7 @@ public final class JDocIndex {
         }
 
         public CollectionProfile createCollection(String name) throws SQLException, IOException, InterruptedException {
+            if (catalog() != null) return catalog.create(name);
             var store = new PostgresCollections(database());
             var client = binding;
             var model = client.probe(config.model());
@@ -195,6 +220,12 @@ public final class JDocIndex {
 
         public PostgresIngestRequests.IngestResult submit(String collection, String key, String request,
                                                          String name, Source source) throws IOException, SQLException {
+            if (catalog() != null) {
+                var jobs = catalog.collection(collection);
+                var id = jobs.submit(key, request, name, source);
+                return new PostgresIngestRequests.IngestResult("ACCEPTED", JdbcCatalog.sourceId(jobs, key),
+                        JdbcCatalog.generation(jobs, id), id);
+            }
             var profile = collection(collection);
             String version = config.options().pipeline().version();
             Path root = config.directory().resolve("snapshots");
@@ -208,6 +239,7 @@ public final class JDocIndex {
         }
 
         public PostgresIngestRequests.JobInfo getJob(UUID id) throws SQLException {
+            if (catalog() != null) return catalog.info(id);
             return new PostgresIngestRequests(database()).requireJob(config.namespace(), id);
         }
 
@@ -228,8 +260,7 @@ public final class JDocIndex {
             if (interval.compareTo(Duration.ofMillis(1)) < 0) {
                 throw new IllegalArgumentException("Progress interval must be at least one millisecond");
             }
-            var jobs = new PostgresIngestRequests(database());
-            ProgressSubscription.Reader read = () -> JobProgress.from(jobs.requireJob(config.namespace(), id));
+            ProgressSubscription.Reader read = () -> JobProgress.from(getJob(id));
             var initial = read.snapshot();
             synchronized (subscriptions) {
                 database(); // close() may have raced the initial query.
@@ -245,25 +276,35 @@ public final class JDocIndex {
         }
 
         public String cancel(UUID id) throws SQLException {
+            if (catalog() != null) return catalog.job(id).cancel(id) ? "CANCELLED" : "UNCHANGED";
             return new PostgresIndexWork(database()).cancel(config.namespace(), id);
         }
 
         public PostgresIndexWork.Recovery retry(UUID id, String request, String actor) throws SQLException {
+            if (catalog() != null) return catalog.retry(id, request, actor);
             return new PostgresIndexWork(database()).retry(config.namespace(), id, request, actor);
         }
 
         public PostgresIndexWork.Review review(UUID id, String hash, String actor, String request,
                                                boolean approve, String reason) throws SQLException {
+            if (catalog() != null) return catalog.review(id, hash, actor, Objects.requireNonNull(request), approve, reason);
             return new PostgresIndexWork(database()).decide(config.namespace(), id, hash, actor, request,
                     approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason);
         }
 
         public PostgresIngestRequests.Deletion delete(String collection, String key, String request) throws SQLException {
+            if (catalog() != null) {
+                var jobs = catalog.collection(collection);
+                var id = jobs.delete(key, request);
+                return new PostgresIngestRequests.Deletion("DELETED", JdbcCatalog.sourceId(jobs, key),
+                        JdbcCatalog.generation(jobs, id));
+            }
             return new PostgresIngestRequests(database()).delete(collection(collection), key, request);
         }
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
+            if (catalog() != null) return catalog.search(collection, query, limit);
             return IndexCommands.search(database(), config.namespace(), collection, query, limit, binding);
         }
 
@@ -316,10 +357,45 @@ public final class JDocIndex {
         }
 
         public synchronized void start() throws IOException {
-            if (stopped || scheduler != null) throw new IllegalStateException("Worker cannot be started twice");
+            if (stopped || dispatcher != null) throw new IllegalStateException("Worker cannot be started twice");
             if (executor instanceof ExecutorService service && service.isShutdown()) {
                 throw new IllegalStateException("Host executor already shut down");
             }
+            try {
+                if (JdbcCatalog.portable(db)) {
+                    var catalog = new JdbcCatalog(db, config, binding);
+                    dispatcher = Thread.ofVirtual().name("docindex-jdbc-worker").start(() -> dispatch(catalog));
+                    return;
+                }
+            } catch (SQLException e) { throw new IOException("cannot select task backend", e); }
+            startPostgres();
+        }
+
+        private void dispatch(JdbcCatalog catalog) {
+            try {
+                while (!stopped) {
+                    try {
+                        boolean ran;
+                        if (executor == null) ran = catalog.dispatch();
+                        else {
+                            var task = new java.util.concurrent.FutureTask<Boolean>(catalog::dispatch);
+                            try {
+                                executor.execute(task);
+                                ran = task.get();
+                            } finally { task.cancel(true); }
+                        }
+                        error = null;
+                        if (!ran) Thread.sleep(250);
+                    } catch (SQLException | IOException | RuntimeException | java.util.concurrent.ExecutionException e) {
+                        var cause = e instanceof java.util.concurrent.ExecutionException ? e.getCause() : e;
+                        error = cause instanceof SQLException sql ? sql.getSQLState() : "JOB_FAILURE";
+                        Thread.sleep(1000);
+                    }
+                }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+
+        private void startPostgres() throws IOException {
             var root = config.directory();
             var pipeline = config.options().pipeline();
             var processor = JobArtifacts.processor(root.resolve("snapshots"), root.resolve("attempts"), pipeline);
@@ -354,6 +430,10 @@ public final class JDocIndex {
             stopped = true;
             if (dispatcher != null) dispatcher.interrupt();
             if (scheduler != null) scheduler.close();
+            if (dispatcher != null && dispatcher != Thread.currentThread()) {
+                try { dispatcher.join(10000); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }
         }
     }
 }
