@@ -10,7 +10,7 @@ WORKDIR /opt/docindex
 COPY lib/ ./lib/
 COPY --chmod=755 bin/docindex ./bin/docindex
 COPY licenses/ ./licenses/
-COPY dependencies.tsv ./
+COPY LICENSE dependencies.tsv ./
 RUN mkdir -p /var/lib/docindex && chown 10001:10001 /var/lib/docindex
 USER 10001:10001
 WORKDIR /var/lib/docindex

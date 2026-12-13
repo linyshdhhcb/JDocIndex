@@ -1,4 +1,5 @@
 **
+!LICENSE
 !Dockerfile
 !prepare-onnx.py
 !bin/

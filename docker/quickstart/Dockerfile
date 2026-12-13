@@ -25,7 +25,7 @@ ADD --checksum=sha256:a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141
 ADD --checksum=sha256:7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 --chmod=644 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata tessdata/
 COPY --from=build /release/lib/ ./lib/
 COPY --from=build /release/licenses/ ./licenses/
-COPY --from=build /release/dependencies.tsv ./
+COPY --from=build /release/LICENSE /release/dependencies.tsv ./
 COPY --from=build --chmod=755 /release/bin/docindex ./bin/docindex
 COPY --chmod=755 docker/quickstart/start.sh docker/quickstart/health.sh ./bin/
 RUN mkdir -p /var/lib/docindex && chown 10001:10001 /var/lib/docindex
