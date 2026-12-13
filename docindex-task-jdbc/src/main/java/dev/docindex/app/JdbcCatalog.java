@@ -241,10 +241,16 @@ public final class JdbcCatalog implements TaskStore {
     }
 
     public List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {
+        return search(name, query, limit, null);
+    }
+
+    public List<SearchHit> search(String name, String query, int limit,
+                                   dev.docindex.rag.adapters.JdbcRagIndex.Projection projection)
+            throws SQLException, IOException, InterruptedException {
         if (limit > 100) throw new IllegalArgumentException("invalid limit");
         var jobs = collection(name);
         var results = new ArrayList<SearchHit>();
-        for (var row : jobs.evidence(query, limit)) {
+        for (var row : jobs.evidence(query, limit, projection)) {
             var hit = row.hit();
             var chunk = hit.chunk();
             results.add(new SearchHit(chunk.id(), hit.source(), row.generation(), chunk.ordinal(),

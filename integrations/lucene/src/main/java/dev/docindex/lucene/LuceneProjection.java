@@ -1,5 +1,6 @@
 package dev.docindex.lucene;
 
+import dev.docindex.app.TaskSnapshot;
 import dev.docindex.rag.adapters.JdbcRagIndex;
 import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
 import org.apache.lucene.document.*;
@@ -44,9 +45,22 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
     public UUID generation() { return tag; }
 
     public static void build(DataSource db, String scope, Path target) throws SQLException, IOException {
+        build(db, scope, target, false);
+    }
+
+    public static void buildTasks(DataSource db, String namespace, String collection, Path target)
+            throws SQLException, IOException {
+        build(db, TaskSnapshot.scope(namespace, collection), target, true);
+    }
+
+    private static UUID generation(Connection c, String scope, boolean tasks) throws SQLException {
+        return tasks ? TaskSnapshot.generation(c, scope) : JdbcRagIndex.generation(c, scope);
+    }
+
+    private static void build(DataSource db, String scope, Path target, boolean tasks) throws SQLException, IOException {
         UUID tag;
         try (var c = db.getConnection()) {
-            tag = JdbcRagIndex.generation(c, scope);
+            tag = generation(c, scope, tasks);
             if (tag == null) throw new IOException("no versioned writes for scope");
         }
         Files.createDirectory(target);
@@ -56,7 +70,12 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             int ordinal = -1;
             while (true) {
                 var page = new ArrayList<Document>();
-                try (var c = db.getConnection(); var s = c.prepareStatement("""
+                try (var c = db.getConnection(); var s = c.prepareStatement(tasks ? """
+                        SELECT h.src,e.seq,e.embedding FROM jdi_head_v1 h
+                        JOIN jdi_entry_v1 e ON e.job_id=h.active_id
+                        WHERE h.scope_id=? AND (h.src,e.seq)>(?,?)
+                        ORDER BY h.src,e.seq LIMIT 1024
+                        """ : """
                         SELECT source_id, ordinal_no, embedding FROM jdi_chunk_v1
                         WHERE scope_id=? AND (source_id,ordinal_no)>(?,?)
                         ORDER BY source_id, ordinal_no LIMIT 1024
@@ -86,7 +105,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                 if (page.size() < 1024) break;
             }
             try (var c = db.getConnection()) {
-                if (!tag.equals(JdbcRagIndex.generation(c, scope)))
+                if (!tag.equals(generation(c, scope, tasks)))
                     throw new IOException("concurrent modification, discard snapshot");
             }
             writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString()).entrySet());

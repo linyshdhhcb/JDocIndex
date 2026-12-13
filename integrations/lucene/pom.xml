@@ -14,6 +14,17 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-task-jdbc</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-app</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.apache.lucene</groupId>
             <artifactId>lucene-core</artifactId>
             <version>9.12.3</version>

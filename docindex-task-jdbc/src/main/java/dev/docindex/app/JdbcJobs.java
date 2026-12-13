@@ -2,6 +2,8 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
+import dev.docindex.rag.adapters.JdbcRagIndex.Projection;
+import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.rag.EmbeddingModel;
@@ -49,7 +51,7 @@ public final class JdbcJobs {
         this.collection = key(collection);
         this.options = Objects.requireNonNull(options);
         this.model = Objects.requireNonNull(model);
-        this.scope = ns.length() + ":" + ns + collection.length() + ":" + collection;
+        this.scope = TaskSnapshot.scope(ns, collection);
         root = directory.toAbsolutePath().normalize();
         snapshots = root.resolve("snapshots");
         artifacts = root.resolve("artifacts");
@@ -437,45 +439,83 @@ public final class JdbcJobs {
     }
 
     List<Evidence> evidence(String query, int limit) throws IOException, SQLException, InterruptedException {
+        return evidence(query, limit, null);
+    }
+
+    List<Evidence> evidence(String query, int limit, Projection projection)
+            throws IOException, SQLException, InterruptedException {
         if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException();
         tx(c -> { require(c, "", Action.JOB_QUERY); profile(c, false); return true; });
         var vector = model.embed(List.of(query)).getFirst();
         var order = Comparator.comparingDouble((Evidence e) -> e.hit.cosine).reversed()
                 .thenComparing(e -> e.hit.source).thenComparingInt(e -> e.hit.chunk.ordinal());
         var best = new PriorityQueue<>(order.reversed());
+        UUID expected = null;
+        List<ChunkKey> candidates = List.of();
+        if (projection != null) {
+            if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("projection scope mismatch");
+            expected = projection.generation();
+            candidates = List.copyOf(projection.nearest(vector, 2 * limit));
+        }
         try (var c = db.getConnection()) {
+            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             c.setAutoCommit(false);
             var policy = require(c, "", Action.JOB_QUERY);
-            try (var s = sql(c, """
-                SELECT h.src,e.job_id,e.chunk_json,e.embedding,j.generation,e.provenance,j.artifact,j.input_hash
-                FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id
-                JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
-                """, scope)) {
-                s.setFetchSize(64);
-                try (var r = s.executeQuery()) {
-                    while (r.next()) {
-                        if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
-                        var buffer = ByteBuffer.wrap(r.getBytes(4));
-                        var other = new ArrayList<Float>(model.dimensions());
-                        while (buffer.hasRemaining()) other.add(buffer.getFloat());
-                        double score = EmbeddingModel.cosine(vector, other);
-                        if (best.size() >= limit && score < best.element().hit.cosine) continue;
-                        var chunk = JSON.readValue(r.getString(3), DocumentChunk.class);
-                        String metadata = r.getString(6);
-                        if (metadata == null) {
-                            // Older embedded rows did not persist parser warnings or inference counts.
-                            metadata = JSON.writeValueAsString(Map.of("sourceRanges", chunk.sourceRanges(),
-                                    "headingPath", chunk.headingPath(), "artifactRef", r.getString(7),
-                                    "inputSha256", r.getString(8), "precision", "MARKDOWN_UTF16"));
-                        }
-                        best.add(new Evidence(new Hit(r.getString(1), r.getObject(2, UUID.class), chunk, score),
-                                r.getLong(5), metadata));
-                        if (best.size() > limit) best.remove();
+            if (expected != null && expected.equals(TaskSnapshot.generation(c, scope))) {
+                try (var s = sql(c, EVIDENCE + " AND h.src=? AND e.seq=?", scope)) {
+                    for (var key : new LinkedHashSet<>(candidates)) {
+                        s.setString(2, key.sourceId());
+                        s.setInt(3, key.ordinal());
+                        try (var rows = s.executeQuery()) { rank(rows, vector, policy, best, limit); }
                     }
                 }
-                c.commit();
             }
+            if (best.size() < limit) {
+                best.clear();
+                try (var s = sql(c, EVIDENCE, scope)) {
+                    s.setFetchSize(64);
+                    try (var rows = s.executeQuery()) { rank(rows, vector, policy, best, limit); }
+                }
+            }
+            c.commit();
         }
         return best.stream().sorted(order).toList();
+    }
+
+    private static final String EVIDENCE = """
+            SELECT h.src,e.job_id,e.chunk_json,e.embedding,j.generation,e.provenance,j.artifact,j.input_hash
+            FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id
+            JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
+            """;
+
+    private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,
+                      PriorityQueue<Evidence> best, int limit) throws IOException, SQLException {
+        while (r.next()) {
+            if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
+            var buffer = ByteBuffer.wrap(r.getBytes(4));
+            if (buffer.remaining() != vector.size() * Float.BYTES) throw new IOException("invalid vector size");
+            double dot = 0, x = 0, y = 0;
+            for (float component : vector) {
+                double a = component, b = buffer.getFloat();
+                dot += a * b;
+                x += a * a;
+                y += b * b;
+            }
+            double score = dot / Math.sqrt(x * y);
+            if (!Double.isFinite(score)) throw new IOException("invalid cosine");
+            score = Math.clamp(score, -1, 1);
+            if (best.size() >= limit && score < best.element().hit.cosine) continue;
+            var chunk = JSON.readValue(r.getString(3), DocumentChunk.class);
+            String metadata = r.getString(6);
+            if (metadata == null) {
+                // Older embedded rows did not persist parser warnings or inference counts.
+                metadata = JSON.writeValueAsString(Map.of("sourceRanges", chunk.sourceRanges(),
+                        "headingPath", chunk.headingPath(), "artifactRef", r.getString(7),
+                        "inputSha256", r.getString(8), "precision", "MARKDOWN_UTF16"));
+            }
+            best.add(new Evidence(new Hit(r.getString(1), r.getObject(2, UUID.class), chunk, score),
+                    r.getLong(5), metadata));
+            if (best.size() > limit) best.remove();
+        }
     }
 }

@@ -184,6 +184,20 @@ public final class JDocIndex {
 
         private JdbcRagKeys.Session session;
         private String boundCollection;
+        private final java.util.concurrent.ConcurrentMap<String, dev.docindex.rag.adapters.JdbcRagIndex.Projection>
+                projections = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** Register a caller-owned immutable snapshot. Pass null to restore exact search. */
+        public void projection(String name, dev.docindex.rag.adapters.JdbcRagIndex.Projection snapshot) throws SQLException {
+            require(name, "", Action.JOB_QUERY);
+            if (catalog() == null) throw new UnsupportedOperationException("backend uses native retrieval");
+            if (snapshot == null) projections.remove(name);
+            else {
+                if (!TaskSnapshot.scope(config.namespace(), name).equals(snapshot.scopeId()))
+                    throw new IllegalArgumentException("projection scope mismatch");
+                projections.put(name, snapshot);
+            }
+        }
 
         /** Administrative operation. Provision JdbcRagKeys.install(db) on the PostgreSQL database first. */
         public JdbcRagKeys jobKeys(String name) throws SQLException {
@@ -331,7 +345,10 @@ public final class JDocIndex {
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
             require(collection, "", Action.JOB_QUERY);
-            return store().search(collection, query, limit).stream().map(LegacyTypes::legacy).toList();
+            var snapshot = projections.get(collection);
+            var hits = snapshot == null ? store().search(collection, query, limit)
+                    : catalog().search(collection, query, limit, snapshot);
+            return hits.stream().map(LegacyTypes::legacy).toList();
         }
 
         @Override public void close() {

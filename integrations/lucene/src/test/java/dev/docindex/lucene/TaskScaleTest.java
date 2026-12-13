@@ -1,0 +1,143 @@
+package dev.docindex.lucene;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.docindex.api.DocumentChunk;
+import dev.docindex.app.JDocIndex;
+import dev.docindex.app.TaskSnapshot;
+import dev.docindex.rag.EmbeddingModel;
+import dev.docindex.rag.adapters.JdbcRagKeys;
+import org.h2.jdbcx.JdbcConnectionPool;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.*;
+
+import static dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_QUERY;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TaskScaleTest {
+    // Bulk published rows isolate retrieval from parser and model throughput.
+    private static void load(JdbcConnectionPool db) throws Exception {
+        var json = new ObjectMapper();
+        var scope = TaskSnapshot.scope("a", "docs");
+        try (var c = db.getConnection();
+             var job = c.prepareStatement("""
+                     INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage,completed,total)
+                     VALUES(?,?,?,1,?,'PUBLISHED',1000,1000)
+                     """);
+             var head = c.prepareStatement("INSERT INTO jdi_head_v1 VALUES(?,?,1,?)");
+             var entry = c.prepareStatement("""
+                     INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance) VALUES(?,?,?,?,'{}')
+                     """)) {
+            c.setAutoCommit(false);
+            for (int i = 0; i < 100; i++) {
+                var id = UUID.randomUUID();
+                var source = "doc" + i;
+                job.setObject(1, id);
+                job.setString(2, scope);
+                job.setString(3, source);
+                job.setString(4, source);
+                job.executeUpdate();
+                head.setString(1, scope);
+                head.setString(2, source);
+                head.setObject(3, id);
+                head.executeUpdate();
+                entry.setObject(1, id);
+                for (int j = 0; j < 1000; j++) {
+                    String text = Integer.toString(10000000 + i * 1000 + j);
+                    var chunk = new DocumentChunk(text, j, List.of(), text, text, text, List.of());
+                    var buffer = ByteBuffer.allocate(256);
+                    ScaleTest.vector(text).forEach(buffer::putFloat);
+                    entry.setInt(2, j);
+                    entry.setString(3, json.writeValueAsString(chunk));
+                    entry.setBytes(4, buffer.array());
+                    entry.addBatch();
+                }
+                entry.executeBatch();
+                c.commit();
+            }
+        }
+    }
+
+    @Test void originalSdk(@TempDir Path root) throws Exception {
+        var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
+        try {
+            JDocIndex.migrate(db);
+            var config = new JDocIndex.Config("a", root, URI.create("http://localhost"), "random64",
+                    JDocIndex.Options.defaults());
+            var model = new EmbeddingModel("random64", 64, 64, inputs -> inputs.stream()
+                    .map(s -> ScaleTest.vector(s.equals("dimension check") ? "0" : s)).toList());
+            try (var index = JDocIndex.openWithModel(config, db, model);
+                 var fast = JDocIndex.openWithModel(config, db, model)) {
+                index.createCollection("docs");
+                long beforeLoad = System.nanoTime();
+                load(db);
+                long loaded = System.nanoTime();
+                var path = root.resolve("ann");
+                LuceneProjection.buildTasks(db, "a", "docs", path);
+                System.out.printf("100000 load=%.2fs build=%.2fs%n", (loaded - beforeLoad) / 1e9,
+                        (System.nanoTime() - loaded) / 1e9);
+                try (var ann = new LuceneProjection(path)) {
+                    fast.projection("docs", ann);
+                    assertThrows(IllegalArgumentException.class, () -> fast.projection("other", ann));
+                    var keys = index.jobKeys("docs");
+                    var denied = keys.issue("a", "docs", new JdbcRagKeys.Policy(Set.of(JOB_QUERY), Map.of()),
+                            Instant.now().plusSeconds(120));
+                    try (var limited = index.authorized("docs", denied.token())) {
+                        limited.projection("docs", ann);
+                        assertTrue(limited.search("docs", "111", 10).isEmpty());
+                        assertTrue(keys.revoke(denied.id()));
+                        assertThrows(SecurityException.class, () -> limited.search("docs", "111", 10));
+                    }
+                    var exact = new long[30];
+                    var approx = new long[30];
+                    int hits = 0;
+                    for (int i = 0; i < exact.length; i++) {
+                        String query = Integer.toString(20000000 + i);
+                        long start = System.nanoTime();
+                        var truth = index.search("docs", query, 10);
+                        exact[i] = System.nanoTime() - start;
+                        start = System.nanoTime();
+                        var result = fast.search("docs", query, 10);
+                        approx[i] = System.nanoTime() - start;
+                        hits += result.stream().filter(truth::contains).count();
+                    }
+                    for (var times : List.of(exact, approx)) {
+                        Arrays.sort(times);
+                        System.out.printf("p50 %.2f p95 %.2f ms%n", times[14]/1e6, times[28]/1e6);
+                    }
+                    System.out.println("recall " + hits + "/300");
+                    if (hits < 285) throw new AssertionError();
+                    long started = System.nanoTime();
+                    var latencies = new long[240];
+                    try (var executor = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+                        var tasks = new ArrayList<java.util.concurrent.Future<?>>();
+                        for (int i = 0; i < latencies.length; i++) {
+                            int slot = i;
+                            tasks.add(executor.submit(() -> {
+                                long before = System.nanoTime();
+                                var result = fast.search("docs", Integer.toString(20000000 + slot), 10);
+                                if (result.size() != 10) throw new AssertionError();
+                                latencies[slot] = System.nanoTime() - before;
+                                return null;
+                            }));
+                        }
+                        for (var task : tasks) task.get();
+                    }
+                    Arrays.sort(latencies);
+                    System.out.printf("8 threads %.1f qps p95 %.2f ms%n",
+                            latencies.length * 1e9 / (System.nanoTime() - started), latencies[227]/1e6);
+                    index.delete("docs", "doc0", "remove");
+                    var remaining = index.search("docs", "10000000", 10);
+                    assertTrue(remaining.stream().noneMatch(hit -> hit.sourceKey().equals("doc0")));
+                    assertEquals(remaining, fast.search("docs", "10000000", 10));
+                }
+            }
+        } finally {
+            db.dispose();
+        }
+    }
+}
