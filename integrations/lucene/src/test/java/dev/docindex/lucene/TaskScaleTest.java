@@ -3,7 +3,7 @@ package dev.docindex.lucene;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.app.JDocIndex;
-import dev.docindex.app.TaskSnapshot;
+import dev.docindex.app.jdbc.TaskSnapshot;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JdbcRagKeys;
 import org.h2.jdbcx.JdbcConnectionPool;

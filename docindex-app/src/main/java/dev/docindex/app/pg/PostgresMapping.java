@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import dev.docindex.task.TaskStore;
 import dev.docindex.store.postgres.PostgresCollections;

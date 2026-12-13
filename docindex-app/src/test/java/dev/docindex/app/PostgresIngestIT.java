@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.pg.*;
+
+
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.store.postgres.PostgresCollections;

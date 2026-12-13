@@ -3,11 +3,11 @@ package dev.docindex.app;
 import javax.sql.DataSource;
 import java.sql.SQLException;
 
-final class IndexDatabase {
+public final class IndexDatabase {
     private IndexDatabase() {
     }
 
-    static boolean h2() { return System.getenv().getOrDefault("DOCINDEX_JDBC_URL", "").startsWith("jdbc:h2:"); }
+    public static boolean h2() { return System.getenv().getOrDefault("DOCINDEX_JDBC_URL", "").startsWith("jdbc:h2:"); }
 
     static DataSource tasks() {
         if (!h2()) return DatabaseExtension.installed().configured();
@@ -40,6 +40,6 @@ final class IndexDatabase {
         return DatabaseExtension.installed().inspect();
     }
 
-    record Health(boolean ready, String version, String pgvector, boolean migrated, String error) {
+    public record Health(boolean ready, String version, String pgvector, boolean migrated, String error) {
     }
 }

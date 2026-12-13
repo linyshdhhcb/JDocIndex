@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaHttpException;

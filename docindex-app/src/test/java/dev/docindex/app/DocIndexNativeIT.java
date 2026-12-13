@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.FrozenIndexDocument;

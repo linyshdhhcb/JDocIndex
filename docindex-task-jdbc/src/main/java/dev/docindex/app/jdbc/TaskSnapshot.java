@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import java.sql.Connection;
 import java.sql.SQLException;

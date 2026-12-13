@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.api.WorkbookEvidenceReader;
 import dev.docindex.api.ReviewPolicy;
@@ -9,20 +9,20 @@ import java.util.ServiceLoader;
 import java.util.Objects;
 
 /** Content-affecting settings shared by local processing, ingest identity and the worker. */
-record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy) {
-    IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
+public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider, ReviewPolicy policy) {
+    public IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvider) {
         this(ocr, maxChunkCodePoints, excelProvider, ReviewPolicy.MANUAL);
     }
 
-    IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
+    public IndexPipeline(OcrProfile ocr, int maxChunkCodePoints) {
         this(ocr, maxChunkCodePoints, null);
     }
 
-    static final int DEFAULT_CHUNK_CODE_POINTS = 2048;
-    static final IndexPipeline DEFAULT = new IndexPipeline(OcrProfile.disabled(), DEFAULT_CHUNK_CODE_POINTS);
+    public static final int DEFAULT_CHUNK_CODE_POINTS = 2048;
+    public static final IndexPipeline DEFAULT = new IndexPipeline(OcrProfile.disabled(), DEFAULT_CHUNK_CODE_POINTS);
     private static final String BUDGET_ENV = "DOCINDEX_CHUNK_MAX_CODE_POINTS";
 
-    IndexPipeline {
+    public IndexPipeline {
         Objects.requireNonNull(ocr);
         Objects.requireNonNull(policy);
         if (maxChunkCodePoints < 1) {
@@ -30,7 +30,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         }
     }
 
-    static IndexPipeline fromEnvironment() throws IOException {
+    public static IndexPipeline fromEnvironment() throws IOException {
         checkEnhancement(System.getenv().getOrDefault("DOCINDEX_MINERU_ENABLED", "false"));
         var pipeline = configured(OcrProfile.fromEnvironment(), System.getenv(BUDGET_ENV));
         ReviewPolicy policy;
@@ -47,7 +47,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         return new IndexPipeline(pipeline.ocr(), pipeline.maxChunkCodePoints(), provider, policy);
     }
 
-    static void checkEnhancement(String enabled) {
+    public static void checkEnhancement(String enabled) {
         if ("true".equals(enabled)) {
             throw new IllegalArgumentException("MINERU_NOT_CONFIGURED: this build only supports local Xberg"
                     + " and optional Tesseract. Disable DOCINDEX_MINERU_ENABLED for manual review.");
@@ -57,12 +57,12 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         }
     }
 
-    static WorkbookEvidenceReader excelReader() {
+    public static WorkbookEvidenceReader excelReader() {
         return ServiceLoader.load(WorkbookEvidenceReader.class).findFirst().orElseThrow(() ->
                 new IllegalArgumentException("DOCINDEX_XLSX_CELLS requires docindex-parser-office on the classpath"));
     }
 
-    static IndexPipeline configured(OcrProfile ocr, String budget) {
+    public static IndexPipeline configured(OcrProfile ocr, String budget) {
         try {
             return new IndexPipeline(ocr, budget == null ? DEFAULT_CHUNK_CODE_POINTS : Integer.parseInt(budget));
         } catch (NumberFormatException ex) {
@@ -70,7 +70,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         }
     }
 
-    String version() {
+    public String version() {
         String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v5-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
@@ -87,7 +87,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
 
     // The original Linux profile hashes glibc followed by musl. A glibc-only distribution
     // can reuse that identity only for the exact bytes from the locked Xberg 1.5.4 JAR.
-    static String slimLinuxDigest(String arch, String sha256) {
+    public static String slimLinuxDigest(String arch, String sha256) {
         if (arch.equals("x86_64") && sha256.equals("84be533c963fd6a0c31339c959e5bdb2df6c2323d13b73387df9094b898d8320"))
             return "03e02d7e9f9baec5b74b4c2fae440ad3da9e087d91d08e25b42dc7fb69bbe331";
         if (arch.equals("aarch64") && sha256.equals("be6355a4185936823f9700d62fbed5eb65f3e5f3f102dcca8d6974c94cf25969"))
@@ -112,7 +112,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
             if (!file.isAbsolute() || !java.nio.file.Files.isRegularFile(file)) {
                 throw new IOException("Absolute Xberg native library file required");
             }
-            try (var expected = IndexPipeline.class.getResourceAsStream(resource);
+            try (var expected = IndexPipeline.class.getClassLoader().getResourceAsStream(resource.substring(1));
                  var actual = java.nio.file.Files.newInputStream(file)) {
                 byte[] buffer = new byte[65536];
                 byte[] other = new byte[buffer.length];
@@ -138,7 +138,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
             String suffix = platform.equals("macos") && arch.equals("aarch64") ? "arm64" : arch;
             String filename = System.mapLibraryName("xberg_ffi");
             try {
-                try (var metadata = IndexPipeline.class.getResourceAsStream("/META-INF/maven/io.xberg/xberg/pom.properties")) {
+                try (var metadata = IndexPipeline.class.getClassLoader().getResourceAsStream("META-INF/maven/io.xberg/xberg/pom.properties")) {
                     var properties = new java.util.Properties();
                     if (metadata != null) properties.load(metadata);
                     if (!"1.5.4".equals(properties.getProperty("version"))) {
@@ -150,9 +150,9 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
                         : java.util.List.of(platform);
                 for (var build : builds) {
                     String path = "/natives/" + build + "-" + suffix + "/" + filename;
-                    try (var input = IndexPipeline.class.getResourceAsStream(path)) {
+                    try (var input = IndexPipeline.class.getClassLoader().getResourceAsStream(path.substring(1))) {
                         if (input == null && build.equals("linux-musl")
-                                && IndexPipeline.class.getResource("/META-INF/jdocindex/linux-" + arch) != null) {
+                                && IndexPipeline.class.getClassLoader().getResource("META-INF/jdocindex/linux-" + arch) != null) {
                             return "linux-" + arch + "-" + slimLinuxDigest(arch,
                                     java.util.HexFormat.of().formatHex(digest.digest()));
                         }
@@ -173,7 +173,7 @@ record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excelProvide
         }
     }
 
-    String parserProfile() {
+    public String parserProfile() {
         try {
             var temp = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));
             if (!java.nio.file.Files.isDirectory(temp)) {

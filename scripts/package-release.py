@@ -134,7 +134,8 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
                 module = ROOT / name
                 shutil.copyfile(module / "pom.xml", dest / "sdk" / (name + ".pom"))
                 for src in sorted(module.glob("src/main/java/**/*.java")):
-                    sources.write(src, src.relative_to(module / "src/main/java"))
+                    rel = src.relative_to(module / "src/main/java")
+                    sources.write(src, Path(name) / rel if rel.name == "module-info.java" else rel)
             else:
                 license_id = licenses[f"{group}:{name}"]
                 locked.append(f"{coord}\t{digest}\t{license_id}\n")

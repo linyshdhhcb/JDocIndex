@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
@@ -29,12 +29,13 @@ public final class JdbcJobs {
                         String manifest, UUID token) {}
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
-    final String ns, collection, scope;
+    final String ns, collection;
+    public final String scope;
     private final Path root, snapshots, artifacts;
     private final TaskSettings.Options options;
     private final EmbeddingModel model;
 
-    JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
+    public JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
              EmbeddingModel model) {
         this(db, directory, namespace, collection, options, model, null, null);
     }
@@ -42,7 +43,7 @@ public final class JdbcJobs {
     private final JdbcRagKeys.Session session;
     private final Integer maxTokens;
 
-    JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
+    public JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
                      EmbeddingModel model, JdbcRagKeys.Session session, Integer maxTokens) {
         this.maxTokens = maxTokens;
         this.session = session;
@@ -63,7 +64,7 @@ public final class JdbcJobs {
         return value;
     }
 
-    static void install(DataSource db) throws SQLException {
+    public static void install(DataSource db) throws SQLException {
         try (var c = db.getConnection(); var s = c.createStatement()) {
             s.setQueryTimeout(30);
             s.execute("""
@@ -126,7 +127,7 @@ public final class JdbcJobs {
         }
     }
 
-    static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
+    public static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
         var s = c.prepareStatement(statement);
         try {
             s.setQueryTimeout(30);
@@ -135,7 +136,7 @@ public final class JdbcJobs {
         } catch (SQLException e) { s.close(); throw e; }
     }
 
-    static int update(Connection c, String query, Object... args) throws SQLException {
+    public static int update(Connection c, String query, Object... args) throws SQLException {
         try (var s = sql(c, query, args)) { return s.executeUpdate(); }
     }
 
@@ -156,7 +157,7 @@ public final class JdbcJobs {
         }
     }
 
-    void profile(Connection c, boolean create) throws SQLException {
+    public void profile(Connection c, boolean create) throws SQLException {
         try (var s = sql(c, "SELECT model_id,dimensions FROM jdi_profile_v1 WHERE scope_id=?", scope);
              var r = s.executeQuery()) {
             if (r.next()) {

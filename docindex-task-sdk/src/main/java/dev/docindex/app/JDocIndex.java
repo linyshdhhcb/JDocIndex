@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import dev.docindex.task.TaskStore.*;
 
 import dev.docindex.api.DocumentChunk.Scope;

@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.pg.*;
+
+
 import dev.docindex.store.postgres.PostgresIndexWork.Claim;
 import dev.docindex.store.postgres.PostgresIndexWork.ClaimLost;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.store.postgres.PostgresCollections.CollectionProfile;
@@ -8,8 +11,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 
-final class DirectoryScan {
-    static TaskBackend.Scan run(DataSource db, CollectionProfile collection, Path directory, Path snapshots,
+public final class DirectoryScan {
+    public static TaskBackend.Scan run(DataSource db, CollectionProfile collection, Path directory, Path snapshots,
                                 long maxBytes, String pipeline, boolean prune) throws IOException, SQLException {
         return ScanFiles.run(directory, snapshots, maxBytes, pipeline, (managed, path, rule) -> {
             var scan = new PostgresScan(db, collection, path, rule, prune);

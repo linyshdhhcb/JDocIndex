@@ -7,15 +7,15 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 
-final class ArchiveFiles {
-    static final String DUMP = "index.dump";
-    static final String INDEX = "backup.json";
-    record Manifest(int version, Map<String,String> hashes) {}
-    record Report(String operation, int generations, int files) {}
-    record Ref(Scope scope, String snapshot, String name, long size, String inputHash,
+public final class ArchiveFiles {
+    public static final String DUMP = "index.dump";
+    public static final String INDEX = "backup.json";
+    public record Manifest(int version, Map<String,String> hashes) {}
+    public record Report(String operation, int generations, int files) {}
+    public record Ref(Scope scope, String snapshot, String name, long size, String inputHash,
                        String artifact, String manifest, String quality) {}
 
-    static void validate(Path root, Ref ref) throws IOException {
+    public static void validate(Path root, Ref ref) throws IOException {
         FrozenIndexDocument.snapshot(root.resolve("snapshots"), ref.snapshot(), ref.name(), ref.size(), ref.inputHash());
         if (ref.artifact() != null) {
             var doc = FrozenIndexDocument.read(root.resolve("artifacts"), ref.artifact(), ref.scope(), ref.inputHash());
@@ -25,7 +25,7 @@ final class ArchiveFiles {
         }
     }
 
-    static void copy(Path root, Path target, Path source) throws IOException {
+    public static void copy(Path root, Path target, Path source) throws IOException {
         if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) || !source.toRealPath().equals(source)
                 || !source.startsWith(root)) throw new IOException("Unsafe file in backup");
         var destination = target.resolve(root.relativize(source));
@@ -35,7 +35,7 @@ final class ArchiveFiles {
         if (!Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) Files.copy(source, destination);
     }
 
-    static Map<String,String> hashes(Path archive) throws IOException {
+    public static Map<String,String> hashes(Path archive) throws IOException {
         var result = new TreeMap<String,String>();
         result.put(DUMP, hash(archive.resolve(DUMP)));
         try (var paths = Files.walk(archive.resolve("data"))) {
@@ -49,11 +49,11 @@ final class ArchiveFiles {
         return result;
     }
 
-    static String portable(Path path) {
+    public static String portable(Path path) {
         return path.toString().replace(java.io.File.separatorChar, '/');
     }
 
-    static String hash(Path path) throws IOException {
+    public static String hash(Path path) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid backup entry");
         try (var stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
             var digest = MessageDigest.getInstance("SHA-256");

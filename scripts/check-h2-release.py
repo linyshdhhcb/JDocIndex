@@ -33,6 +33,11 @@ def check(archive, root):
     java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
             "-cp", os.pathsep.join(["lib/*", "classes"])]
     cli = java + ["dev.docindex.app.DocIndexMain"]
+    if "--module-path" in sys.argv:
+        java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED,xberg",
+                "--module-path", "lib", "--add-modules", "ALL-MODULE-PATH", "-cp", "classes"]
+        cli = java + ["-m", "docindex.task.sdk/dev.docindex.app.DocIndexMain"]
+        subprocess.run(java + ["--validate-modules"], cwd=home, env=env, check=True, timeout=60)
 
     def run(*args):
         return subprocess.run(args, cwd=home, env=env, stdout=subprocess.PIPE, text=True,

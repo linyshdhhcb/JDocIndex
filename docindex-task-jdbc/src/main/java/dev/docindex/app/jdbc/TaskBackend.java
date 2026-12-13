@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.task.TaskProvider;
 import dev.docindex.task.TaskStore;

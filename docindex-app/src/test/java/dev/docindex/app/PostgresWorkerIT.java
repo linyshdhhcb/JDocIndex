@@ -1,5 +1,9 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+import dev.docindex.app.pg.*;
+
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;

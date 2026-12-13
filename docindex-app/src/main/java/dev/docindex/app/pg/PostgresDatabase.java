@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;

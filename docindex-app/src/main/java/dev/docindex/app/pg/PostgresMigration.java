@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
@@ -11,7 +14,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
-import static dev.docindex.app.JdbcJobs.*;
+import static dev.docindex.app.jdbc.JdbcJobs.*;
 
 /** Offline copy. No source rows or files are modified. Only a fully validated collection becomes visible. */
 final class PostgresMigration {
@@ -39,7 +42,7 @@ final class PostgresMigration {
         }
         var profile = new PostgresCollections(pg).require(config.namespace(), name);
         var jobs = new JdbcCatalog(target, config, binding).jobs(PostgresMapping.task(profile), null);
-        var version = config.options().pipeline().version();
+        var version = TaskSettings.pipeline(config.options()).version();
         String json = JSON.writeValueAsString(profile);
         try (var guard = PostgresMaintenance.lease(pg, null, false); var out = target.getConnection()) {
             if (guard == null) throw new IOException("maintenance busy");
@@ -81,7 +84,7 @@ final class PostgresMigration {
             }
             if (!stamp.equals(stamp(in, profile.id()))) throw new IOException("source changed during migration");
             jobs.profile(out, true);
-            update(out, "INSERT INTO jdi_catalog_v1 VALUES (?,?,?,?)", jobs.scope, jobs.ns, name, json);
+            update(out, "INSERT INTO jdi_catalog_v1 VALUES (?,?,?,?)", jobs.scope, profile.namespace(), name, json);
             int count = publish(in, out, jobs, profile, version);
             out.commit();
             return count;

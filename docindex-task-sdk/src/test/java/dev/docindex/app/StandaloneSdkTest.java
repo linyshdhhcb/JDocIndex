@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.task.TaskStore;
 import org.h2.jdbcx.JdbcConnectionPool;
@@ -15,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class StandaloneSdkTest {
     @Test void providerAndLegacySdkShareTheSameQueue(@TempDir Path root) throws Exception {
         for (String name : new String[]{"org.postgresql.Driver", "org.flywaydb.core.Flyway",
-                "dev.docindex.store.postgres.PostgresOutbox", "dev.docindex.app.PostgresTasks",
+                "dev.docindex.store.postgres.PostgresOutbox", "dev.docindex.app.pg.PostgresTasks",
                 "dev.docindex.job.dbscheduler.DbSchedulerWorker"}) {
             assertThrows(ClassNotFoundException.class, () -> Class.forName(name));
         }

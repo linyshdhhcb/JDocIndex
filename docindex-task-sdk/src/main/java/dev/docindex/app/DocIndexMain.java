@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.core.parser.MarkdownIrParser;
 import dev.docindex.core.parser.LocalDocumentProcessor;

@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Path;

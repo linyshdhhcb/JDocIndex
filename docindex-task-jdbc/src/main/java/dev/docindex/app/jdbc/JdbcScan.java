@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.task.TaskStore.CollectionProfile;
@@ -8,10 +8,10 @@ import java.nio.channels.*;
 import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
-import static dev.docindex.app.JdbcJobs.*;
+import static dev.docindex.app.jdbc.JdbcJobs.*;
 
 /** One scan per managed root and rule. Never prune before a complete second inventory. */
-final class JdbcScan implements ScanFiles.Session {
+public final class JdbcScan implements ScanFiles.Session {
     private final JdbcJobs jobs;
     private final UUID id = UUID.randomUUID();
     private final String scope;
@@ -27,7 +27,7 @@ final class JdbcScan implements ScanFiles.Session {
         channel = lock(managed.resolve("scan-" + scope + ".lock"));
     }
 
-    static FileChannel lock(Path path) throws IOException {
+    public static FileChannel lock(Path path) throws IOException {
         var channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
         try {
             if (channel.tryLock() == null) throw new IOException("maintenance busy");
@@ -91,7 +91,7 @@ final class JdbcScan implements ScanFiles.Session {
 
     private record Candidate(UUID id, String snapshot, String artifact) {}
 
-    static TaskBackend.Gc gc(JdbcJobs jobs, Path root, int days, boolean apply) throws SQLException, IOException {
+    public static TaskBackend.Gc gc(JdbcJobs jobs, Path root, int days, boolean apply) throws SQLException, IOException {
         var candidates = jobs.tx(c -> {
             var list = new ArrayList<Candidate>();
             try (var s = sql(c, """

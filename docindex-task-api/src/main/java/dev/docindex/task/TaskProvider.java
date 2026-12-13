@@ -15,6 +15,7 @@ public interface TaskProvider<C, S extends TaskStore> {
         try (var connection = database.getConnection()) {
             product = connection.getMetaData().getDatabaseProductName();
         }
+        TaskProvider.class.getModule().addUses(type);
         P selected = null;
         for (var provider : ServiceLoader.load(type)) {
             if (!provider.supports(product)) continue;

@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk.Scope;
@@ -23,9 +26,9 @@ import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 /** One PostgreSQL snapshot for both project schemas and their immutable file references. */
-final class IndexBackup {
+public final class IndexBackup {
     private static final ObjectMapper JSON = new ObjectMapper();
-    static Report backup(PGSimpleDataSource db, Path data, Path destination, Path bin)
+    public static Report backup(PGSimpleDataSource db, Path data, Path destination, Path bin)
             throws SQLException, IOException, InterruptedException {
         Path root = data.toRealPath();
         Path archive = destination.toAbsolutePath().normalize();
@@ -67,7 +70,7 @@ final class IndexBackup {
         }
     }
 
-    static Report restore(PGSimpleDataSource db, Path data, Path source, Path bin)
+    public static Report restore(PGSimpleDataSource db, Path data, Path source, Path bin)
             throws SQLException, IOException, InterruptedException {
         Path archive = source.toRealPath();
         Path target = data.toAbsolutePath().normalize();

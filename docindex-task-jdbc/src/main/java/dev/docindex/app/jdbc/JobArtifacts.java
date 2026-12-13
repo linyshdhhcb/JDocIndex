@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.DocumentChunk;
@@ -17,17 +17,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import java.util.LinkedHashSet;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 
 /** Shared native execution, ownership polling and review evidence checks for both worker backends. */
-final class JobArtifacts {
+public final class JobArtifacts {
     private JobArtifacts() {}
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
-    static String provenance(DocumentChunk chunk, Prepared prepared, String inputHash, Integer actualTokens,
+    public static String provenance(DocumentChunk chunk, Prepared prepared, String inputHash, Integer actualTokens,
                              boolean cacheHit, Integer maxTokens) throws IOException {
         var counts = new java.util.LinkedHashMap<String, Object>();
         counts.put("estimatedTokens", chunk.estimatedTokens());
@@ -41,9 +41,9 @@ final class JobArtifacts {
                 "headingPath", chunk.headingPath(), "inputSha256", inputHash));
     }
 
-    @FunctionalInterface interface Current { boolean get() throws SQLException; }
+    @FunctionalInterface public interface Current { boolean get() throws SQLException; }
 
-    static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,
+    public static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,
                       Integer maxTokens, Current current) throws IOException, InterruptedException, SQLException {
         // Interrupting this task also stops the supervised native child and its descendants.
         try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
@@ -69,7 +69,7 @@ final class JobArtifacts {
         }
     }
 
-    static Prepared approved(LocalDocumentProcessor processor, Path artifactRoot, Scope scope,
+    public static Prepared approved(LocalDocumentProcessor processor, Path artifactRoot, Scope scope,
                              String inputHash, String ref, String manifest, String quality, int count) throws IOException {
         var artifact = FrozenIndexDocument.read(artifactRoot, ref, scope, inputHash);
         if (!artifact.reviewable() || processor.policy() != artifact.policy() || !manifest.equals(artifact.manifestHash())
@@ -80,20 +80,30 @@ final class JobArtifacts {
         return artifact;
     }
 
-    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
+    public static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, MAX_INPUT_BYTES);
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot, Duration.ofMinutes(2),
                 64 * 1024, 16 * 1024 * 1024);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy());
     }
 
-    static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
+    public static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
         var ocr = pipeline.ocr();
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
-        String classPath = Arrays.stream(System.getProperty("java.class.path").split(Pattern.quote(File.pathSeparator)))
+        // The parser JVM uses an isolated class path even when its host runs on the module path.
+        var paths = new LinkedHashSet<String>();
+        if (JobArtifacts.class.getModule().isNamed()) {
+            ModuleLayer.boot().configuration().modules().stream()
+                    .flatMap(module -> module.reference().location().stream())
+                    .filter(uri -> "file".equals(uri.getScheme()))
+                    .map(uri -> Path.of(uri).toString()).forEach(paths::add);
+        }
+        Arrays.stream(System.getProperty("java.class.path", "").split(Pattern.quote(File.pathSeparator)))
+                .filter(entry -> !entry.isBlank())
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
-                .collect(Collectors.joining(File.pathSeparator));
+                .forEach(paths::add);
+        String classPath = String.join(File.pathSeparator, paths);
         var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP, "-Xmx512m", "--enable-preview",
                 "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
         if (pipeline.excelProvider() != null) {
@@ -109,8 +119,8 @@ final class JobArtifacts {
         return List.copyOf(command);
     }
 
-    static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
-    static dev.docindex.api.InputSnapshot capture(Path root, String name, dev.docindex.task.TaskStore.Source source) throws IOException {
+    public static final long MAX_INPUT_BYTES = 50L * 1024 * 1024;
+    public static dev.docindex.api.InputSnapshot capture(Path root, String name, dev.docindex.task.TaskStore.Source source) throws IOException {
         try (var stream = source.open()) {
             return new LocalInputSnapshotStore(root, MAX_INPUT_BYTES).capture(stream, name);
         }

@@ -1,12 +1,12 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 
-final class ManagedFiles {
-    static void remove(Path root, String snapshot, String artifact) throws IOException {
+public final class ManagedFiles {
+    public static void remove(Path root, String snapshot, String artifact) throws IOException {
         if (snapshot != null) {
             var ref = snapshot;
             if (!ref.matches("input-[a-zA-Z0-9_-]+/document[.][a-zA-Z0-9]{1,16}")) {

@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.rag.adapters.JdbcRagKeys;
@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.util.*;
 
-import static dev.docindex.app.JdbcJobs.*;
+import static dev.docindex.app.jdbc.JdbcJobs.*;
 import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */
@@ -59,13 +59,13 @@ public final class JdbcCatalog implements TaskBackend.Projected {
 
     void restrict(JdbcRagKeys.Session credential) { session = credential; }
 
-    JdbcCatalog(DataSource db, TaskSettings config, JobEmbeddings binding) {
+    public JdbcCatalog(DataSource db, TaskSettings config, JobEmbeddings binding) {
         this.db = db;
         this.config = config;
         this.binding = binding;
     }
 
-    JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
+    public JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
         if (!p.namespace().equals(config.namespace()) || !accepts(p))
             throw new IllegalArgumentException("collection profile mismatch");
         var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());

@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.core.snapshot.LocalInputSnapshotStore;
 import dev.docindex.api.InputSnapshot;
@@ -14,14 +14,14 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-final class ScanFiles {
+public final class ScanFiles {
     private static final boolean WINDOWS = java.io.File.separatorChar == '\\';
     private static final String RULE = WINDOWS ? "relative-sha256-v1-folded" : "relative-sha256-v1";
-    interface Factory {
+    public interface Factory {
         Session open(Path managed, String path, String rule) throws SQLException, IOException;
     }
 
-    interface Session extends AutoCloseable {
+    public interface Session extends AutoCloseable {
         boolean ingest(String relative, InputSnapshot snapshot, String pipeline) throws SQLException;
         TaskBackend.Scan complete(int size) throws SQLException;
         default void fail(String relative) throws SQLException {}
@@ -30,7 +30,7 @@ final class ScanFiles {
 
     private record Entry(Path path, Object identity, long size, FileTime modified) {}
 
-    static TaskBackend.Scan run(Path directory, Path snapshots, long maxBytes, String pipeline, Factory factory)
+    public static TaskBackend.Scan run(Path directory, Path snapshots, long maxBytes, String pipeline, Factory factory)
             throws IOException, SQLException {
         if (Files.isSymbolicLink(directory)) throw new IOException("Scan root must not be a link");
         Path root = directory.toRealPath();

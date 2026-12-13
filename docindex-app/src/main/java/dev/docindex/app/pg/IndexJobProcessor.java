@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.api.DocumentChunk.Scope;
@@ -20,7 +23,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-final class IndexJobProcessor {
+public final class IndexJobProcessor {
     private static final int BATCH_SIZE = 16;
     private final PostgresIndexWork work;
     private final LocalDocumentProcessor processor;
@@ -29,12 +32,12 @@ final class IndexJobProcessor {
     private final Path artifactRoot;
     private final String pipelineVersion;
 
-    IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
+    public IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
                       Path dataRoot, String pipelineVersion) {
         this(work, processor, JobEmbeddings.nativeClient(embedding), dataRoot, pipelineVersion);
     }
 
-    IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, JobEmbeddings embedding,
+    public IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, JobEmbeddings embedding,
                       Path dataRoot, String pipelineVersion) {
         this.work = work;
         this.processor = processor;
@@ -44,7 +47,7 @@ final class IndexJobProcessor {
         this.pipelineVersion = pipelineVersion;
     }
 
-    void execute(Claim claim) throws SQLException, IOException, InterruptedException {
+    public void execute(Claim claim) throws SQLException, IOException, InterruptedException {
         try (var lease = work.protect(claim.jobId())) {
             if (lease == null) throw new IOException("Generation under maintenance");
             executeProtected(claim);

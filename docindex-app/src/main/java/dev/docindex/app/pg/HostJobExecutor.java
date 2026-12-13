@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import dev.docindex.job.dbscheduler.DbSchedulerWorker.Handler;
 import dev.docindex.store.postgres.PostgresIndexWork.Claim;
@@ -13,7 +16,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 /** Keep the scheduler claim alive until the borrowed executor finishes the job. */
-record HostJobExecutor(Executor executor, Handler handler) implements Handler {
+public record HostJobExecutor(Executor executor, Handler handler) implements Handler {
     @Override
     public void execute(Claim claim) throws SQLException, IOException, InterruptedException {
         var started = new CountDownLatch(1);

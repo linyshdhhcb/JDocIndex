@@ -1,5 +1,8 @@
 package dev.docindex.app;
 
+import dev.docindex.app.jdbc.*;
+
+
 import dev.docindex.task.TaskStore.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -7,7 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.core.parser.ParserProcessRunner;
 import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
-import dev.docindex.app.JobEmbeddings.Profile;
+import dev.docindex.app.jdbc.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.adapters.JsonEndpoint;
 import dev.docindex.rag.adapters.OpenAiModels;

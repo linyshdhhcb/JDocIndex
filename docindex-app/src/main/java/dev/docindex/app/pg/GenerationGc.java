@@ -1,4 +1,7 @@
-package dev.docindex.app;
+package dev.docindex.app.pg;
+
+import dev.docindex.app.*;
+import dev.docindex.app.jdbc.*;
 
 import dev.docindex.store.postgres.PostgresMaintenance;
 
@@ -10,10 +13,10 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.UUID;
 
-final class GenerationGc {
-    record Report(boolean applied, int candidates, int purged, int expiredCacheEntries) {}
+public final class GenerationGc {
+    public record Report(boolean applied, int candidates, int purged, int expiredCacheEntries) {}
 
-    static Report run(DataSource db, Path data, UUID collection, int days, boolean apply)
+    public static Report run(DataSource db, Path data, UUID collection, int days, boolean apply)
             throws IOException, SQLException {
         try (var maintenance = PostgresMaintenance.lease(db, null, false)) {
             if (maintenance == null) throw new IOException("Maintenance already running");

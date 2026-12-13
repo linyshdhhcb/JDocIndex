@@ -84,7 +84,7 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 `./mvnw -pl docindex-task-sdk -am verify` builds the SDK, CLI, HTTP server and H2 worker without the PostgreSQL store, driver, Flyway or db-scheduler. Add H2 2.4.240 to the runtime classpath. Recompile pre-release clients against dev.docindex.task.TaskStore records. The SQL schema and HTTP payloads are unchanged.
 
 - 新调用方使用 `dev.docindex.task.TaskStore`。公共记录、任务操作和 `TaskProvider` 位于 docindex-task-api。
-- docindex-task-jdbc 提供 `TaskBackend`、H2 持久队列、文件扫描和维护。为 JDBC 产品实现 `TaskBackend` 后，在 META-INF/services/dev.docindex.app.TaskBackend 注册提供者。产品名匹配必须唯一。启动调度器的调用方负责关闭它，连接池和外部线程池仍由宿主关闭。
+- docindex-task-jdbc 提供 `TaskBackend`、H2 持久队列、文件扫描和维护。为 JDBC 产品实现 `TaskBackend` 后，在 META-INF/services/dev.docindex.app.jdbc.TaskBackend 注册提供者。产品名匹配必须唯一。启动调度器的调用方负责关闭它，连接池和外部线程池仍由宿主关闭。
 - docindex-task-sdk 保留原入口与返回类型，连接配置和备份命令支持 H2 与完整发行版的 PostgreSQL 扩展。第三方后端需要自行提供 DataSource 和运维工具。跨库导入需要完整发行版、H2 驱动及独立目标库。
 - 旧 H2 库不需要为了启用投影更改表结构。快照以当前来源和活动任务 UUID 的有序摘要标识版本，依赖已发布分块不可变。禁止绕开任务链路原地改写分块。
 
@@ -105,3 +105,13 @@ try (var projection = new LuceneProjection(newPath);
 HNSW returns candidates for cosine rescoring. Every query verifies the active generation and reads authorized results from SQL. Stale generations or insufficient visible candidates trigger exact search. Rebuild after publishing or deleting tasks to regain acceleration. The generation check reads all active source IDs, so benchmark with your actual source count. PostgreSQL uses its native retrieval. Only the Java API opts in to this projection.
 
 `TaskScaleTest` uses 100 synthetic published jobs and 100,000 deterministic 64-dimensional vectors in H2 memory by default. Set `-Dtask.scale.file=true` for the [file-backed run](../integrations/lucene/README.md). It times retrieval via the original DocumentIndexer, with 30 exact comparisons and 240 requests across eight threads. Bulk SQL fixtures exclude parsing, inference services and ingest throughput. Its recall measures agreement with exact cosine ranking, not relevance on a labeled corpus.
+
+## JPMS
+
+公共 API、任务契约、JDBC 运行时和 SDK 提供显式模块描述符。Java 包分别由各自模块拥有。使用 `requires docindex.task.sdk;`，直接使用任务契约时用 `requires docindex.task.api;`。JDBC 的公开类型位于 dev.docindex.app.jdbc，PostgreSQL 提供者位于 dev.docindex.app.pg。其余依赖包含自动模块。独立 H2 包可运行
+
+```sh
+java --enable-preview --module-path lib --add-modules ALL-MODULE-PATH -m docindex.task.sdk/dev.docindex.app.DocIndexMain migrate
+```
+
+`python scripts/check-h2-release.py PATH_TO_ZIP --module-path` 验证模块解析、SDK、CLI、HTTP、解析子进程、授权与备份恢复。
