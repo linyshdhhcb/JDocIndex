@@ -239,3 +239,22 @@ Build with `python scripts/package-release.py --platform linux-x64 --bundle-onnx
 运行 `python scripts/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
 
 The single-host distributed gate verifies the real release contract, individual query node loss and simultaneous process termination followed by recovery from persistent volumes. The cold read timer starts after readiness. It does not simulate physical power loss, multi-host network partitions, storage loss or quorum failover. Kafka, etcd and object storage each run a single instance.
+
+## JDBC disk index
+
+多写入者可以使用单独的 JdbcRagIndex。宿主提供 H2 2.4.240 文件库的 DataSource，显式建表，驱动仅在本项目测试作用域使用。示例中 authenticatedTenant 来自已经验证的身份，allowedSources 是宿主签发的不可变来源集合。不要直接接受请求中的租户、权限或数据源。一个实例只绑定一个授权上下文。策略必须线程安全、快速且无需远程访问。
+
+```java
+JdbcRagIndex.install(db); // provisioning only
+var index = new JdbcRagIndex(db, authenticatedTenant, "manuals", model,
+    (tenant, collection, source, action) -> switch (action) {
+        case QUERY -> !allowedSources.isEmpty();
+        case SEARCH -> allowedSources.contains(source);
+        case PUT, DELETE -> false;
+    });
+var result = index.search("pump pressure", 5);
+```
+
+写端需单独授权 PUT 和 DELETE。先在事务外编码，再按来源加行锁，事务提交正文、范围与向量。重复修订且正文和范围不变时返回 false，旧修订或冲突内容被拒绝。删除保留墓碑。模型身份和维度参与隔离，切换模型需要重新建库。库中含明文，使用受限目录、最小权限和加密备份。调用方拥有连接池。
+
+This independent SearchPort uses versioned tables jdi_source_v1 and jdi_chunk_v1. H2 was tested on disk. No driver is required by the core. It scans cosine distances exactly in bounded pages under a serializable transaction and fetches source bodies for the top results. Scores are (cosine + 1) / 2. A returned Passage includes its entire authorized source. Memory depends on the winning documents, driver buffers and in-flight writes. Per write limits are 16 million UTF-16 units and 16 million vector components. This is a linear scan, intended for bounded collections. Use the existing ANN adapters for approximate search. No automatic migration, workflow lease, approval or outbox is implied. Keep original catalogs unchanged and reingest from verified sources when switching.
