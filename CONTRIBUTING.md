@@ -1,5 +1,16 @@
 # 参与 JDocIndex 开发
 
+欢迎用中文或英文提交问题和改进。请先搜索[已有 Issue](https://github.com/linyshdhhcb/JDocIndex/issues)，再选择[缺陷、功能或文档模板](https://github.com/linyshdhhcb/JDocIndex/issues/new/choose)。安全问题请遵循[私密报告流程](SECURITY.md)。
+
+## First contribution
+
+1. Check [open issues](https://github.com/linyshdhhcb/JDocIndex/issues) or [submit a report](https://github.com/linyshdhhcb/JDocIndex/issues/new/choose) in English or Chinese. Follow the [security policy](SECURITY.md) for suspected vulnerabilities.
+2. Fork the repository, create a branch and reproduce the problem using [synthetic data](docs/quickstart.md). Keep a pull request focused on one behavior. Include tests and update the affected documentation.
+3. Run `python scripts/check-harness.py` with Python 3.11+ and Node.js. For Java changes, use JDK 25 and run the relevant Maven tests. For example, `./mvnw -pl docindex-task-sdk -am verify` checks the standalone task SDK. On Windows use `.\mvnw.cmd`.
+4. Describe the environment, observed results and remaining gaps in the [pull request](.github/pull_request_template.md). Use redistributable samples and remove private data.
+
+## 开发准备
+
 从 [当前交接](docs/development/handoff.md) 选择当前阶段。先确认变更所依据的蓝图章节和走通的真实入口。提交按可验证的行为拆分，连同接口、迁移和必要文档一起交付。
 
 ## Java 与构建规范
