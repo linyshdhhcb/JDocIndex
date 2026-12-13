@@ -46,3 +46,9 @@ docker compose -p jdocindex-offline -f compose.json up -d --wait --no-build --pu
 ```
 
 第三条命令会显示令牌，只在私密终端执行。默认集合为 `docs`，保留人工复核。不要使用 `down -v`，它会删除数据和凭据。升级前同时备份数据库、凭据和文档卷。架构不匹配、文件损坏或模型缺失时，请重新准备对应版本的整包。
+
+## 验收记录
+
+2026-12-14 在 Docker Desktop Linux amd64、Compose 2.32.4、Buildx 0.20.1 上复用本地 all-minilm:22m。校验归档后删除本次构建的三个标签，运行 install.py 重新导入并校验层。内部网络下应用、PostgreSQL、Ollama 均健康。通过 HTTP 提交内置样例，校验原文、报告摘要并批准。保留卷重建全部容器后，pressure 检索返回原值 001.50 bar。未验证隔离物理网络或 ARM64。
+
+可在一次性环境用 `python scripts/check-quickstart.py --offline <包目录>` 重跑。该命令使用随机 Compose 项目并删除自己的数据卷。首次导入验收应使用没有该批标签的引擎，避免覆盖既有标签。
