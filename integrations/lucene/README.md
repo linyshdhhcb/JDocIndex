@@ -1,0 +1,27 @@
+# JDBC 向量检索加速 / Lucene HNSW
+
+在 JDK 25 下执行 `mvn -Plucene -pl integrations/lucene -am verify`。仅启用该 profile 时构建 docindex-lucene。宿主显式依赖此模块，默认 SDK、CLI 和 JDBC 精确检索均无需 Lucene。
+
+升级时停止旧写端，使用管理员账号重跑 `JdbcRagIndex.install(db)`，授予写端对 jdi_generation_v1 的读写权限，读端只读。保留原始数据。旧库在首次真实变更前没有版本标记，继续使用精确检索。禁止直接改表或混用旧写端。构建账户须能读取该范围全部向量，快照按敏感数据保护，目录不可由请求方指定。
+
+```java
+// Build once during a quiet period. Choose a new, nonexistent directory each time.
+LuceneProjection.build(adminDb, catalog.scopeId(), newDirectory);
+try (var projection = new LuceneProjection(newDirectory)) {
+    var authorized = keys.authenticate(token);
+    var hits = authorized.accelerated(projection).search(query, 10);
+}
+```
+
+Reuse one reader across requests for the same catalog. Publish only completed builds, swap readers in the host and close the previous reader after requests drain. Discard failed build directories. A write changes a random generation tag in the same transaction as the rows. A concurrent change during construction rejects the build. A stale tag, missing candidate, insufficient candidates or denied candidate triggers exact search. A different scope fails binding. Reader I/O failures propagate. Monitor build freshness and query latency. Rebuild after writes to restore acceleration. This is an immutable snapshot for read-heavy collections, limited to 1024 dimensions. Larger models should use exact search or a compatible vector store. Do not truncate embeddings.
+
+## 2026-12-13 本机测量
+
+Windows x64，JDK 25，H2 文件库，100 份文档共 100,000 个分块，64 维固定种子随机向量。30 个未入库查询交替走 JDBC 精确扫描和 HNSW，逐项比较前十条证据与分数。并发测试另用 8 个线程执行 240 次查询。延迟单位为毫秒。
+
+| 运行 | 精确 P50 / P95 | 加速 P50 / P95 | Recall@10 | 并发 QPS / P95 |
+| --- | --- | --- | --- | --- |
+| 独立 JVM，768 MiB 堆上限 | 308.11 / 527.78 | 16.14 / 41.15 | 296/300 | 389.6 / 28.98 |
+| Maven ScaleTest | 252.85 / 348.02 | 17.94 / 34.09 | 296/300 | 338.8 / 32.64 |
+
+These measurements include local encoding and catalog access. They exclude remote inference, network database latency and snapshot build time. The graph explores at least 512 neighbors and returns up to twice the requested count for JDBC checks. Approximate retrieval can miss evidence. Use the default exact path when completeness matters. Source isolation, cross-tenant rejection and post-build insertion and deletion are asserted separately. This test does not measure ingestion of 100,000 files or relevance on natural language queries.

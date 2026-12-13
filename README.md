@@ -6,6 +6,8 @@ Windows 本机已跑通文档受理、后台解析、人工复核、向量入库
 
 ## 可组合 RAG / Composable RAG
 
+[可选 Lucene HNSW 加速](integrations/lucene/README.md)适用于读多写少的 JdbcRagIndex。十万分块实测、授权回退和升级步骤见链接。
+
 [多副本集中授权](docs/shared-authorization.md)使用共享 JDBC 库。
 
 [真实文档检索与并发实测](docs/rag-evaluation.md)包含 14 个证据问题、128 个客户端的双租户读写、未命中项和复跑方法。

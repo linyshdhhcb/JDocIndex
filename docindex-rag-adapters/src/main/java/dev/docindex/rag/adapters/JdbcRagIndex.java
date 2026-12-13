@@ -80,6 +80,10 @@ public final class JdbcRagIndex implements SearchPort {
                   PRIMARY KEY(scope_id, source_id, ordinal_no),
                   FOREIGN KEY(scope_id, source_id) REFERENCES jdi_source_v1(scope_id, source_id))
                 """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_generation_v1 (
+                  scope_id CHAR(64) PRIMARY KEY, tag UUID NOT NULL)
+                """);
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -215,6 +219,13 @@ public final class JdbcRagIndex implements SearchPort {
                             if ((i + 1) % 64 == 0 || i + 1 == spans.size()) s.executeBatch();
                         }
                     }
+                    try (var update = sql(c, "UPDATE jdi_generation_v1 SET tag=? WHERE scope_id=?",
+                            UUID.randomUUID(), scope)) {
+                        if (update.executeUpdate() == 0) {
+                            try (var insert = sql(c, "INSERT INTO jdi_generation_v1 VALUES (?,?)",
+                                    scope, UUID.randomUUID())) { insert.executeUpdate(); }
+                        }
+                    }
                     return true;
                 });
             } catch (IOException failure) {
@@ -247,40 +258,64 @@ public final class JdbcRagIndex implements SearchPort {
 
     /** QUERY is checked with the empty source before inference. SEARCH filters each actual source before ranking. */
     @Override public List<Retrieval.Hit> search(String query, int limit) throws IOException, InterruptedException {
+        return search(query, limit, null);
+    }
+
+    public record ChunkKey(String sourceId, int ordinal) {}
+    public interface Projection {
+        String scopeId();
+        UUID generation();
+        List<ChunkKey> nearest(List<Float> vector, int count) throws IOException;
+    }
+
+    public String scopeId() { return scope; }
+
+    public static UUID generation(Connection c, String scope) throws SQLException {
+        try (var s = sql(c, "SELECT tag FROM jdi_generation_v1 WHERE scope_id=?", scope);
+             var rows = s.executeQuery()) {
+            return rows.next() ? rows.getObject(1, UUID.class) : null;
+        }
+    }
+
+    /** Optional, trusted immutable candidate index. Authorization and scoring stay in JDBC. */
+    public SearchPort accelerated(Projection projection) {
+        if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("wrong projection scope");
+        return (query, limit) -> search(query, limit, projection);
+    }
+
+    private List<Retrieval.Hit> search(String query, int limit, Projection projection)
+            throws IOException, InterruptedException {
         if (!access.permits(tenant, collection, "", Action.QUERY)) throw new SecurityException("access denied");
         if (query.isBlank() || query.length() > 8192 || limit < 1 || limit > 1000)
             throw new IllegalArgumentException("invalid search");
         verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
+        UUID tag = projection == null ? null : Objects.requireNonNull(projection.generation());
+        var keys = projection == null ? Set.<ChunkKey>of()
+                : Set.copyOf(projection.nearest(vector, Math.min(2048, limit * 2)));
         return transaction(Connection.TRANSACTION_SERIALIZABLE, c -> {
             var best = new PriorityQueue<>(ORDER.reversed());
-            int page = Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES));
-            String after = "";
-            int ordinal = -1;
-            while (true) {
-                int count = 0;
-                try (var s = sql(c, """
-                        SELECT v.source_id,d.source_key,d.rev,v.ordinal_no,v.start_pos,v.end_pos,
-                               v.parent_start,v.parent_end,v.embedding
-                        FROM jdi_chunk_v1 v JOIN jdi_source_v1 d
-                          ON v.scope_id=d.scope_id AND v.source_id=d.source_id
-                        WHERE v.scope_id=? AND (v.source_id>? OR (v.source_id=? AND v.ordinal_no>?))
-                        ORDER BY v.source_id,v.ordinal_no LIMIT ?
-                        """, scope, after, after, ordinal, page); var rows = s.executeQuery()) {
-                    while (rows.next()) {
-                        count++;
-                        after = rows.getString(1);
-                        ordinal = rows.getInt(4);
-                        var source = rows.getString(2);
-                        if (!access.permits(tenant, collection, source, Action.SEARCH)) continue;
-                        var span = new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8));
-                        var candidate = new Candidate(after, source, rows.getLong(3), ordinal, span,
-                                similarity(vector, rows.getBytes(9)));
-                        best.add(candidate);
-                        if (best.size() > limit) best.remove();
+            if (keys.size() >= limit && tag.equals(generation(c, scope))) {
+                try (var s = sql(c, ROWS + " AND v.source_id=? AND v.ordinal_no=?", scope)) {
+                    for (var key : keys) {
+                        s.setString(2, key.sourceId());
+                        s.setInt(3, key.ordinal());
+                        try (var rows = s.executeQuery()) {
+                            if (!rows.next() || !offer(rows, vector, best, limit)) {
+                                best.clear();
+                                break;
+                            }
+                        }
                     }
                 }
-                if (count < page) break;
+            }
+            if (best.isEmpty()) {
+                try (var s = sql(c, ROWS, scope)) {
+                    s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) offer(rows, vector, best, limit);
+                    }
+                }
             }
             var documents = new HashMap<String, String>();
             var hits = new ArrayList<Retrieval.Hit>();
@@ -300,5 +335,24 @@ public final class JdbcRagIndex implements SearchPort {
             }
             return List.copyOf(hits);
         });
+    }
+
+    private static final String ROWS = """
+            SELECT v.source_id,d.source_key,d.rev,v.ordinal_no,v.start_pos,v.end_pos,
+                   v.parent_start,v.parent_end,v.embedding
+            FROM jdi_chunk_v1 v JOIN jdi_source_v1 d
+              ON v.scope_id=d.scope_id AND v.source_id=d.source_id
+            WHERE v.scope_id=?
+            """;
+
+    private boolean offer(ResultSet rows, List<Float> vector, Queue<Candidate> best, int limit)
+            throws SQLException, IOException {
+        var source = rows.getString(2);
+        if (!access.permits(tenant, collection, source, Action.SEARCH)) return false;
+        var span = new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8));
+        best.add(new Candidate(rows.getString(1), source, rows.getLong(3), rows.getInt(4), span,
+                similarity(vector, rows.getBytes(9))));
+        if (best.size() > limit) best.remove();
+        return true;
     }
 }

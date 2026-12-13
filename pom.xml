@@ -25,6 +25,12 @@
 
     <profiles>
         <profile>
+            <id>lucene</id>
+            <modules>
+                <module>integrations/lucene</module>
+            </modules>
+        </profile>
+        <profile>
             <id>office</id>
             <dependencyManagement>
                 <dependencies>

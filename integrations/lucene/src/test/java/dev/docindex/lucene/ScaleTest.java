@@ -1,0 +1,94 @@
+package dev.docindex.lucene;
+import org.junit.jupiter.api.Test;
+import dev.docindex.rag.*;
+import dev.docindex.rag.adapters.JdbcRagIndex;
+import org.h2.jdbcx.JdbcConnectionPool;
+import java.nio.file.*;
+import java.util.*;
+
+class ScaleTest {
+    static List<Float> vector(String input) {
+        var random = new SplittableRandom(Long.parseLong(input));
+        var values = new ArrayList<Float>();
+        for (int i = 0; i < 64; i++) values.add(random.nextFloat(-1, 1));
+        return values;
+    }
+
+    @Test void comparesAgainstExactCatalog() throws Exception {
+        Path root = Files.createTempDirectory("jdi-scale");
+        var pool = JdbcConnectionPool.create("jdbc:h2:file:" + root.resolve("db"), "sa", "");
+        try {
+            JdbcRagIndex.install(pool);
+            var model = new EmbeddingModel("random64", 64, 64, inputs -> inputs.stream().map(ScaleTest::vector).toList());
+            var index = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
+            var replica = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
+            var split = Splitters.recursive(8);
+            for (int i = 0; i < 100; i++) {
+                var text = new StringBuilder();
+                for (int j = 0; j < 1000; j++) text.append(10000000 + i * 1000 + j);
+                index.put("doc" + i, 1, text.toString(), split);
+            }
+            System.out.println("inserted 100000");
+            var path = root.resolve("ann");
+            LuceneProjection.build(pool, index.scopeId(), path);
+            try (var ann = new LuceneProjection(path)) {
+                var fast = replica.accelerated(ann);
+                var denied = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> s.isEmpty());
+                if (!denied.accelerated(ann).search("10000000", 10).isEmpty()) throw new AssertionError();
+                try {
+                    new JdbcRagIndex(pool, "b", "docs", model, (t,c,s,a) -> true).accelerated(ann);
+                    throw new AssertionError();
+                } catch (IllegalArgumentException expected) {}
+                var exact = new long[30];
+                var approx = new long[30];
+                int hits = 0;
+                for (int i = 0; i < exact.length; i++) {
+                    String query = Integer.toString(20000000 + i);
+                    long start = System.nanoTime();
+                    var truth = index.search(query, 10);
+                    exact[i] = System.nanoTime() - start;
+                    start = System.nanoTime();
+                    var result = fast.search(query, 10);
+                    approx[i] = System.nanoTime() - start;
+                    hits += result.stream().filter(truth::contains).count();
+                }
+                for (var times : List.of(exact, approx)) {
+                    Arrays.sort(times);
+                    System.out.printf("p50 %.2f p95 %.2f ms%n", times[14]/1e6, times[28]/1e6);
+                }
+                System.out.println("recall " + hits + "/300");
+                if (hits < 270) throw new AssertionError();
+                long started = System.nanoTime();
+                var latencies = new long[240];
+                try (var executor = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+                    var tasks = new ArrayList<java.util.concurrent.Future<?>>();
+                    for (int i = 0; i < latencies.length; i++) {
+                        int slot = i;
+                        tasks.add(executor.submit(() -> {
+                            long before = System.nanoTime();
+                            var result = fast.search(Integer.toString(20000000 + slot), 10);
+                            if (result.size() != 10) throw new AssertionError();
+                            latencies[slot] = System.nanoTime() - before;
+                            return null;
+                        }));
+                    }
+                    for (var task : tasks) task.get();
+                }
+                Arrays.sort(latencies);
+                System.out.printf("8 threads %.1f qps p95 %.2f ms%n",
+                        latencies.length * 1e9 / (System.nanoTime() - started), latencies[227]/1e6);
+                index.put("fresh", 1, "30000000", split);
+                if (!fast.search("30000000", 1).getFirst().passage().source().equals("fresh"))
+                    throw new AssertionError();
+                index.delete("fresh", 2);
+                if (!fast.search("30000000", 1).equals(index.search("30000000", 1))) throw new AssertionError();
+                System.out.println("PASS");
+            }
+        } finally {
+            pool.dispose();
+            try (var files = Files.walk(root)) {
+                for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
+            }
+        }
+    }
+}

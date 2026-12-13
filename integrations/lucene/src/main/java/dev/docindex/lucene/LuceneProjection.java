@@ -1,0 +1,115 @@
+package dev.docindex.lucene;
+
+import dev.docindex.rag.adapters.JdbcRagIndex;
+import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
+import org.apache.lucene.document.*;
+import org.apache.lucene.index.*;
+import org.apache.lucene.search.*;
+import org.apache.lucene.store.FSDirectory;
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.file.*;
+import java.sql.*;
+import java.util.*;
+
+/** Immutable HNSW snapshot. Only the privileged builder needs catalog access. */
+public final class LuceneProjection implements JdbcRagIndex.Projection, AutoCloseable {
+    private final FSDirectory directory;
+    private final DirectoryReader reader;
+    private final IndexSearcher searcher;
+    private final String scope;
+    private final UUID tag;
+
+    public LuceneProjection(Path path) throws IOException {
+        directory = FSDirectory.open(path);
+        try {
+            reader = DirectoryReader.open(directory);
+            try {
+                var metadata = reader.getIndexCommit().getUserData();
+                scope = Objects.requireNonNull(metadata.get("jdi.scope"));
+                tag = UUID.fromString(metadata.get("jdi.tag"));
+                searcher = new IndexSearcher(reader);
+            } catch (IOException | RuntimeException error) {
+                reader.close();
+                throw error;
+            }
+        } catch (IOException | RuntimeException error) {
+            directory.close();
+            throw error;
+        }
+    }
+
+    public String scopeId() { return scope; }
+    public UUID generation() { return tag; }
+
+    public static void build(DataSource db, String scope, Path target) throws SQLException, IOException {
+        UUID tag;
+        try (var c = db.getConnection()) {
+            tag = JdbcRagIndex.generation(c, scope);
+            if (tag == null) throw new IOException("no versioned writes for scope");
+        }
+        Files.createDirectory(target);
+        var config = new IndexWriterConfig().setCommitOnClose(false);
+        try (var directory = FSDirectory.open(target); var writer = new IndexWriter(directory, config)) {
+            String source = "";
+            int ordinal = -1;
+            while (true) {
+                var page = new ArrayList<Document>();
+                try (var c = db.getConnection(); var s = c.prepareStatement("""
+                        SELECT source_id, ordinal_no, embedding FROM jdi_chunk_v1
+                        WHERE scope_id=? AND (source_id,ordinal_no)>(?,?)
+                        ORDER BY source_id, ordinal_no LIMIT 1024
+                        """)) {
+                    s.setQueryTimeout(60);
+                    s.setString(1, scope);
+                    s.setString(2, source);
+                    s.setInt(3, ordinal);
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) {
+                            source = rows.getString(1);
+                            ordinal = rows.getInt(2);
+                            var bytes = rows.getBytes(3);
+                            if (bytes.length % 4 != 0 || bytes.length > 4096)
+                                throw new IOException("expected at most 1024 float dimensions");
+                            var vector = new float[bytes.length / 4];
+                            ByteBuffer.wrap(bytes).asFloatBuffer().get(vector);
+                            var doc = new Document();
+                            doc.add(new StoredField("source", source));
+                            doc.add(new StoredField("ordinal", ordinal));
+                            doc.add(new KnnFloatVectorField("v", vector, VectorSimilarityFunction.COSINE));
+                            page.add(doc);
+                        }
+                    }
+                }
+                for (var doc : page) writer.addDocument(doc);
+                if (page.size() < 1024) break;
+            }
+            try (var c = db.getConnection()) {
+                if (!tag.equals(JdbcRagIndex.generation(c, scope)))
+                    throw new IOException("concurrent modification, discard snapshot");
+            }
+            writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString()).entrySet());
+            writer.commit();
+        }
+    }
+
+    public List<ChunkKey> nearest(List<Float> query, int count) throws IOException {
+        float[] vector = new float[query.size()];
+        for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
+        // Widen graph traversal independently of the number of catalog lookups.
+        int breadth = Math.max(512, count);
+        var hits = searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count);
+        var stored = searcher.storedFields();
+        var keys = new ArrayList<ChunkKey>();
+        for (var hit : hits.scoreDocs) {
+            var doc = stored.document(hit.doc);
+            keys.add(new ChunkKey(doc.get("source"), doc.getField("ordinal").numericValue().intValue()));
+        }
+        return keys;
+    }
+
+    @Override public void close() throws IOException {
+        try { reader.close(); } finally { directory.close(); }
+    }
+}
