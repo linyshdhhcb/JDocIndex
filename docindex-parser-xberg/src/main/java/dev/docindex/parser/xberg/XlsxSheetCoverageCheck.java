@@ -110,7 +110,7 @@ final class XlsxSheetCoverageCheck {
         }
     }
 
-    private static boolean emptySheet(Element root) {
+    static boolean emptySheet(Element root) {
         boolean foundData = false;
         for (var child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (!(child instanceof Element element)) {
@@ -125,6 +125,11 @@ final class XlsxSheetCoverageCheck {
                     return false;
                 }
                 foundData = true;
+            } else if ("pageSetup".equals(element.getLocalName())) {
+                // Print options are attributes. Never ignore nested elements or text.
+                if (element.getElementsByTagName("*").getLength() != 0 || !element.getTextContent().isBlank()) {
+                    return false;
+                }
             } else if (!LAYOUT.contains(element.getLocalName())) {
                 return false;
             }
