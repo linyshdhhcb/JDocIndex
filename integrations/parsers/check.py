@@ -19,7 +19,7 @@ def check(command, backend, sample, expected):
     with tempfile.TemporaryDirectory(prefix="jdi-parser-") as temp:
         output = Path(temp, "out")
         result = subprocess.run([*command, "process", str(sample), "--out", str(output)],
-                                check=True, stdout=subprocess.PIPE, encoding="utf8", timeout=160)
+                                check=True, stdout=subprocess.PIPE, encoding="utf8", timeout=int(os.environ.get("DOCINDEX_PARSER_TIMEOUT_SECONDS", "240")) + 60)
         folder = Path(result.stdout.strip().splitlines()[-1])
         if not folder.resolve().is_relative_to(output.resolve()):
             raise ValueError("Unexpected CLI output directory")
@@ -36,7 +36,11 @@ def check(command, backend, sample, expected):
                 span = page["markdownRange"]
                 content = text.encode("utf-16-le")[2 * span["start"]:2 * span["end"]].decode("utf-16-le")
                 if page["number"] != number or phrase not in content or not any(
-                        r["pdfPage"] == number for chunk in chunks for r in chunk["sourceRanges"]):
+                        phrase in chunk["text"] and r["pdfPage"] == number
+                        and span["start"] <= r["markdownStart"] < r["markdownEnd"] <= span["end"]
+                        and phrase in text.encode("utf-16-le")[
+                            2 * r["markdownStart"]:2 * r["markdownEnd"]].decode("utf-16-le")
+                        for chunk in chunks for r in chunk["sourceRanges"]):
                     raise ValueError("Invalid page attribution")
                 if backend == "paddleocr" and number == len(expected):
                     # Ignore layout whitespace, but compare every character, zero and decimal point.

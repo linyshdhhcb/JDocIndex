@@ -12,7 +12,7 @@
 
 2026-12-14 · 第 06 项验证已有 linux-x64 ZIP。Docker --network none，Linux 6.6.87.2 WSL2、glibc 2.36、JDK 25.0.5.1，解压后执行 `sh bin/docindex process examples/consumer/example.txt --out local`，Markdown 命中 001.50 bar，`python check-host.py` 报告 PASS。启动器自动加入包内 ONNX 路径。
 
-2026-12-14 · 第 33 项新增[独立解析进程](../../integrations/parsers/README.md)。20 项 Java 测试通过，Docling DOCX 与 PaddleOCR 两份 PDF 已通过真实 CLI 处理、分块和复核门禁。MinerU 权重验收独立跟踪。
+2026-12-14 · 第 33 项新增[独立解析进程](../../integrations/parsers/README.md)。20 项 Java 测试通过，Docling DOCX 与 PaddleOCR 两份 PDF 已通过真实 CLI 处理、分块和复核门禁。已用本地权重通过 MinerU 完整模式与无公式模式，四种配置共 7 个 CLI 样例通过。PDF 检查同一分块的原文位置和目标词。
 
 2026-12-14 · Docker Desktop Linux x64 + 独立 Compose v2.32.4。`python scripts/demo.py` 实测 77.22 秒，`python scripts/check-quickstart.py` 实测 68.06 秒，重建后通过新回环端口命中 `001.50 bar`。使用构建缓存，耗时不代表首次下载。修复构建输出被隐藏和 Windows GBK 重定向掩盖原始错误的问题。临时项目已清理。
 
@@ -305,7 +305,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 ## P1 运行前诊断
 
-- doctor 在隔离 JVM 通过 Xberg 查询格式和已配置的 OCR 后端。缺少 OCR 配置的 PNG/JPEG 明确返回 OCR_NOT_CONFIGURED，链接错误单独标识。MinerU 未进入支持矩阵，显式请求时报告 MINERU_NOT_CONFIGURED，不启动外部命令。
+- doctor 在隔离 JVM 通过 Xberg 查询格式和已配置的 OCR 后端。缺少 OCR 配置的 PNG/JPEG 明确返回 OCR_NOT_CONFIGURED，链接错误单独标识。此处仅指 Xberg 自身的 OCR 路径。独立解析器另见第 33 项。Xberg 内置 MinerU 未进入支持矩阵，显式请求时报告 MINERU_NOT_CONFIGURED，不启动外部命令。
 - 离线定向 verify 4 项通过，0 跳过。实测本机 Tesseract 后端探测和关闭 OCR 的图片处理，见 .build/evidence/system-maven/verify-p1-doctor.log。
 
 ## P1 解析进程与结果边界

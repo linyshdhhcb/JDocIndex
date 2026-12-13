@@ -33,3 +33,11 @@ SDK 通过 `PythonParser.load(backend, python, script, revision)` 构建配置�
 脚本 SHA-256、后端与部署版本参与处理指纹。父进程默认限制运行时间为两分钟、结果为 16 MiB，并校验快照哈希。空页不作为确认空白，未通过解析的任务不会自动降级到其他后端。解析结果必须人工复核，OCR 空格与标点可能变化。外部进程仍有运行账号的文件访问权限，应使用受限账号及只读模型目录。项目不附带第三方模型，部署方需单独核对许可证。
 
 The optional Python worker uses the same snapshot, timeout, review and publication pipeline as the Java CLI. Configure one trusted environment per backend. Pin dependency and model revisions, provision weights before starting workers, and rerun `check.py` after changes. This is process isolation, not an operating-system sandbox.
+
+## 验收范围
+
+Windows x64、JDK 25、CPU，使用本地模型。逐个设置上表中的解析器与独立 Python 环境，运行 `python integrations/parsers/check.py --classpath "<发行目录>/lib/*"`。完整 MinerU 验收使用 `DOCINDEX_PARSER_TIMEOUT_SECONDS=240`。脚本在该期限之外为 CLI 额外预留 60 秒。
+
+Docling 通过一份 DOCX。PaddleOCR、MinerU 和 mineru-text 各通过一份中文扫描 PDF 和一份混合 PDF。校验文档摘要、人工复核状态及分块，PDF 还要求目标词同时出现在分块和对应页内的原文范围。启用公式模型不代表公式转写正确。
+
+补充测试使用 GDPval-CN-Seed-Set 本地附件。Docling 处理 12 份 DOCX，PaddleOCR 和 mineru-text 各处理 6 份 PDF（24 页），均产生分块并进入复核。此项仅检查处理链路，没有人工标注准确率。
