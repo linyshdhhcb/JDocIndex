@@ -84,7 +84,7 @@ var bm25 = new Bm25(passages);
 var matches = bm25.retrieve("索引", 20);
 ```
 
-向量权重为零时查询不调用模型。BM25 使用 NFKC、汉字一元与二元词、字母数字词，可替换分词器。首次使用或写入后延迟重建。多路候选按 ID 去重，与活动集合求交，再按权重融合，最多 16 路、每路窗口 1000。归一化 RRF 是相对排名，不能当作概率。自定义 Retrieval.Lane 返回排序 ID，Reranker 只接收授权候选。使用 HttpReranker 会把候选原文发送到外部，需明确授权。真实 HTTP 精排服务尚未验收。
+向量权重为零时查询不调用模型。BM25 使用 NFKC、汉字一元与二元词、字母数字词，可替换分词器。首次使用或写入后延迟重建。多路候选按 ID 去重，与活动集合求交，再按权重融合，最多 16 路、每路窗口 1000。归一化 RRF 是相对排名，不能当作概率。自定义 Retrieval.Lane 返回排序 ID，Reranker 只接收授权候选。使用 HttpReranker 会把候选原文发送到外部，需明确授权。硅基流动 HTTP 精排已在合成输入上通过验收。
 
 Set vector weight to zero for model-free queries. Bm25 can also run independently on passages with a custom analyzer. The lazy lexical index rebuilds after mutations. Add ranked ID lanes via Retrieval.Lane. Each lane contributes weight × 61 / (60 + rank) once per active ID, divided by total weight. RRF is relative rank, not confidence. Slots are limited to 16 lanes and 1,000 candidates per lane. Rerankers must return one bounded score per authorized candidate. HttpReranker sends text to POST rerank and requires indexed relevance_score values. No live HTTP reranker has been verified.
 
@@ -273,3 +273,13 @@ server.createContext("/retrieval", new DifyKnowledge("manual", keys, 8));
 ```
 
 The public knowledge ID is a route alias. Only the bearer credential selects the tenant and collection. The host owns the issuer, passes a trusted authorization policy and protects the HTTP endpoint with TLS and deadlines. For multiple replicas use centralized authorization and revocation. This API does not change the single-token workflow HTTP example.
+
+## SiliconFlow live check
+
+`scripts/SiliconFlowCheck.java` 使用 JDK 25 和发行包 lib/*。只在允许计费与外发合成文本时执行。交互输入密钥或使用 SILICONFLOW_API_KEY，避免把密钥直接放进命令行。验收使用 https://api.siliconflow.cn/v1/，英文问题和两条合成候选。Qwen/Qwen3-VL-Embedding-8B 返回 4096 维，相关与无关余弦相似度分别为 0.66301、0.46303。Qwen/Qwen3-VL-Reranker-8B 得分 0.57067、0.00060。
+
+Run only with billing authorization. Use the release library directory and JDK 25. The live gate checks vector shape, candidate order and relevance, with no local business documents. This is an interoperability check, not a corpus quality benchmark.
+
+```sh
+java --enable-preview --source 25 -cp "lib/*" /path/to/scripts/SiliconFlowCheck.java
+```

@@ -1,5 +1,7 @@
 # 当前交接
 
+SiliconFlowCheck 使用两个指定云模型，仅发送合成的英文问题与两条候选，2 次 HTTP 请求，4096 维和精排顺序通过。macOS 按用户要求暂缓。
+
 RagApiKeys 与 DifyKnowledge 新构造器支持绑定租户的短期令牌。真实回环 HTTP 和 H2 双租户同名来源测试通过，覆盖撤销前已绑定的句柄。
 
 JdbcRagIndex 使用宿主 JDBC 和可撤销来源权限，H2 2.4.240 文件库通过 64 个并发任务、分页、同版本竞争、事务回滚、墓碑与租户测试。见 .build/jdbc.log。
