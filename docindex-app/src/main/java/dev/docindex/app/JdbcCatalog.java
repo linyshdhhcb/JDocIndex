@@ -2,7 +2,7 @@ package dev.docindex.app;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.rag.adapters.JdbcRagKeys;
-import dev.docindex.store.postgres.PostgresCollections;
+import dev.docindex.store.postgres.PostgresHashes;
 import dev.docindex.store.postgres.PostgresCollections.*;
 import dev.docindex.store.postgres.PostgresIndexWork.*;
 import dev.docindex.store.postgres.PostgresIngestRequests.*;
@@ -24,9 +24,17 @@ final class JdbcCatalog {
     private int next;
     private JdbcRagKeys.Session session;
 
+    private boolean accepts(CollectionProfile p) {
+        if (p.usesProvider(binding.provider())) return true;
+        // The SDK can inject the same local encoder used by the CLI. portable() checks its digest.
+        return p.modelId().equals("char-bigram-v1") && p.dimensions() == 512 &&
+                (binding.provider().equals("custom") && p.usesProvider("local")
+                || binding.provider().equals("local") && p.usesProvider("custom"));
+    }
+
     JdbcRagKeys keys(String name) throws SQLException {
         var p = lookup(name, null);
-        if (!p.usesProvider(binding.provider())) throw new IllegalArgumentException("provider mismatch");
+        if (!accepts(p)) throw new IllegalArgumentException("provider mismatch");
         return new JdbcRagKeys(db, binding.portable(new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions())));
     }
 
@@ -49,7 +57,7 @@ final class JdbcCatalog {
     }
 
     JdbcJobs jobs(CollectionProfile p, JdbcRagKeys.Session session) {
-        if (!p.namespace().equals(config.namespace()) || !p.usesProvider(binding.provider()))
+        if (!p.namespace().equals(config.namespace()) || !accepts(p))
             throw new IllegalArgumentException("collection profile mismatch");
         var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());
         return new JdbcJobs(db, config.directory(), p.namespace(), p.name(), config.options(),
@@ -59,7 +67,7 @@ final class JdbcCatalog {
     CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
         var model = binding.probe(config.model());
         var max = binding.contextLength(model);
-        var hash = PostgresCollections.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
+        var hash = PostgresHashes.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
         var p = new CollectionProfile(UUID.randomUUID(), config.namespace(), name, model.modelId(),
                 model.digest(), model.dimensions(), hash, max);
         var jobs = jobs(p, null);
@@ -73,7 +81,11 @@ final class JdbcCatalog {
             if (!"23505".equals(conflict.getSQLState())) throw conflict;
         }
         var stored = lookup(name, null);
-        if (!stored.profileHash().equals(hash)) throw new IllegalArgumentException("collection profile conflict");
+        if (!stored.profileHash().equals(hash)) {
+            if (!accepts(stored) || !stored.modelDigest().equals(model.digest())
+                    || !stored.modelId().equals(model.modelId()) || stored.dimensions() != model.dimensions())
+                throw new IllegalArgumentException("collection profile conflict");
+        }
         return stored;
     }
 

@@ -180,8 +180,60 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     ), encoding="utf8", newline="\n")
 
 
+def portable_runtime(dest, driver, version):
+    """Derive a classpath distribution after checking every input against the full lock."""
+    if sha(driver) != "29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0":
+        raise ValueError("Expected H2 2.4.240")
+    lib = dest / "lib"
+    inventory = dest / "dependencies.tsv"
+    lines = []
+    for line in inventory.read_text(encoding="utf8").splitlines():
+        parts = line.split("\t")
+        if parts[0].startswith(("org.postgresql:", "com.pgvector:", "org.flywaydb:", "com.github.kagkarlsson:",
+                                "dev.docindex:docindex-job-dbscheduler:", "dev.docindex:docindex-store-postgres:")):
+            (lib / parts[-1]).unlink()
+        else:
+            lines.append(line)
+    h2 = lib / "h2-2.4.240.jar"
+    shutil.copyfile(driver, h2)
+    lines.append(f"com.h2database:h2:2.4.240\t{sha(h2)}\tMPL-2.0 OR EPL-1.0\t{h2.name}")
+    (dest / "licenses/h2.txt").write_text(
+        "H2 Database Engine 2.4.240 (MPL 2.0 or EPL 1.0)\n"
+        "Source and license: https://github.com/h2database/h2database/tree/version-2.4.240\n", encoding="utf8")
+    filename = f"docindex-job-contracts-{version}.jar"
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        src = Path(temp) / "sources/dev/docindex/store/postgres"
+        classes = Path(temp) / "classes"
+        subprocess.run(["java", str(ROOT / "scripts/PortableContracts.java"),
+                        str(ROOT / "docindex-store-postgres/src/main/java/dev/docindex/store/postgres"), str(src)],
+                       check=True)
+        subprocess.run(["javac", "--release", "25", "--enable-preview", "-proc:none", "-encoding", "UTF-8",
+                        "-cp", str(lib / "*"), "-d", str(classes), *map(str, src.glob("*.java"))], check=True)
+        subprocess.run(["jar", "--create", "--file", str(lib / filename), "-C", str(classes), "."], check=True)
+        with ZipFile(dest / "sdk/job-contracts-sources.jar", "w", ZIP_DEFLATED) as archive:
+            for path in src.glob("*.java"):
+                archive.write(path, path.relative_to(Path(temp) / "sources"))
+    lines.append(f"dev.docindex:docindex-job-contracts:{version}\t{sha(lib / filename)}\tProject\t{filename}")
+    inventory.write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")
+    for unwanted in ("compose.offline.yaml", "Dockerfile", "smoke-isolated.py"):
+        (dest / unwanted).unlink(missing_ok=True)
+    for pom in (dest / "sdk").glob("*.pom"):
+        pom.unlink()
+    (dest / "docindex.env.example").write_text(
+        "DOCINDEX_JDBC_URL=jdbc:h2:file:/absolute/path/docindex;AUTO_SERVER=TRUE\n"
+        "DOCINDEX_DATA_DIR=/absolute/path/data\nDOCINDEX_EMBEDDING_PROVIDER=local\n"
+        "# Supply DOCINDEX_JDBC_PASSWORD and DOCINDEX_HTTP_TOKEN separately.\n", encoding="utf8")
+    shutil.copyfile(ROOT / "docs/jdbc-jobs.md", dest / "README.md")
+    shutil.copyfile(ROOT / "docs/shared-authorization.md", dest / "shared-authorization.md")
+    subprocess.run([sys.executable, str(dest / "check-dependencies.py"), "--lib", str(lib), "--office"], check=True)
+    (dest / "SHA256SUMS").write_text("".join(
+        f"{sha(p)}  {p.relative_to(dest).as_posix()}\n" for p in sorted(dest.rglob("*"))
+        if p.is_file() and p.name != "SHA256SUMS"), encoding="utf8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--h2-driver", type=Path, help="Build a separate H2 classpath ZIP with the pinned driver")
     parser.add_argument("--update-lock", action="store_true")
     parser.add_argument("--platform", choices=["universal", "all", *PLATFORMS], default="universal")
     parser.add_argument("--bundle-onnx", action="store_true", help="Download pinned ONNX Runtime for Linux packages")
@@ -194,17 +246,21 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     targets = ["universal", *PLATFORMS] if args.platform == "all" else [args.platform]
     for platform in targets:
-        package(app, platform, args.update_lock, args.bundle_onnx and platform.startswith("linux-"))
+        package(app, platform, args.update_lock, args.bundle_onnx and platform.startswith("linux-"), args.h2_driver)
 
 
-def package(app, platform, update, bundle_onnx):
+def package(app, platform, update, bundle_onnx, driver=None):
     name = app.stem.replace("docindex-app", "JDocIndex")
     if platform != "universal":
         name += "-" + platform
+    if driver:
+        name += "-h2"
     with tempfile.TemporaryDirectory(dir=OUT) as temp:
         dest = Path(temp) / name
         dest.mkdir()
         assemble(dest, app, update, platform, bundle_onnx)
+        if driver:
+            portable_runtime(dest, driver, app.stem.removeprefix("docindex-app-"))
         archive = Path(temp) / (name + ".zip")
         with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=3) as z:
             for file in sorted(dest.rglob("*")):

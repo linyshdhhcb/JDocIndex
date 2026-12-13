@@ -7,7 +7,7 @@ import java.util.Comparator;
 /** Run with H2 and the SDK on a classpath excluding the PostgreSQL and scheduler modules. */
 public class PortableJobs {
     public static void main(String[] args) throws Exception {
-        for (var name : new String[]{"org.postgresql.Driver", "dev.docindex.store.postgres.PostgresIndexWork",
+        for (var name : new String[]{"org.postgresql.Driver", "dev.docindex.store.postgres.PostgresOutbox",
                 "dev.docindex.job.dbscheduler.DbSchedulerWorker"}) {
             try { Class.forName(name); throw new AssertionError("unexpected dependency " + name); }
             catch (ClassNotFoundException expected) { }

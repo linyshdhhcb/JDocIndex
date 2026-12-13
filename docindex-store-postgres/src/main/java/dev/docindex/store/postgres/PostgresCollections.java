@@ -78,7 +78,7 @@ public final class PostgresCollections {
         if (digest == null || !digest.matches("(?:sha256:)?[0-9a-f]{64}") || dimensions < 1 || dimensions > 16000) {
             throw new IllegalArgumentException("Invalid model digest or dimension");
         }
-        String profileHash = profileHash(provider, modelId, digest, dimensions, maxInputTokens);
+        String profileHash = PostgresHashes.profileHash(provider, modelId, digest, dimensions, maxInputTokens);
         try (var connection = dataSource.getConnection()) {
             try (var insert = connection.prepareStatement(CREATE)) {
                 insert.setObject(1, UUID.randomUUID());
@@ -188,15 +188,10 @@ public final class PostgresCollections {
         }
     }
 
-    public static String profileHash(String provider, String model, String digest, int dimensions, Integer maxTokens) {
-        return PostgresHashes.hash(provider, "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
-                model, digest, Integer.toString(dimensions), EmbeddingText.ESTIMATOR, "none", String.valueOf(maxTokens));
-    }
-
     public record CollectionProfile(UUID id, String namespace, String name, String modelId, String modelDigest,
                                     int dimensions, String profileHash, Integer maxInputTokens) {
         public boolean usesProvider(String provider) {
-            return profileHash.equals(PostgresCollections.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens))
+            return profileHash.equals(PostgresHashes.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens))
                     || ("ollama".equals(provider) && profileHash.equals(PostgresHashes.hash("ollama", "cosine", "1",
                     EmbeddingText.DOCUMENT, EmbeddingText.QUERY, modelId, modelDigest, Integer.toString(dimensions))));
         }
@@ -206,7 +201,7 @@ public final class PostgresCollections {
             String expected = version == 1
                     ? PostgresHashes.hash("ollama", "cosine", "1", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
                             modelId, modelDigest, Integer.toString(dimensions))
-                    : PostgresCollections.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens);
+                    : PostgresHashes.profileHash(provider, modelId, modelDigest, dimensions, maxInputTokens);
             if (!EmbeddingText.DOCUMENT.equals(document) || !EmbeddingText.QUERY.equals(query)
                     || !List.of("ollama", "openai", "local", "custom").contains(provider)
                     || version == 1 && !"ollama".equals(provider)

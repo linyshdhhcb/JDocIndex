@@ -16,7 +16,7 @@ var status = jobs.status(id);
 
 受理时先保存持久快照，来源修订和工作队列行同事务写入。相同请求号只接受相同输入。任务行承担持久投递职责。按来源串行切换生效版本，旧工作者的令牌不能覆盖新结果。解析期间每秒确认所有权，向量化每批至多 16 条，批次和游标同事务提交。租约五分钟，模型调用应短于租约。进程退出后其他工作者可重领过期任务。失败、复核、取消和拒绝状态不自动重试。上游快照、清单、复核哈希或版本变化会阻止发布。
 
-The H2 path shares the supervised Xberg parser and frozen evidence checks with the PostgreSQL processor. Provision the database separately, keep the same pipeline and model identity across workers, and schedule runNext in the host. A false return means no dispatch was acquired on that poll. Use a dedicated account and protect the directory. Do not trust caller-provided tenant or reviewer names. This path does not migrate existing PostgreSQL data, provide the PostgreSQL maintenance CLI, or garbage-collect old generations. Back up the database and artifacts together while idle.
+The H2 path shares the supervised Xberg parser and frozen evidence checks with the PostgreSQL processor. Provision the database separately, keep the same pipeline and model identity across workers, and schedule runNext in the host. A false return means no dispatch was acquired on that poll. Use a dedicated account and protect the directory. Do not trust caller-provided tenant or reviewer names. For migration, garbage collection and backups, use the original SDK or CLI documented below. Back up the database and artifacts together while idle.
 
 The [portable test](../scripts/PortableJobs.java) requires the SDK, H2 and JDK 25 with preview and native access. Exclude the PostgreSQL store, JDBC driver, Flyway, db-scheduler and scheduler adapter from the runtime classpath. The test rejects a classpath containing the original store or scheduler.
 
@@ -26,11 +26,11 @@ PostgreSQL 17 也通过了 [同一 JDBC 任务后端的冒烟测试](../integrat
 
 ## 原 SDK / Existing SDK
 
-JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。为兼容原 Java 方法签名，返回类型仍在 store-postgres JAR 中。
+JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别 H2 与 PostgreSQL。H2 先执行 migrate，再在 DocumentIndexer.createCollection 注册模型。已有同名 JdbcJobs 需使用相同模型注册。原 PostgreSQL 默认保留 Flyway、outbox 与 db-scheduler。构造时不连接数据库。UnifiedIT 使用 H2 文件库验证订阅、重启、重复复核、发布、删除。为兼容原 Java 方法签名，H2 独立发行包从原源码提取旧返回类型。不要同时加载 job-contracts 与 store-postgres。
 
 ## CLI 与 HTTP
 
-将 H2 2.4.240 的驱动 JAR 加入运行时 classpath。设置 DOCINDEX_JDBC_URL 为 jdbc:h2:file:/absolute/path/index;AUTO_SERVER=TRUE，设置 DOCINDEX_JDBC_USER、DOCINDEX_JDBC_PASSWORD、DOCINDEX_DATA_DIR 与 DOCINDEX_EMBEDDING_PROVIDER=local。数据库放在数据目录外。多进程使用完全相同的配置。在原命令上依次执行 migrate、collection create docs、serve --worker。也可独立运行 worker。ingest、job、review、search 和 source delete 与 HTTP 共用 DocumentIndexer 和同一队列。PostgreSQL URL 保持原语义。不要接受请求提供的 JDBC URL。
+独立 H2 发行包已包含 H2 2.4.240 驱动与兼容类型。完整发行包需要将该驱动加入运行时 classpath，跨库迁移请使用完整发行包。设置 DOCINDEX_JDBC_URL 为 jdbc:h2:file:/absolute/path/index;AUTO_SERVER=TRUE，设置 DOCINDEX_JDBC_USER、DOCINDEX_JDBC_PASSWORD、DOCINDEX_DATA_DIR 与 DOCINDEX_EMBEDDING_PROVIDER=local。数据库放在数据目录外。多进程使用完全相同的配置。在原命令上依次执行 migrate、collection create docs、serve --worker。也可独立运行 worker。ingest、job、review、search 和 source delete 与 HTTP 共用 DocumentIndexer 和同一队列。PostgreSQL URL 保持原语义。不要接受请求提供的 JDBC URL。
 
 ## PostgreSQL 17 → H2 离线迁移 / Offline cutover
 
@@ -45,3 +45,5 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 ## H2 backup and restore
 
 使用独占的 H2 本地文件数据库。停写并停止 worker、GC 与扫描后执行 backup --out NEW_DIR。备份包含整个数据库及已登记任务引用的快照和冻结文件，包含敏感内容，必须保护。使用相同版本 H2、相同用户名和密码，指定全新绝对 jdbc:h2:file: 路径以及独立的新数据目录，执行 restore --from DIR。仅从可信来源恢复。校验清单与冻结产物，撤销备份中的授权，再发布数据库文件。恢复完成后重新签发密钥。目标已存在时拒绝覆盖。失败可能留下未登记的数据目录。仅验收普通未加密文件库。
+
+打包命令为 python scripts/package-release.py --platform windows-x64 --h2-driver PATH_TO_H2_JAR。独立包使用 JDK 25 classpath lib/*，支持原 SDK 的任务接口。保持原返回类型的二进制名称，不提供直接调用 PostgreSQL 存储实现的能力。仅适用于 H2。

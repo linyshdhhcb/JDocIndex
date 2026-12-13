@@ -1,5 +1,6 @@
 package dev.docindex.store.postgres;
 
+import dev.docindex.api.EmbeddingText;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -8,6 +9,11 @@ import java.util.HexFormat;
 
 public final class PostgresHashes {
     private PostgresHashes() {
+    }
+
+    public static String profileHash(String provider, String model, String digest, int dimensions, Integer maxTokens) {
+        return PostgresHashes.hash(provider, "cosine", "2", EmbeddingText.DOCUMENT, EmbeddingText.QUERY,
+                model, digest, Integer.toString(dimensions), EmbeddingText.ESTIMATOR, "none", String.valueOf(maxTokens));
     }
 
     public static String hash(String... values) {
