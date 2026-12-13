@@ -19,6 +19,11 @@
             </dependency>
             <dependency>
                 <groupId>dev.docindex</groupId>
+                <artifactId>docindex-task-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.docindex</groupId>
                 <artifactId>docindex-rag</artifactId>
                 <version>${project.version}</version>
             </dependency>

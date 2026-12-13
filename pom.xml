@@ -20,6 +20,7 @@
         <module>docindex-rag-adapters</module>
         <module>docindex-store-postgres</module>
         <module>docindex-job-dbscheduler</module>
+        <module>docindex-task-api</module>
         <module>docindex-app</module>
     </modules>
 
