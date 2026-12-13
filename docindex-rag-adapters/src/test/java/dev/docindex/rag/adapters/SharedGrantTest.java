@@ -1,0 +1,76 @@
+package dev.docindex.rag.adapters;
+
+import dev.docindex.rag.*;
+import org.h2.jdbcx.JdbcDataSource;
+import org.h2.tools.Server;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletableFuture;
+
+import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class SharedGrantTest {
+    private static final EmbeddingModel MODEL = EmbeddingModel.characterNgrams(64);
+
+    private static JdbcDataSource database(String url) {
+        var db = new JdbcDataSource();
+        db.setURL(url);
+        db.setUser("sa");
+        return db;
+    }
+
+    @Test void secondJvmObservesRevocation(@TempDir Path root) throws Exception {
+        var local = database("jdbc:h2:file:" + root.resolve("catalog").toAbsolutePath());
+        JdbcRagIndex.install(local);
+        JdbcRagKeys.install(local);
+        var server = Server.createTcpServer("-tcpPort", "0", "-baseDir", root.toString(), "-ifExists").start();
+        try {
+            var url = "jdbc:h2:tcp://127.0.0.1:" + server.getPort() + "/./catalog";
+            var issuer = new JdbcRagKeys(database(url), MODEL);
+            var grant = new JdbcRagKeys.Policy(Set.of(QUERY), Map.of("visible", Set.of(SEARCH, PUT)));
+            assertThrows(IllegalArgumentException.class, () -> issuer.issue("tenant", "books", grant, Instant.EPOCH));
+            var key = issuer.issue("tenant", "books", grant, Instant.now().plusSeconds(120));
+            var index = issuer.authenticate(key.token());
+            index.put("visible", 1, "sample", Splitters.recursive(32));
+            assertThrows(SecurityException.class, () -> index.delete("visible", 2));
+            assertThrows(SecurityException.class, () -> index.put("other", 1, "secret", Splitters.recursive(32)));
+            var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "--enable-preview", "-cp", System.getProperty("java.class.path"), SharedGrantTest.class.getName(), url)
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            try {
+                var out = process.outputWriter();
+                out.write(key.token() + "\n");
+                out.flush();
+                var ready = CompletableFuture.supplyAsync(() -> {
+                    try { return process.inputReader().readLine(); }
+                    catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+                });
+                assertEquals("ready", ready.get(30, TimeUnit.SECONDS));
+                assertTrue(issuer.revoke(key.id()));
+                assertFalse(issuer.revoke(key.id()));
+                out.write("next\n");
+                out.flush();
+                assertTrue(process.waitFor(30, TimeUnit.SECONDS));
+                assertEquals(0, process.exitValue());
+            } finally { process.destroyForcibly(); }
+        } finally { server.stop(); }
+    }
+
+    public static void main(String[] args) throws Exception {
+        var replica = new JdbcRagKeys(database(args[0]), MODEL);
+        var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+        var token = input.readLine();
+        var bound = replica.authenticate(token);
+        assertEquals("sample", bound.search("sample", 1).getFirst().passage().text());
+        System.out.println("ready");
+        assertEquals("next", input.readLine());
+        assertThrows(SecurityException.class, () -> bound.search("sample", 1));
+        assertThrows(SecurityException.class, () -> replica.authenticate(token));
+        assertThrows(SecurityException.class, () -> bound.put("visible", 2, "bad", Splitters.recursive(32)));
+    }
+}

@@ -41,6 +41,14 @@ public final class DifyKnowledge implements HttpHandler {
         permits = new Semaphore(concurrency);
     }
 
+    public DifyKnowledge(String knowledgeId, JdbcRagKeys keys, int concurrency) {
+        if (knowledgeId.isBlank() || concurrency < 1) throw new IllegalArgumentException();
+        this.knowledgeId = knowledgeId;
+        Objects.requireNonNull(keys);
+        authenticate = value -> keys.authenticate(value.substring(7));
+        permits = new Semaphore(concurrency);
+    }
+
     private record Response(int status, Object body) {}
     private static Response error(int status, int code, String message) {
         return new Response(status, Map.of("error_code", code, "error_msg", message));

@@ -22,10 +22,18 @@ public final class JdbcRagIndex implements SearchPort {
 
     private final DataSource db;
     private final String tenant, collection, scope;
+    @FunctionalInterface interface Admission { void verify(Connection c) throws SQLException, IOException; }
+    private final Admission admission;
     private final Access access;
     private final EmbeddingModel model;
 
     public JdbcRagIndex(DataSource db, String tenant, String collection, EmbeddingModel model, Access access) {
+        this(db, tenant, collection, model, access, null);
+    }
+
+    JdbcRagIndex(DataSource db, String tenant, String collection, EmbeddingModel model, Access access,
+                 Admission admission) {
+        this.admission = admission;
         this.db = Objects.requireNonNull(db);
         this.tenant = key(tenant);
         this.collection = key(collection);
@@ -92,6 +100,7 @@ public final class JdbcRagIndex implements SearchPort {
             c.setTransactionIsolation(isolation);
             c.setAutoCommit(false);
             try {
+                if (admission != null) admission.verify(c);
                 var result = work.run(c);
                 c.commit();
                 return result;
@@ -109,6 +118,7 @@ public final class JdbcRagIndex implements SearchPort {
         authorize(source, revision, Action.PUT);
         if (text.isBlank() || text.length() > 16_000_000 || !StandardCharsets.UTF_8.newEncoder().canEncode(text))
             throw new IllegalArgumentException("invalid document");
+        verifyBeforeInference();
         var spans = ChunkStrategy.checked(strategy, text);
         if ((long) spans.size() * model.dimensions() > 16_000_000L)
             throw new IllegalArgumentException("vector batch exceeds document limit");
@@ -140,6 +150,12 @@ public final class JdbcRagIndex implements SearchPort {
     public boolean delete(String source, long revision) throws IOException {
         authorize(source, revision, Action.DELETE);
         return change(source, revision, "", List.of(), List.of(), fingerprint("", List.of()));
+    }
+
+    private void verifyBeforeInference() throws IOException {
+        if (admission == null) return;
+        try (var c = db.getConnection()) { admission.verify(c); }
+        catch (SQLException e) { throw new IOException("authorization unavailable", e); }
     }
 
     private void authorize(String source, long revision, Action action) {
@@ -234,6 +250,7 @@ public final class JdbcRagIndex implements SearchPort {
         if (!access.permits(tenant, collection, "", Action.QUERY)) throw new SecurityException("access denied");
         if (query.isBlank() || query.length() > 8192 || limit < 1 || limit > 1000)
             throw new IllegalArgumentException("invalid search");
+        verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
         return transaction(Connection.TRANSACTION_SERIALIZABLE, c -> {
             var best = new PriorityQueue<>(ORDER.reversed());
