@@ -1,5 +1,7 @@
 # 当前交接
 
+双语词表扩展保持原语料与判定不变，14/14 段落证据命中，详见 docs/rag-evaluation.md。
+
 ## 2026-12-13 生产边界复验
 
 - JDK 25.0.2，Maven 3.9.6 离线 verify，155 项通过，0 失败、错误或跳过。包含真实 Qdrant、PostgreSQL 17、pgvector 0.8.7、pg_dump 17.12、OCR 中英文模型和本地 Ollama。日志 .build/full4.log。

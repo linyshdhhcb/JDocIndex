@@ -1,0 +1,25 @@
+导入	ingest import
+来源	source
+键	key
+报告	report
+哈希	hash
+复核	review
+批准	approve
+拒绝	reject
+健康检查	health
+备份	backup
+恢复	restore
+删除	delete
+集合	collection
+任务	job
+状态	status
+密钥	key
+请求	request
+文档	document
+安装	install
+索引	index
+表格	table
+检索	retrieval search
+向量	vector
+嵌入	embedding
+接口	api

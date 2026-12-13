@@ -56,6 +56,28 @@ public final class Bm25 implements Retrieval.Retriever {
     }
 
     /** NFKC, case-folded words, Han unigrams and adjacent bigrams. */
+    /** Expand a local lexical query once, without sending the glossary to an inference provider. */
+    public static Function<String, String> glossary(Map<String, String> translations) {
+        if (translations.size() > 4096) throw new IllegalArgumentException("glossary too large");
+        var terms = new TreeMap<String, String>();
+        translations.forEach((key, value) -> {
+            if (key.isBlank() || key.length() > 128 || value.isBlank() || value.length() > 256)
+                throw new IllegalArgumentException("invalid glossary entry");
+            var normalized = Normalizer.normalize(key, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+            if (terms.putIfAbsent(normalized, value) != null) throw new IllegalArgumentException("ambiguous term");
+        });
+        return query -> {
+            if (query.isBlank() || query.length() > 8192) throw new IllegalArgumentException("invalid query");
+            String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+            var expanded = new StringBuilder(query);
+            for (var entry : terms.entrySet()) {
+                if (normalized.contains(entry.getKey()) && expanded.length() + 1 + entry.getValue().length() <= 8192)
+                    expanded.append(' ').append(entry.getValue());
+            }
+            return expanded.toString();
+        };
+    }
+
     public static List<String> tokens(String value) {
         var text = Normalizer.normalize(value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
         var terms = new ArrayList<String>();

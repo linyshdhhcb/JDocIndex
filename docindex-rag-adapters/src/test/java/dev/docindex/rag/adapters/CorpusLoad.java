@@ -45,12 +45,20 @@ public final class CorpusLoad {
             try (var index = RagIndex.open(root.resolve("memory"), "quality", MODEL, MemoryVectors::new)) {
                 for (var doc : docs.entrySet()) index.put(doc.getKey(), 1, doc.getValue(), Splitters.structured(384));
                 System.out.println("docs=" + docs.size() + " passages=" + index.stats().passages());
-                for (var mode : List.of("bm25", "vector", "hybrid", "lexical-heavy")) {
+                var translations = new HashMap<String, String>();
+                for (String row : Files.readAllLines(Path.of("evaluation/technical-terms.tsv"))) {
+                    var pair = row.split("\t", 2);
+                    translations.put(pair[0], pair[1]);
+                }
+                var expand = Bm25.glossary(translations);
+                for (var mode : List.of("bm25", "vector", "hybrid", "lexical-heavy", "glossary")) {
                     double reciprocal = 0;
                     var ranks = new ArrayList<Integer>();
                     for (var sample : CASES) {
                         if (!docs.get(sample.file).contains(sample.evidence)) throw new AssertionError(sample.file);
-                        var hits = index.search(sample.query, 10, 50, mode.equals("bm25") ? 0 : 1,
+                        boolean glossary = mode.equals("glossary");
+                        var hits = index.search(glossary ? expand.apply(sample.query) : sample.query,
+                                10, 50, mode.equals("bm25") || glossary ? 0 : 1,
                                 mode.equals("vector") ? 0 : mode.equals("lexical-heavy") ? 10 : 1, List.of(), null);
                         int rank = 0;
                         for (int i = 0; i < hits.size(); i++) {
@@ -63,6 +71,8 @@ public final class CorpusLoad {
                         }
                         ranks.add(rank);
                     }
+                    if (mode.equals("glossary") && ranks.contains(0))
+                        throw new AssertionError("missing glossary evidence " + ranks);
                     System.out.printf(Locale.ROOT, "%s hits@10=%d/%d MRR@10=%.3f ranks=%s%n", mode,
                             ranks.stream().filter(i -> i > 0).count(), CASES.size(), reciprocal / CASES.size(), ranks);
                 }
