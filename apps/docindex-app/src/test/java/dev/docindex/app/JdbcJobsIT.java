@@ -35,6 +35,19 @@ class JdbcJobsIT {
             assertTrue(rows.next());
             assertNotNull(rows.getString(1));
         }
+        jobs.delete("pump", "delete");
+        assertTrue(jobs.search("pressure", 3).isEmpty());
+        try (var c = db.getConnection(); var s = c.createStatement(); var rows = s.executeQuery(
+                "SELECT blocks_kept,blocks_added,blocks_removed FROM jdi_job_v1 ORDER BY generation")) {
+            assertTrue(rows.next());
+            int first = rows.getInt(2);
+            assertTrue(rows.next());
+            assertTrue(rows.getInt(1) > 0 && rows.getInt(2) > 0);
+            assertEquals(first, rows.getInt(1) + rows.getInt(3));
+            int second = rows.getInt(1) + rows.getInt(2);
+            assertTrue(rows.next());
+            assertEquals(second, rows.getInt(3));
+        }
     }
 
     @Test void requestStripes(@TempDir Path root) throws Exception {

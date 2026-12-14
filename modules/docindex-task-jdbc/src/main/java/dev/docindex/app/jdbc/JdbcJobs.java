@@ -144,6 +144,8 @@ public final class JdbcJobs {
                 MERGE INTO jdi_task_generation_v1 g USING jdi_profile_v1 p ON g.scope_id=p.scope_id
                 WHEN NOT MATCHED THEN INSERT (scope_id,tag) VALUES (p.scope_id,RANDOM_UUID())
                 """);
+            for (String counter : List.of("blocks_kept", "blocks_added", "blocks_removed"))
+                s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS " + counter + " INTEGER");
             s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
             s.execute("CREATE TABLE IF NOT EXISTS jdi_payload_v1 (hash CHAR(64) PRIMARY KEY, data BYTEA NOT NULL)");
@@ -319,13 +321,16 @@ public final class JdbcJobs {
                             AND generation=? AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
                             """, scope, source, generation - 1);
                     }
-                    if (input == null) retire(c, source);
-                    if (input == null) update(c, "UPDATE jdi_head_v1 SET active_id=NULL WHERE scope_id=? AND src=?", scope, source);
                     update(c, """
                         INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage,input_ref,input_name,input_size,input_hash,pipeline)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?)
                         """, id, scope, source, generation, request, input == null ? "DELETED" : "READY",
                             ref, name, input == null ? 0 : input.sizeBytes(), hash, pipeline);
+                    if (input == null) {
+                        delta(c, source, id);
+                        retire(c, source);
+                        update(c, "UPDATE jdi_head_v1 SET active_id=NULL WHERE scope_id=? AND src=?", scope, source);
+                    }
                     committing.set(true);
                     return id;
                 });
@@ -338,6 +343,28 @@ public final class JdbcJobs {
     long lockHead(Connection c, String source) throws SQLException {
         try (var s = sql(c, "SELECT generation FROM jdi_head_v1 WHERE scope_id=? AND src=? FOR UPDATE", scope, source);
              var r = s.executeQuery()) { return r.next() ? r.getLong(1) : 0; }
+    }
+
+    // Count embedding inputs as a multiset, including repeated blocks and moves.
+    private void delta(Connection c, String source, UUID next) throws SQLException {
+        int kept = 0, added = 0, removed = 0;
+        try (var s = sql(c, """
+                SELECT payload, SUM(CASE WHEN job_id=? THEN 1 ELSE 0 END), COUNT(*)
+                FROM jdi_entry_v1 WHERE job_id=? OR job_id=(
+                    SELECT active_id FROM jdi_head_v1 WHERE scope_id=? AND src=?)
+                GROUP BY payload
+                """, next, next, scope, source); var rows = s.executeQuery()) {
+            while (rows.next()) {
+                int after = rows.getInt(2);
+                int before = rows.getInt(3) - after;
+                int shared = rows.getString(1) == null ? 0 : Math.min(before, after);
+                kept += shared;
+                added += after - shared;
+                removed += before - shared;
+            }
+        }
+        if (update(c, "UPDATE jdi_job_v1 SET blocks_kept=?,blocks_added=?,blocks_removed=? WHERE id=?",
+                kept, added, removed, next) != 1) throw new SQLException("missing revision");
     }
 
     void retire(Connection c, String source) throws SQLException {
@@ -550,6 +577,7 @@ public final class JdbcJobs {
                     UPDATE jdi_job_v1 SET stage='PUBLISHED',claim=NULL WHERE id=? AND claim=? AND completed=total
                     AND total=(SELECT COUNT(*) FROM jdi_entry_v1 WHERE job_id=?)
                     """, job.id, t.token, job.id) != 1) throw new SQLException("incomplete generation");
+                delta(c, job.source, job.id);
                 retire(c, job.source);
                 return update(c, "UPDATE jdi_head_v1 SET active_id=? WHERE scope_id=? AND src=?", job.id, scope, job.source) == 1;
             });
