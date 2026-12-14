@@ -247,6 +247,7 @@ class RagPgIT {
                 String table = "public." + VectorStore.collectionName(collection);
                 assertEquals(1, stmt.executeUpdate("DELETE FROM " + table + " WHERE id=(SELECT id FROM " + table + " LIMIT 1)"));
             }
+            assertEquals(new RagIndex.Drift(1, 0, 0), index.verifyVectors(false));
             assertEquals(new RagIndex.Audit(2, 1, 0), index.reconcile(false));
             assertEquals(new RagIndex.Audit(2, 1, 1), index.reconcile(true));
             assertEquals(new RagIndex.Audit(2, 0, 0), index.reconcile(false));

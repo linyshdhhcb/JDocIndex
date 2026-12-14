@@ -25,6 +25,14 @@ public interface VectorStore {
     }
 
     @FunctionalInterface
+    interface Batch { void accept(List<Point> points) throws IOException, InterruptedException; }
+
+    interface Auditable extends Inspectable {
+        /** Enumerate the dedicated physical collection. Caller excludes concurrent writers. */
+        void scan(Batch visitor) throws IOException, InterruptedException;
+    }
+
+    @FunctionalInterface
     interface Factory {
         VectorStore open(String collection, int dimensions) throws IOException, InterruptedException;
     }

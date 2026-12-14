@@ -59,6 +59,23 @@ public final class MilvusVectors extends RemoteVectors {
         return matches(rows, "id", "distance", score -> score);
     }
 
+    @Override public void scan(Batch visitor) throws IOException, InterruptedException {
+        scanPrefix("", visitor);
+    }
+
+    private void scanPrefix(String prefix, Batch visitor) throws IOException, InterruptedException {
+        var rows = call("entities/query", Map.of("filter", "id like \"" + prefix + "%\"",
+                "outputFields", List.of("id", "vector"), "limit", 65, "consistencyLevel", "Strong"));
+        require(rows.isArray());
+        if (rows.size() <= 64) {
+            visitor.accept(points(rows, false));
+            return;
+        }
+        require(prefix.length() < 36);
+        if (List.of(8, 13, 18, 23).contains(prefix.length())) prefix += "-";
+        for (char digit : "0123456789abcdef".toCharArray()) scanPrefix(prefix + digit, visitor);
+    }
+
     @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
         if (keys.isEmpty()) return java.util.Set.of();
         return ids(call("entities/get", Map.of("id", keys, "outputFields", List.of("id"),

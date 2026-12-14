@@ -47,6 +47,21 @@ public final class QdrantVectors extends RemoteVectors {
         return matches(result.path("points"), "id", "score", score -> score);
     }
 
+    @Override public void scan(Batch visitor) throws IOException, InterruptedException {
+        var request = new java.util.HashMap<String,Object>();
+        request.put("limit", 64);
+        request.put("with_vector", true);
+        request.put("with_payload", false);
+        while (true) {
+            var page = call("POST", "/points/scroll", request);
+            visitor.accept(points(page.path("points"), false));
+            require(page.has("next_page_offset"));
+            if (page.get("next_page_offset").isNull()) return;
+            var offset = UUID.fromString(page.path("next_page_offset").asText());
+            require(!offset.equals(request.put("offset", offset)));
+        }
+    }
+
     @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
         if (keys.isEmpty()) return java.util.Set.of();
         return ids(call("POST", "/points", Map.of("ids", keys, "with_vector", false, "with_payload", false)), "id");

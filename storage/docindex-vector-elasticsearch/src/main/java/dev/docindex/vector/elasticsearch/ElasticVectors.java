@@ -69,6 +69,25 @@ public final class ElasticVectors extends RemoteVectors {
         return matches(response.path("hits").path("hits"), "_id", "_score", score -> 2 * score - 1);
     }
 
+    @Override public void scan(Batch visitor) throws IOException, InterruptedException {
+        var page = call("POST", "/_search?scroll=2m", Map.of("size", 64, "sort", List.of("_doc")));
+        String cursor = null;
+        try {
+            while (true) {
+                cursor = page.path("_scroll_id").asText();
+                require(!cursor.isBlank() && !page.path("timed_out").asBoolean(true)
+                        && page.path("_shards").path("failed").asInt(-1) == 0);
+                var batch = points(page.path("hits").path("hits"), true);
+                if (batch.isEmpty()) break;
+                visitor.accept(batch);
+                page = endpoint.call("POST", "_search/scroll", Map.of("scroll", "2m", "scroll_id", cursor), "ApiKey");
+            }
+        } finally {
+            if (cursor != null && !cursor.isBlank())
+                endpoint.call("DELETE", "_search/scroll", Map.of("scroll_id", List.of(cursor)), "ApiKey");
+        }
+    }
+
     @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
         if (keys.isEmpty()) return java.util.Set.of();
         var rows = call("POST", "/_mget?_source=false", Map.of("ids", keys)).path("docs");

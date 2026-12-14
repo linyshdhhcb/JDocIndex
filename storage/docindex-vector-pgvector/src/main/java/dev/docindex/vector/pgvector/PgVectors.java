@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Dedicated pgvector projection. The host owns the DataSource and provisions the vector extension. */
-public final class PgVectors implements VectorStore.Inspectable {
+public final class PgVectors implements VectorStore.Auditable {
     boolean created;
     @Override public boolean createdOnOpen() { return created; }
 
@@ -33,6 +33,31 @@ public final class PgVectors implements VectorStore.Inspectable {
                         + " (id uuid PRIMARY KEY, embedding public.vector(" + dimensions + ") NOT NULL)");
             }
         });
+    }
+
+    @Override public void scan(Batch visitor) throws IOException, InterruptedException {
+        UUID after = null;
+        try (var c = db.getConnection()) {
+            while (true) {
+                var batch = new ArrayList<Point>();
+                try (var s = c.prepareStatement("SELECT id, embedding::text FROM " + table
+                        + (after == null ? "" : " WHERE id>?") + " ORDER BY id LIMIT 64")) {
+                    s.setQueryTimeout(30);
+                    if (after != null) s.setObject(1, after);
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) {
+                            String text = rows.getString(2);
+                            var values = java.util.Arrays.stream(text.substring(1, text.length()-1).split(","))
+                                    .map(Float::valueOf).toList();
+                            batch.add(new Point(rows.getObject(1, UUID.class), values));
+                        }
+                    }
+                }
+                if (batch.isEmpty()) return;
+                after = batch.getLast().id();
+                visitor.accept(List.copyOf(batch));
+            }
+        } catch (SQLException failure) { throw new IOException("Vector scan failed", failure); }
     }
 
     @Override public java.util.Set<UUID> present(List<UUID> ids) throws IOException {

@@ -10,7 +10,23 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
 
-public abstract class RemoteVectors implements VectorStore.Inspectable {
+public abstract class RemoteVectors implements VectorStore.Auditable {
+    protected static List<Point> points(JsonNode rows, boolean elastic) throws IOException {
+        require(rows.isArray());
+        var result = new ArrayList<Point>();
+        for (var row : rows) {
+            var values = (elastic ? row.path("_source") : row).path("vector");
+            require(values.isArray() && !values.isEmpty());
+            var vector = new ArrayList<Float>(values.size());
+            for (var value : values) {
+                require(value.isNumber() && Float.isFinite(value.floatValue()));
+                vector.add(value.floatValue());
+            }
+            result.add(new Point(UUID.fromString(row.path(elastic ? "_id" : "id").asText()), vector));
+        }
+        return List.copyOf(result);
+    }
+
     protected boolean created;
     @Override public boolean createdOnOpen() { return created; }
 

@@ -291,6 +291,57 @@ public final class RagIndex implements AutoCloseable {
         }
     }
 
+    public record Drift(int missing, int changed, int orphaned) {}
+
+    /** Offline, exclusive and potentially billable. Re-embed all active passages, compare cosine directions. */
+    public Drift verifyVectors(boolean repair) throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            if (!(store instanceof VectorStore.Auditable remote)) throw new UnsupportedOperationException("no scan");
+            var missing = new HashSet<>(active.keySet());
+            var changed = new ArrayList<UUID>();
+            var extra = new HashSet<UUID>();
+            int size = Math.min(64, model.batchSize());
+            remote.scan(batch -> {
+                for (int from = 0; from < batch.size(); from += size) {
+                    var known = new ArrayList<VectorStore.Point>();
+                    for (var point : batch.subList(from, Math.min(from + size, batch.size()))) {
+                        if (missing.remove(point.id())) known.add(point);
+                        else if (active.containsKey(point.id()) || !extra.add(point.id()))
+                            throw new IOException("Duplicate vector ID");
+                    }
+                    if (known.isEmpty()) continue;
+                    var expected = model.embed(known.stream().map(p -> active.get(p.id()).text()).toList());
+                    for (int i = 0; i < known.size(); i++) {
+                        var point = known.get(i);
+                        try {
+                            if (EmbeddingModel.cosine(expected.get(i), point.vector()) < 0.99999) changed.add(point.id());
+                        } catch (IllegalArgumentException invalid) { changed.add(point.id()); }
+                    }
+                }
+            });
+            var result = new Drift(missing.size(), changed.size(), extra.size());
+            if (repair && !result.equals(new Drift(0, 0, 0))) {
+                changed.addAll(missing);
+                for (int from = 0; from < changed.size(); from += size) {
+                    var ids = changed.subList(from, Math.min(changed.size(), from + size));
+                    var vectors = model.embed(ids.stream().map(id -> active.get(id).text()).toList());
+                    var points = new ArrayList<VectorStore.Point>();
+                    for (int i = 0; i < ids.size(); i++) points.add(new VectorStore.Point(ids.get(i), vectors.get(i)));
+                    store.upsert(points);
+                }
+                var orphans = List.copyOf(extra);
+                for (int from = 0; from < orphans.size(); from += size)
+                    store.delete(orphans.subList(from, Math.min(orphans.size(), from + size)));
+                if (!verifyVectors(false).equals(new Drift(0, 0, 0))) throw new IOException("Repair not confirmed");
+            }
+            return result;
+        } finally { lock.unlock(); }
+    }
+
     public record Audit(long checked, long missing, long repaired) {}
 
     /** Checks presence only. No embedding or writes in preview mode. Recheck after each repair batch. */

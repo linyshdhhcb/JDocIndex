@@ -60,6 +60,12 @@ public final class RemoteLifecycle {
                     index.put("delta", 3, "ddddccccaaaa", chunks);
                     require(index.stats().projectedBatches() == batches, "unnecessary reindex");
                     require(index.reconcile(false).missing() == 0, "lost reused rows");
+                    var wrong = model.embed(List.of("different content")).getFirst();
+                    remote.get().upsert(List.of(new VectorStore.Point(retained, wrong),
+                            new VectorStore.Point(java.util.UUID.randomUUID(), wrong)));
+                    var drift = new RagIndex.Drift(0, 1, 1);
+                    require(index.verifyVectors(false).equals(drift), "preview drift");
+                    require(index.verifyVectors(true).equals(drift), "repair drift");
                     index.delete("delta", 4);
                     index.put("a", 1, "apple orchard", split);
                     index.put("b", 1, "竹林", split);
