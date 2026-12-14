@@ -233,6 +233,8 @@ class JdbcJobsIT {
         var newer = second.submit("pump", "3", file);
         assertEquals("SUPERSEDED", second.status(replacement).state());
         assertTrue(second.cancel(newer));
+        assertFalse(second.retry(newer));
+        assertEquals(id, second.search("pump", 1).getFirst().job());
         assertFalse(second.runNext());
         var tombstone = second.delete("pump", "4");
         assertEquals(tombstone, second.delete("pump", "4"));
