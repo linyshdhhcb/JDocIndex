@@ -12,6 +12,41 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void capacityAndConcurrentQueries(@TempDir Path dir) throws Exception {
+        var base = EmbeddingModel.characterNgrams(64);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var model = new EmbeddingModel(base.identity(), 64, 4, values -> {
+            if (values.contains("slow")) {
+                entered.countDown();
+                if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new IOException("timeout");
+            }
+            return base.embed(values);
+        });
+        var split = Splitters.recursive(4);
+        try (var index = RagIndex.open(dir, "t", model, MemoryVectors::new, RagIndex.Recovery.REPLAY,
+                     new RagIndex.Limits(1, 5));
+             var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            assertTrue(index.put("a", 1, "pump", split));
+            assertThrows(IOException.class, () -> index.put("a", 2, "中文", split));
+            assertThrows(IOException.class, () -> index.put("b", 1, "x", split));
+            assertFalse(index.stats().pending());
+            var slow = workers.submit(() -> index.nearest("slow", 1));
+            try {
+                assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS));
+                var fast = workers.submit(() -> index.nearest("fast", 1));
+                assertEquals("pump", fast.get(3, java.util.concurrent.TimeUnit.SECONDS).getFirst().passage().text());
+                var close = workers.submit(() -> { index.close(); return true; });
+                assertThrows(java.util.concurrent.TimeoutException.class, () -> close.get(100, java.util.concurrent.TimeUnit.MILLISECONDS));
+                release.countDown();
+                assertTrue(close.get());
+                assertEquals(1, slow.get().size());
+            } finally { release.countDown(); }
+        }
+        assertThrows(IOException.class, () -> RagIndex.open(dir, "t", model, MemoryVectors::new,
+                RagIndex.Recovery.REPLAY, new RagIndex.Limits(1, 3)));
+    }
+
     @Test void replaceAndDeleteAcrossBatchBoundaries(@TempDir Path root) throws Exception {
         var model = EmbeddingModel.characterNgrams(64);
         var vectors = new MemoryVectors("test", 64);

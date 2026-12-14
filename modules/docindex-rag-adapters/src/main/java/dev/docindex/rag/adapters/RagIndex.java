@@ -22,12 +22,25 @@ import static java.nio.file.StandardOpenOption.*;
 
 /**
  * Single-owner catalog. One atomic file per source and one redo record per catalog.
- * Publication and vector reads are serialized so no query can observe partial writes.
+ * Queries share a read lock. Writes and close wait for active readers.
+ * Encoders, vector searches and ranking callbacks must support concurrent reads.
+ * Do not mutate this catalog from a query callback.
  */
 public final class RagIndex implements AutoCloseable {
     private record Header(int version, String scopeHash, String physical) {}
     private record Source(String key, long revision, String text, List<ChunkStrategy.Span> spans) {}
     public record Result(Passage passage, double score) {}
+    public record Limits(long maxPassages, long maxTextBytes) {
+        public Limits {
+            if (maxPassages < 1 || maxTextBytes < 1) throw new IllegalArgumentException("positive catalog limits required");
+        }
+        public static Limits unlimited() { return new Limits(Long.MAX_VALUE, Long.MAX_VALUE); }
+    }
+
+    private final Limits limits;
+    private long textBytes;
+    private final java.util.concurrent.locks.ReentrantReadWriteLock lifecycle =
+            new java.util.concurrent.locks.ReentrantReadWriteLock(true);
     private final Path root;
     private final FileChannel owner;
     private final EmbeddingModel model;
@@ -43,12 +56,23 @@ public final class RagIndex implements AutoCloseable {
     private long rollbacks;
     private boolean pending;
 
-    public synchronized Stats stats() {
-        int deleted = (int) sources.values().stream().filter(s -> s.spans.isEmpty()).count();
-        return new Stats(sources.size() - deleted, deleted, active.size(), pending, projectedBatches,
-                completedWrites, rollbacks);
+    public Stats stats() {
+        var lock = lifecycle.readLock();
+        lock.lock();
+        try {
+            int deleted = (int) sources.values().stream().filter(s -> s.spans.isEmpty()).count();
+            return new Stats(sources.size() - deleted, deleted, active.size(), pending, projectedBatches,
+                    completedWrites, rollbacks);
+        } finally {
+            lock.unlock();
+        }
     }
     private Bm25 lexical;
+
+    private synchronized Bm25 lexicalIndex() {
+        if (lexical == null) lexical = new Bm25(active.values());
+        return lexical;
+    }
 
     /** Scope includes tenant, logical collection and backend deployment. Use one private directory per scope. */
     public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory)
@@ -58,13 +82,19 @@ public final class RagIndex implements AutoCloseable {
 
     public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory,
                                 Recovery recovery) throws IOException, InterruptedException {
+        return open(directory, scope, model, factory, recovery, Limits.unlimited());
+    }
+
+    public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory,
+                                Recovery recovery, Limits limits) throws IOException, InterruptedException {
+        Objects.requireNonNull(limits);
         Objects.requireNonNull(recovery);
         if (scope.isBlank()) throw new IllegalArgumentException("scope required");
         Files.createDirectories(directory);
         var channel = FileChannel.open(directory.resolve("owner.lock"), CREATE, WRITE);
         try {
             if (channel.tryLock() == null) throw new IOException("catalog in use");
-            return new RagIndex(directory, scope, model, factory, channel, recovery);
+            return new RagIndex(directory, scope, model, factory, channel, recovery, limits);
         } catch (IOException | InterruptedException | RuntimeException | Error e) {
             try { channel.close(); } catch (IOException close) { e.addSuppressed(close); }
             throw e;
@@ -72,8 +102,9 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private RagIndex(Path root, String scope, EmbeddingModel model, VectorStore.Factory factory, FileChannel owner,
-                     Recovery recovery)
+                     Recovery recovery, Limits limits)
             throws IOException, InterruptedException {
+        this.limits = limits;
         this.root = root;
         this.owner = owner;
         this.model = model;
@@ -104,6 +135,7 @@ public final class RagIndex implements AutoCloseable {
                 var source = read(file, Source.class);
                 if (!path(source.key).equals(file)) throw new IOException("source key mismatch");
                 validate(source);
+                checkCapacity(source);
                 activate(source);
                 if (!store.persistent()) project(source);
             }
@@ -124,15 +156,29 @@ public final class RagIndex implements AutoCloseable {
 
     public String collection() { return physical; }
 
-    public synchronized boolean put(String key, long revision, String text, ChunkStrategy strategy)
+    public boolean put(String key, long revision, String text, ChunkStrategy strategy)
             throws IOException, InterruptedException {
-        ready();
-        if (text.isBlank()) throw new IllegalArgumentException("use delete for empty sources");
-        return change(new Source(key, revision, text, ChunkStrategy.checked(strategy, text)));
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            if (text.isBlank()) throw new IllegalArgumentException("use delete for empty sources");
+            return change(new Source(key, revision, text, ChunkStrategy.checked(strategy, text)));
+        } finally {
+            lock.unlock();
+        }
     }
 
-    public synchronized boolean delete(String key, long revision) throws IOException, InterruptedException {
-        return change(new Source(key, revision, "", List.of()));
+    public boolean delete(String key, long revision) throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            return change(new Source(key, revision, "", List.of()));
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void validate(Source source) throws IOException, InterruptedException {
@@ -149,6 +195,7 @@ public final class RagIndex implements AutoCloseable {
         var old = sources.get(source.key);
         if (source.equals(old)) return false;
         if (old != null && source.revision <= old.revision) throw new IllegalArgumentException("conflicting revision");
+        checkCapacity(source);
         write(journal(), source);
         pending = true;
         recover();
@@ -156,41 +203,56 @@ public final class RagIndex implements AutoCloseable {
     }
 
     /** Replay is safe after a lost acknowledgment, a partial batch or a process restart. */
-    public synchronized void recover() throws IOException, InterruptedException {
-        if (!owner.isOpen()) throw new IllegalStateException("closed");
-        if (!pending) return;
-        if (Files.exists(undo())) {
-            rollbackPending();
-            return;
+    public void recover() throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            if (!owner.isOpen()) throw new IllegalStateException("closed");
+            if (!pending) return;
+            if (Files.exists(undo())) {
+                rollbackPending();
+                return;
+            }
+            var next = read(journal(), Source.class);
+            validate(next);
+            var old = sources.get(next.key);
+            if (old != null && next.revision <= old.revision) throw new IOException("stale journal");
+            checkCapacity(next);
+            project(next);
+            if (old != null) remove(old);
+            Files.move(journal(), path(next.key), ATOMIC_MOVE, REPLACE_EXISTING);
+            activate(next);
+            pending = false;
+            completedWrites++;
+        } finally {
+            lock.unlock();
         }
-        var next = read(journal(), Source.class);
-        validate(next);
-        var old = sources.get(next.key);
-        if (old != null && next.revision <= old.revision) throw new IOException("stale journal");
-        project(next);
-        if (old != null) remove(old);
-        Files.move(journal(), path(next.key), ATOMIC_MOVE, REPLACE_EXISTING);
-        activate(next);
-        pending = false;
-        completedWrites++;
     }
 
     /** Persist the direction before compensation. A crash during rollback must never resume the failed update. */
-    public synchronized void rollbackPending() throws IOException, InterruptedException {
-        if (!owner.isOpen()) throw new IllegalStateException("closed");
-        if (!pending) return;
-        if (!Files.exists(undo())) Files.move(journal(), undo(), ATOMIC_MOVE);
-        var rejected = read(undo(), Source.class);
-        validate(rejected);
-        var old = sources.get(rejected.key);
-        if (old != null) {
-            if (old.revision >= rejected.revision) throw new IOException("stale rollback");
-            project(old);
+    public void rollbackPending() throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            if (!owner.isOpen()) throw new IllegalStateException("closed");
+            if (!pending) return;
+            if (!Files.exists(undo())) Files.move(journal(), undo(), ATOMIC_MOVE);
+            var rejected = read(undo(), Source.class);
+            validate(rejected);
+            var old = sources.get(rejected.key);
+            if (old != null) {
+                if (old.revision >= rejected.revision) throw new IOException("stale rollback");
+                project(old);
+            }
+            remove(rejected);
+            Files.delete(undo());
+            pending = false;
+            rollbacks++;
+        } finally {
+            lock.unlock();
         }
-        remove(rejected);
-        Files.delete(undo());
-        pending = false;
-        rollbacks++;
     }
 
     private void remove(Source source) throws IOException, InterruptedException {
@@ -205,43 +267,57 @@ public final class RagIndex implements AutoCloseable {
     public record Audit(long checked, long missing, long repaired) {}
 
     /** Checks presence only. No embedding or writes in preview mode. Recheck after each repair batch. */
-    public synchronized Audit reconcile(boolean repair) throws IOException, InterruptedException {
-        ready();
-        if (!(store instanceof VectorStore.Inspectable probe))
-            throw new UnsupportedOperationException("store cannot verify IDs");
-        long checked = 0, missing = 0;
-        int size = Math.min(64, model.batchSize());
-        for (var source : sources.values()) {
-            for (int from = 0; from < source.spans.size(); from += size) {
-                var keys = new ArrayList<UUID>();
-                for (int i = from; i < Math.min(from + size, source.spans.size()); i++) keys.add(id(source, i));
-                var present = probe.present(List.copyOf(keys));
-                if (!keys.containsAll(present)) throw new IOException("unexpected projection identifiers");
-                checked += keys.size();
-                if (present.size() == keys.size()) continue;
-                missing += keys.size() - present.size();
-                if (!repair) continue;
-                var lost = new ArrayList<UUID>();
-                var inputs = new ArrayList<String>();
-                for (int i = 0; i < keys.size(); i++) {
-                    if (present.contains(keys.get(i))) continue;
-                    lost.add(keys.get(i));
-                    inputs.add(source.spans.get(from + i).text(source.text));
+    public Audit reconcile(boolean repair) throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            if (!(store instanceof VectorStore.Inspectable probe))
+                throw new UnsupportedOperationException("store cannot verify IDs");
+            long checked = 0, missing = 0;
+            int size = Math.min(64, model.batchSize());
+            for (var source : sources.values()) {
+                for (int from = 0; from < source.spans.size(); from += size) {
+                    var keys = new ArrayList<UUID>();
+                    for (int i = from; i < Math.min(from + size, source.spans.size()); i++) keys.add(id(source, i));
+                    var present = probe.present(List.copyOf(keys));
+                    if (!keys.containsAll(present)) throw new IOException("unexpected projection identifiers");
+                    checked += keys.size();
+                    if (present.size() == keys.size()) continue;
+                    missing += keys.size() - present.size();
+                    if (!repair) continue;
+                    var lost = new ArrayList<UUID>();
+                    var inputs = new ArrayList<String>();
+                    for (int i = 0; i < keys.size(); i++) {
+                        if (present.contains(keys.get(i))) continue;
+                        lost.add(keys.get(i));
+                        inputs.add(source.spans.get(from + i).text(source.text));
+                    }
+                    var vectors = model.embed(List.copyOf(inputs));
+                    var points = new ArrayList<VectorStore.Point>();
+                    for (int i = 0; i < lost.size(); i++) points.add(new VectorStore.Point(lost.get(i), vectors.get(i)));
+                    store.upsert(List.copyOf(points));
+                    projectedBatches++;
+                    if (!probe.present(List.copyOf(lost)).containsAll(lost)) throw new IOException("repair not confirmed");
                 }
-                var vectors = model.embed(List.copyOf(inputs));
-                var points = new ArrayList<VectorStore.Point>();
-                for (int i = 0; i < lost.size(); i++) points.add(new VectorStore.Point(lost.get(i), vectors.get(i)));
-                store.upsert(List.copyOf(points));
-                projectedBatches++;
-                if (!probe.present(List.copyOf(lost)).containsAll(lost)) throw new IOException("repair not confirmed");
             }
+            return new Audit(checked, missing, repair ? missing : 0);
+        } finally {
+            lock.unlock();
         }
-        return new Audit(checked, missing, repair ? missing : 0);
     }
 
-    public synchronized void rebuild() throws IOException, InterruptedException {
-        ready();
-        for (var source : sources.values()) project(source);
+    public void rebuild() throws IOException, InterruptedException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            for (var source : sources.values()) project(source);
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void project(Source source) throws IOException, InterruptedException {
@@ -258,7 +334,19 @@ public final class RagIndex implements AutoCloseable {
         }
     }
 
+    private long updatedBytes(Source source, Source old) {
+        return textBytes + source.text.getBytes(UTF_8).length - (old == null ? 0 : old.text.getBytes(UTF_8).length);
+    }
+
+    private void checkCapacity(Source source) throws IOException {
+        var old = sources.get(source.key);
+        long count = (long) active.size() + source.spans.size() - (old == null ? 0 : old.spans.size());
+        if (count > limits.maxPassages || updatedBytes(source, old) > limits.maxTextBytes)
+            throw new IOException("catalog capacity exceeded");
+    }
+
     private void activate(Source source) {
+        textBytes = updatedBytes(source, sources.get(source.key));
         lexical = null;
         var old = sources.put(source.key, source);
         if (old != null) {
@@ -277,30 +365,41 @@ public final class RagIndex implements AutoCloseable {
         return new UUID(buffer.getLong(), buffer.getLong());
     }
 
-    public synchronized List<Result> nearest(String query, int limit) throws IOException, InterruptedException {
-        ready();
-        if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException("invalid search");
-        if (active.isEmpty()) return List.of();
-        var vector = model.embed(List.of(query)).getFirst();
-        var seen = new HashSet<UUID>();
-        return store.search(vector, limit).stream().filter(m -> active.containsKey(m.id()) && seen.add(m.id()))
-                .limit(limit).map(m -> new Result(active.get(m.id()), m.similarity())).toList();
+    public List<Result> nearest(String query, int limit) throws IOException, InterruptedException {
+        var lock = lifecycle.readLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            if (limit < 1 || limit > 1000 || query.isBlank() || query.length() > 8192) throw new IllegalArgumentException("invalid search");
+            if (active.isEmpty()) return List.of();
+            var vector = model.embed(List.of(query)).getFirst();
+            var seen = new HashSet<UUID>();
+            return store.search(vector, limit).stream().filter(m -> active.containsKey(m.id()) && seen.add(m.id()))
+                    .limit(limit).map(m -> new Result(active.get(m.id()), m.similarity())).toList();
+        } finally {
+            lock.unlock();
+        }
     }
 
-    public synchronized List<Retrieval.Hit> search(String query, int limit, int window, double vectorWeight,
+    public List<Retrieval.Hit> search(String query, int limit, int window, double vectorWeight,
                                                  double lexicalWeight, List<Retrieval.Lane> extra,
                                                  Retrieval.Reranker reranker) throws IOException, InterruptedException {
-        ready();
-        if (!(vectorWeight >= 0 && lexicalWeight >= 0)) throw new IllegalArgumentException("negative weight");
-        var lanes = new ArrayList<Retrieval.Lane>();
-        if (vectorWeight > 0) lanes.add(new Retrieval.Lane(vectorWeight, (q, k) -> active.isEmpty()
-                ? List.of() : store.search(model.embed(List.of(q)).getFirst(), k)));
-        if (lexicalWeight > 0) {
-            if (lexical == null) lexical = new Bm25(active.values());
-            lanes.add(new Retrieval.Lane(lexicalWeight, lexical));
+        var lock = lifecycle.readLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            if (!(vectorWeight >= 0 && lexicalWeight >= 0)) throw new IllegalArgumentException("negative weight");
+            var lanes = new ArrayList<Retrieval.Lane>();
+            if (vectorWeight > 0) lanes.add(new Retrieval.Lane(vectorWeight, (q, k) -> active.isEmpty()
+                    ? List.of() : store.search(model.embed(List.of(q)).getFirst(), k)));
+            if (lexicalWeight > 0) {
+                lanes.add(new Retrieval.Lane(lexicalWeight, lexicalIndex()));
+            }
+            lanes.addAll(extra);
+            return Retrieval.fuse(query, limit, window, active, lanes, reranker);
+        } finally {
+            lock.unlock();
         }
-        lanes.addAll(extra);
-        return Retrieval.fuse(query, limit, window, active, lanes, reranker);
     }
 
     private Path path(String key) { return root.resolve(digest(key) + ".source"); }
@@ -345,5 +444,14 @@ public final class RagIndex implements AutoCloseable {
         Files.move(stage, file, ATOMIC_MOVE, REPLACE_EXISTING);
     }
 
-    @Override public synchronized void close() throws IOException { owner.close(); }
+    @Override public void close() throws IOException {
+        if (lifecycle.getReadHoldCount() != 0) throw new IllegalStateException("cannot write from a query callback");
+        var lock = lifecycle.writeLock();
+        lock.lock();
+        try {
+            owner.close();
+        } finally {
+            lock.unlock();
+        }
+    }
 }
