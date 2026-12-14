@@ -12,6 +12,12 @@ final class PdfRecovery {
     private PdfRecovery() {}
     @FunctionalInterface interface Ocr { String read(Path png) throws IOException; }
 
+    static String failureCode(IOException error) {
+        if (error instanceof dev.docindex.api.ParserInputException input)
+            return input.reason().name();
+        return "OCR_IO_ERROR";
+    }
+
     static XbergTextExtractor.MarkdownExtraction recover(Path source, Path attempt, PdfPageCoverage coverage,
             String markdown, ParserDiagnostics diagnostics, Ocr ocr) throws IOException {
         if (coverage.pages().size() != coverage.expectedPages() || diagnostics.ocrFailureCount() != 0) return null;
@@ -26,10 +32,19 @@ final class PdfRecovery {
         var provider = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (provider.isEmpty()) return null;
         var cache = PageCache.open(source);
+        var failures = new HashMap<Integer, String>();
         var recovered = new HashMap<Integer, String>();
         int[] bytes = {markdown.getBytes(java.nio.charset.StandardCharsets.UTF_8).length};
         if (!provider.get().renderPages(source, coverage.expectedPages(), missing, attempt, (number, png) -> {
-            String text = cache == null ? ocr.read(png).strip() : cache.read(number, png, ocr);
+            Ocr checked = image -> {
+                try {
+                    return ocr.read(image);
+                } catch (IOException ex) {
+                    failures.put(number, failureCode(ex));
+                    return "";
+                }
+            };
+            String text = cache == null ? checked.read(png).strip() : cache.read(number, png, checked);
             bytes[0] += text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 4;
             if (bytes[0] > 8388608) throw new IOException("Recovered PDF exceeds 8 MiB");
             recovered.put(number, text);
@@ -52,7 +67,7 @@ final class PdfRecovery {
                 if (text == null) throw new IOException("Missing OCR result");
                 if (warnings.size() < ParserDiagnostics.MAX_ENTRIES)
                     warnings.add(new ParserDiagnostics.Warning("xberg-local", "Page " + page.number() + " OCR "
-                            + (text.isEmpty() ? "unresolved" : "recovered"), text.isEmpty()
+                            + (text.isEmpty() ? "unresolved " + failures.getOrDefault(page.number(), "NO_TEXT") : "recovered"), text.isEmpty()
                             ? ParserDiagnostics.Impact.INCOMPLETE_CONTENT : ParserDiagnostics.Impact.REVIEW, false));
                 if (text.isEmpty()) evidence.add(page);
                 else {

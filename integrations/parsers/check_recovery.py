@@ -15,7 +15,10 @@ def sample(path, blank=False):
         page.insert_text((30, 90), "CODE 8427", fontsize=38)
         bitmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
         image = pdf.new_page(width=450, height=170)
-        if not blank:
+        if blank:
+            # A truly empty page is positively verified by PDFBox. Use visible non-text ink.
+            image.draw_circle((200, 80), 40, fill=(0, 0, 0))
+        else:
             image.insert_image(image.rect, pixmap=bitmap)
         pdf.new_page().insert_text((60, 70), "Final section", fontsize=18)
         pdf.save(path)

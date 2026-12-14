@@ -6,6 +6,12 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PageCacheTest {
+    @Test void redactedErrors() {
+        assertEquals("OCR_IO_ERROR", PdfRecovery.failureCode(new java.io.IOException("private path")));
+        assertEquals("PARSER_RESOURCE_LIMIT", PdfRecovery.failureCode(new dev.docindex.api.ParserInputException(
+                dev.docindex.api.ParserInputException.Reason.PARSER_RESOURCE_LIMIT, null)));
+    }
+
     @Test void isolatesAndRepairs(@TempDir Path dir) throws Exception {
         var cache = new PageCache(dir, "snapshot:profile");
         var image = Files.writeString(dir.resolve("image"), "pixels");
