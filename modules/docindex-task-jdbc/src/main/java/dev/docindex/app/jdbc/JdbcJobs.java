@@ -409,8 +409,11 @@ public final class JdbcJobs {
         var pipeline = TaskSettings.pipeline(options);
         var t = tx(c -> claim(c, pipeline.version()));
         if (t == null) return false;
+        long started = System.nanoTime();
+        boolean completed = false;
         try {
             execute(t, pipeline);
+            completed = true;
             return true;
         } catch (IOException | SQLException | InterruptedException | RuntimeException e) {
             try {
@@ -418,6 +421,10 @@ public final class JdbcJobs {
                         t.status.id, t.token));
             } catch (SQLException failure) { e.addSuppressed(failure); }
             throw e;
+        } finally {
+            System.getLogger(JdbcJobs.class.getName()).log(System.Logger.Level.DEBUG,
+                    "dispatch stage={0} elapsedNanos={1} failed={2}",
+                    t.status.artifact == null ? "parse" : "index", System.nanoTime() - started, !completed);
         }
     }
 

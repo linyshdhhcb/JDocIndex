@@ -51,6 +51,9 @@ public final class IndexHttpServer implements AutoCloseable {
         return value;
     }
 
+    private final CollectionLimits limits = new CollectionLimits(
+            setting("DOCINDEX_COLLECTION_CONCURRENCY", 0, 0, 1024),
+            setting("DOCINDEX_COLLECTION_RPM", 0, 0, 1000000));
     private final int jsonBytes = setting("DOCINDEX_HTTP_JSON_BYTES", 65536, 256, 16 << 20);
     private final int responseBytes = setting("DOCINDEX_HTTP_RESPONSE_BYTES", 16 << 20, 256, 256 << 20);
     private final int seconds = setting("DOCINDEX_HTTP_TIMEOUT_SECONDS", 60, 1, 3600);
@@ -118,7 +121,15 @@ public final class IndexHttpServer implements AutoCloseable {
                         reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
                         return;
                     }
-                    try (client) { route(x, route, client); }
+                    try (client) {
+                        String collection = header(x, "X-Collection");
+                        if (!limits.enter(collection, System.nanoTime())) {
+                            reply(x, 429, Map.of("errorCode", "COLLECTION_LIMIT"));
+                            return;
+                        }
+                        try { route(x, route, client); }
+                        finally { limits.leave(collection); }
+                    }
                     return;
                 }
                 if (auth == null || !MessageDigest.isEqual(credential, auth.getBytes(StandardCharsets.UTF_8))) {
