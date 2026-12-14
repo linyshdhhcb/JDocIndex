@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.cli.IndexCommands;
+
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Splitters;
 import dev.docindex.rag.VectorStore;

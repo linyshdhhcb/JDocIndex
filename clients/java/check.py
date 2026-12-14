@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
         fixtures(root)
         env.update({k: v for k, v in os.environ.items() if k.startswith("DOCINDEX_PARSER")})
     cli = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED", "-cp", server_cp,
-           "dev.docindex.app.DocIndexMain"]
+           "dev.docindex.cli.DocIndexMain"]
     subprocess.run(cli + ["migrate"], env=env, check=True, timeout=90)
     with (root / "server.log").open("w", encoding="utf8") as log:
         server = subprocess.Popen(cli + ["serve", "--port", "0", "--worker"], env=env, stderr=log)

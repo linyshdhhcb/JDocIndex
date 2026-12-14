@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.server.IndexHttpServer;
+
 import dev.docindex.task.TaskStore.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -64,7 +66,7 @@ class HttpDocumentationTest {
             checkSchema(spec, "Job", JobInfo.class, "businessStatus");
             checkSchema(spec, "Recovery", Recovery.class);
             checkSchema(spec, "Review", Review.class);
-            checkSchema(spec, "Hit", IndexCommands.Hit.class);
+            checkSchema(spec, "Hit", IndexHttpServer.Hit.class);
             checkSchema(spec, "Deletion", Deletion.class);
         }
     }

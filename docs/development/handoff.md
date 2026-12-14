@@ -139,7 +139,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 2026-12-13 · 36–43 [架构与验收计划](rag-plan.md)。完成源码走查和边界设计，按阶段记录实际验证
 
-2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/quickstart/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
+2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s clients/python -v`、`go -C clients/go test ./...` 和 `python scripts/quickstart/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
 
 - Windows x64 发行包执行 `python scripts/quickstart/check-http-sdks.py <解压目录>`，使用 JDK 25、PostgreSQL 17、pgvector 和本机 Ollama all-minilm:22m。Python 验证鉴权、建集合、幂等提交、核对报告、复核和检索。Go 读取同一任务，验证未变更返回空任务 ID、不可重试任务的错误、取消和特殊来源键删除。Python 复查检索结果为空，临时数据库已清理。
 - `python scripts/release/package-release.py --platform all` 重建 5 个 ZIP，已验证包内契约、Swagger WebJar、两套 SDK、测试与手册。Windows CLI、SDK、原生库异常测试均通过。Linux x64、ARM64 和 macOS ARM64 通过静态检查。证据见 `.build/evidence/system-maven/http-sdks.log` 和 `http-packages.log`。
@@ -513,9 +513,9 @@ Xberg 1.5.4 缺少边界时，按页还原全局图片编号并逐字符校验�
 
 第 34 项 · PdfHighlightsTest 覆盖已知坐标、歧义和同长度快照篡改。真实 6 份 PDF 共 24 页，从带页码的分块逐页选首个连续 4–12 字母或数字片段，9 页有候选，3 页返回矩形，6 页无唯一可定位结果，15 页无候选。未验证扫描图坐标。
 
-第 01 项 · sdk/java 独立 Maven 构建，JDK 17 和 21 的真实 java 可执行文件分别调用 JDK 25 临时 H2 服务，完成鉴权、集合、提交、复核、发布、搜索和删除。
+第 01 项 · clients/java 独立 Maven 构建，JDK 17 和 21 的真实 java 可执行文件分别调用 JDK 25 临时 H2 服务，完成鉴权、集合、提交、复核、发布、搜索和删除。
 
-第 12 项 · sdk/java install 后单独构建 integrations/spring-boot-starter。Spring Boot 3.5.14 默认关闭、显式启用和自定义 Bean 回退通过；JDK 17 LiveSpring 在 JDK 25 H2 临时服务创建集合与检索通过。
+第 12 项 · clients/java install 后单独构建 integrations/spring-boot-starter。Spring Boot 3.5.14 默认关闭、显式启用和自定义 Bean 回退通过；JDK 17 LiveSpring 在 JDK 25 H2 临时服务创建集合与检索通过。
 
 第 25 项 · Word 16.0.17029，12 份 GDPval-CN-Seed-Set DOCX 中 2 份含外部模板及不支持的部件被拒绝。其余 10 份 14 页与 PDF 页数一致。9 份每页有分块进入复核；1 份第二页只有两个可提取字符，覆盖不完整，保留 FAILED。
 

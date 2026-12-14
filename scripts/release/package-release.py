@@ -112,8 +112,8 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             raise ValueError(f"Missing {jar}, run package and dependency:list together")
         jars[f"{group}:{name}:{version}"] = jar
     copy_bom(dest, jars)
-    contract = ROOT / "modules/docindex-task-sdk/src/main/resources/http/openapi.json"
-    sdk = next(path for coord, path in jars.items() if coord.startswith("dev.docindex:docindex-task-sdk:"))
+    contract = ROOT / "apps/docindex-server/src/main/resources/http/openapi.json"
+    sdk = next(path for coord, path in jars.items() if coord.startswith("dev.docindex:docindex-server:"))
     with ZipFile(sdk) as compiled:
         if compiled.read("http/openapi.json") != contract.read_bytes():
             raise ValueError("Stale OpenAPI in docindex-app, rebuild before packaging")
@@ -122,7 +122,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
                  "go/client.go", "go/client_test.go"):
         target = dest / "sdk" / name
         target.parent.mkdir(exist_ok=True)
-        shutil.copyfile(ROOT / "sdk" / name, target)
+        shutil.copyfile(ROOT / "clients" / name, target)
     inventory = ["Coordinate\tSHA256\tLicense\tFile"]
     locked = []
     manifest = {"platform": platform, "bundledOnnx": bundle_onnx}

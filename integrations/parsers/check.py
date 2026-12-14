@@ -60,7 +60,7 @@ if __name__ == "__main__":
     parser.add_argument("--classpath", required=True, help="Absolute release lib/* or a complete development classpath")
     args = parser.parse_args()
     name = os.environ["DOCINDEX_PARSER"]
-    cli = ["java", "-cp", args.classpath, "dev.docindex.app.DocIndexMain"]
+    cli = ["java", "-cp", args.classpath, "dev.docindex.cli.DocIndexMain"]
     if name == "docling":
         check(cli, name, FIXTURES / "p0a-sample.docx", ["原生文档解析验证"])
     elif name in ("paddleocr", "mineru", "mineru-text"):

@@ -54,7 +54,7 @@ DOCX fixture 为本项目合成的可再分发样本，SHA-256 为 `963ed1c8d8e2
 .\mvnw.cmd -B -ntp -pl apps/docindex-app -am -DskipTests install
 .\mvnw.cmd -B -ntp -pl apps/docindex-app org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath '-Dmdep.outputFile=target/runtime-classpath.txt' '-DincludeScope=runtime'
 $runtime = (Get-Content apps/docindex-app/target/runtime-classpath.txt -Raw).Trim()
-java -cp "apps/docindex-app/target/classes;$runtime" dev.docindex.app.DocIndexMain process parsers/docindex-parser-xberg/src/test/resources/fixtures/p0a-sample.docx --out .build/p0b-output
+java -cp "apps/docindex-app/target/classes;$runtime" dev.docindex.cli.DocIndexMain process parsers/docindex-parser-xberg/src/test/resources/fixtures/p0a-sample.docx --out .build/p0b-output
 ```
 
 成功后 stdout 打印本次导出目录。其中包含 `parser-result.json`、`parsed.json`、`document.md`、`quality-report.json`，以及 `process` 生成的 `chunks.jsonl`。质量报告记录 Markdown 区间的含义、原文件覆盖未知的复核结论和分块文件哈希。真实 DOCX 子 JVM 冒烟由全量 `verify` 执行。

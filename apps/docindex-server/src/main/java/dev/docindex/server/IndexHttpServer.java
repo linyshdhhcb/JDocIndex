@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.docindex.api.InputTooLargeException;
+import dev.docindex.app.JDocIndex;
+import dev.docindex.task.TaskStore.SearchHit;
+import java.util.ArrayList;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -21,7 +24,20 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /** Loopback by default. Container port forwarding requires an explicit wildcard bind. */
-final class IndexHttpServer implements AutoCloseable {
+public final class IndexHttpServer implements AutoCloseable {
+    public record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
+                       JsonNode provenance, double cosineDistance) {
+    }
+
+    public static List<Hit> hits(List<SearchHit> results) throws IOException {
+        var hits = new ArrayList<Hit>();
+        for (var hit : results) {
+            hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
+                    JSON.readTree(hit.provenanceJson()), hit.cosineDistance()));
+        }
+        return List.copyOf(hits);
+    }
+
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
@@ -34,17 +50,17 @@ final class IndexHttpServer implements AutoCloseable {
     private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
     private boolean closed;
 
-    static String bindAddress(String configured) {
+    public static String bindAddress(String configured) {
         if (configured == null || configured.equals("127.0.0.1")) return "127.0.0.1";
         if (configured.equals("0.0.0.0")) return configured;
         throw new IllegalArgumentException("DOCINDEX_HTTP_BIND must be 127.0.0.1 or 0.0.0.0");
     }
 
-    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind) throws IOException {
+    public IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind) throws IOException {
         this(index, port, token, bind, false);
     }
 
-    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind, boolean shared) throws IOException {
+    public IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind, boolean shared) throws IOException {
         if (!shared && (token == null || token.isBlank() || token.length() < 16)) {
             throw new IllegalArgumentException("DOCINDEX_HTTP_TOKEN must contain at least 16 characters");
         }
@@ -60,9 +76,9 @@ final class IndexHttpServer implements AutoCloseable {
         server.createContext("/", this::handle);
     }
 
-    int port() { return server.getAddress().getPort(); }
-    String host() { return server.getAddress().getHostString(); }
-    void start() { server.start(); }
+    public int port() { return server.getAddress().getPort(); }
+    public String host() { return server.getAddress().getHostString(); }
+    public void start() { server.start(); }
 
     private void handle(HttpExchange x) throws IOException {
         var observation = telemetry.begin(x);
@@ -139,7 +155,7 @@ final class IndexHttpServer implements AutoCloseable {
             }
             case "POST /v1/search" -> {
                 var body = json(x);
-                reply(x, 200, IndexCommands.hits(index.search(field(body,"collection"), field(body,"query"),
+                reply(x, 200, hits(index.search(field(body,"collection"), field(body,"query"),
                         searchLimit(body))));
             }
             default -> {
@@ -179,7 +195,7 @@ final class IndexHttpServer implements AutoCloseable {
         return value;
     }
 
-    static int searchLimit(JsonNode body) {
+    public static int searchLimit(JsonNode body) {
         var value = body.get("limit");
         if (value == null) return 5;
         if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 1 || value.intValue() > 100)

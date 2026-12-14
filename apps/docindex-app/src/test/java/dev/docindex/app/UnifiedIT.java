@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.server.IndexHttpServer;
+
 import dev.docindex.rag.EmbeddingModel;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;

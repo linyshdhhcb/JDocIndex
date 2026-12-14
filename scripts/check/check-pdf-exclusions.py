@@ -18,7 +18,7 @@ def token(doc, b, reason):
 
 def process(source, ids=""):
     with tempfile.TemporaryDirectory() as tmp:
-        result = subprocess.run(["java", "-cp", sys.argv[1], "dev.docindex.app.DocIndexMain",
+        result = subprocess.run(["java", "-cp", sys.argv[1], "dev.docindex.cli.DocIndexMain",
                                  "process", str(source.resolve()), "--out", tmp],
                                 env=dict(os.environ, DOCINDEX_PDF_EXCLUSIONS=ids), capture_output=True, timeout=310)
         if result.returncode:

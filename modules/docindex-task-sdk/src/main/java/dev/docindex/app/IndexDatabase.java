@@ -18,7 +18,7 @@ public final class IndexDatabase {
         return url + (url.endsWith(";") ? "" : ";") + "WRITE_DELAY=0";
     }
 
-    static DataSource tasks() {
+    public static DataSource tasks() {
         if (!h2()) return DatabaseExtension.installed().configured();
         String password = System.getenv("DOCINDEX_JDBC_PASSWORD");
         if (password == null || password.isBlank()) throw new IllegalArgumentException("DOCINDEX_JDBC_PASSWORD required");
@@ -32,14 +32,14 @@ public final class IndexDatabase {
         } catch (ReflectiveOperationException e) { throw new IllegalArgumentException("H2 JDBC driver required", e); }
     }
 
-    static int migrate() {
+    public static int migrate() {
         try { return JDocIndex.migrate(tasks()); }
         catch (RuntimeException e) { throw new IllegalArgumentException("database migration failed", e); }
     }
 
     static int migrate(DataSource db) { return JDocIndex.migrate(db); }
 
-    static Health inspect() throws SQLException {
+    public static Health inspect() throws SQLException {
         if (h2()) {
             try (var c = tasks().getConnection(); var s = c.createStatement()) {
                 s.executeQuery("SELECT scope_id FROM jdi_catalog_v1 WHERE 1=0").close();

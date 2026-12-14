@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.cli.DocIndexMain;
+
 import dev.docindex.app.jdbc.*;
 import dev.docindex.app.pg.*;
 

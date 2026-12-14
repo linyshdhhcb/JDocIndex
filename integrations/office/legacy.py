@@ -58,7 +58,7 @@ def process(source, output, cp, image):
         dest.mkdir()
         derived = dest / ("converted." + IMPORTS[kind])
         convert(local, IMPORTS[kind], derived, identity)
-        subprocess.run(["java", "--enable-preview", "-cp", cp, "dev.docindex.app.DocIndexMain", "process",
+        subprocess.run(["java", "--enable-preview", "-cp", cp, "dev.docindex.cli.DocIndexMain", "process",
                         str(derived), "--out", str(dest)], check=True, timeout=310, capture_output=True)
         folder, = dest.glob("document-*")
         report = json.loads((folder / "quality-report.json").read_bytes())

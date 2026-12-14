@@ -232,7 +232,7 @@ Linux CI 在临时 runner 中执行 scripts/release/linux-offline-check.py。联
 
 ### Python 3.9 及以上
 
-将 `sdk/python/jdocindex.py` 与调用脚本放在同一目录。HTTP 非成功响应抛出 `APIError`，可读取 `status` 和 `code`。
+源码中的客户端位于 clients/，解压后的发行包保留 sdk/。将发行包中的 `sdk/python/jdocindex.py` 与调用脚本放在同一目录。HTTP 非成功响应抛出 `APIError`，可读取 `status` 和 `code`。
 
 ```python
 import os
@@ -248,8 +248,8 @@ for hit in client.search("docs", "pressure"):
 在宿主 Go 模块中使用本地替换，路径改成解压后的实际位置。当前示例无需从远程仓库下载模块。
 
 ```bash
-go mod edit -require=github.com/linyshdhhcb/JDocIndex/sdk/go@v0.0.0
-go mod edit -replace=github.com/linyshdhhcb/JDocIndex/sdk/go=./JDocIndex/sdk/go
+go mod edit -require=github.com/linyshdhhcb/JDocIndex/clients/go@v0.0.0
+go mod edit -replace=github.com/linyshdhhcb/JDocIndex/clients/go=./JDocIndex/sdk/go
 ```
 
 ```go
@@ -261,7 +261,7 @@ import (
     "log"
     "os"
 
-    sdk "github.com/linyshdhhcb/JDocIndex/sdk/go"
+    sdk "github.com/linyshdhhcb/JDocIndex/clients/go"
 )
 
 func main() {

@@ -9,7 +9,7 @@ import tempfile
 
 def process(cp, path):
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["java", "-cp", cp, "dev.docindex.app.DocIndexMain", "process",
+        subprocess.run(["java", "-cp", cp, "dev.docindex.cli.DocIndexMain", "process",
                         str(path.resolve()), "--out", tmp], check=True, capture_output=True, timeout=310)
         folder, = Path(tmp).glob("document-*")
         report = json.loads((folder / "quality-report.json").read_bytes())

@@ -1,4 +1,4 @@
-package dev.docindex.app;
+package dev.docindex.server;
 
 import org.junit.jupiter.api.Test;
 

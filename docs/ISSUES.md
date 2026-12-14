@@ -32,7 +32,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | [Java HTTP 客户端](../sdk/java/README.md)支持 JDK 17 和 21，已用两个 JDK 实测。进程内 Xberg 与服务端仍要求 JDK 25。 | 🔴 P0 | 是 |
+| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | [Java HTTP 客户端](../clients/java/README.md)支持 JDK 17 和 21，已用两个 JDK 实测。进程内 Xberg 与服务端仍要求 JDK 25。 | 🔴 P0 | 是 |
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
 | 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | [本机 Maven 构建](guide.md#本机-maven-构建)已实测 Windows PowerShell、Maven 3.9.6、JDK 25.0.2，复用缓存离线完成 office 与 pdf-evidence 多模块打包和 runtime.list 生成，不依赖 Wrapper。 | 🔴 P0 | 是 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，指定 ZIP 和独立摘要的 Windows 原生验收已通过，尚无已核实的公开 Release。 | 🔴 P0 | 否 |
@@ -47,7 +47,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 11 | Maven Central 搜不到 JDocIndex，如何引入？ | [Java HTTP 客户端](../sdk/java/README.md)本地可构建二进制、源码和 Javadoc 三个包，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
+| 11 | Maven Central 搜不到 JDocIndex，如何引入？ | [Java HTTP 客户端](../clients/java/README.md)本地可构建二进制、源码和 Javadoc 三个包，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
 | 12 | 有没有 Spring Boot Starter？ | [独立 Spring Boot Starter](../integrations/spring-boot-starter/README.md)提供 Java HTTP 客户端自动配置，Boot 3.5.14 和 JDK 17 真实服务验证通过。核心无 Spring 依赖。 | 🟠 P1 | 是 |
 | 13 | 能否提供一个 5 分钟运行的完整 Demo？ | [完整 Demo](development/demo.md)支持 Compose、内网包或本机发行包。Windows 在数据库和模型就绪后，从解压到建库、索引、复核、检索及清理实测 11.61 秒。首次联网构建与下载耗时另计。 | 🔴 P0 | 是 |
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |
@@ -55,7 +55,7 @@
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | [Java SDK](development/p4-release.md#复用宿主连接池和线程池) 可借用 DataSource、HttpClient 和 Executor。已用真实 PostgreSQL 和 Ollama 验证宿主单线程池完成索引，关闭 worker 后三种资源均可继续使用。[接入示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../modules/docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
 | 18 | SDK 能否提供处理进度和事件回调？ | [SDK 进度订阅](development/p4-release.md#订阅索引进度)支持状态、阶段、分块进度和错误码回调。已验证跨 JVM 发布 65 个分块、复核、停止订阅和异常隔离。按间隔读取已提交快照，短暂变化可能合并。[示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
-| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../modules/docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
+| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../apps/docindex-server/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
 | 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。[容器端口转发验收](../scripts/quickstart/check-quickstart.py)通过，宿主机经随机回环端口完成鉴权、提交、复核和重建后检索。 | 🔴 P0 | 是 |
 
 ## 文档解析与准确率

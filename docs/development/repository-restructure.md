@@ -33,6 +33,13 @@
 | docindex-embedding-openai | dev.docindex.embedding.openai.OpenAiModels |
 | docindex-rerank-http | dev.docindex.rerank.http.HttpReranker |
 
+## 应用迁移
+
+- Java 嵌入入口仍为 dev.docindex.app.JDocIndex。CLI 主类改为 dev.docindex.cli.DocIndexMain，模块名 docindex.cli。发行包启动命令不变。
+- HTTP 实现和 OpenAPI 资源归入 apps/docindex-server，worker 的阻塞运行与退出钩子位于 apps/docindex-worker。嵌入式 WorkerRuntime 仍由 SDK 管理。完整发行版的 PostgreSQL 扩展位于 apps/docindex-app。
+- HTTP 客户端源代码从 sdk/ 移至 clients/，发行包内仍为 sdk/。Go 模块导入路径改为 github.com/linyshdhhcb/JDocIndex/clients/go。
+- 从旧工作区升级时先运行 Maven clean，避免残留的 http 资源引发 JPMS 包冲突。
+
 ## 执行记录
 
 | 批次 | 验收记录 |
@@ -41,5 +48,5 @@
 | 2 | 脚本按 check、release、dev、benchmark、quickstart 分组，评测输入迁至 benchmarks/evaluation。新增文档和示例导航。17 个脚本测试、全部评测文件定位和链接校验通过。 |
 | 3 | 6 个新增模块编译通过，ProtocolTest、CatalogTest、JdbcRagIndexTest 共 8 项通过。向量驱动只被完整应用和相应用例选择，未加入任务 SDK。 |
 | 4 | 独立 embedding-openai 和 rerank-http。嵌入、协议、检索与独立 SDK 共 5 项测试通过。未调用付费服务。 |
-| 5 | 待执行 |
+| 5 | docindex-task-sdk 不再包含 HTTP 端点、命令实现、OpenAI 接线和 WebJar。独立 CLI、服务器及 worker 进程模块共享原任务引擎。7 项定向测试及 H2 临时库下的服务启动、审核、发布、Python 与 Go 授权查询通过。 |
 | 6 | 待执行 |

@@ -1,4 +1,8 @@
-package dev.docindex.app;
+package dev.docindex.cli;
+
+import dev.docindex.app.*;
+import dev.docindex.server.IndexHttpServer;
+import dev.docindex.worker.WorkerProcess;
 
 import dev.docindex.app.jdbc.*;
 
@@ -26,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-final class IndexCommands {
+public final class IndexCommands {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private IndexCommands() {
@@ -51,7 +55,7 @@ final class IndexCommands {
         return ready;
     }
 
-    static ParserHealth parserHealth() throws InterruptedException {
+    public static ParserHealth parserHealth() throws InterruptedException {
         IndexPipeline pipeline;
         String profile;
         try {
@@ -120,17 +124,8 @@ final class IndexCommands {
     static String search(String collection, String query, int limit)
             throws IOException, InterruptedException, SQLException {
         try (var transport = transport(); var index = index(transport)) {
-            return JSON.writeValueAsString(hits(index.search(collection, query, limit)));
+            return JSON.writeValueAsString(IndexHttpServer.hits(index.search(collection, query, limit)));
         }
-    }
-
-    static List<Hit> hits(List<SearchHit> results) throws IOException {
-        var hits = new ArrayList<Hit>();
-        for (var hit : results) {
-            hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
-                    JSON.readTree(hit.provenanceJson()), hit.cosineDistance()));
-        }
-        return List.copyOf(hits);
     }
 
     static String ingest(Path input, String collection, String sourceKey, String idempotencyKey, int waitSeconds)
@@ -250,14 +245,14 @@ final class IndexCommands {
         var db = IndexDatabase.tasks();
         try (var keeper = !startWorker && IndexDatabase.h2() ? db.getConnection() : null;
              var transport = transport(); var index = JDocIndex.openBound(config, db, client(transport));
-             var worker = JDocIndex.workerBound(config, db, index.binding());
+             var worker = startWorker ? JDocIndex.workerBound(config, db, index.binding()) : null;
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
                      System.getenv("DOCINDEX_HTTP_BIND"), sharedAuth())) {
             if (startWorker) worker.start();
             api.start();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 api.close();
-                worker.close();
+                if (worker != null) worker.close();
             }, "docindex-http-stop"));
             System.err.println("JDocIndex HTTP listening on " + api.host() + ":" + api.port() + ", worker=" + startWorker);
             new java.util.concurrent.CountDownLatch(1).await();
@@ -267,15 +262,7 @@ final class IndexCommands {
     static void worker() throws IOException, InterruptedException {
         try (var transport = transport();
              var worker = JDocIndex.workerBound(config(), IndexDatabase.tasks(), client(transport))) {
-            worker.start();
-            var shutdown = new Thread(worker::close, "docindex-worker-shutdown");
-            Runtime.getRuntime().addShutdownHook(shutdown);
-            try {
-                System.err.println("JDocIndex worker started");
-                new java.util.concurrent.CountDownLatch(1).await();
-            } finally {
-                Runtime.getRuntime().removeShutdownHook(shutdown);
-            }
+            WorkerProcess.run(worker);
         }
     }
 
@@ -329,7 +316,7 @@ final class IndexCommands {
         return binding(transport, System.getenv());
     }
 
-    static JobEmbeddings binding(HttpClient transport, java.util.Map<String, String> env) {
+    public static JobEmbeddings binding(HttpClient transport, java.util.Map<String, String> env) {
         String provider = env.getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama");
         String model = configuredModel(env);
         return switch (provider) {
@@ -349,15 +336,11 @@ final class IndexCommands {
         };
     }
 
-    record Hit(String chunkId, String sourceKey, long generation, int ordinal, String content,
-                       JsonNode provenance, double cosineDistance) {
-    }
-
     private record DoctorReport(boolean ready, String java, String dataDirectory, boolean directoryWritable,
                                 IndexDatabase.Health postgres, ModelHealth ollama, ParserHealth parser, String embeddingProvider) {
     }
 
-    record ParserHealth(boolean ready, String profile, List<String> ocrLanguages, String minerU, String error) {
+    public record ParserHealth(boolean ready, String profile, List<String> ocrLanguages, String minerU, String error) {
     }
 
     private record ModelHealth(String modelId, Profile profile, String error) {

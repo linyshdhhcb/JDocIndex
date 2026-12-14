@@ -134,7 +134,7 @@ public final class JDocIndex {
         return openBound(config, db, JobEmbeddings.fixed("custom", config.model(), model));
     }
 
-    static DocumentIndexer openBound(Config config, DataSource db, JobEmbeddings binding) {
+    public static DocumentIndexer openBound(Config config, DataSource db, JobEmbeddings binding) {
         return new DocumentIndexer(config, db, binding);
     }
 
@@ -239,7 +239,7 @@ public final class JDocIndex {
             throw new UnsupportedOperationException("backend uses native retrieval");
         }
 
-        JobEmbeddings binding() { return binding; }
+        public JobEmbeddings binding() { return binding; }
 
         private DataSource database() {
             if (closed) throw new IllegalStateException("Indexer closed");
@@ -329,7 +329,7 @@ public final class JDocIndex {
             return store().delete(collection, key, request);
         }
 
-        Review decision(UUID id) throws SQLException {
+        public Review decision(UUID id) throws SQLException {
             return store().decision(id).orElse(null);
         }
 
@@ -359,7 +359,7 @@ public final class JDocIndex {
         return workerBound(config, db, JobEmbeddings.fixed("custom", config.model(), model));
     }
 
-    static WorkerRuntime workerBound(Config config, DataSource db, JobEmbeddings binding) {
+    public static WorkerRuntime workerBound(Config config, DataSource db, JobEmbeddings binding) {
         return new WorkerRuntime(config, db, binding, null);
     }
 

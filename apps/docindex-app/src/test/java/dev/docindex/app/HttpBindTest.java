@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.server.IndexHttpServer;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

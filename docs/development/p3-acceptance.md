@@ -1,6 +1,6 @@
 # P3 增量索引、故障恢复与维护
 
-命令沿用 [README](../../README.md) 的 `docindex` 写法，入口为 `dev.docindex.app.DocIndexMain`。先备份现有数据库和数据目录，停止旧 worker，执行 `docindex migrate` 升级到 V10，再启动新 worker。V6 会把已被后续意图取代的历史未完成任务标为 `SUPERSEDED`。V7 至 V10 增加恢复记录、向量缓存、目录扫描和回收状态。
+命令沿用 [README](../../README.md) 的 `docindex` 写法，入口为 `dev.docindex.cli.DocIndexMain`。先备份现有数据库和数据目录，停止旧 worker，执行 `docindex migrate` 升级到 V10，再启动新 worker。V6 会把已被后续意图取代的历史未完成任务标为 `SUPERSEDED`。V7 至 V10 增加恢复记录、向量缓存、目录扫描和回收状态。
 
 ## 更新、取消、删除
 

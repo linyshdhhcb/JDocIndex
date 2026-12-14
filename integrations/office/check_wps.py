@@ -38,7 +38,7 @@ if __name__ == "__main__":
                 phrase = next(s for c in evidence if c["sourceRanges"]
                               for s in re.findall(r"[一-龥]{6,}", c["text"]) if s.encode("utf-16le") in raw)
                 env = dict(os.environ, JDI_WPS_DOCX=str(dest / "converted.docx"), JDI_WPS_TEXT=phrase)
-                script = Path(__file__).resolve().parents[2] / "sdk/java/check.py"
+                script = Path(__file__).resolve().parents[2] / "clients/java/check.py"
                 subprocess.run([sys.executable, str(script), cp, env["JDI_CLIENT_CP"], "java"],
                                env=env, timeout=240, check=True)
             print("PASS OLE .wps original anchor, provenance and review", flush=True)

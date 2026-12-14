@@ -54,7 +54,7 @@ def check(cp):
             if limit:
                 env["DOCINDEX_MAX_INPUT_BYTES"] = str(limit)
             start = time.monotonic()
-            run = subprocess.run(["java", "-cp", cp, "dev.docindex.app.DocIndexMain", "process", str(source),
+            run = subprocess.run(["java", "-cp", cp, "dev.docindex.cli.DocIndexMain", "process", str(source),
                                   "--out", str(root / str(limit))], env=env, timeout=150,
                                  capture_output=True, text=True, encoding="utf8", errors="replace")
             print(size, limit, run.returncode, round(time.monotonic() - start, 2), flush=True)

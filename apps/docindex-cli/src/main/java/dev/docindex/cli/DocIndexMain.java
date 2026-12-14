@@ -1,4 +1,6 @@
-package dev.docindex.app;
+package dev.docindex.cli;
+
+import dev.docindex.app.*;
 
 import dev.docindex.app.jdbc.*;
 
@@ -119,7 +121,7 @@ public final class DocIndexMain {
         }
     }
 
-    static Path execute(String[] args) throws IOException, InterruptedException {
+    public static Path execute(String[] args) throws IOException, InterruptedException {
         if (args.length != 4 || !List.of("parse", "process", "clean", "chunk").contains(args[0])
                 || !args[2].equals("--out")) {
             throw new IllegalArgumentException(USAGE);
@@ -146,7 +148,7 @@ public final class DocIndexMain {
         return processor.process(input, output, new Scope("local", "preview", UUID.randomUUID().toString(), 1));
     }
 
-    static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
+    public static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         return JobArtifacts.processor(snapshotRoot, attemptRoot, pipeline);
     }
 

@@ -36,7 +36,8 @@ flowchart TB
 | Layer | Entry point | Responsibility · 职责 |
 | --- | --- | --- |
 | Processing | [API](../modules/docindex-api) · [Core](../modules/docindex-core) · [Xberg](../parsers/docindex-parser-xberg) | Parse, clean and chunk without a task database · 独立处理文档 |
-| Tasks | [Task API](../modules/docindex-task-api) · [SDK](../modules/docindex-task-sdk) | TaskStore contracts and Java, CLI, HTTP entry points · 任务契约与调用入口 |
+| Tasks | [Task API](../modules/docindex-task-api) · [SDK](../modules/docindex-task-sdk) | TaskStore contracts and embedded Java SDK · 任务契约与嵌入式 SDK |
+| Applications | [CLI](../apps/docindex-cli) · [HTTP](../apps/docindex-server) · [Worker](../apps/docindex-worker) · [Clients](../clients) | Service processes and HTTP clients · 服务进程与客户端 |
 | Persistence | [JDBC](../modules/docindex-task-jdbc) · [App](../apps/docindex-app) | H2 provider and optional PostgreSQL assembly · 存储实现与装配 |
 | Retrieval | [RAG](../modules/docindex-rag) · [Adapters](../modules/docindex-rag-adapters) | Chunking, embedding, retrieval and ranking · 召回与排序 |
 

@@ -46,7 +46,7 @@ def fixture(path):
 
 def check(cp, source, sample=False):
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["java", "-cp", cp, "dev.docindex.app.DocIndexMain", "process", str(source.resolve()),
+        subprocess.run(["java", "-cp", cp, "dev.docindex.cli.DocIndexMain", "process", str(source.resolve()),
                         "--out", tmp], capture_output=True, check=True, timeout=310)
         folder, = Path(tmp).glob("document-*")
         slides = json.loads((folder / "parsed.json").read_bytes())["pptxSlideCoverage"]["slides"]

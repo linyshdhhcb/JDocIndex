@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "java",
             "-cp",
             sys.argv[1],
-            "dev.docindex.app.DocIndexMain",
+            "dev.docindex.cli.DocIndexMain",
             "process",
             str(path),
             "--out",

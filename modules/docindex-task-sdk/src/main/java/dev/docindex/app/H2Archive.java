@@ -16,11 +16,11 @@ import java.util.zip.ZipFile;
 import static dev.docindex.app.ArchiveFiles.*;
 
 /** Trusted, whole-database backups for a dedicated local H2 file store. */
-final class H2Archive {
+public final class H2Archive {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int VERSION = 2;
 
-    static Report backup(DataSource db, Path data, Path destination) throws SQLException, IOException {
+    public static Report backup(DataSource db, Path data, Path destination) throws SQLException, IOException {
         Path root = Files.createDirectories(data).toRealPath();
         Path archive = destination.toAbsolutePath().normalize();
         if (archive.startsWith(root) || archive.getParent().toRealPath().startsWith(root))
@@ -75,7 +75,7 @@ final class H2Archive {
         return refs;
     }
 
-    static Report restore(DataSource db, Path data, Path source) throws SQLException, IOException {
+    public static Report restore(DataSource db, Path data, Path source) throws SQLException, IOException {
         String url, user, password;
         try {
             if (!db.getClass().getName().equals("org.h2.jdbcx.JdbcDataSource")) throw new IOException("H2 datasource required");

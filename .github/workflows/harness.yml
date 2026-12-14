@@ -88,7 +88,7 @@ jobs:
       - run: python scripts/quickstart/test-demo.py
       - name: Verify standard-library HTTP clients
         run: |
-          python -m unittest discover -s sdk/python -v
-          go -C sdk/go test ./...
+          python -m unittest discover -s clients/python -v
+          go -C clients/go test ./...
       - name: Build, start and re-create the local Compose stack
         run: python scripts/quickstart/check-quickstart.py

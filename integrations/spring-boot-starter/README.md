@@ -4,7 +4,7 @@
 Optional Spring Boot 3.5 HTTP integration. No changes to the server or parser dependencies. Install locally from the project root.
 
 ```bash
-mvn -f sdk/java/pom.xml install
+mvn -f clients/java/pom.xml install
 mvn -f integrations/spring-boot-starter/pom.xml install
 ```
 
@@ -17,4 +17,4 @@ jdocindex.collection=docs
 jdocindex.token=${DOCINDEX_HTTP_TOKEN}
 ```
 
-Inject `dev.docindex.client.DocIndexClient` through a constructor and call `client.search("pressure", 5)`. Auto-configuration is disabled by default and backs off when the application provides a client. [LiveSpring.java](LiveSpring.java) exercises collection creation and search with a real service. To run it set JDI_LIVE_SOURCE to its absolute path and use the [client harness](../../sdk/java/README.md) with the starter and Boot dependencies on the client classpath.
+Inject `dev.docindex.client.DocIndexClient` through a constructor and call `client.search("pressure", 5)`. Auto-configuration is disabled by default and backs off when the application provides a client. [LiveSpring.java](LiveSpring.java) exercises collection creation and search with a real service. To run it set JDI_LIVE_SOURCE to its absolute path and use the [client harness](../../clients/java/README.md) with the starter and Boot dependencies on the client classpath.

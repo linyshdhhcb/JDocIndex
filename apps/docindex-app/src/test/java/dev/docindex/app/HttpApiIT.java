@@ -1,5 +1,7 @@
 package dev.docindex.app;
 
+import dev.docindex.server.IndexHttpServer;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.params.ParameterizedTest;

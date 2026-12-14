@@ -14,7 +14,7 @@ java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.envi
 def verify(case, directory, classpath, *options):
     output = directory / case
     command = [java, "--enable-preview", "--enable-native-access=ALL-UNNAMED", *options,
-               "-cp", os.pathsep.join(map(str, classpath)), "dev.docindex.app.DocIndexMain",
+               "-cp", os.pathsep.join(map(str, classpath)), "dev.docindex.cli.DocIndexMain",
                "process", str(home / "examples/consumer/example.txt"), "--out", str(output)]
     result = subprocess.run(command, capture_output=True, cwd=directory, timeout=60)
     if result.returncode == 0 or b"NATIVE_LOAD_FAILED" not in result.stderr or list(output.rglob("document.md")):

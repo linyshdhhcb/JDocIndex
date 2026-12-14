@@ -1,6 +1,6 @@
 # P2 清洗、分块与复核验收
 
-以下命令沿用 [README](../../README.md) 的 `docindex` 写法，入口为 `dev.docindex.app.DocIndexMain`。升级已有测试库先执行 `docindex migrate`。V5 为已有批准记录补齐命名空间、版本和请求键。提交端和 worker 需使用相同的处理配置。升级前应先处理完旧流水线待办，避免新旧处理指纹不一致。
+以下命令沿用 [README](../../README.md) 的 `docindex` 写法，入口为 `dev.docindex.cli.DocIndexMain`。升级已有测试库先执行 `docindex migrate`。V5 为已有批准记录补齐命名空间、版本和请求键。提交端和 worker 需使用相同的处理配置。升级前应先处理完旧流水线待办，避免新旧处理指纹不一致。
 
 ## 检查本地产物
 

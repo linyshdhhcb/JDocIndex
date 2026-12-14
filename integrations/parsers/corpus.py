@@ -83,7 +83,7 @@ def main():
         start = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="jdi-eval-") as tmp:
             try:
-                state, chunks, pages = verify(["java", "-cp", args.classpath, "dev.docindex.app.DocIndexMain"],
+                state, chunks, pages = verify(["java", "-cp", args.classpath, "dev.docindex.cli.DocIndexMain"],
                                               path, Path(tmp).resolve())
             except (ValueError, KeyError, subprocess.TimeoutExpired) as error:
                 state, chunks, pages = type(error).__name__, 0, 0

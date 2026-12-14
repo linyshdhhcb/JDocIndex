@@ -14,6 +14,21 @@
         <dependencies>
             <dependency>
                 <groupId>dev.docindex</groupId>
+                <artifactId>docindex-cli</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.docindex</groupId>
+                <artifactId>docindex-worker</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.docindex</groupId>
+                <artifactId>docindex-server</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.docindex</groupId>
                 <artifactId>docindex-rerank-http</artifactId>
                 <version>${project.version}</version>
             </dependency>

@@ -9,9 +9,9 @@
 **/target/
 **/src/test/
 !distribution/**
-!sdk/python/*.py
-!sdk/go/*.go
-!sdk/go/go.mod
+!clients/python/*.py
+!clients/go/*.go
+!clients/go/go.mod
 !scripts/release/package-release.py
 !examples/consumer/Consumer.java
 !examples/consumer/Stages.java

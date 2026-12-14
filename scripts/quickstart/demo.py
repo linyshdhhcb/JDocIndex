@@ -105,7 +105,7 @@ def local_demo(release, verify=check_api):
     pg = dict(clean, PGHOST="127.0.0.1", PGPORT=str(port), PGUSER=user, PGPASSWORD=password, PGCONNECT_TIMEOUT="5")
     java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.getenv("JAVA_HOME") else "java"
     cmd = [java, "--enable-preview", "--enable-native-access=ALL-UNNAMED", "-cp",
-           str(release / "lib/*"), "dev.docindex.app.DocIndexMain"]
+           str(release / "lib/*"), "dev.docindex.cli.DocIndexMain"]
     token = secrets.token_hex(32)
     if (release / "onnx/libonnxruntime.so.1").is_file():
         clean["LD_LIBRARY_PATH"] = str(release / "onnx")

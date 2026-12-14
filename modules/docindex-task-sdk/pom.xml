@@ -15,20 +15,8 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
-            <artifactId>docindex-embedding-openai</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>dev.docindex</groupId>
             <artifactId>docindex-task-jdbc</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.webjars</groupId>
-            <artifactId>swagger-ui</artifactId>
-            <version>5.27.1</version>
-            <scope>runtime</scope>
-            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

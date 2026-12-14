@@ -1,4 +1,6 @@
 module docindex.app {
+    requires docindex.cli;
+    requires docindex.server;
     requires docindex.vector.pgvector;
     requires transitive docindex.task.sdk;
     requires docindex.store.postgres;

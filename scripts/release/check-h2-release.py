@@ -32,11 +32,11 @@ def check(archive, root):
                DOCINDEX_HTTP_AUTH="jdbc")
     java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
             "-cp", os.pathsep.join(["lib/*", "classes"])]
-    cli = java + ["dev.docindex.app.DocIndexMain"]
+    cli = java + ["dev.docindex.cli.DocIndexMain"]
     if "--module-path" in sys.argv:
         java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED,xberg",
                 "--module-path", "lib", "--add-modules", "ALL-MODULE-PATH", "-cp", "classes"]
-        cli = java + ["-m", "docindex.task.sdk/dev.docindex.app.DocIndexMain"]
+        cli = java + ["-m", "docindex.cli/dev.docindex.cli.DocIndexMain"]
         subprocess.run(java + ["--validate-modules"], cwd=home, env=env, check=True, timeout=60)
 
     def run(*args):

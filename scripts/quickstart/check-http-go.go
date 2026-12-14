@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "github.com/linyshdhhcb/JDocIndex/sdk/go"
+	sdk "github.com/linyshdhhcb/JDocIndex/clients/go"
 )
 
 func must[T any](value T, err error) T {

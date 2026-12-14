@@ -79,7 +79,8 @@ Already have a vector store? Use extraction and chunking on their own. Already h
 | [Model providers](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Embeddings, HTTP reranking and standalone catalog |
 | [Vector adapters](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
-| [`docindex-task-sdk`](modules/docindex-task-sdk) | Java SDK, CLI and HTTP server |
+| [`docindex-task-sdk`](modules/docindex-task-sdk) | Embedded Java SDK |
+| [CLI](apps/docindex-cli) · [HTTP](apps/docindex-server) · [Worker](apps/docindex-worker) | Command line, HTTP service and worker lifecycle |
 | [`docindex-store-postgres`](storage/docindex-store-postgres) · [`docindex-job-dbscheduler`](apps/docindex-job-dbscheduler) · [`docindex-app`](apps/docindex-app) | PostgreSQL store, persistent scheduling and application wiring |
 | [`docindex-bom`](modules/docindex-bom) | Maven dependency version management |
 | [`docindex-parser-office`](parsers/docindex-parser-office) | Excel cell evidence and formula cache checks · `-Poffice` |
@@ -102,7 +103,7 @@ We also checked real GDPval-CN files. All 118 slides in four presentations mappe
 
 | Use case | Components and examples |
 | --- | --- |
-| Applications | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP client](sdk/java/README.md) · [OpenAPI](modules/docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
+| Applications | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP client](clients/java/README.md) · [OpenAPI](apps/docindex-server/src/main/resources/http/openapi.json) · [Python](clients/python/jdocindex.py) · [Go](clients/go/client.go) |
 | Models and vector stores | [Local character vectors, Ollama, OpenAI-compatible embeddings and HTTP reranking](docs/development/rag.md) · [Qdrant, Milvus and Elasticsearch adapters](modules/docindex-rag-adapters) |
 | AI frameworks | [LangChain4j and Spring AI](integrations/ai-retrievers) · [Spring Boot Starter](integrations/spring-boot-starter/README.md) · [Dify external knowledge](integrations/dify) |
 | Operations | [H2 and PostgreSQL job stores and migration](docs/jdbc-jobs.md) · [Authorization](docs/shared-authorization.md) · [Metrics and traces](integrations/observability/README.md) · [Offline deployment](docs/development/offline-kit.md) |

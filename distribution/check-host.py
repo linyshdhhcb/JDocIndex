@@ -78,7 +78,7 @@ def check(report):
     with tempfile.TemporaryDirectory(prefix="jdi-probe-") as temp:
         work = Path(temp)
         command = [java, "--enable-preview", "--enable-native-access=ALL-UNNAMED",
-                   "-Djava.io.tmpdir=" + temp, "-cp", str(HOME / "lib/*"), "dev.docindex.app.DocIndexMain",
+                   "-Djava.io.tmpdir=" + temp, "-cp", str(HOME / "lib/*"), "dev.docindex.cli.DocIndexMain",
                    "process", str(HOME / "examples/consumer/example.txt"), "--out", "result"]
         subprocess.run(command, cwd=work, env=env, timeout=120, check=True, stdout=subprocess.DEVNULL)
         docs = list((work / "result").rglob("document.md"))

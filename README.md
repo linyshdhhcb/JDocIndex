@@ -79,7 +79,8 @@ python scripts/quickstart/demo.py
 | [模型供应商](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | 嵌入、HTTP 重排和独立 RAG 目录 |
 | [向量适配器](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |
-| [`docindex-task-sdk`](modules/docindex-task-sdk) | Java SDK、CLI 与 HTTP 服务 |
+| [`docindex-task-sdk`](modules/docindex-task-sdk) | 嵌入式 Java SDK |
+| [CLI](apps/docindex-cli) · [HTTP](apps/docindex-server) · [Worker](apps/docindex-worker) | 命令行、HTTP 服务和后台任务进程 |
 | [`docindex-store-postgres`](storage/docindex-store-postgres) · [`docindex-job-dbscheduler`](apps/docindex-job-dbscheduler) · [`docindex-app`](apps/docindex-app) | PostgreSQL 存储、持久化调度与应用组装 |
 | [`docindex-bom`](modules/docindex-bom) | 统一 Maven 依赖版本 |
 | [`docindex-parser-office`](parsers/docindex-parser-office) | Excel 单元格证据与公式缓存检查 · `-Poffice` |
@@ -102,7 +103,7 @@ python scripts/quickstart/demo.py
 
 | 场景 | 可选组件与示例 |
 | --- | --- |
-| 应用开发 | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP 客户端](sdk/java/README.md) · [OpenAPI](modules/docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
+| 应用开发 | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP 客户端](clients/java/README.md) · [OpenAPI](apps/docindex-server/src/main/resources/http/openapi.json) · [Python](clients/python/jdocindex.py) · [Go](clients/go/client.go) |
 | 模型与向量存储 | [本地字符向量、Ollama、OpenAI 兼容嵌入与 HTTP 重排](docs/development/rag.md) · [Qdrant、Milvus、Elasticsearch 适配器](modules/docindex-rag-adapters) |
 | AI 框架 | [LangChain4j 与 Spring AI](integrations/ai-retrievers) · [Spring Boot Starter](integrations/spring-boot-starter/README.md) · [Dify 外部知识库](integrations/dify) |
 | 部署与运维 | [H2 与 PostgreSQL 任务库及迁移](docs/jdbc-jobs.md) · [集中授权](docs/shared-authorization.md) · [监控与追踪](integrations/observability/README.md) · [离线部署](docs/development/offline-kit.md) |

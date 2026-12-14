@@ -123,13 +123,13 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 docker compose -f compose.quickstart.yaml up -d --build --wait
 ```
 
-成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](../modules/docindex-task-sdk/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](development/compose-quickstart.md)。
+成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](../apps/docindex-server/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](development/compose-quickstart.md)。
 
 ## 使用 Python 或 Go 调用 HTTP 服务
 
 Java、Python 和 Go HTTP 客户端对每个成功响应设置 16 MiB 上限。遇到响应过大时可减少检索 limit。
 
-发行包和源码目录均提供 [Python 客户端](../sdk/python/jdocindex.py)和 [Go 客户端](../sdk/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/quickstart/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
+发行包和源码目录均提供 [Python 客户端](../clients/python/jdocindex.py)和 [Go 客户端](../clients/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/quickstart/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
 
 ## 内网部署
 
@@ -232,7 +232,7 @@ python scripts/check/check-harness.py
 
 选择 JDK 25 后，在仓库根目录运行 `pwsh -NoProfile -File scripts/dev/verify-p0a.ps1`，也可以传入 `-JdkHome` 指定安装路径。验收脚本运行 Maven `verify`，并记录实际工具链、构建日志、有效 POM 及依赖树。
 
-本地 PostgreSQL 启动后，在应用的运行类路径中调用 `dev.docindex.app.DocIndexMain migrate` 执行业务表、调度表和向量表迁移。命令从 `DOCINDEX_JDBC_PASSWORD` 读取密码，默认连接 `jdbc:postgresql://127.0.0.1:15432/docindex`，用户名为 `docindex`。可以用 `DOCINDEX_JDBC_URL` 和 `DOCINDEX_JDBC_USER` 覆盖默认值。数据库需已安装 pgvector，迁移账号需要创建项目 schema 的权限。
+本地 PostgreSQL 启动后，在应用的运行类路径中调用 `dev.docindex.cli.DocIndexMain migrate` 执行业务表、调度表和向量表迁移。命令从 `DOCINDEX_JDBC_PASSWORD` 读取密码，默认连接 `jdbc:postgresql://127.0.0.1:15432/docindex`，用户名为 `docindex`。可以用 `DOCINDEX_JDBC_URL` 和 `DOCINDEX_JDBC_USER` 覆盖默认值。数据库需已安装 pgvector，迁移账号需要创建项目 schema 的权限。
 
 `docindex collection create NAME` 探测并冻结 Ollama 模型。`docindex search --collection NAME --query TEXT` 使用该 collection 的模型和已发布版本检索。可设置 `DOCINDEX_NAMESPACE`、`DOCINDEX_OLLAMA_URL`、`DOCINDEX_OLLAMA_MODEL`，默认分别为 `local`、`http://127.0.0.1:11434`、`embeddinggemma:300m`。`DOCINDEX_OLLAMA_MODEL` 用于创建 collection 和 `doctor` 探测。
 

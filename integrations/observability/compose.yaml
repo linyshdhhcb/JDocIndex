@@ -8,8 +8,8 @@ services:
       - sh
       - -ec
       - |
-        java --enable-preview -cp 'lib/*' dev.docindex.app.DocIndexMain migrate
-        exec java --enable-preview -cp 'lib/*' dev.docindex.app.DocIndexMain serve
+        java --enable-preview -cp 'lib/*' dev.docindex.cli.DocIndexMain migrate
+        exec java --enable-preview -cp 'lib/*' dev.docindex.cli.DocIndexMain serve
     environment:
       DOCINDEX_JDBC_URL: jdbc:h2:file:/tmp/index
       DOCINDEX_JDBC_USER: docindex

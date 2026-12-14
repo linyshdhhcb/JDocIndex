@@ -12,7 +12,7 @@ import pymupdf
 
 def extract(source):
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["java", "-cp", sys.argv[1], "dev.docindex.app.DocIndexMain", "process",
+        subprocess.run(["java", "-cp", sys.argv[1], "dev.docindex.cli.DocIndexMain", "process",
                         str(source.resolve()), "--out", tmp], capture_output=True, check=True, timeout=310)
         folder, = Path(tmp).glob("document-*")
         report = json.loads((folder / "quality-report.json").read_bytes())
