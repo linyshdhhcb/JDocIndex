@@ -51,6 +51,7 @@
         <module>modules/docindex-task-api</module>
         <module>modules/docindex-task-jdbc</module>
         <module>modules/docindex-task-sdk</module>
+        <module>modules/jdocindex-sdk</module>
         <module>apps/docindex-app</module>
     </modules>
 
