@@ -13,6 +13,8 @@ import org.apache.lucene.util.hnsw.RandomVectorScorer;
 
 /** Cache normalized vectors for a compact reader. Graph traversal still uses Lucene's HNSW. */
 record ResidentGraph(HnswGraphProvider provider, float[][] vectors) {
+    private static final boolean SIMD = ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent();
+
     static ResidentGraph open(DirectoryReader reader) throws IOException {
         if (reader.leaves().size() != 1 || reader.hasDeletions()
                 || !(reader.leaves().getFirst().reader() instanceof CodecReader leaf)) return null;
@@ -35,7 +37,8 @@ record ResidentGraph(HnswGraphProvider provider, float[][] vectors) {
         // Only dense, undeleted single segments qualify, so graph ordinals equal document IDs.
         var scorer = new RandomVectorScorer() {
             public float score(int ord) {
-                return Math.max((1 + VectorUtil.dotProduct(query, vectors[ord])) / 2, 0);
+                float value = SIMD ? SimdScores.dot(query, vectors[ord]) : VectorUtil.dotProduct(query, vectors[ord]);
+                return Math.max((1 + value) / 2, 0);
             }
 
             public int maxOrd() { return vectors.length; }

@@ -138,7 +138,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
         // Widen graph traversal independently of the number of catalog lookups.
         if (normalized) org.apache.lucene.util.VectorUtil.l2normalize(vector);
-        int breadth = Math.max(vector.length >= 256 ? 2048 : 448, count);
+        int breadth = Math.max(vector.length >= 256 ? 2048 : 384, count);
         var hits = resident == null || breadth >= reader.maxDoc()
                 ? searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count)
                 : resident.search(vector, breadth, count);

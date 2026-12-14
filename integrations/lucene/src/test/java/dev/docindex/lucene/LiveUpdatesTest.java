@@ -14,6 +14,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LiveUpdatesTest {
+    @Test void optionalVectorDotMatchesScalarAcrossTails() {
+        if (ModuleLayer.boot().findModule("jdk.incubator.vector").isEmpty()) {
+            assertTrue(System.getProperty("lucene.simd", "").isEmpty());
+            return;
+        }
+        var random = new java.util.SplittableRandom(137);
+        for (int n : new int[]{1, 7, 32, 64, 71, 384, 1024}) {
+            float[] a = new float[n], b = new float[n];
+            double value = 0;
+            for (int i = 0; i < n; i++) {
+                a[i] = random.nextFloat(-1, 1);
+                b[i] = random.nextFloat(-1, 1);
+                value += (double) a[i] * b[i];
+            }
+            assertEquals(value, SimdScores.dot(a, b), 1e-5 * Math.sqrt(n));
+        }
+        assertThrows(IllegalArgumentException.class, () -> SimdScores.dot(new float[1], new float[2]));
+    }
+
     @Test void residentAndDiskGraphsAgreeAcrossThreads(@TempDir Path root) throws Exception {
         var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
         String property = "docindex.lucene.resident.mib";
