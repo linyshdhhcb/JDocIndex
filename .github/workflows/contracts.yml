@@ -39,15 +39,8 @@ jobs:
           export DOCINDEX_TEST_JDBC_USER=docindex
           export DOCINDEX_TEST_JDBC_PASSWORD="$(cat .local/postgres-password)"
           coverage="$RUNNER_TEMP/contracts.exec"
-          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent verify -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=!ScaleTest,!TaskScaleTest' '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution' -Dfailsafe.failIfNoSpecifiedTests=false org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
-          # Pin the JVM heap and record the first request separately from steady throughput.
-          export JAVA_TOOL_OPTIONS="-Xms1g -Xmx2g"
-          mvn -B -ntp -Poffice,pdf-evidence,lucene -pl integrations/lucene -am -Drag.scale.steady=true -Dtest=ScaleTest,TaskScaleTest -Dsurefire.failIfNoSpecifiedTests=false test | tee scale.log
-          unset JAVA_TOOL_OPTIONS
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Dlucene.simd=--add-modules=jdk.incubator.vector -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent verify -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=!ScaleTest,!TaskScaleTest' '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution' -Dfailsafe.failIfNoSpecifiedTests=false org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
           mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.dataFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:report
-          python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
-          grep -E '^first (exact|graph) |^steady mode: ' scale.log > .build/evidence/first-requests.txt
-          test "$(grep -c '^steady mode: ' scale.log)" = 2
           java -cp modules/docindex-rag/target/classes examples/consumer/SourceSearch.java
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$BASE_SHA" =~ ^0+$ ]]; then
             python scripts/check/coverage.py "$BASE_SHA"
@@ -61,9 +54,6 @@ jobs:
           name: contract-coverage
           path: |
             **/target/site/jacoco/**
-            scale.log
-            .build/evidence/first-requests.txt
-            .build/evidence/lucene.*.json
           include-hidden-files: true
           if-no-files-found: error
       - name: H2 modular restore and Java clients
@@ -101,5 +91,39 @@ jobs:
           python scripts/release/package-release.py --platform linux-x64
           unzip -q .build/release/*-linux-x64.zip -d .build/quota
           python scripts/check/check-quota-cluster.py .build/quota/*/lib
-      - name: Enforce recall and historical latency after independent checks
+
+  retrieval-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Measure two isolated 100k retrieval paths without coverage instrumentation
+        run: |
+          set -o pipefail
+          nproc
+          cat /sys/fs/cgroup/cpu.max || true
+          # Pin the JVM heap and record the first request separately from steady throughput.
+          export JAVA_TOOL_OPTIONS="--add-modules=jdk.incubator.vector -Xms1g -Xmx2g"
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -pl integrations/lucene -am -Drag.scale.steady=true -Dtest=ScaleTest,TaskScaleTest -Dsurefire.failIfNoSpecifiedTests=false test | tee scale.log
+          unset JAVA_TOOL_OPTIONS
+          python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
+          grep -E '^first (exact|graph) |^steady mode: ' scale.log > .build/evidence/first-requests.txt
+          test "$(grep -c '^steady mode: ' scale.log)" = 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-performance
+          path: |
+            scale.log
+            .build/evidence/first-requests.txt
+            .build/evidence/lucene.*.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Enforce recall and historical latency
         run: python scripts/check/regression.py --lucene .build/evidence/lucene
