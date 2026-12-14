@@ -171,6 +171,7 @@ public final class IndexHttpServer implements AutoCloseable {
                         header(x,"Idempotency-Key"), name, x::getRequestBody);
                 reply(x, result.jobId() == null ? 200 : 202, result);
             }
+            case "POST /v1/search/advanced" -> reply(x, 200, advanced(index, json(x)));
             case "POST /v1/search" -> {
                 var body = json(x);
                 reply(x, 200, hits(index.search(field(body,"collection"), field(body,"query"),
@@ -211,6 +212,35 @@ public final class IndexHttpServer implements AutoCloseable {
         String value = x.getRequestHeaders().getFirst(name);
         if (value == null || value.isBlank() || value.length() > 256) throw new IllegalArgumentException();
         return value;
+    }
+
+    private record Advanced(String collection, String query, Integer limit, Integer window, Double relevance,
+                            Boolean distinctSources, Double duplicateThreshold, Integer neighbors,
+                            Double lexical, Double vector, List<String> expansions, List<String> sources,
+                            Long minimumGeneration, Long maximumGeneration, Double phraseBoost) {}
+
+    private static <T> T value(T input, T fallback) { return input == null ? fallback : input; }
+
+    public static List<dev.docindex.app.jdbc.TaskSearch.Result> advanced(JDocIndex.DocumentIndexer index, JsonNode body)
+            throws IOException, SQLException, InterruptedException {
+        if (body == null || !body.isObject()) throw new IllegalArgumentException();
+        int limit = searchLimit(body);
+        for (String name : List.of("window", "neighbors", "minimumGeneration", "maximumGeneration"))
+            if (body.has(name) && !body.get(name).isIntegralNumber()) throw new IllegalArgumentException(name);
+        for (String name : List.of("sources", "expansions")) if (body.has(name)) {
+            if (!body.get(name).isArray()) throw new IllegalArgumentException(name);
+            for (var item : body.get(name)) if (!item.isTextual()) throw new IllegalArgumentException(name);
+        }
+        var request = JSON.treeToValue(body, Advanced.class);
+        var plan = new dev.docindex.rag.SearchPlan(limit, value(request.window, Math.max(50, limit)),
+                value(request.relevance, 1d), value(request.distinctSources, false),
+                value(request.duplicateThreshold, 1d), value(request.neighbors, 0));
+        var filter = new dev.docindex.app.jdbc.TaskSearch.Filter(value(request.sources, List.of()),
+                value(request.minimumGeneration, 0L), value(request.maximumGeneration, Long.MAX_VALUE));
+        var options = new dev.docindex.app.jdbc.TaskSearch.Options(plan, value(request.lexical, 1d),
+                value(request.vector, 1d), value(request.expansions, List.of()), filter);
+        return index.advanced(field(body, "collection"), field(body, "query"), options,
+                request.phraseBoost == null ? null : dev.docindex.rag.Retrieval.phraseBoost(request.phraseBoost));
     }
 
     public static int searchLimit(JsonNode body) {

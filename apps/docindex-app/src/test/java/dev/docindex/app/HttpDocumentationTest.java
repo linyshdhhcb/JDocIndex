@@ -59,7 +59,7 @@ class HttpDocumentationTest {
             assertTrue(spec.at("/paths/~1health/get/security").isEmpty());
             assertEquals(Set.of("/metrics", "/health", "/v1/collections", "/v1/index-jobs", "/v1/jobs/{id}",
                     "/v1/jobs/{id}/retry", "/v1/jobs/{id}/review", "/v1/jobs/{id}/cancel", "/v1/search",
-                    "/v1/sources/{sourceKey}"), names(spec.required("paths")));
+                    "/v1/search/advanced", "/v1/sources/{sourceKey}"), names(spec.required("paths")));
             var codes = spec.at("/components/schemas/Error/properties/errorCode/enum");
             for (var code : Set.of("COLLECTION_LIMIT", "FORBIDDEN", "RESPONSE_TOO_LARGE"))
                 assertTrue(codes.toString().contains("\"" + code + "\""));

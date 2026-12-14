@@ -80,7 +80,7 @@ final class HttpTelemetry implements AutoCloseable {
         return switch (path) {
             case "/health" -> "health";
             case "/v1/index-jobs" -> "submit";
-            case "/v1/search" -> "search";
+            case "/v1/search", "/v1/search/advanced" -> "search";
             case "/v1/collections" -> "collections";
             default -> path.startsWith("/v1/sources/") ? "sources" : path.startsWith("/v1/jobs/") ? "jobs" : "other";
         };

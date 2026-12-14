@@ -164,6 +164,16 @@ public final class IndexCommands {
         }
     }
 
+    static String advanced(Path path) throws IOException, SQLException, InterruptedException {
+        try (var input = Files.newInputStream(path); var transport = transport(); var index = index(transport)) {
+            var bytes = input.readNBytes(65537);
+            if (bytes.length > 65536) throw new IllegalArgumentException("plan exceeds 64 KiB");
+            var tree = JSON.copy().enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(bytes);
+            return JSON.writeValueAsString(IndexHttpServer.advanced(index, tree));
+        }
+    }
+
     static String search(String collection, String query, int limit)
             throws IOException, InterruptedException, SQLException {
         try (var transport = transport(); var index = index(transport)) {

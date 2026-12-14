@@ -179,6 +179,143 @@
         }
       }
     },
+    "/v1/search/advanced": {
+      "post": {
+        "tags": [
+          "检索"
+        ],
+        "summary": "Hybrid search with ranking evidence",
+        "operationId": "advancedSearch",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BoundCollection"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvancedSearch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "按余弦距离排序。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "hit": {
+                        "type": "object",
+                        "properties": {
+                          "chunkId": {
+                            "type": "string"
+                          },
+                          "sourceKey": {
+                            "type": "string"
+                          },
+                          "generation": {
+                            "type": "integer"
+                          },
+                          "ordinal": {
+                            "type": "integer"
+                          },
+                          "content": {
+                            "type": "string"
+                          },
+                          "provenanceJson": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "score": {
+                        "type": "number"
+                      },
+                      "trace": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "query": {
+                              "type": "string"
+                            },
+                            "lane": {
+                              "type": "integer"
+                            },
+                            "rank": {
+                              "type": "integer"
+                            },
+                            "rrf": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      },
+                      "context": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "chunkId": {
+                              "type": "string"
+                            },
+                            "sourceKey": {
+                              "type": "string"
+                            },
+                            "generation": {
+                              "type": "integer"
+                            },
+                            "ordinal": {
+                              "type": "integer"
+                            },
+                            "content": {
+                              "type": "string"
+                            },
+                            "provenanceJson": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Http500"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Http413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
     "/v1/search": {
       "post": {
         "tags": ["检索"],
@@ -455,6 +592,67 @@
           "reason": {"type":"string"},
           "remaining": {"type":"integer","format":"int32"}
         }
+      },
+      "AdvancedSearch": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "window": {
+            "type": "integer"
+          },
+          "relevance": {
+            "type": "number"
+          },
+          "distinctSources": {
+            "type": "boolean"
+          },
+          "duplicateThreshold": {
+            "type": "number"
+          },
+          "neighbors": {
+            "type": "integer"
+          },
+          "lexical": {
+            "type": "number"
+          },
+          "vector": {
+            "type": "number"
+          },
+          "expansions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minimumGeneration": {
+            "type": "integer"
+          },
+          "maximumGeneration": {
+            "type": "integer"
+          },
+          "phraseBoost": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "collection",
+          "query"
+        ],
+        "additionalProperties": false
       },
       "SearchRequest": {
         "type": "object",

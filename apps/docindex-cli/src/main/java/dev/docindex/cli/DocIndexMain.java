@@ -29,6 +29,7 @@ public final class DocIndexMain {
                    docindex grant revoke COLLECTION ID
                    docindex grant audit COLLECTION
                    docindex quota COLLECTION CONCURRENCY RPM
+                   docindex search --plan FILE.json
                    docindex migrate
                    docindex migrate --from-postgres COLLECTION
                    docindex collection create NAME
@@ -106,6 +107,8 @@ public final class DocIndexMain {
                 IndexCommands.worker();
             } else if (args.length >= 3 && args[0].equals("review")) {
                 System.out.println(IndexCommands.review(args));
+            } else if (args.length == 3 && args[0].equals("search") && args[1].equals("--plan")) {
+                System.out.println(IndexCommands.advanced(Path.of(args[2])));
             } else if ((args.length == 5 || args.length == 7) && args[0].equals("search")
                     && args[1].equals("--collection") && args[3].equals("--query")
                     && (args.length == 5 || args[5].equals("--limit"))) {

@@ -63,6 +63,14 @@ class HttpApiIT {
                     "reportHash",report.required("qualityReportSha256").asText()));
             request("POST",job+"/review",decision,"approval",200);
             await(job,"PUBLISHED");
+            String advanced = """
+                    {"collection":"docs","query":"valve","sources":["pump/manual"],"neighbors":1,
+                     "expansions":["pressure"],"phraseBoost":0.2,"relevance":0.8}
+                    """;
+            var ranked = request("POST","/v1/search/advanced",advanced,"q",200).get(0);
+            assertTrue(ranked.path("trace").size() >= 2);
+            assertEquals("pump/manual", ranked.at("/hit/sourceKey").asText());
+            assertFalse(ranked.path("context").isEmpty());
             String search = "{\"collection\":\"docs\",\"query\":\"valve\"}";
             assertTrue(request("POST","/v1/search",search,"q",200).get(0).get("content").asText().contains("002.50"));
             request("DELETE","/v1/sources/pump%2Fmanual","","remove",200);
