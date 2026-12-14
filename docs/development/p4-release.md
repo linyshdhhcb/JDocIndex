@@ -288,3 +288,13 @@ Go 调用的第一个参数是 `context.Context`。通过 `errors.As` 可提取 
 | 删除来源 | `delete_source` | `DeleteSource` |
 
 提交、复核、重试和删除时由调用者提供幂等键。每次新操作用新键，同一请求重放时复用原键。来源键传原始字符串，客户端在删除时编码路径。提交返回 `ACCEPTED` 时根据 `jobId` 查询进度。返回 `UNCHANGED` 时任务 ID 为空，无需轮询。进入 `REVIEW_REQUIRED` 后须先核对文档和质量报告，再决定是否通过，发布完成后才能检索。
+
+## 验证独立下载的发行包
+
+在同一源码版本完成依赖准备后，用可信渠道取得 ZIP、同名 .sha256 文件及独立确认的 SHA-256 摘要，在对应系统执行：
+
+```sh
+python scripts/check-platform.py windows-x64 --archive "$ZIP" --sha256 "$TRUSTED_DIGEST"
+```
+
+摘要不匹配时在解压之前退出。不可从待验证文件本身生成信任依据。该检查会执行包内代码，只用于可信来源的发行包。

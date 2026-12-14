@@ -23,7 +23,7 @@
 | 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | [Java HTTP 客户端](../sdk/java/README.md)支持 JDK 17 和 21，已用两个 JDK 实测。进程内 Xberg 与服务端仍要求 JDK 25。 | 🔴 P0 | 是 |
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
 | 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | [本机 Maven 构建](guide.md#本机-maven-构建)已实测 Windows PowerShell、Maven 3.9.6、JDK 25.0.2，复用缓存离线完成 office 与 pdf-evidence 多模块打包和 runtime.list 生成，不依赖 Wrapper。 | 🔴 P0 | 是 |
-| 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
+| 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，指定 ZIP 和独立摘要的 Windows 原生验收已通过，尚无已核实的公开 Release。 | 🔴 P0 | 否 |
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。Docker Desktop Linux x64 容器已实测启动、复核、发布、重建与检索。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | [Linux 运行手册](development/p4-release.md)的内置 ONNX 发行包在 Linux x64、glibc 2.36、JDK 25 的断网 Docker 容器内通过 check-host 和实际文档处理。仅覆盖 WSL2 Linux x64，不包含 ARM64 或 musl。 | 🔴 P0 | 是 |
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |

@@ -164,11 +164,20 @@ def smoke(home, target, dify_instance):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("platform", choices=TARGETS)
+    parser.add_argument("--archive", type=Path, help="Verify a specific release ZIP outside .build/release")
+    parser.add_argument("--sha256", help="Require a trusted digest in addition to the adjacent checksum")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect-only", action="store_true")
     mode.add_argument("--dify-instance", action="store_true", help="Test with disposable Dify on Docker Desktop")
     args = parser.parse_args()
-    archive, = (ROOT / ".build/release").glob(f"JDocIndex-*-{args.platform}.zip")
+    if args.archive:
+        archive = args.archive.resolve()
+        require(archive.match(f"JDocIndex-*-{args.platform}.zip"), "Wrong archive name or platform")
+        require(args.sha256, "Provide an independently trusted --sha256 for external artifacts")
+    else:
+        archive, = (ROOT / ".build/release").glob(f"JDocIndex-*-{args.platform}.zip")
+    if args.sha256 is not None:
+        require(sha(archive) == args.sha256.lower(), "Trusted digest mismatch")
     checksum = archive.with_suffix(".zip.sha256").read_text(encoding="ascii").strip()
     require(checksum == f"{sha(archive)}  {archive.name}", "ZIP checksum mismatch")
     with tempfile.TemporaryDirectory(prefix="JDI check ", dir=ROOT / ".build") as temp:
