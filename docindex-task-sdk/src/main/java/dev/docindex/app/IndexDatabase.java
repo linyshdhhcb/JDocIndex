@@ -9,6 +9,15 @@ public final class IndexDatabase {
 
     public static boolean h2() { return System.getenv().getOrDefault("DOCINDEX_JDBC_URL", "").startsWith("jdbc:h2:"); }
 
+    // File-backed jobs must survive an abrupt process exit. Respect an explicit operator override.
+    static String durableUrl(String url) {
+        if (!url.startsWith("jdbc:h2:file:")) return url;
+        for (String option : url.split(";")) {
+            if (option.split("=", 2)[0].trim().equalsIgnoreCase("WRITE_DELAY")) return url;
+        }
+        return url + (url.endsWith(";") ? "" : ";") + "WRITE_DELAY=0";
+    }
+
     static DataSource tasks() {
         if (!h2()) return DatabaseExtension.installed().configured();
         String password = System.getenv("DOCINDEX_JDBC_PASSWORD");
@@ -16,7 +25,7 @@ public final class IndexDatabase {
         try {
             var type = Class.forName("org.h2.jdbcx.JdbcDataSource");
             var source = type.getConstructor().newInstance();
-            type.getMethod("setURL", String.class).invoke(source, System.getenv("DOCINDEX_JDBC_URL"));
+            type.getMethod("setURL", String.class).invoke(source, durableUrl(System.getenv("DOCINDEX_JDBC_URL")));
             type.getMethod("setUser", String.class).invoke(source, System.getenv().getOrDefault("DOCINDEX_JDBC_USER","docindex"));
             type.getMethod("setPassword", String.class).invoke(source, password);
             return (DataSource) source;
