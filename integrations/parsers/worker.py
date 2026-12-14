@@ -288,7 +288,7 @@ def diagram_evidence(bgr, lines):
     return result
 
 
-def paddleocr(source, count, *, photo=False, diagram=False):
+def paddleocr(source, count, *, photo=False, diagram=False, selected=None):
     from paddleocr import PaddleOCR
     import numpy as np
     from PIL import Image
@@ -340,7 +340,10 @@ def paddleocr(source, count, *, photo=False, diagram=False):
         import pypdfium2 as pdfium
         pages = []
         with pdfium.PdfDocument(source) as pdf:
-            for page in pdf:
+            if len(pdf) != count:
+                raise ValueError("PDF page count changed")
+            for number in range(count) if selected is None else selected:
+                page = pdf[number]
                 if page.get_width() * page.get_height() * 4 > 25_000_000:
                     raise ValueError("Oversized OCR page")
                 bitmap = page.render(scale=2)
@@ -778,6 +781,19 @@ def bundle(source, count):
     return ["\n\n".join(sections)]
 
 
+def recover_pages(source, count, pages):
+    """Keep successful table/text pages verbatim. Return zero-based OCR attempts."""
+    if count != len(pages) or not count:
+        raise ValueError("Expected PDF page evidence")
+    missing = [i for i, text in enumerate(pages) if not text.strip()]
+    if missing:
+        recovered = paddleocr(source, count, selected=missing)
+        for i, text in zip(missing, recovered, strict=True):
+            if text.strip():
+                pages[i] = text
+    return missing
+
+
 def response(req, pages, count):
     if len(pages) != (count or 1):
         raise ValueError("Wrong page count")
@@ -800,7 +816,7 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    package = {"bundle": "defusedxml", "pdf-tables": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
+    package = {"bundle": "defusedxml", "pdf-tables": "pymupdf", "pdf-recover": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
@@ -809,7 +825,11 @@ def main(name, digest, mode):
     reactions = set()
     backend = {"defusedxml": bundle, "pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
+    if name == "pdf-recover" and version("paddleocr") != VERSIONS["paddleocr"]:
+        raise ValueError("OCR deployment changed")
     if mode == "probe":
+        if name == "pdf-recover":
+            paddleocr(None, 0)
         backend(None, 0)
         return
     req = json.loads(Path("request.json").read_bytes())
@@ -827,6 +847,7 @@ def main(name, digest, mode):
         if not 1 <= count <= 2000:
             raise ValueError("Invalid page count")
     parsed = backend(source, count)
+    attempted = recover_pages(source, count, parsed) if name == "pdf-recover" else []
     if name == "paddleocr" and source.suffix.lower() == ".pptx":
         text, slides = parsed
         result = response(req, [text], 0)
@@ -840,10 +861,18 @@ def main(name, digest, mode):
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="bundle", message="Review extracted text, omitted attachments, media and layout",
             impact="REVIEW", shortened=False)])
-    if name == "pdf-tables":
+    if name in ("pdf-tables", "pdf-recover"):
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="pdf-tables", message="Compare column order, supplemental grid and continuation evidence to source pages",
             impact="REVIEW", shortened=False)])
+    if attempted:
+        diagnostics = result["diagnostics"]
+        diagnostics["warningCount"] += len(attempted)
+        for i in attempted[:63]:
+            ok = bool(parsed[i].strip())
+            diagnostics["warnings"].append(dict(source="pdf-recover", shortened=False,
+                message=f"Page {i + 1} OCR " + ("recovered" if ok else "unresolved"),
+                impact="REVIEW" if ok else "INCOMPLETE_CONTENT"))
     if name == "paddleocr-diagram":
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="paddleocr", message="Check detected chart labels and node groups against the original image",
