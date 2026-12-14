@@ -39,3 +39,16 @@ Use static imports from JdbcRagIndex.Action. JOB_QUERY gates inference, JOB_SEAR
 服务端显式设置 DOCINDEX_HTTP_AUTH=jdbc。每个业务请求带 Authorization: Bearer 与 X-Collection，使用 JOB_* 权限。该模式不会回退到 DOCINDEX_HTTP_TOKEN。默认 static 模式保留旧单令牌行为。部署在 TLS 终止代理之后。命令行和原始 SDK 对象作为可信管理员使用。已获准的在途操作可能在撤销后完成。PostgreSQL 在查询 LIMIT 前应用来源权限。
 
 Python 使用 `Client(url, token, collection="docs")`，Go 使用 `bound, err := client.WithCollection("docs")`。用绑定后的客户端读取任务状态、审核、取消和重试。搜索与提交也必须使用同一集合。
+
+## 跨副本请求预算 · Shared HTTP quotas
+
+升级所有节点前，先在同一任务主库重复执行 JdbcRagKeys.install(db) 以创建 jdi_budget_v1 与 jdi_permit_v1。运行 HTTP 的数据库角色需要这两张表的读写权限，授权表只需读取。所有副本必须使用同一主库与一致的集合名称。不同令牌共享同一命名空间和集合的请求预算。
+
+```java
+var keys = index.jobKeys("docs");
+keys.configureQuota(namespace, "docs", 4, 120);
+```
+
+以上由受信任的管理员执行。设置两个零会显式取消限制。额度变更不会取消已进入的请求。集合限流作用于共享 HTTP 模式，单管理员令牌、CLI、直接 SDK 调用不自动消耗配额。自建 HTTP 网关可对已授权 DocumentIndexer 调用 reserveRequest 并用 try-with-resources 释放。返回 null 时拒绝请求；处理长请求应定期续租。详见[运维手册](operations.md)。
+
+All shared HTTP replicas must use the same writable primary database. A shared lease limits concurrent requests per namespace and collection. Re-run schema installation before upgrading and configure quotas centrally. The process-wide HTTP limit remains local.

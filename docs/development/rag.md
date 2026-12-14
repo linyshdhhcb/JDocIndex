@@ -282,4 +282,18 @@ java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
 
 RagIndex.search(SearchPlan, ...) 的 filter 接收 Passage，可用 revision、source 或按 UUID 查询宿主元数据，组合范围和集合条件。传入的工厂必须只使用收到的分块。每条查询保留原词，可加最多 7 个扩展。trace 记录归一化 RRF，hit.score 为最终分。MMR 使用词项 Jaccard 相似度。过滤不能替代授权，父块和原文只适用于整篇可见的文档。每次构造候选需扫描快照，避免在大库高并发路径直接使用。
 
-每个租户和模型实例单独创建 EmbeddingCache 并传入 model()。它仅复用驻留向量，仍按原协议发布完整修订。缓存含原文，撤权后调用 invalidate 并释放实例。scripts/benchmark/ranking.py 接收 JSON 数组，每行提供 relevant、ranked、cited 三个出处 ID 列表，命令行传 k，未引用按零分。
+每个租户和模型实例单独创建 EmbeddingCache 并传入 model()。它复用驻留向量。存储层的修订差异处理独立于此缓存。缓存含原文，撤权后调用 invalidate 并释放实例。scripts/benchmark/ranking.py 接收 JSON 数组，每行提供 relevant、ranked、cited 三个出处 ID 列表，命令行传 k，未引用按零分。
+
+### 修订与向量写入 · Revision deltas
+
+| 入口 | 复用范围 | 仍需写入 |
+|---|---|---|
+| RagIndex.put | 同一来源的相同分块按原文一对一匹配，包括重复内容和移动 | 新块向量、淘汰 ID、完整来源文件和恢复日志 |
+| JdbcRagIndex.put | 从当前数据库读取同一范围、同一来源的向量，推理在事务外执行 | 来源修订、变化的序号行和集合版本标记 |
+| LiveLuceneIndex | 仅刷新有变化的来源 | 该来源的 Lucene 文档 |
+
+向量 ID 在目录中可以跨修订保持不变。引用身份需包含来源、修订与位置。旧版本的 .source 文件可直接打开，首次变更后写入 ID 映射。升级前备份，旧读端不能可靠解释新格式。失败时使用 recover 或 rollbackPending，不要手工删除恢复日志。
+
+直接构造的 JdbcRagIndex 在精确扫描时按数据库 generation 缓存向量与位置。每个实例仅保留一个快照，估算预算 64 MiB，超出后走原始数据库扫描。首次读取、版本变化时仍需全量扫描。缓存不保存正文，命中仍逐行授权。通过 JdbcRagKeys 绑定数据库凭据的检索实例不启用该缓存。请使用库提供的写入路径，绕开版本标记直接改表会破坏一致性。
+
+Directory updates reuse vector IDs for identical text within a source. JDBC updates retain unchanged ordinal rows and avoid re-embedding moved text. Documents still publish atomically by revision. These optimizations target standalone retrieval stores. The reviewed task pipeline continues to publish versioned artifacts.

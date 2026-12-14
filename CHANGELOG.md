@@ -7,6 +7,10 @@
 
 ### Added · 新增
 
+- [Incremental storage](docs/development/rag.md) preserves unchanged JDBC rows and moved directory vectors. 独立 JDBC 检索按数据库版本复用精确扫描。
+- [Shared request quotas](docs/shared-authorization.md) coordinate HTTP replicas through renewable permits. 共享授权部署升级前先执行 JdbcRagKeys.install。
+- [Selective PDF recovery](integrations/parsers/README.md) processes image-only pages through local OCR in reviewed jobs. 可选 pdf-recover 模式保留可用页与原始页号。
+
 - [Search plans](examples/consumer/SourceSearch.java) with query expansion, RRF traces, MMR and parent context. 可按元数据过滤候选，按租户实例复用嵌入。
 - [HTTP budgets and collection limits](docs/operations.md), remote vector reconciliation and [cached Compose startup](docs/quickstart.md). 支持按集合限流、检查缺失投影与复用只读模型。
 - [Release rehearsal](docs/compatibility.md) with CycloneDX inventory and detached test signatures. 新增发行物清单与演练验签。
