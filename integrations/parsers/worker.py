@@ -529,6 +529,61 @@ def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
     return evidence, dict(origin=origin, bottom=ys[-1] >= bounds.height * .8, headers=headers, xs=xs)
 
 
+def column_text(page):
+    """Order aligned prose across unequal columns, splitting at spanning headings."""
+    if page.rotation:
+        return None
+    width = page.rect.width
+    rows = []
+    for block in page.get_text("dict", flags=0)["blocks"]:
+        for line in block.get("lines", []):
+            if line["dir"] != (1.0, 0.0):
+                return None
+            text = "".join(s["text"] for s in line["spans"]).strip()
+            if text:
+                left, top, right, bottom = line["bbox"]
+                rows.append((top, left, right, bottom, text))
+                if len(rows) > 2000:
+                    return None
+    rows.sort()
+    sections, group = [], []
+    changed = False
+
+    def flush():
+        nonlocal changed
+        if not group:
+            return
+        columns = []
+        for row in sorted(group, key=lambda r: r[1]):
+            if not columns or row[1] - columns[-1][0][1] > width * .035:
+                columns.append([])
+            columns[-1].append(row)
+        separated = all(max(r[2] for r in a) + width * .035 < b[0][1]
+                        for a, b in zip(columns, columns[1:]))
+        if (len(columns) in (2, 3) and separated
+                and all(len(c) >= 2 for c in columns)
+                and all(sum(ch.isalpha() for ch in r[4]) >= 5 for r in group)
+                and max(min(r[0] for r in c) for c in columns) <
+                    min(max(r[3] for r in c) for c in columns)):
+            sections.extend("\n".join(r[4] for r in sorted(c)) for c in columns)
+            changed = True
+        else:
+            sections.append("\n".join(r[4] for r in group))
+        group.clear()
+
+    for row in rows:
+        if row[2] - row[1] > width * .5 or (
+                abs(row[1] + row[2] - width) < width * .05
+                and not any(other is not row and other[0] < row[3] and row[0] < other[3]
+                            for other in rows)):
+            flush()
+            sections.append(row[4])
+        else:
+            group.append(row)
+    flush()
+    return "\n\n".join(sections) if changed else None
+
+
 def pdf_tables(source, count):
     import pymupdf
     if source is None:
@@ -547,6 +602,7 @@ def pdf_tables(source, count):
                 raise ValueError("Too many tables")
             last = None
             if not tables:
+                text = column_text(page) or text
                 tables = [None]
             for i, table in enumerate(tables, 1):
                 args = (table, page.number + 1, i, page.rect, previous if i == 1 else None)
@@ -624,7 +680,7 @@ def main(name, digest, mode):
         result = response(req, parsed, count)
     if name == "pdf-tables":
         result["diagnostics"].update(warningCount=1, warnings=[dict(
-            source="pdf-tables", message="Compare supplemental grid and continuation evidence to source pages",
+            source="pdf-tables", message="Compare column order, supplemental grid and continuation evidence to source pages",
             impact="REVIEW", shortened=False)])
     if name == "paddleocr-diagram":
         result["diagnostics"].update(warningCount=1, warnings=[dict(

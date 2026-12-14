@@ -79,3 +79,5 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 独立环境安装 `pymupdf==2.0 pypdfium2`，选择 `DOCINDEX_PARSER=pdf-tables`。该选项需要文本层，仅用于已评估第三方依赖许可的部署，不随 Java 产品分发。运行 `python integrations/parsers/check_tables.py "<classpath>" <本地附件目录>`。
 
 每页原文后附网格证据，可能重复原始文字。P1T1 表示第 1 页第 1 张表。R2C1:R13C1 表示单元格从第 2 行第 1 列跨到第 13 行第 1 列。仅当网格完整、不重叠时附加证据。前页末表靠近页底、后页首表靠近页顶，且列边界在 2 点误差内、表头完整相同时才标记续表。续表引用首表 ID，行号按物理页重新计数。保留各页原始表头和实际 pdfPage。无表头续页、扫描表格、无法还原的网格不自动连接。结果须复核。
+
+pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或宽标题分段，要求各栏有至少两条正文、明确间隔及垂直重叠。旋转、密集表格、复杂缩进或非居中标题可能维持原顺序或错序，必须人工确认。运行 python integrations/parsers/check_columns.py "$CLASSPATH"。

@@ -532,3 +532,7 @@ Xberg 1.5.4 缺少边界时，按页还原全局图片编号并逐字符校验�
 ## #48 HTTP 监控
 
 3 项定向测试及 Linux x64 H2 包 + Prometheus 3.5.0、Grafana 12.1.1、Jaeger 1.76.0 Docker 联调通过。仅覆盖 HTTP 边界。
+
+## #22 错行分栏
+
+pdf-tables 通过两页生成 PDF 共 56 行逐行比对、页码定位、正反跨页表格样例及 GDPval 六份原 PDF 回归。真实附件未提供分栏真值。
