@@ -35,6 +35,8 @@ First GitHub preview of `0.1.0-SNAPSHOT`. Windows x64 and glibc Linux x64 archiv
 
 ### Fixed · 修复
 
+- Pinned Apache Commons Lang 3.18.0 in the parent POM, SDK BOM and runtime lock for [GHSA-j288-q9x7-2f5v](https://github.com/advisories/GHSA-j288-q9x7-2f5v). 发行包与 SDK 统一使用 Commons Lang 3.18.0。
+
 - [Compose demo](scripts/quickstart/demo.py) now streams build output and preserves the original failure when logs contain characters unsupported by Windows GBK. 构建进度实时可见，日志中的特殊字符不再掩盖原始错误。
 
 ### Known limitations · 已知限制
