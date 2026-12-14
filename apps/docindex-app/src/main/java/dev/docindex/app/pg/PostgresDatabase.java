@@ -68,6 +68,10 @@ public final class PostgresDatabase implements DatabaseExtension {
 
     @Override public Health inspect() throws SQLException {
         var source = openDataSource();
+        return inspect(source);
+    }
+
+    public static Health inspect(PGSimpleDataSource source) throws SQLException {
         source.setSocketTimeout(5);
         try (var connection = source.getConnection();
              var statement = connection.prepareStatement("""
@@ -82,6 +86,14 @@ public final class PostgresDatabase implements DatabaseExtension {
                               AND to_regclass('docindex.di_recovery') IS NOT NULL
                               AND to_regclass('docindex.di_chunk') IS NOT NULL
                               AND to_regclass('docindex_queue.scheduled_tasks') IS NOT NULL
+                              AND has_table_privilege(to_regclass('jdi_grant_v1'), 'SELECT')
+                              AND has_table_privilege(to_regclass('jdi_budget_v1'), 'SELECT')
+                              AND has_table_privilege(to_regclass('jdi_budget_v1'), 'INSERT')
+                              AND has_table_privilege(to_regclass('jdi_budget_v1'), 'UPDATE')
+                              AND has_table_privilege(to_regclass('jdi_permit_v1'), 'SELECT')
+                              AND has_table_privilege(to_regclass('jdi_permit_v1'), 'INSERT')
+                              AND has_table_privilege(to_regclass('jdi_permit_v1'), 'UPDATE')
+                              AND has_table_privilege(to_regclass('jdi_permit_v1'), 'DELETE')
                      """);
              var rows = statement.executeQuery()) {
             if (!rows.next()) {

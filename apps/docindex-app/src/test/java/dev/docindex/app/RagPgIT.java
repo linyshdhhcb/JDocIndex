@@ -41,6 +41,17 @@ class RagPgIT {
         } finally { process.destroyForcibly(); }
     }
 
+    @Test void governanceHealth() throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        JDocIndex.migrate(db);
+        assertTrue(dev.docindex.app.pg.PostgresDatabase.inspect(db).ready());
+        try (var c = db.getConnection(); var s = c.createStatement()) {
+            s.execute("ALTER TABLE jdi_budget_v1 RENAME TO hidden_budget");
+            try { assertFalse(dev.docindex.app.pg.PostgresDatabase.inspect(db).ready()); }
+            finally { s.execute("ALTER TABLE hidden_budget RENAME TO jdi_budget_v1"); }
+        }
+    }
+
     @Test void unchangedRowsSurviveRevision(@TempDir Path dir) throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);

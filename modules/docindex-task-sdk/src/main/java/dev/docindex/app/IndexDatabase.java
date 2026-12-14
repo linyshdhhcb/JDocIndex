@@ -43,6 +43,9 @@ public final class IndexDatabase {
         if (h2()) {
             try (var c = tasks().getConnection(); var s = c.createStatement()) {
                 s.executeQuery("SELECT scope_id FROM jdi_catalog_v1 WHERE 1=0").close();
+                s.executeQuery("SELECT digest FROM jdi_grant_v1 WHERE 1=0").close();
+                s.executeQuery("SELECT rpm_limit FROM jdi_budget_v1 WHERE 1=0").close();
+                s.executeQuery("SELECT expires_ms FROM jdi_permit_v1 WHERE 1=0").close();
                 return new Health(true, "H2 " + c.getMetaData().getDatabaseProductVersion(), null, true, null);
             }
         }
