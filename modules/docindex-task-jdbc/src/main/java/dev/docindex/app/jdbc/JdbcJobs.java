@@ -634,10 +634,7 @@ public final class JdbcJobs {
             }
             if (best.size() < limit) {
                 best.clear();
-                try (var s = sql(c, EVIDENCE, scope)) {
-                    s.setFetchSize(64);
-                    try (var rows = s.executeQuery()) { rank(rows, vector, policy, best, limit); }
-                }
+                exact(c, vector, policy, best, limit);
             }
             c.commit();
         }
@@ -676,39 +673,92 @@ public final class JdbcJobs {
             JOIN jdi_entry_v1 e ON e.job_id=h.active_id WHERE h.scope_id=?
             """;
 
+    private record Probe(float[] values, double normSquared) {
+        static Probe of(List<Float> vector) {
+            float[] values = new float[vector.size()];
+            double norm = 0;
+            for (int i = 0; i < values.length; i++) {
+                values[i] = vector.get(i);
+                norm += (double) values[i] * values[i];
+            }
+            return new Probe(values, norm);
+        }
+
+        double similarity(byte[] data) throws IOException {
+            if (data == null || data.length != values.length * Float.BYTES) throw new IOException("invalid vector size");
+            var buffer = ByteBuffer.wrap(data);
+            double dot = 0, norm = 0;
+            for (float component : values) {
+                double b = buffer.getFloat();
+                dot += component * b;
+                norm += b * b;
+            }
+            double score = dot / Math.sqrt(normSquared * norm);
+            if (!Double.isFinite(score)) throw new IOException("invalid cosine");
+            return Math.clamp(score, -1, 1);
+        }
+    }
+
+    // Keep the large JSON fields out of the database's materialized scan. Both reads
+    // use the caller's serializable snapshot. seq is the frozen chunk ordinal.
+    private void exact(Connection c, List<Float> vector, JdbcRagKeys.Policy policy,
+                       PriorityQueue<Evidence> best, int limit) throws SQLException, IOException {
+        record Candidate(String source, int ordinal, double score) {}
+        var probe = Probe.of(vector);
+        var order = Comparator.comparingDouble(Candidate::score).reversed()
+                .thenComparing(Candidate::source).thenComparingInt(Candidate::ordinal);
+        var selected = new PriorityQueue<>(order.reversed());
+        try (var s = sql(c, """
+                SELECT h.src,e.seq,CASE WHEN e.payload IS NULL THEN e.embedding
+                    ELSE (SELECT data FROM jdi_payload_v1 WHERE hash=e.payload) END
+                FROM jdi_head_v1 h JOIN jdi_entry_v1 e ON e.job_id=h.active_id WHERE h.scope_id=?
+                """, scope)) {
+            s.setFetchSize(128);
+            try (var rows = s.executeQuery()) {
+                while (rows.next()) {
+                    String source = rows.getString(1);
+                    if (policy != null && !policy.permits(source, Action.JOB_SEARCH)) continue;
+                    double score = probe.similarity(rows.getBytes(3));
+                    if (selected.size() == limit && score < selected.element().score()) continue;
+                    selected.add(new Candidate(source, rows.getInt(2), score));
+                    if (selected.size() > limit) selected.remove();
+                }
+            }
+        }
+        try (var s = sql(c, EVIDENCE + " AND h.src=? AND e.seq=?", scope)) {
+            for (var candidate : selected) {
+                s.setString(2, candidate.source());
+                s.setInt(3, candidate.ordinal());
+                try (var rows = s.executeQuery()) {
+                    if (!rows.next()) throw new IOException("missing selected task evidence");
+                    best.add(evidenceRow(rows, candidate.score()));
+                }
+            }
+        }
+    }
+
     private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,
                       PriorityQueue<Evidence> best, int limit) throws IOException, SQLException {
-        float[] probe = new float[vector.size()];
-        double x = 0;
-        for (int i = 0; i < probe.length; i++) {
-            probe[i] = vector.get(i);
-            x += (double) probe[i] * probe[i];
-        }
+        var probe = Probe.of(vector);
         while (r.next()) {
             if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
-            var buffer = ByteBuffer.wrap(r.getBytes(4));
-            if (buffer.remaining() != vector.size() * Float.BYTES) throw new IOException("invalid vector size");
-            double dot = 0, y = 0;
-            for (float component : probe) {
-                double a = component, b = buffer.getFloat();
-                dot += a * b;
-                y += b * b;
-            }
-            double score = dot / Math.sqrt(x * y);
-            if (!Double.isFinite(score)) throw new IOException("invalid cosine");
-            score = Math.clamp(score, -1, 1);
+            double score = probe.similarity(r.getBytes(4));
             if (best.size() >= limit && score < best.element().hit.cosine) continue;
-            var chunk = JSON.readValue(r.getString(3), DocumentChunk.class);
-            String metadata = r.getString(6);
-            if (metadata == null) {
-                // Older embedded rows did not persist parser warnings or inference counts.
-                metadata = JSON.writeValueAsString(Map.of("sourceRanges", chunk.sourceRanges(),
-                        "headingPath", chunk.headingPath(), "artifactRef", r.getString(7),
-                        "inputSha256", r.getString(8), "precision", "MARKDOWN_UTF16"));
-            }
-            best.add(new Evidence(new Hit(r.getString(1), r.getObject(2, UUID.class), chunk, score),
-                    r.getLong(5), metadata));
+            best.add(evidenceRow(r, score));
             if (best.size() > limit) best.remove();
         }
+    }
+
+    private Evidence evidenceRow(ResultSet r, double score) throws SQLException, IOException {
+        var chunk = JSON.readValue(r.getString(3), DocumentChunk.class);
+        String metadata = r.getString(6);
+        if (metadata == null) {
+            // Older embedded rows did not persist parser warnings or inference counts.
+            metadata = JSON.writeValueAsString(Map.of("sourceRanges", chunk.sourceRanges(),
+                    "headingPath", chunk.headingPath(), "artifactRef", r.getString(7),
+                    "inputSha256", r.getString(8), "precision", "MARKDOWN_UTF16"));
+        }
+        return new Evidence(new Hit(r.getString(1), r.getObject(2, UUID.class), chunk, score),
+                r.getLong(5), metadata);
     }
 }
