@@ -12,7 +12,7 @@ import org.apache.lucene.util.hnsw.HnswGraphSearcher;
 import org.apache.lucene.util.hnsw.RandomVectorScorer;
 
 /** Cache normalized vectors for a compact reader. Graph traversal still uses Lucene's HNSW. */
-record ResidentGraph(HnswGraphProvider provider, float[][] vectors) {
+record ResidentGraph(HnswGraphProvider provider, float[][] vectors, float[] packed, int dimensions, int size) {
     private static final boolean SIMD = ModuleLayer.boot().findModule("jdk.incubator.vector").isPresent();
 
     static ResidentGraph open(DirectoryReader reader) throws IOException {
@@ -25,23 +25,27 @@ record ResidentGraph(HnswGraphProvider provider, float[][] vectors) {
         if (values == null || values.size() != leaf.maxDoc()) return null;
         long budget = Math.clamp(Long.getLong("docindex.lucene.resident.mib", 32L), 0, 512) << 20;
         if ((32L + 4L * values.dimension()) * values.size() + 16 > budget) return null;
-        var vectors = new float[values.size()][];
-        for (int i = 0; i < vectors.length; i++) {
+        int dimensions = values.dimension();
+        var vectors = SIMD ? null : new float[values.size()][];
+        var packed = SIMD ? new float[Math.multiplyExact(values.size(), dimensions)] : null;
+        for (int i = 0; i < values.size(); i++) {
             if (values.nextDoc() != i) return null;
-            vectors[i] = values.vectorValue().clone();
+            if (SIMD) System.arraycopy(values.vectorValue(), 0, packed, i * dimensions, dimensions);
+            else vectors[i] = values.vectorValue().clone();
         }
-        return new ResidentGraph(provider, vectors);
+        return new ResidentGraph(provider, vectors, packed, dimensions, values.size());
     }
 
     TopDocs search(float[] query, int breadth, int count) throws IOException {
+        if (query.length != dimensions) throw new IllegalArgumentException("incompatible vector dimensions");
         // Only dense, undeleted single segments qualify, so graph ordinals equal document IDs.
         var scorer = new RandomVectorScorer() {
             public float score(int ord) {
-                float value = SIMD ? SimdScores.dot(query, vectors[ord]) : VectorUtil.dotProduct(query, vectors[ord]);
+                float value = SIMD ? SimdScores.dot(query, packed, ord * dimensions) : VectorUtil.dotProduct(query, vectors[ord]);
                 return Math.max((1 + value) / 2, 0);
             }
 
-            public int maxOrd() { return vectors.length; }
+            public int maxOrd() { return size; }
         };
         var collector = new TopKnnCollector(breadth, Integer.MAX_VALUE);
         HnswGraphSearcher.search(scorer, collector, provider.getGraph("v"), null);

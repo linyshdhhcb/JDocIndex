@@ -28,9 +28,33 @@ class LiveUpdatesTest {
                 b[i] = random.nextFloat(-1, 1);
                 value += (double) a[i] * b[i];
             }
-            assertEquals(value, SimdScores.dot(a, b), 1e-5 * Math.sqrt(n));
+            assertEquals(value, SimdScores.dot(a, b, 0), 1e-5 * Math.sqrt(n));
         }
-        assertThrows(IllegalArgumentException.class, () -> SimdScores.dot(new float[1], new float[2]));
+        assertThrows(IllegalArgumentException.class, () -> SimdScores.dot(new float[1], new float[2], 2));
+    }
+
+    @Test void readsOriginalCosineAndFirstGenerationDotGraphs(@TempDir Path root) throws Exception {
+        for (boolean normalized : new boolean[]{false, true}) {
+            var folder = root.resolve(normalized ? "dot" : "cosine");
+            UUID tag = UUID.randomUUID();
+            try (var directory = org.apache.lucene.store.FSDirectory.open(folder);
+                 var writer = new org.apache.lucene.index.IndexWriter(directory, new org.apache.lucene.index.IndexWriterConfig())) {
+                var metadata = new java.util.HashMap<String,String>();
+                metadata.put("jdi.scope", "legacy");
+                metadata.put("jdi.tag", tag.toString());
+                if (normalized) metadata.put("jdi.metric", "dot");
+                writer.setLiveCommitData(metadata.entrySet());
+                for (int i = 0; i < 600; i++) {
+                    var bytes = java.nio.ByteBuffer.allocate(64 * Float.BYTES);
+                    for (float f : ScaleTest.vector(Integer.toString(i), 64)) bytes.putFloat(f);
+                    writer.addDocument(LuceneProjection.document("old", i, bytes.array(), normalized));
+                }
+            }
+            try (var reopened = new LuceneProjection(folder)) {
+                assertEquals(tag, reopened.generation());
+                assertEquals(206, reopened.nearest(ScaleTest.vector("206", 64), 1).getFirst().ordinal());
+            }
+        }
     }
 
     @Test void residentAndDiskGraphsAgreeAcrossThreads(@TempDir Path root) throws Exception {

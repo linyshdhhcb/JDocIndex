@@ -24,6 +24,8 @@ Exact scans retain an estimated 64 MiB per warmed instance by default. Use `-Ddo
 
 On a full JDK 25 runtime, `--add-modules=jdk.incubator.vector` optionally accelerates dot products for resident vectors. This incubating module is off by default. Floating-point rounding can affect the candidate order. JDBC rescores candidates using the original stored vectors.
 
+New Lucene graphs use 32 maximum connections and a construction beam width of 100. Allow for larger graph files and longer initial builds. Existing graphs retain their search width. To switch, keep the old directory, build in a separate empty directory and verify retrieval before changing paths.
+
 ## Recovery drill
 
 Stop writes. Save the matching database, input snapshots, artifacts, configuration and model identity together. Run a restore into a separate empty environment. Compare active revisions, source evidence and representative queries before reopening writes. Verify quota settings and issue fresh grants after PostgreSQL restore. Keep the old deployment read-only until cutover checks pass. Use `migrate --from-postgres COLLECTION` for an empty H2 destination. For the reverse direction provision an empty PostgreSQL collection with an identical model profile, then run `migrate --from-h2 COLLECTION` with both drivers installed. Set DOCINDEX_SOURCE_JDBC_URL, DOCINDEX_SOURCE_JDBC_USER, DOCINDEX_SOURCE_JDBC_PASSWORD and DOCINDEX_SOURCE_DATA_DIR separately from the destination. Stop writers and drain reviews. Repeat to sync changed published heads, tombstones and quota settings. Historical aliases, earlier revisions and tokens are outside that snapshot. Reissue grants. After accepting new writes, roll back by restoring into a new empty H2 deployment first.

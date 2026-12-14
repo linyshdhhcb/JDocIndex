@@ -99,7 +99,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
         Files.createDirectories(directory);
         long added = 0;
         try (var fs = FSDirectory.open(directory);
-             var writer = new IndexWriter(fs, new IndexWriterConfig().setRAMBufferSizeMB(96).setCommitOnClose(false))) {
+             var writer = new IndexWriter(fs, LuceneProjection.writerConfig())) {
             var previous = new HashMap<String,String>();
             writer.getLiveCommitData().forEach(e -> previous.put(e.getKey(), e.getValue()));
             if (DirectoryReader.indexExists(fs) && (!scope.equals(previous.get("jdi.scope"))
@@ -107,6 +107,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                 throw new IllegalArgumentException("not a matching live task index");
             var next = new HashMap<String,String>();
             // Never mix similarity functions in an existing field.
+            boolean dense = !DirectoryReader.indexExists(fs) || "32".equals(previous.get("jdi.connections"));
             boolean normalized = !DirectoryReader.indexExists(fs) || "dot".equals(previous.get("jdi.metric"));
             UUID tag;
             try (var c = db.getConnection()) {
@@ -162,6 +163,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                 }
             }
             if (!tag.equals(current())) throw new StaleBuild();
+            if (dense) next.put("jdi.connections", "32");
             if (normalized) next.put("jdi.metric", "dot");
             next.put("jdi.scope", scope);
             next.put("jdi.tag", tag.toString());

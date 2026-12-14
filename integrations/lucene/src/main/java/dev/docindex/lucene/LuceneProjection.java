@@ -22,6 +22,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
     private final String scope;
     private final UUID tag;
     private final boolean normalized;
+    private final boolean dense;
     private final ResidentGraph resident;
 
     public LuceneProjection(Path path) throws IOException {
@@ -31,6 +32,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             try {
                 var metadata = reader.getIndexCommit().getUserData();
                 scope = Objects.requireNonNull(metadata.get("jdi.scope"));
+                dense = "32".equals(metadata.get("jdi.connections"));
                 normalized = "dot".equals(metadata.get("jdi.metric"));
                 tag = UUID.fromString(metadata.get("jdi.tag"));
                 searcher = new IndexSearcher(reader);
@@ -47,6 +49,19 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
 
     public String scopeId() { return scope; }
     public UUID generation() { return tag; }
+
+    static IndexWriterConfig writerConfig() {
+        // A wider graph costs extra build time and disk, but reduces hops on search.
+        var codec = new org.apache.lucene.codecs.lucene912.Lucene912Codec() {
+            private final org.apache.lucene.codecs.KnnVectorsFormat vectors =
+                    new org.apache.lucene.codecs.lucene99.Lucene99HnswVectorsFormat(32, 100);
+
+            @Override public org.apache.lucene.codecs.KnnVectorsFormat getKnnVectorsFormatForField(String field) {
+                return vectors;
+            }
+        };
+        return new IndexWriterConfig().setCodec(codec).setRAMBufferSizeMB(96).setCommitOnClose(false);
+    }
 
     public static void build(DataSource db, String scope, Path target) throws SQLException, IOException {
         build(db, scope, target, false);
@@ -68,7 +83,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             if (tag == null) throw new IOException("no versioned writes for scope");
         }
         Files.createDirectory(target);
-        var config = new IndexWriterConfig().setRAMBufferSizeMB(96).setCommitOnClose(false);
+        var config = writerConfig();
         try (var directory = FSDirectory.open(target); var writer = new IndexWriter(directory, config)) {
             String source = "";
             int ordinal = -1;
@@ -104,7 +119,8 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                 if (!tag.equals(generation(c, scope, tasks)))
                     throw new IOException("concurrent modification, discard snapshot");
             }
-            writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString(), "jdi.metric", "dot").entrySet());
+            writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString(), "jdi.metric", "dot",
+                    "jdi.connections", "32").entrySet());
             writer.commit();
         }
     }
@@ -138,7 +154,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
         // Widen graph traversal independently of the number of catalog lookups.
         if (normalized) org.apache.lucene.util.VectorUtil.l2normalize(vector);
-        int breadth = Math.max(vector.length >= 256 ? 2048 : 384, count);
+        int breadth = Math.max(vector.length >= 256 ? 2048 : dense ? 176 : 384, count);
         var hits = resident == null || breadth >= reader.maxDoc()
                 ? searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count)
                 : resident.search(vector, breadth, count);

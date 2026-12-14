@@ -10,16 +10,16 @@ final class SimdScores {
 
     private SimdScores() {}
 
-    static float dot(float[] a, float[] b) {
-        if (a.length != b.length) throw new IllegalArgumentException("incompatible vector dimensions");
+    static float dot(float[] a, float[] b, int offset) {
+        if (offset < 0 || offset > b.length - a.length) throw new IllegalArgumentException("incompatible vector dimensions");
         int upper = LANES.loopBound(a.length);
         var sum = FloatVector.zero(LANES);
         int i = 0;
         for (; i < upper; i += LANES.length()) {
-            sum = FloatVector.fromArray(LANES, a, i).fma(FloatVector.fromArray(LANES, b, i), sum);
+            sum = FloatVector.fromArray(LANES, a, i).fma(FloatVector.fromArray(LANES, b, offset + i), sum);
         }
         float result = sum.reduceLanes(VectorOperators.ADD);
-        for (; i < a.length; i++) result += a[i] * b[i];
+        for (; i < a.length; i++) result += a[i] * b[offset + i];
         return result;
     }
 }
