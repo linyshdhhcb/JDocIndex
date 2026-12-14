@@ -30,7 +30,9 @@
 
 ## 快速入门
 
-这个示例用 JDK 25 在本地处理一份文档，无需启动数据库或模型服务。先按[本地运行指南](docs/quickstart.md#java-25)构建并解压发行包，再进入解压目录运行示例。
+这个示例用 JDK 25 在本地处理一份文档，无需启动数据库或模型服务。[下载适合本机的预览版](https://github.com/linyshdhhcb/JDocIndex/releases)，也可以[从源码构建](docs/quickstart.md#java-25)。解压后进入发行包目录，运行以下命令。
+
+在 Linux 上，先执行 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`，让 Java 加载随包提供的 ONNX Runtime。
 
 ```sh
 java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt output

@@ -50,9 +50,9 @@ docker compose -f compose.quickstart.yaml down
 
 ## Java 25
 
-从源码[构建平台发行包](guide.md#构建独立发行包)，解压后进入包含 `lib` 和 `examples` 的目录。使用 JDK 25。此步骤不使用数据库和向量模型。
+[下载预览版](https://github.com/linyshdhhcb/JDocIndex/releases)或从源码[构建平台发行包](guide.md#构建独立发行包)，解压后进入包含 `lib` 和 `examples` 的目录。使用 JDK 25。此步骤不使用数据库和向量模型。
 
-[Build a platform archive](guide.md#构建独立发行包), extract it and enter the directory containing `lib` and `examples`. With JDK 25 you can run the bundled [Java example](../examples/consumer/Consumer.java) without a database or embedding service.
+[Download a preview](https://github.com/linyshdhhcb/JDocIndex/releases) or [build a platform archive](guide.md#构建独立发行包), extract it and enter the directory containing `lib` and `examples`. With JDK 25 you can run the bundled [Java example](../examples/consumer/Consumer.java) without a database or embedding service.
 
 **Windows x64 · PowerShell**
 

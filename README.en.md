@@ -1,122 +1,69 @@
-# ![JDocIndex · Document retrieval for Java. Search pressure to find the original sentence in pump.txt.](docs/assets/jdocindex.svg)
+# ![JDocIndex · Document indexing and retrieval for Java](docs/assets/jdocindex.svg)
 
 <div align="center">
 
-[中文](README.md) · **English** · [Quickstart](docs/quickstart.md) · [Modules](#modules) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/README.md)
+[中文](README.md) · **English** · [Modules](#modules) · [Quickstart](#quickstart) · [Benchmarks](#benchmarks) · [Documentation](docs/README.md)
 
 </div>
 
-**JDocIndex is a Java library for indexing documents.** It handles PDFs, Word files, spreadsheets and slide decks through the Java SDK, CLI or HTTP API.
+**JDocIndex is a Java library for indexing documents.** It turns PDFs, Word documents, Excel spreadsheets and PowerPoint presentations into searchable passages. Each passage links back to its location in the original document.
 
-## Why build a separate tool for offline indexing in RAG?
+A product manual might change only a few times a year, but people look things up in it every day. When a new edition arrives, we want time to check for missing pages and incomplete tables before publishing it. Readers can keep using the previous edition while we do that.
 
-You ask for the pump pressure. The model says the manual never mentions it. You open the manual and see `001.50 bar` right there on the page. Did search miss the passage, or did the parser miss the page?
+That’s why we built JDocIndex. By separating **offline indexing** from the rest of a RAG application, we can update and review documents independently. The same indexing process works even if we switch to a different framework for answering questions.
 
-That question led us to build JDocIndex as a standalone tool for **offline indexing**. Before you publish, you can see which pages came through, check the chunk boundaries and trace each passage back to the original.
-
-[![RAG workflow. JDocIndex parses, cleans, splits and indexes documents offline. At query time, the application retrieves passages from the published index and passes them to a model.](docs/assets/rag-en.svg)](docs/architecture.md)
-
-When the manual changes, you can review the new edition while readers keep searching the current one. Already have a vector store and a chat app? Just export the chunks and their source references.
-
-## Try your own document
-
-Pick a PDF and turn it into Markdown locally with JDK 25. You don’t need Spring, a database or a model server.
-
-```java
-import dev.docindex.app.JDocIndex;
-import java.nio.file.Path;
-
-void main() throws Exception {
-    var options = JDocIndex.Options.defaults();
-    try (var processor = JDocIndex.processor(options)) {
-        var file = Path.of("manual.pdf");
-        var output = processor.process(file, Path.of("output"));
-        IO.println(output.resolve("document.md"));
-    }
-}
-```
-
-[Build and extract the archive](docs/quickstart.md#java-25). Save the code as `Read.java` beside `manual.pdf` in the extracted directory and run `java -cp "lib/*" Read.java`. Open `chunks.jsonl` and `quality-report.json` in the output directory to inspect the passages and see which pages need review.
-
-<details>
-<summary><strong>Want to try search first? Run the full demo with Docker</strong></summary>
-
-Use Python 3.9+, Docker Compose v2 with `--wait` and x86-64 Linux containers. The first run downloads images, dependencies and a model. No host JDK is required.
-
-```bash
-git clone https://github.com/linyshdhhcb/JDocIndex.git
-cd JDocIndex
-python scripts/quickstart/demo.py
-```
-
-The demo submits the sample, checks the report, approves publication and runs a search. Look for this final line.
-
-```text
-[4/4] PUBLISHED. Search: pressure -> pump -> Pump pressure is 001.50 bar.
-```
-
-The demo removes its temporary containers and volumes on exit. [Keep the service and data](docs/quickstart.md#docker-compose)
-
-</details>
+[![JDocIndex parses, splits and indexes documents offline. At query time, the application retrieves passages from the published index and passes them to a model.](docs/assets/rag-en.svg)](docs/architecture.md)
 
 ## Modules
 
-Already have a vector store? Use extraction and chunking on their own. Already have text? Start with `docindex-rag`. Add a job store when you need revision tracking and review.
+Use the modules you need. For example, if you already have a vector store, you can use JDocIndex to parse and split documents, then import the passages into your own system.
 
 | Module | What it does |
 | --- | --- |
-| [Parsing](integrations/parsers/README.md) | Start with Xberg. Add selective OCR for mixed PDFs, OCR for scans, cross-page tables, PDF column ordering or PPTX chart extraction. |
-| [Cleaning and export](docs/development/p2-acceptance.md) | Exclude reviewed headers, footers, watermarks and contents by location. Export Markdown, JSONL and a quality report. |
-| [Chunking and provenance](examples/consumer/RagConsumer.java) | Choose structural, recursive, semantic, parent-child or custom splits. Keep source spans and look up the parent of a matching passage. |
-| [Hybrid retrieval](docs/development/rag.md) | Match identifiers with BM25, retrieve related wording with vectors, fuse ranked lists with weighted RRF and optionally rerank. Plug in your own stores and models. |
-| [Search acceleration](integrations/lucene/README.md) | Optionally maintain a Lucene HNSW index as revisions go live. Exact search remains available. |
-| [Jobs and publication](docs/jdbc-jobs.md) | Manage snapshots, incremental scans, retries, review and publication with H2 or PostgreSQL. Readers see the active revision until its replacement goes live. |
-| [Access and operations](docs/shared-authorization.md) | Manage credentials and source permissions centrally. Back up and restore data, and collect [Prometheus metrics and traces](integrations/observability/README.md). |
+| [Parsing](integrations/parsers/README.md) | Uses Xberg by default. Options include OCR for scans, [selective OCR for mixed PDFs](docs/guide.md), tables that span pages and charts in slides. |
+| [Cleaning and export](docs/development/p2-acceptance.md) | Removes headers, footers and watermarks you’ve confirmed. Exports the text, chunks and a quality report. |
+| [Chunking and source references](examples/consumer/RagConsumer.java) | Splits text by structure or meaning, with recursive, parent-child and custom strategies. Source locations let you read the surrounding text. |
+| [Index management](docs/jdbc-jobs.md) | Tracks jobs and versions in H2 or PostgreSQL. Supports incremental updates, retries, review and publication. |
+| [Hybrid search](docs/development/rag.md) | Uses BM25 for terms such as model numbers and vector search for passages with similar meanings. Combines and reranks results from multiple retrievers. |
+| [Search acceleration](integrations/lucene/README.md) | Optionally uses Lucene HNSW for faster vector search. The index updates incrementally as new document versions go live. |
+| [Access control and monitoring](docs/shared-authorization.md) | Controls access by document source and shares rate limits across instances. Supports [Prometheus metrics and distributed tracing](integrations/observability/README.md). |
 
-<details>
-<summary><strong>Developer index · 13 default Maven modules and 3 optional modules</strong></summary>
+## Quickstart
 
-[Architecture](docs/architecture.md) · [Maven example](examples/maven-host/pom.xml)
+This example processes a document locally with JDK 25. No database or model server is required. [Download a preview build](https://github.com/linyshdhhcb/JDocIndex/releases) for your platform or [build from source](docs/quickstart.md#java-25). Unzip the archive and run this command from the extracted directory.
 
-| Source modules | Responsibility and build options |
-| --- | --- |
-| [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
-| [`docindex-rag`](modules/docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
-| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | [Incremental chunk storage](docs/development/rag.md), access control and [shared SDK, CLI and HTTP quotas](docs/shared-authorization.md) |
-| [Model providers](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Embeddings, HTTP reranking and standalone catalog |
-| [Vector adapters](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
-| [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
-| [`docindex-task-sdk`](modules/docindex-task-sdk) | Embedded Java SDK |
-| [CLI](apps/docindex-cli) · [HTTP](apps/docindex-server) · [Worker](apps/docindex-worker) | Command line, HTTP service and worker lifecycle |
-| [`docindex-store-postgres`](storage/docindex-store-postgres) · [`docindex-job-dbscheduler`](apps/docindex-job-dbscheduler) · [`docindex-app`](apps/docindex-app) | PostgreSQL store, persistent scheduling and application wiring |
-| [`docindex-bom`](modules/docindex-bom) | Maven dependency version management |
-| [`docindex-parser-office`](parsers/docindex-parser-office) | Excel cell evidence and formula cache checks · `-Poffice` |
-| [`docindex-pdf-evidence`](parsers/docindex-pdf-evidence) | PDF blank pages, columns and highlight coordinates · `-Ppdf-evidence` |
-| [`docindex-lucene`](integrations/lucene) | Incremental HNSW indexing · `-Plucene` |
+On Linux, first run `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"` so Java can load the bundled ONNX Runtime.
 
-</details>
+```sh
+java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt output
+```
 
-## How fast is search over 100,000 chunks?
+Open the output directory printed in your terminal and check these three files.
 
-For 30 queries over synthetic vectors, [Lucene HNSW](integrations/lucene/README.md) cut **P95 latency from 136.72 ms to 16.18 ms**. The top ten results shared 297 of 300 candidates with exact search.
+- `document.md` contains the extracted text. The sample measurement `001.50 bar` retains its leading zeros, decimal places and unit.
+- `chunks.jsonl` contains one passage and its source references per line, ready to import into your own index.
+- `quality-report.json` records the results of the checks for review before publication.
 
-[![Exact and Lucene search latency and top-ten overlap](docs/assets/benchmark-latency.svg)](docs/benchmarks.md)
+Replace `examples/consumer/example.txt` with the path to your own document. To try the full workflow from ingestion and review through search, run the [Docker demo](docs/quickstart.md#docker-compose).
 
-We also checked real GDPval-CN files. All 118 slides in four presentations mapped to chunks. Of 12 Word documents, nine reached review, two were rejected and one failed the page coverage check.
+### Integrating with an existing application
 
-[Compare five retrieval strategies](docs/benchmarks.md#retrieval-quality) · [Replay 100,000 texts](docs/development/document-benchmark.md) · [All results and limitations](docs/benchmarks.md)
+- **Java applications** can use the [Java SDK](examples/consumer/Consumer.java) without Spring. See the [Maven example](examples/maven-host/pom.xml) or the optional [Spring Boot Starter](integrations/spring-boot-starter/README.md).
+- **Standalone deployments** can manage documents through the [CLI](apps/docindex-cli) or [HTTP API](apps/docindex-server/src/main/resources/http/openapi.json). Existing applications can connect through [LangChain4j, Spring AI](integrations/ai-retrievers) or [Dify](integrations/dify).
+- **Vector search** can use [Ollama or an OpenAI-compatible embeddings API](docs/development/rag.md) to generate vectors and store them in [pgvector, Qdrant, Milvus or Elasticsearch](storage).
 
-## Integrations
+## Benchmarks
 
-| Use case | Components and examples |
-| --- | --- |
-| Applications | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP client](clients/java/README.md) · [OpenAPI](apps/docindex-server/src/main/resources/http/openapi.json) · [Python](clients/python/jdocindex.py) · [Go](clients/go/client.go) |
-| Models and vector stores | [Local character vectors, Ollama, OpenAI-compatible embeddings and HTTP reranking](docs/development/rag.md) · [Qdrant, Milvus and Elasticsearch adapters](modules/docindex-rag-adapters) |
-| AI frameworks | [LangChain4j and Spring AI](integrations/ai-retrievers) · [Spring Boot Starter](integrations/spring-boot-starter/README.md) · [Dify external knowledge](integrations/dify) |
-| Operations | [H2 and PostgreSQL job stores and migration](docs/jdbc-jobs.md) · [Authorization](docs/shared-authorization.md) · [Metrics and traces](integrations/observability/README.md) · [Offline deployment](docs/development/offline-kit.md) |
+We ran 30 queries over 100,000 chunks with 64-dimensional synthetic vectors on Windows x64 with JDK 25 and H2. Lucene HNSW reduced P95 search latency from **136.72 ms to 16.18 ms**.
 
-`0.1.0-SNAPSHOT` is a development build. APIs and storage formats may change. [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[![Search latency and top-ten overlap for exact search and Lucene HNSW](docs/assets/benchmark-latency.svg)](docs/benchmarks.md)
 
-JDocIndex is [MIT licensed](LICENSE). [Dependencies](distribution/licenses.tsv) and models retain their own licenses.
+Each method returned ten results per query. Comparing the two sets for each query, 297 of the 300 results overlapped.
 
-[Roadmap](ROADMAP.md) · [Compatibility](docs/compatibility.md) · [Operations (中文)](docs/operations.md) · [Verification status](docs/acceptance.md) · [Deployment and recovery](docs/operations.en.md)
+[Full report](docs/benchmarks.md) · [Retrieval quality](docs/benchmarks.md#retrieval-quality) · [Indexing and recovering 100,000 documents](docs/development/document-benchmark.md)
+
+## Project status and license
+
+The current development version is `0.1.0-SNAPSHOT`. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
+
+[Architecture and source map](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
