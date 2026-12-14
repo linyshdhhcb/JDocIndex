@@ -12,6 +12,47 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void reuseMovedVectorsAcrossReopens(@TempDir Path dir) throws Exception {
+        var base = EmbeddingModel.characterNgrams(64);
+        var encoded = new AtomicInteger();
+        var model = new EmbeddingModel(base.identity(), 64, 4, texts -> {
+            encoded.addAndGet(texts.size());
+            return base.embed(texts);
+        });
+        var split = Splitters.recursive(4);
+        var vectors = new MemoryVectors("di_" + "1".repeat(32), 64);
+        var writes = new AtomicInteger();
+        var deletes = new AtomicInteger();
+        var store = new VectorStore() {
+            public void upsert(java.util.List<Point> points) {
+                writes.addAndGet(points.size());
+                vectors.upsert(points);
+            }
+            public void delete(java.util.List<java.util.UUID> ids) {
+                deletes.addAndGet(ids.size());
+                vectors.delete(ids);
+            }
+            public java.util.List<Match> search(java.util.List<Float> v, int n) { return vectors.search(v,n); }
+            public void close() {}
+        };
+        try (var index = RagIndex.open(dir, "t", model, (n,d) -> store)) {
+            index.put("x", 1, "aaaabbbbcccc", split);
+            index.put("x", 2, "ccccaaaadddd", split);
+            assertEquals(4, encoded.get());
+            assertEquals(4, writes.get());
+            assertEquals(1, deletes.get());
+        }
+        try (var index = RagIndex.open(dir, "t", model, (n,d) -> store)) {
+            assertFalse(index.put("x", 2, "ccccaaaadddd", split));
+            index.put("x", 3, "aaaaddddcccc", split);
+            assertEquals(4, writes.get());
+            assertEquals(1, deletes.get());
+            assertEquals(3, index.nearest("aaaa", 3).size());
+            index.delete("x", 4);
+            assertEquals(4, deletes.get());
+        }
+    }
+
     @Test void capacityAndConcurrentQueries(@TempDir Path dir) throws Exception {
         var base = EmbeddingModel.characterNgrams(64);
         var entered = new java.util.concurrent.CountDownLatch(1);

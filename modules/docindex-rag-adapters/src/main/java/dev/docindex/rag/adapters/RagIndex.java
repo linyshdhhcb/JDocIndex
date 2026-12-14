@@ -28,7 +28,11 @@ import static java.nio.file.StandardOpenOption.*;
  */
 public final class RagIndex implements AutoCloseable {
     private record Header(int version, String scopeHash, String physical) {}
-    private record Source(String key, long revision, String text, List<ChunkStrategy.Span> spans) {}
+    private record Source(String key, long revision, String text, List<ChunkStrategy.Span> spans, List<UUID> ids) {
+        Source(String key, long revision, String text, List<ChunkStrategy.Span> spans) {
+            this(key, revision, text, spans, null);
+        }
+    }
     public record Result(Passage passage, double score) {}
     public record Limits(long maxPassages, long maxTextBytes) {
         public Limits {
@@ -187,15 +191,30 @@ public final class RagIndex implements AutoCloseable {
             throw new IllegalArgumentException("invalid source or revision");
         }
         ChunkStrategy.checked(_ -> source.spans, source.text);
+        if (source.ids != null && (source.ids.size() != source.spans.size()
+                || source.ids.stream().anyMatch(Objects::isNull) || new HashSet<>(source.ids).size() != source.ids.size()))
+            throw new IOException("invalid vector identities");
     }
 
     private boolean change(Source source) throws IOException, InterruptedException {
         ready();
         validate(source);
         var old = sources.get(source.key);
-        if (source.equals(old)) return false;
+        if (old != null && old.revision == source.revision && old.text.equals(source.text)
+                && old.spans.equals(source.spans)) return false;
         if (old != null && source.revision <= old.revision) throw new IllegalArgumentException("conflicting revision");
         checkCapacity(source);
+        if (old != null && !old.spans.isEmpty() && !source.spans.isEmpty()) {
+            var prior = new HashMap<String, ArrayDeque<UUID>>();
+            for (int i = 0; i < old.spans.size(); i++)
+                prior.computeIfAbsent(old.spans.get(i).text(old.text), k -> new ArrayDeque<>()).add(id(old, i));
+            var ids = new ArrayList<UUID>();
+            for (int i = 0; i < source.spans.size(); i++) {
+                var matches = prior.get(source.spans.get(i).text(source.text));
+                ids.add(matches == null || matches.isEmpty() ? id(source, i) : matches.removeFirst());
+            }
+            source = new Source(source.key, source.revision, source.text, source.spans, List.copyOf(ids));
+        }
         write(journal(), source);
         pending = true;
         recover();
@@ -219,8 +238,8 @@ public final class RagIndex implements AutoCloseable {
             var old = sources.get(next.key);
             if (old != null && next.revision <= old.revision) throw new IOException("stale journal");
             checkCapacity(next);
-            project(next);
-            if (old != null) remove(old);
+            project(next, identities(old));
+            if (old != null) remove(old, identities(next));
             Files.move(journal(), path(next.key), ATOMIC_MOVE, REPLACE_EXISTING);
             activate(next);
             pending = false;
@@ -244,9 +263,9 @@ public final class RagIndex implements AutoCloseable {
             var old = sources.get(rejected.key);
             if (old != null) {
                 if (old.revision >= rejected.revision) throw new IOException("stale rollback");
-                project(old);
+                project(old, identities(rejected));
             }
-            remove(rejected);
+            remove(rejected, identities(old));
             Files.delete(undo());
             pending = false;
             rollbacks++;
@@ -255,12 +274,20 @@ public final class RagIndex implements AutoCloseable {
         }
     }
 
-    private void remove(Source source) throws IOException, InterruptedException {
+    private Set<UUID> identities(Source source) {
+        if (source == null) return Set.of();
+        var ids = new HashSet<UUID>();
+        for (int i = 0; i < source.spans.size(); i++) ids.add(id(source, i));
+        return ids;
+    }
+
+    private void remove(Source source, Set<UUID> retained) throws IOException, InterruptedException {
         for (int i = 0; i < source.spans.size();) {
             int count = Math.min(128, source.spans.size() - i);
             var batch = new ArrayList<UUID>(count);
             for (int j = 0; j < count; j++) batch.add(id(source, i++));
-            store.delete(List.copyOf(batch));
+            batch.removeIf(retained::contains);
+            if (!batch.isEmpty()) store.delete(List.copyOf(batch));
         }
     }
 
@@ -321,13 +348,25 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private void project(Source source) throws IOException, InterruptedException {
+        project(source, Set.of());
+    }
+
+    private void project(Source source, Set<UUID> retained) throws IOException, InterruptedException {
         int size = Math.min(64, model.batchSize());
         for (int i = 0; i < source.spans.size(); i += size) {
-            var batch = source.spans.subList(i, Math.min(i + size, source.spans.size()));
-            var vectors = model.embed(batch.stream().map(span -> span.text(source.text)).toList());
+            var keys = new ArrayList<UUID>();
+            var inputs = new ArrayList<String>();
+            for (int k = i; k < Math.min(i + size, source.spans.size()); k++) {
+                UUID key = id(source, k);
+                if (retained.contains(key)) continue;
+                keys.add(key);
+                inputs.add(source.spans.get(k).text(source.text));
+            }
+            if (keys.isEmpty()) continue;
+            var vectors = model.embed(inputs);
             List<VectorStore.Point> points = new ArrayList<>();
             for (int j = 0; j < vectors.size(); j++) {
-                points.add(new VectorStore.Point(id(source, i + j), vectors.get(j)));
+                points.add(new VectorStore.Point(keys.get(j), vectors.get(j)));
             }
             store.upsert(List.copyOf(points));
             projectedBatches++;
@@ -359,6 +398,7 @@ public final class RagIndex implements AutoCloseable {
     }
 
     private UUID id(Source source, int ordinal) {
+        if (source.ids != null) return source.ids.get(ordinal);
         var bytes = HexFormat.of().parseHex(digest(physical, source.key, Long.toString(source.revision),
                 Integer.toString(ordinal)));
         var buffer = ByteBuffer.wrap(bytes);

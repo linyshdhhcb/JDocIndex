@@ -51,6 +51,16 @@ public final class RemoteLifecycle {
             };
             try {
                 try (var index = RagIndex.open(dir, backend, model, factory)) {
+                    var chunks = Splitters.recursive(4);
+                    index.put("delta", 1, "aaaabbbbcccc", chunks);
+                    var retained = index.nearest("aaaa", 1).getFirst().passage().id();
+                    index.put("delta", 2, "ccccaaaadddd", chunks);
+                    require(index.nearest("aaaa", 1).getFirst().passage().id().equals(retained), "moved id");
+                    long batches = index.stats().projectedBatches();
+                    index.put("delta", 3, "ddddccccaaaa", chunks);
+                    require(index.stats().projectedBatches() == batches, "unnecessary reindex");
+                    require(index.reconcile(false).missing() == 0, "lost reused rows");
+                    index.delete("delta", 4);
                     index.put("a", 1, "apple orchard", split);
                     index.put("b", 1, "竹林", split);
                     index.rebuild();
