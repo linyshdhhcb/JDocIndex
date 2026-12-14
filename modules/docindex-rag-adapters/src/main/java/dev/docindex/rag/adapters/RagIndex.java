@@ -42,6 +42,45 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     }
 
     private final Limits limits;
+    private final boolean lazy;
+    private final Map<String, Integer> lengths = new HashMap<>();
+    private final Map<String, String> digests = new HashMap<>();
+
+    private Source load(Source meta) throws IOException {
+        if (meta == null || meta.text != null) return meta;
+        var source = read(path(meta.key), Source.class);
+        if (!meta.key.equals(source.key) || meta.revision != source.revision || !meta.spans.equals(source.spans)
+                || !Objects.equals(meta.ids, source.ids) || !digests.get(meta.key).equals(digest(source.text)))
+            throw new IOException("Catalog source changed outside the writer");
+        return source;
+    }
+
+    private Passage resolve(UUID id, Map<String, String> bodies) throws IOException {
+        var p = active.get(id);
+        if (!lazy) return p;
+        String body = bodies.get(p.source());
+        if (body == null) {
+            body = load(sources.get(p.source())).text;
+            bodies.put(p.source(), body);
+        }
+        return new Passage(id, p.source(), p.revision(), p.span(), body);
+    }
+
+    private List<String> inputs(List<UUID> ids) throws IOException {
+        var bodies = new HashMap<String,String>();
+        var text = new ArrayList<String>();
+        for (var id : ids) text.add(resolve(id, bodies).text());
+        return text;
+    }
+
+    private Map<UUID, Passage> snapshot() throws IOException {
+        if (!lazy) return active;
+        var result = new HashMap<UUID, Passage>();
+        var bodies = new HashMap<String,String>();
+        for (var id : active.keySet()) result.put(id, resolve(id, bodies));
+        return result;
+    }
+
     private long textBytes;
     private final java.util.concurrent.locks.ReentrantReadWriteLock lifecycle =
             new java.util.concurrent.locks.ReentrantReadWriteLock(true);
@@ -73,8 +112,8 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     }
     private Bm25 lexical;
 
-    private synchronized Bm25 lexicalIndex() {
-        if (lexical == null) lexical = new Bm25(active.values());
+    private synchronized Bm25 lexicalIndex(Map<UUID, Passage> snapshot) {
+        if (lexical == null) lexical = new Bm25(snapshot.values());
         return lexical;
     }
 
@@ -91,6 +130,11 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
 
     public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory,
                                 Recovery recovery, Limits limits) throws IOException, InterruptedException {
+        return open(directory, scope, model, factory, recovery, limits, false);
+    }
+
+    public static RagIndex open(Path directory, String scope, EmbeddingModel model, VectorStore.Factory factory,
+                                Recovery recovery, Limits limits, boolean lazy) throws IOException, InterruptedException {
         Objects.requireNonNull(limits);
         Objects.requireNonNull(recovery);
         if (scope.isBlank()) throw new IllegalArgumentException("scope required");
@@ -98,7 +142,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         var channel = FileChannel.open(directory.resolve("owner.lock"), CREATE, WRITE);
         try {
             if (channel.tryLock() == null) throw new IOException("catalog in use");
-            return new RagIndex(directory, scope, model, factory, channel, recovery, limits);
+            return new RagIndex(directory, scope, model, factory, channel, recovery, limits, lazy);
         } catch (IOException | InterruptedException | RuntimeException | Error e) {
             try { channel.close(); } catch (IOException close) { e.addSuppressed(close); }
             throw e;
@@ -106,9 +150,10 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     }
 
     private RagIndex(Path root, String scope, EmbeddingModel model, VectorStore.Factory factory, FileChannel owner,
-                     Recovery recovery, Limits limits)
+                     Recovery recovery, Limits limits, boolean lazy)
             throws IOException, InterruptedException {
         this.limits = limits;
+        this.lazy = lazy;
         this.root = root;
         this.owner = owner;
         this.model = model;
@@ -200,7 +245,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     private boolean change(Source source) throws IOException, InterruptedException {
         ready();
         validate(source);
-        var old = sources.get(source.key);
+        var old = load(sources.get(source.key));
         if (old != null && old.revision == source.revision && old.text.equals(source.text)
                 && old.spans.equals(source.spans)) return false;
         if (old != null && source.revision <= old.revision) throw new IllegalArgumentException("conflicting revision");
@@ -263,7 +308,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
             syncDirectory();
             var rejected = read(undo(), Source.class);
             validate(rejected);
-            var old = sources.get(rejected.key);
+            var old = load(sources.get(rejected.key));
             if (old != null) {
                 if (old.revision >= rejected.revision) throw new IOException("stale rollback");
                 project(old, identities(rejected));
@@ -318,7 +363,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
                             throw new IOException("Duplicate vector ID");
                     }
                     if (known.isEmpty()) continue;
-                    var expected = model.embed(known.stream().map(p -> active.get(p.id()).text()).toList());
+                    var expected = model.embed(inputs(known.stream().map(VectorStore.Point::id).toList()));
                     for (int i = 0; i < known.size(); i++) {
                         var point = known.get(i);
                         try {
@@ -332,7 +377,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
                 changed.addAll(missing);
                 for (int from = 0; from < changed.size(); from += size) {
                     var ids = changed.subList(from, Math.min(changed.size(), from + size));
-                    var vectors = model.embed(ids.stream().map(id -> active.get(id).text()).toList());
+                    var vectors = model.embed(inputs(ids));
                     var points = new ArrayList<VectorStore.Point>();
                     for (int i = 0; i < ids.size(); i++) points.add(new VectorStore.Point(ids.get(i), vectors.get(i)));
                     store.upsert(points);
@@ -374,7 +419,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
                     for (int i = 0; i < keys.size(); i++) {
                         if (present.contains(keys.get(i))) continue;
                         lost.add(keys.get(i));
-                        inputs.add(source.spans.get(from + i).text(source.text));
+                        inputs.add(source.spans.get(from + i).text(load(source).text));
                     }
                     var vectors = model.embed(List.copyOf(inputs));
                     var points = new ArrayList<VectorStore.Point>();
@@ -396,7 +441,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         lock.lockInterruptibly();
         try {
             ready();
-            for (var source : sources.values()) project(source);
+            for (var source : sources.values()) project(load(source));
         } finally {
             lock.unlock();
         }
@@ -429,7 +474,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     }
 
     private long updatedBytes(Source source, Source old) {
-        return textBytes + source.text.getBytes(UTF_8).length - (old == null ? 0 : old.text.getBytes(UTF_8).length);
+        return textBytes + source.text.getBytes(UTF_8).length - (old == null ? 0 : lengths.get(old.key));
     }
 
     private void checkCapacity(Source source) throws IOException {
@@ -442,6 +487,11 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     private void activate(Source source) {
         textBytes = updatedBytes(source, sources.get(source.key));
         lexical = null;
+        lengths.put(source.key, source.text.getBytes(UTF_8).length);
+        if (lazy) {
+            digests.put(source.key, digest(source.text));
+            source = new Source(source.key, source.revision, null, source.spans, source.ids);
+        }
         var old = sources.put(source.key, source);
         if (old != null) {
             for (int i = 0; i < old.spans.size(); i++) active.remove(id(old, i));
@@ -474,8 +524,14 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
             if (active.isEmpty()) return List.of();
             var vector = model.embed(List.of(query)).getFirst();
             var seen = new HashSet<UUID>();
-            return store.search(vector, limit).stream().filter(m -> active.containsKey(m.id()) && seen.add(m.id()))
-                    .limit(limit).map(m -> new Result(active.get(m.id()), m.similarity())).toList();
+            var bodies = new HashMap<String,String>();
+            var results = new ArrayList<Result>();
+            for (var match : store.search(vector, limit)) {
+                if (active.containsKey(match.id()) && seen.add(match.id()))
+                    results.add(new Result(resolve(match.id(), bodies), match.similarity()));
+                if (results.size() == limit) break;
+            }
+            return List.copyOf(results);
         } finally {
             lock.unlock();
         }
@@ -492,11 +548,12 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
             var lanes = new ArrayList<Retrieval.Lane>();
             if (vectorWeight > 0) lanes.add(new Retrieval.Lane(vectorWeight, (q, k) -> active.isEmpty()
                     ? List.of() : store.search(model.embed(List.of(q)).getFirst(), k)));
+            var snapshot = snapshot();
             if (lexicalWeight > 0) {
-                lanes.add(new Retrieval.Lane(lexicalWeight, lexicalIndex()));
+                lanes.add(new Retrieval.Lane(lexicalWeight, lexicalIndex(snapshot)));
             }
             lanes.addAll(extra);
-            return Retrieval.fuse(query, limit, window, active, lanes, reranker);
+            return Retrieval.fuse(query, limit, window, snapshot, lanes, reranker);
         } finally {
             lock.unlock();
         }
@@ -510,7 +567,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         lock.lockInterruptibly();
         try {
             ready();
-            return plan.search(active.values(), filter, query, expansions, lanes, reranker);
+            return plan.search(snapshot().values(), filter, query, expansions, lanes, reranker);
         } finally { lock.unlock(); }
     }
 

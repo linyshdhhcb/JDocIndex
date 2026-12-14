@@ -12,6 +12,23 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void diskBackedCatalog(@TempDir Path root) throws Exception {
+        for (int i = 0; i < 2; i++) {
+            try (var store = RagIndex.open(root, "disk", EmbeddingModel.characterNgrams(64), MemoryVectors::new,
+                    RagIndex.Recovery.REPLAY, RagIndex.Limits.unlimited(), true)) {
+                if (i == 0) store.put("a", 1, "pressure", Splitters.recursive(32));
+                assertEquals("pressure", store.search("pressure", 1).getFirst().passage().text());
+                assertEquals("pressure", store.search("pressure", 1, 2, 1, 1, java.util.List.of(), null)
+                        .getFirst().passage().text());
+                if (i == 1) {
+                    store.put("a", 2, "rail", Splitters.recursive(32));
+                    assertEquals("rail", store.search("rail", 1).getFirst().passage().text());
+                    store.delete("a", 3);
+                }
+            }
+        }
+    }
+
     @Test void portableRevisions(@TempDir Path root) throws Exception {
         try (var directory = RagIndex.open(root, "docs", EmbeddingModel.characterNgrams(128), MemoryVectors::new)) {
             dev.docindex.rag.RevisionStore store = directory;
