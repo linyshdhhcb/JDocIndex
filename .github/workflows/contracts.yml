@@ -1,0 +1,40 @@
+name: Retrieval and release contracts
+on: [pull_request, push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25
+          cache: maven
+      - name: Regression, coverage and inventory
+        run: |
+          mvn -B -ntp -Poffice,pdf-evidence,lucene org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent package org.jacoco:jacoco-maven-plugin:0.8.14:report org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+          test -s modules/docindex-rag/target/site/jacoco/jacoco.xml
+          python scripts/check/check-api.py
+          python scripts/check/regression.py --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-coverage
+          path: '**/target/site/jacoco/**'
+          if-no-files-found: error
+      - name: H2 modular restore and Java clients
+        run: |
+          mvn -B -ntp dependency:get -Dartifact=com.h2database:h2:2.4.240
+          python scripts/release/package-release.py --platform linux-x64 --h2-driver "$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
+          python scripts/release/check-h2-release.py .build/release/*-h2.zip --module-path
+          unzip -q .build/release/*-h2.zip -d .build/client-test
+          mvn -B -ntp -f clients/java/pom.xml package dependency:copy-dependencies
+          lib=$(find .build/client-test -name lib -type d | head -1)
+          python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"

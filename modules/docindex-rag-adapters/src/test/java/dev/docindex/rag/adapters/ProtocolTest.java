@@ -19,6 +19,39 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Fault injection only. RemoteStoreIT is the backend acceptance gate. */
 class ProtocolTest {
+    @Test void cancellationAndDeadlineReleaseTheOnlyPermit() throws Exception {
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(Thread::startVirtualThread);
+        server.createContext("/", x -> {
+            try (x) {
+                if (x.getRequestURI().getPath().equals("/wait")) {
+                    entered.countDown();
+                    try { release.await(6, java.util.concurrent.TimeUnit.SECONDS); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                }
+                x.sendResponseHeaders(200, 2);
+                x.getResponseBody().write(new byte[]{123, 125});
+            }
+        });
+        server.start();
+        try (var client = HttpClient.newHttpClient()) {
+            var ep = new JsonEndpoint(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                    client, "test", Duration.ofSeconds(2), 1);
+            var failure = new java.util.concurrent.atomic.AtomicReference<Exception>();
+            var t = Thread.startVirtualThread(() -> {
+                try { ep.call("GET", "/wait", null, "Bearer"); }
+                catch (Exception e) { failure.set(e); }
+            });
+            assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS));
+            t.interrupt();
+            assertTrue(t.join(Duration.ofSeconds(3)));
+            assertInstanceOf(InterruptedException.class, failure.get());
+            assertThrows(IOException.class, () -> ep.call("GET", "/wait", null, "Bearer"));
+            assertTrue(ep.call("GET", "/ok", null, "Bearer").isObject());
+        } finally { release.countDown(); server.stop(0); }
+    }
     @Test void transientFailureStopsAtThreeAndPermanentFailureStopsImmediately() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {

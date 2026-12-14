@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      actions:
+        patterns: ["actions/*"]
+  - package-ecosystem: maven
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      jackson:
+        patterns: ["com.fasterxml.jackson*"]
+      lucene:
+        patterns: ["org.apache.lucene*"]
+  - package-ecosystem: maven
+    directory: /clients/java
+    schedule: {interval: weekly}
+  - package-ecosystem: gomod
+    directory: /clients/go
+    schedule: {interval: monthly}
