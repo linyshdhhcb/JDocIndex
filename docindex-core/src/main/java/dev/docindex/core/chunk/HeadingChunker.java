@@ -71,11 +71,27 @@ public final class HeadingChunker {
         Objects.requireNonNull(scope, "scope");
         var chunks = new ArrayList<DocumentChunk>();
         var group = new ArrayList<Block>();
+        var excludedTitles = new java.util.BitSet();
         for (Block block : document.blocks()) {
             var entry = cleaned.blocks().get(block.ordinal());
-            if (block.kind() == Kind.PARAGRAPH && entry.cleanedContent().isEmpty()
+            boolean excluded = entry.cleanedContent().isEmpty()
                     && entry.rawContent().equals(block.rawContent())
-                    && entry.changes().stream().anyMatch(c -> c.action().equals("EXCLUDE"))) {
+                    && entry.changes().stream().anyMatch(c -> c.action().equals("EXCLUDE"));
+            // Heading paths are inherited. Drop only the approved occurrence until its scope ends.
+            if (block.kind() == Kind.HEADING) {
+                int depth = block.headingPath().size() - 1;
+                excludedTitles.clear(Math.max(0, depth), Integer.MAX_VALUE);
+                if (excluded && depth >= 0) excludedTitles.set(depth);
+            } else if (!excludedTitles.isEmpty()) {
+                var path = new ArrayList<>(block.headingPath());
+                for (int i = path.size() - 1; i >= 0; i--) {
+                    if (excludedTitles.get(i)) path.remove(i);
+                }
+                block = new Block(block.ordinal(), block.kind(), List.copyOf(path), block.rawContent(),
+                        block.markdownStart(), block.markdownEnd(), block.pdfPage(), block.docxPageHint(),
+                        block.pptxSlide(), block.xlsxSheet());
+            }
+            if (excluded && (block.kind() == Kind.PARAGRAPH || block.kind() == Kind.LIST)) {
                 flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
                 continue;
             }

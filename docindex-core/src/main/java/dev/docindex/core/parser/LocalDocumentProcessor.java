@@ -48,6 +48,7 @@ public final class LocalDocumentProcessor {
     private final String parserProfile;
     private final ReviewPolicy policy;
     private final int xlsxHeaderRows;
+    private final DocumentCleaner cleaner;
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser, int maxChunkCodePoints) {
         this(snapshots, parser, maxChunkCodePoints, "custom-worker-v" + ParserFiles.VERSION);
@@ -65,6 +66,13 @@ public final class LocalDocumentProcessor {
 
     public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
                                   int maxChunkCodePoints, String parserProfile, ReviewPolicy policy, int xlsxHeaderRows) {
+        this(snapshots, parser, maxChunkCodePoints, parserProfile, policy, xlsxHeaderRows, new DocumentCleaner());
+    }
+
+    public LocalDocumentProcessor(LocalInputSnapshotStore snapshots, ForkedTextParser parser,
+                                  int maxChunkCodePoints, String parserProfile, ReviewPolicy policy,
+                                  int xlsxHeaderRows, DocumentCleaner cleaner) {
+        this.cleaner = Objects.requireNonNull(cleaner);
         this.xlsxHeaderRows = xlsxHeaderRows;
         this.policy = Objects.requireNonNull(policy);
         this.parserProfile = Objects.requireNonNull(parserProfile);
@@ -139,7 +147,7 @@ public final class LocalDocumentProcessor {
         var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
                 extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
                 .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
-        var cleaned = scope == null ? null : new DocumentCleaner().clean(document);
+        var cleaned = scope == null ? null : cleaner.clean(document);
         List<DocumentChunk> chunks;
         String budgetFailure = null;
         try {
@@ -220,6 +228,10 @@ public final class LocalDocumentProcessor {
         var warnings = new ArrayList<String>();
         if (budgetFailure != null) {
             warnings.add(budgetFailure);
+        }
+        if (cleaned != null && cleaned.blocks().stream().flatMap(e -> e.changes().stream())
+                .anyMatch(change -> "EXCLUDE".equals(change.action()))) {
+            warnings.add("REVIEW_PDF_EXCLUSIONS");
         }
         if (cleaned != null && cleaned.flagged("REPLACEMENT_CHARACTER")) {
             warnings.add("TEXT_ENCODING_REVIEW");

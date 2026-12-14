@@ -30,6 +30,16 @@ class DocumentCleanerTest {
                 new PdfPageCoverage(3, pages));
         var result = new DocumentCleaner().clean(document);
         assertEquals(9, result.blocks().size());
+        String key = DocumentCleaner.evidenceId(document, document.blocks().get(1));
+        for (String type : List.of("HEADER", "FOOTER", "WATERMARK", "TOC")) {
+            var approved = new DocumentCleaner(java.util.Set.of(type + ":" + key)).clean(document);
+            assertTrue(approved.flagged("APPROVED_" + type));
+            assertEquals("", approved.blocks().get(1).cleanedContent());
+            assertEquals("Manual", approved.blocks().get(4).cleanedContent());
+            assertEquals("Manual", approved.blocks().get(0).cleanedContent());
+        }
+        assertThrows(IllegalArgumentException.class, () -> new DocumentCleaner(java.util.Set.of("TOC:invalid")));
+        assertEquals(result, new DocumentCleaner(java.util.Set.of("TOC:" + "0".repeat(64))).clean(document));
         var filtered = new DocumentCleaner().clean(document, java.util.Set.of("Manual"), java.util.Set.of("Page footer"));
         var chunks = new HeadingChunker(100).chunk(document, new Scope("test", "c", "s", 1), filtered);
         assertEquals(List.of(1, 4, 7), chunks.stream().flatMap(c -> c.sourceRanges().stream())

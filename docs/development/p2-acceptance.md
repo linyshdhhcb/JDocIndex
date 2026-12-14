@@ -60,3 +60,15 @@ var chunks = new HeadingChunker(800).chunk(document, scope, cleaned);
 ```
 
 仅匹配有页码、至少三个块的 PDF 页面。同一侧至少三页出现、长度不超过 160 个 UTF-16 单元的段落才可排除。EXCLUDE 记录保留原文、块号与位置。请在模板变化后重新检查名单，正文若恰好处在页边且与名单一致也可能被排除。此选项只用于分阶段 SDK，任务默认策略不变。
+
+## PDF 逐块排除
+
+先执行 process，人工查看 parsed.json 的 blocks，按 ordinal 选择整个标题、段落或列表。清单针对解析出的文字，不能去掉图像水印，也不拆分混合正文的段落。PowerShell 示例中的位置应替换为复核结果。
+
+```powershell
+$env:DOCINDEX_PDF_EXCLUSIONS = python scripts/pdf-exclusions.py ./parsed.json HEADER:0 WATERMARK:4 FOOTER:8 TOC:12
+```
+
+提交端与 worker 使用相同配置重启后发起新任务，CLI 也可以直接重新 process。标识绑定输入摘要、页码、块编号、UTF-16 区间与原文，改变文件后旧标识不再匹配。清单影响任务版本。标题被排除时同步移除继承的标题路径。原始内容仍在产物中，不能用作脱敏。cleaned.json 中 EXCLUDE 记录和质量报告 REVIEW_PDF_EXCLUSIONS 用于检查实际命中，需要人工批准。整篇没有可索引内容仍失败。
+
+使用装有 PyMuPDF 的 Python 运行 `python scripts/check-pdf-exclusions.py "<classpath>" "<本地语料目录>"`。该测试比较无匹配清单前后的块与出处，并在临时副本添加已知目标。

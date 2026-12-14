@@ -81,9 +81,19 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         return JobArtifacts.bounded("DOCINDEX_XLSX_HEADER_ROWS", 1, 1, 32);
     }
 
+    static java.util.Set<String> exclusions() {
+        String value = System.getenv("DOCINDEX_PDF_EXCLUSIONS");
+        if (value == null || value.isBlank()) return java.util.Set.of();
+        var ids = java.util.Set.of(value.split(",", -1));
+        new dev.docindex.core.clean.DocumentCleaner(ids);
+        return ids;
+    }
+
     public String version() {
         String identity = parserProfile() + "-clean-v1-heading-" + maxChunkCodePoints + "-structured-v5-unicode-runs-v1-512-64-manifest1-gate2-" + policy;
         if (xlsxHeaderRows() > 1) identity += "-xlsx-headers-" + xlsxHeaderRows();
+        var ids = exclusions();
+        if (!ids.isEmpty()) identity += "-exclude1-" + String.join(",", new java.util.TreeSet<>(ids));
         // Keep existing accepted jobs valid. Only compact identities too long to have been accepted.
         if (identity.length() <= 256) {
             return identity;

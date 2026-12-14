@@ -97,7 +97,8 @@ public final class JobArtifacts {
         var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot,
                 Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
                 64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8());
-        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy(), pipeline.xlsxHeaderRows());
+        return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy(),
+                pipeline.xlsxHeaderRows(), new dev.docindex.core.clean.DocumentCleaner(IndexPipeline.exclusions()));
     }
 
     public static List<String> workerCommand(IndexPipeline pipeline, boolean probe) {
