@@ -671,22 +671,27 @@ public final class JdbcJobs {
     }
 
     private static final String EVIDENCE = """
-            SELECT h.src,e.job_id,e.chunk_json,COALESCE(v.data,e.embedding),j.generation,e.provenance,j.artifact,j.input_hash
+            SELECT h.src,e.job_id,e.chunk_json,CASE WHEN e.payload IS NULL THEN e.embedding ELSE (SELECT data FROM jdi_payload_v1 WHERE hash=e.payload) END,j.generation,e.provenance,j.artifact,j.input_hash
             FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id
-            JOIN jdi_entry_v1 e ON e.job_id=h.active_id LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload WHERE h.scope_id=?
+            JOIN jdi_entry_v1 e ON e.job_id=h.active_id WHERE h.scope_id=?
             """;
 
     private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,
                       PriorityQueue<Evidence> best, int limit) throws IOException, SQLException {
+        float[] probe = new float[vector.size()];
+        double x = 0;
+        for (int i = 0; i < probe.length; i++) {
+            probe[i] = vector.get(i);
+            x += (double) probe[i] * probe[i];
+        }
         while (r.next()) {
             if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
             var buffer = ByteBuffer.wrap(r.getBytes(4));
             if (buffer.remaining() != vector.size() * Float.BYTES) throw new IOException("invalid vector size");
-            double dot = 0, x = 0, y = 0;
-            for (float component : vector) {
+            double dot = 0, y = 0;
+            for (float component : probe) {
                 double a = component, b = buffer.getFloat();
                 dot += a * b;
-                x += a * a;
                 y += b * b;
             }
             double score = dot / Math.sqrt(x * y);

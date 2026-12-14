@@ -22,6 +22,22 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         if regressions({"p95": 100}, {"p95": 121}, .2) != ["p95"] or regressions({"p95": 100}, {"p95": 120}, .2):
             sys.exit("regression detector failed")
+    elif sys.argv[1:2] == ["--lucene"]:
+        prefix = Path(sys.argv[2])
+        ref = json.loads(Path("docs/development/roadmap/lucene-local.json").read_bytes())["postfix"]
+        current = json.loads(prefix.with_suffix(".latency.json").read_bytes())
+        quality = json.loads(prefix.with_suffix(".quality.json").read_bytes())
+        # Cross-host historical guardrail. Use the positional interface for tighter same-host comparisons.
+        failures = regressions(ref["latency"], current, 1.0)
+        for suite, baseline in ref["quality"].items():
+            run = quality[suite]
+            if run["requested"] != baseline["requested"] or run["hits"] < baseline["hits"] - 15:
+                failures.append(suite + ".recall")
+            if not math.isfinite(run["qps"]) or run["qps"] < baseline["qps"] / 2:
+                failures.append(suite + ".throughput")
+        if failures:
+            sys.exit("Lucene regressions: " + str(failures))
+        print("Lucene 64d historical comparison passed")
     else:
         before, after, margin = sys.argv[1:]
         failed = regressions(json.loads(Path(before).read_bytes()), json.loads(Path(after).read_bytes()), float(margin))
