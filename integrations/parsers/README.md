@@ -67,3 +67,9 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 
 - [ChartQA](https://huggingface.co/datasets/HuggingFaceM4/ChartQA) default / test 前四行响应 hfrows.json，第 0、2 行图片 chart0.jpg、chart2.jpg。4 个计数、差值与比较验证通过，计算在测试程序内执行。
 - [QZhou-Flowchart-QA-Benchmark](https://huggingface.co/datasets/Kingsoft-LLM/QZhou-Flowchart-QA-Benchmark) default / train 前三行响应 flowrows.json，各行首张图片 flow0.png 至 flow2.png。首张并行数命中 4，另外两张仅验证 OCR 与保守降级。
+
+## LaTeX 验收
+
+选择完整 `mineru` 模式，准备公式权重和 pypdfium2。使用带 Matplotlib 的 Python 执行 `python integrations/parsers/check_formula.py "<classpath>"`。生成两页 PDF 并检查真实 CLI 的公式符号和所属页。
+
+数学公式由模型转写。若 PDF 文字层存在含数字、元素符号和显式反应箭头的简单化学方程式，则附加规范化 LaTeX 并记录 REVIEW 提示。此补充位于原页末尾，可能与模型转写重复，不预测反应、不校验配平。离子电荷、结构式、复杂括号和纯图片化学式不在规则覆盖内。

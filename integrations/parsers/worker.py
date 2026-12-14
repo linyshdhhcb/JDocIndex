@@ -322,7 +322,62 @@ def paddleocr(source, count, *, photo=False, diagram=False):
         return [recognize(ImageOps.exif_transpose(image) if photo else image)]
 
 
-def mineru(source, count, *, formula, recovered):
+def reaction_latex(line):
+    """Recognize only simple explicit equations. Do not infer missing coefficients or bonds."""
+    import re
+    if len(line) > 256:
+        return None
+    line = line.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    parts = re.split(r"(→|⟶|->|⇌)", line.strip())
+    if len(parts) != 3:
+        return None
+    elements = set(("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se "
+                    "Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy "
+                    "Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf "
+                    "Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og").split())
+    sides = []
+    for side in (parts[0], parts[2]):
+        compounds = []
+        for raw in side.split("+"):
+            match = re.fullmatch(r"([1-9]\d{0,2})?\s*((?:[A-Z][a-z]?(?:[1-9]\d{0,2})?)+)", raw.strip())
+            if not match:
+                return None
+            tokens = re.findall(r"[A-Z][a-z]?|\d+", match[2])
+            if any(t not in elements for t in tokens if not t.isdigit()):
+                return None
+            body = "".join("_{" + t + "}" if t.isdigit() else t for t in tokens)
+            compounds.append((match[1] or "") + r"\mathrm{" + body + "}")
+        sides.append(" + ".join(compounds))
+    if not any(ch.isdigit() for ch in line):
+        return None
+    return sides[0] + (r" \rightleftharpoons " if parts[1] == "⇌" else r" \longrightarrow ") + sides[1]
+
+
+def supplement_reactions(source, pages, reactions):
+    import pypdfium2
+    with pypdfium2.PdfDocument(source) as pdf:
+        for i, text in enumerate(pages):
+            page = pdf[i]
+            try:
+                layer = page.get_textpage()
+                try:
+                    if layer.count_chars() > 100000:
+                        continue
+                    lines = layer.get_text_range().splitlines()
+                finally:
+                    layer.close()
+            finally:
+                page.close()
+            for line in lines:
+                if not any(arrow in line for arrow in ("→", "⟶", "->", "⇌")):
+                    continue
+                formula = reaction_latex(line)
+                if formula and formula not in pages[i]:
+                    pages[i] += "\n\n$$\n" + formula + "\n$$"
+                    reactions.add(i + 1)
+
+
+def mineru(source, count, *, formula, recovered, reactions):
     os.environ["MINERU_MODEL_SOURCE"] = "local"
     from mineru.cli.common import do_parse
     from mineru.backend.pipeline.pipeline_middle_json_mkcontent import union_make
@@ -374,6 +429,8 @@ def mineru(source, count, *, formula, recovered):
                     if original:
                         recovered.append(index + 1)
                         output[index] = original
+        if formula:
+            supplement_reactions(source, output, reactions)
         return output
 
 
@@ -405,8 +462,9 @@ def main(name, digest, mode):
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
+    reactions = set()
     backend = {"docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
-               "mineru": partial(mineru, formula=name == "mineru", recovered=recovered)}[package]
+               "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
     if mode == "probe":
         backend(None, 0)
         return
@@ -442,6 +500,12 @@ def main(name, digest, mode):
         result["diagnostics"].update(warningCount=len(recovered), warnings=[
             dict(source="mineru", message=f"Using PDF text layer for omitted page {page}",
                  impact="REVIEW", shortened=False) for page in recovered[:64]])
+    if reactions:
+        diagnostics = result["diagnostics"]
+        diagnostics["warningCount"] += len(reactions)
+        diagnostics["warnings"].extend(dict(source="mineru", impact="REVIEW", shortened=False,
+                                             message=f"Supplemental reaction LaTeX from text layer on page {n}")
+                                       for n in sorted(reactions)[:64 - len(diagnostics["warnings"])])
     data = json.dumps(result, ensure_ascii=False).encode()
     if len(data) > req["maxResultBytes"]:
         raise ValueError("Result too large")
