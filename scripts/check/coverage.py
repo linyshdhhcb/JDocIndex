@@ -6,8 +6,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # Unit tests in the owning module only. Do not count integration reports from another JVM.
-floors = {"modules/docindex-rag": (75, 60), "modules/docindex-rag-adapters": (70, 55),
-          "apps/docindex-server": (18, 8)}
+floors = {"modules/docindex-core": (75, 58),
+          "providers/docindex-embedding-ollama": (70, 50),
+          "modules/docindex-task-sdk": (10, 5),
+          "modules/docindex-rag": (75, 60), "modules/docindex-rag-adapters": (70, 55),
+          "apps/docindex-server": (25, 18)}
 errors = []
 covered = executable = 0
 for name, limits in floors.items():

@@ -10,7 +10,7 @@
 | [B12](development/roadmap/B12.md) | 任务检索 | 自动 Lucene 投影适用于 H2。高级检索按授权过滤后精确计算 |
 | [B13](development/roadmap/B13.md) | 性能与增量 | H2 共享向量，PG 代际行保留。384 维测得召回改善，未见延迟收益 |
 | [B14](development/roadmap/B14.md) | 解析 | 仅 PDF 自动降级。真实跨页表缺标注，拍摄图参考词 7/8 |
-| [B15](development/roadmap/B15.md) | 持续集成 | 三模块覆盖率门槛。托管运行尚未核实 |
+| [B15](development/roadmap/B15.md) | 持续集成 | 六模块覆盖率门槛。托管运行尚未核实 |
 | [B16](development/roadmap/B16.md) | 安装与示例 | Windows x64 本地验证。Linux ARM64 真机待验 |
 
 ## 如何解读测试
