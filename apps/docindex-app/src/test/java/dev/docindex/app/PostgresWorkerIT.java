@@ -545,7 +545,7 @@ class PostgresWorkerIT {
             } else {
                 assertEquals(List.of("generation 1", "generation 1"), visible.stream().map(hit -> hit.content()).toList());
             }
-            var second = List.of(new IndexedChunk("second", text, "{}", List.of(0f, 1f, 0f)));
+            var second = List.of(new IndexedChunk("second", "generation 1", "{}", List.of(0f, 1f, 0f)));
             assertTrue(work.append(attempt, 1, second));
             work.publish(attempt);
             if (claim.jobId().equals(jobId) && interruptedAfterPublish.compareAndSet(false, true)) {
@@ -573,8 +573,17 @@ class PostgresWorkerIT {
             work.approve(namespace, replacement, reportHash, "test");
             assertTrue(await(scheduler, requests, namespace, replacement, "PUBLISHED").active());
             assertFalse(requests.requireJob(namespace, jobId).active());
-            assertEquals(List.of("generation 2", "generation 2"), collections.search(collection, List.of(1f, 0f, 0f), 5)
+            assertEquals(List.of("generation 2", "generation 1"), collections.search(collection, List.of(1f, 0f, 0f), 5)
                     .stream().map(hit -> hit.content()).toList());
+        }
+        try (var connection = db.getConnection(); var query = connection.prepareStatement(
+                "SELECT count(*), count(DISTINCT payload) FROM docindex.di_chunk_revision WHERE collection_id=?")) {
+            query.setObject(1, collection.id());
+            try (var rows = query.executeQuery()) {
+                assertTrue(rows.next());
+                assertEquals(4, rows.getInt(1));
+                assertEquals(3, rows.getInt(2));
+            }
         }
     }
 

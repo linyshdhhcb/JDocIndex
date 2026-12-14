@@ -89,13 +89,31 @@ public final class PostgresMaintenance {
 
     public void finish(Candidate candidate) throws SQLException {
         work.transaction(connection -> {
+            try (var lock = connection.prepareStatement("""
+                    SELECT s.id FROM docindex.di_source s JOIN docindex.di_job j ON j.source_id=s.id
+                    WHERE j.id=? FOR UPDATE OF s
+                    """)) {
+                bind(lock, candidate.job());
+                try (var rows = lock.executeQuery()) {
+                    if (!rows.next()) throw new SQLException("Missing maintenance source");
+                }
+            }
             try (var delete = connection.prepareStatement("""
-                    DELETE FROM docindex.di_chunk c USING docindex.di_artifact a
+                    DELETE FROM docindex.di_chunk_revision c USING docindex.di_artifact a
                     WHERE a.job_id=? AND a.gc_started_at IS NOT NULL AND a.purged_at IS NULL
                         AND c.source_id=a.source_id AND c.generation=a.generation
                     """)) {
                 bind(delete, candidate.job());
                 delete.executeUpdate();
+            }
+            try (var gc = connection.prepareStatement("""
+                    DELETE FROM docindex.di_chunk_payload p USING docindex.di_job j
+                    WHERE j.id=? AND p.source_id=j.source_id AND NOT EXISTS (
+                        SELECT 1 FROM docindex.di_chunk_revision r
+                        WHERE r.source_id=p.source_id AND r.payload=p.digest AND r.dimensions=p.dimensions)
+                    """)) {
+                bind(gc, candidate.job());
+                gc.executeUpdate();
             }
             update(connection, """
                     UPDATE docindex.di_generation g SET purged_at=now() FROM docindex.di_job j

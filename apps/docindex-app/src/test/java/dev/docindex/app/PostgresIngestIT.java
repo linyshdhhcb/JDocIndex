@@ -276,6 +276,14 @@ final class PostgresIngestIT {
                 maintenance.mark(profile.id(), current.jobId(), 0).snapshot());
         java.nio.file.Files.delete(a.path());
         assertEquals(1, GenerationGc.run(db, snapshots, profile.id(), 7, true).purged());
+        try (var connection = db.getConnection(); var query = connection.prepareStatement(
+                "SELECT count(*) FROM docindex.di_chunk_payload WHERE source_id=?")) {
+            query.setObject(1, current.sourceId());
+            try (var rows = query.executeQuery()) {
+                assertTrue(rows.next());
+                assertEquals(0, rows.getInt(1));
+            }
+        }
         assertFalse(java.nio.file.Files.exists(a.path().getParent()));
         assertEquals("PUBLISHED", requests.requireJob(ns, current.jobId()).status());
         assertEquals(current, requests.accept(profile, "s", "a", root, a, "v").result());
