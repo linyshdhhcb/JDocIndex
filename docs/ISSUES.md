@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **44 项**，未完成 **6 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **45 项**，未完成 **5 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 17 | 2 |
-| 🟠 P1 | 28 | 25 | 3 |
+| 🟠 P1 | 28 | 26 | 2 |
 | 🟡 P2 | 3 | 2 | 1 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -61,7 +61,7 @@
 | 29 | 能否支持旧版 DOC、XLS、PPT？ | [离线转换](../integrations/office/README.md)支持 DOC、XLS、PPT 二进制输入。实测 LibreOffice 7.4.7.2 转 OOXML 后处理，PPT 使用 PaddleOCR，需对照原件复核。 | 🟠 P1 | 是 |
 | 30 | 能否支持 EPUB、WPS、OFD、EML、ZIP？ | [bundle](../integrations/parsers/README.md) 支持 EPUB、OFD 文本、EML 纯文本、ZIP 文本和 WPS 的 OOXML 子集。五类构造样例通过 HTTP 发布检索删除，另验 OFDRW 真实文件。金山原生二进制 WPS 尚缺实测。 | 🟡 P2 | 否 |
 | 31 | 手机拍照、阴影、弯曲文档识别效果差 | [paddleocr-photo](../integrations/parsers/README.md)提供方向修正、光照归一化、文本基线曲率估算和双路 OCR 选择。两张真实 iPhone 书页和两张阴影文档经 CLI 复核门禁验证。 | 🟠 P1 | 是 |
-| 32 | 能否提取图片内容、图表含义和流程图语义？ | [paddleocr-diagram](../integrations/parsers/README.md)提取带数值横条和连线支持的并行节点。ChartQA 4 题的证据可复算，3 张中文流程图中仅 1 张验证结构，其余只保留文字。通用语义仍开放。 | 🟠 P1 | 否 |
+| 32 | 能否提取图片内容、图表含义和流程图语义？ | [paddleocr-diagram](../integrations/parsers/README.md) 提取横条数值、并行节点、纵向分组和泳道列头。ChartQA 4 题及中文流程图 3 题可由证据复核，非通用视觉问答。 | 🟠 P1 | 是 |
 | 33 | 能否接入 MinerU、PaddleOCR、Docling？ | [本地进程适配器](../integrations/parsers/README.md)支持 SDK 和任务入口。Docling 2.48.0、PaddleOCR 2.9.1、MinerU 2.5.4（公式开、关）通过真实 CLI 样例，输出须复核。 | 🟠 P1 | 是 |
 | 34 | 能否保留原始坐标 Bounding Box 用于高亮？ | [PDF 高亮 SDK](development/p2-acceptance.md)按快照与分块出处定位唯一文字，返回页码及 CropBox 相对矩形。重复、旋转、扫描图不猜坐标。 | 🟠 P1 | 是 |
 | 35 | 页眉、页脚、水印、目录重复进入索引怎么办？ | [PDF 复核清单](development/p2-acceptance.md)按文档、页码、区间、块号与原文摘要排除页眉、页脚、水印、目录。真实 6 份 PDF 对照无误删，临时副本 12/12 个指定块被排除。 | 🟠 P1 | 是 |

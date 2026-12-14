@@ -87,3 +87,5 @@ pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或
 沿用通用 worker 配置，选择 DOCINDEX_PARSER=bundle，Python 3.11+ 安装 defusedxml==0.7.1。仅在本地读取，结果须审核。支持 EPUB 的单 OPF、无 DTD 的 XHTML 按 spine 顺序，单文档 OFD 按页提取 TextCode，EML 仅取纯文本正文，ZIP 仅接受 UTF-8 TXT、MD、CSV，.wps 仅处理包含 word/document.xml 的 OOXML 普通段落。文件路径与章、页序号写入标题。忽略附件、模板、图片和脚本，不验证签章。禁止加密包、重复路径、嵌套压缩文件作为 ZIP 文本、危险路径。输入和解压总量各限 16 MiB，单项 4 MiB，最多 512 项。
 
 运行 python integrations/parsers/check_bundle.py "$CLASSPATH" [helloworld.ofd]，可选 [OFDRW 样本](https://github.com/ofdrw/ofdrw/blob/master/ofdrw-reader/src/test/resources/helloworld.ofd)。配置上述环境后以 JDI_BUNDLE_CHECK=1 运行 sdk/java/check.py 以验证五类受控样例的 HTTP 生命周期。
+
+大图流程图模式使用最长边 3000 的检测输入。Vertical group 用同宽对齐框和间隙笔迹关联纵向内容，Column header 采用上方最窄包含列头推断泳道。两者仅表示版面关联，不证明箭头方向或业务职责，须人工复核。

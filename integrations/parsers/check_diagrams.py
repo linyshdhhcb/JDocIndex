@@ -34,4 +34,14 @@ for i in range(3):
         assert "审批" in text
     else:
         assert "Parallel nodes detected" not in text
-    print(i, "parallel count passed" if i == 0 else "OCR only, no structural claim", flush=True)
+        import re
+        if i == 1:
+            group = re.findall(r"Vertical group \[([^\]]*市外[^\]]*)\] : ([^\n]+)", text)
+            assert group and not any("自负费用" in body for _, body in group)
+            answer = "A" if any("垫付全部费用" in body for _, body in group) else None
+        else:
+            roles = re.findall(r"Column header \[([^\]]+)\] : [0-9 ]*付款", text)
+            role, = roles
+            answer = dict(zip("会计 出纳 科长 处长".split(), "ABCD"))[role]
+        assert answer == flow[i]["row"]["answer"][0]
+    print(i, "flow evidence passed", flush=True)

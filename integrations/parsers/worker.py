@@ -165,12 +165,12 @@ def diagram_evidence(bgr, lines):
     labels = [(int(sum(x for x, y in points) / 4), int(sum(y for x, y in points) / 4), text.strip())
               for points, (text, confidence) in lines if confidence >= .80 and text.strip()]
 
-    def regions(mask):
+    def regions(mask, min_width=.05):
         count, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=4)
         if count > 100000:
             return []
         return [(x, y, w, h, area) for x, y, w, h, area in stats[1:].tolist()
-                if width * .05 < w < width * .94 and height * .012 < h < height * .55]
+                if width * min_width < w < width * .94 and height * .012 < h < height * .55]
 
     bars = []
     for x, y, w, h, area in regions(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)[:, :, 1] > 60):
@@ -248,6 +248,43 @@ def diagram_evidence(bgr, lines):
         result.append(f"Above row: {parents[0][4]}")
         result.append(f"Parallel nodes detected: {len(row)}")
         result.extend(f"Node {i}: {node[4]}" for i, node in enumerate(row, 1))
+    # Keep layout associations separate from directed edges.
+    cells = []
+    for x, y, w, h, area in regions(gray > 185, .035):
+        if area < .72 * w * h or h > height * .24:
+            continue
+        words = [(cy, cx, text) for cx, cy, text in labels if x < cx < x+w and y < cy < y+h]
+        if words and len(words) <= 16:
+            cells.append((x, y, w, h, " ".join(t for _, _, t in sorted(words))))
+    if len(cells) > 256:
+        return result
+    for x, y, w, h, title in sorted(cells, key=lambda c: c[1]):
+        if y >= .2 * height or len(title) > 48:
+            continue
+        below = sorted((c for c in cells if c[1] >= y + h and
+                        abs(c[0] - x) <= 4 and abs(c[2] - w) <= 5), key=lambda c: c[1])
+        if len(below) >= 2 and not any(c[1] < y and abs(c[0]-x) <= 4 and abs(c[2]-w) <= 5 for c in cells):
+            prior = y + h
+            for bx, by, bw, bh, label in below:
+                mid = x + w // 2
+                gap = gray[prior+5:by-5, mid-w//10:mid+w//10]
+                if by - prior < max(12, height*.012) or by - prior > height * .1 or not gap.size:
+                    break
+                if (gap.min(axis=1) < 160).sum() < 5:
+                    break
+                result.append(f"Vertical group [{title}] : {label}")
+                prior = by + bh
+        if h > height * .05 or not any(abs(c[1]-y) <= 3 and abs(c[3]-h) <= 3
+                                       and c[0] != x for c in cells):
+            continue
+        # The narrowest enclosing header wins, e.g. department vs role.
+        for bx, by, bw, bh, label in cells:
+            if not (by > y+h and x < bx and bx+bw < x+w and bw >= w*.25):
+                continue
+            if any(c[1] > y and c[1] < height*.2 and c[0] <= bx and c[0]+c[2] >= bx+bw
+                   and c[2] < w for c in cells):
+                continue
+            result.append(f"Column header [{title}] : {label}")
     return result
 
 
@@ -265,7 +302,7 @@ def paddleocr(source, count, *, photo=False, diagram=False):
                 raise ValueError("Incomplete local PaddleOCR model set")
         dirs[kind + "_model_dir"] = str(models / kind)
     engine = PaddleOCR(lang="ch", use_gpu=False, use_angle_cls=True, show_log=False,
-                       det_limit_side_len=1800 if photo else 960, **dirs)
+                       det_limit_side_len=1800 if photo else 3000 if diagram else 960, **dirs)
     if source is None:
         return
 
