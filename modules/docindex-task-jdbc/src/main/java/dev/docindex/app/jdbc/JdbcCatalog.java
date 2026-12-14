@@ -113,6 +113,11 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     CollectionProfile profile(String name) throws SQLException { return lookup(name, null); }
 
     JdbcJobs collection(String name) throws SQLException { return jobs(lookup(name, null), session); }
+    @Override public String collectionOf(UUID id) throws SQLException {
+        host();
+        return lookup(null, id).name();
+    }
+
     JdbcJobs job(UUID id) throws SQLException { return jobs(lookup(null, id), session); }
 
     public boolean dispatch() throws SQLException, IOException, InterruptedException {

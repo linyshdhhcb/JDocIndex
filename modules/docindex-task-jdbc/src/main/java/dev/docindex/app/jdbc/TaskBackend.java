@@ -16,6 +16,7 @@ public interface TaskBackend extends TaskProvider<TaskBackend.Context, TaskBacke
     record Gc(boolean applied, int candidates, int purged, int expiredCacheEntries) {}
 
     interface Managed extends TaskStore {
+        default String collectionOf(UUID id) throws SQLException { return info(id).collection(); }
         JdbcRagKeys keys(String name) throws SQLException;
         Scan scan(java.nio.file.Path root, String name, boolean prune) throws SQLException, IOException;
         Gc gc(String name, int days, boolean apply) throws SQLException, IOException;

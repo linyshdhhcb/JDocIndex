@@ -40,15 +40,15 @@ Use static imports from JdbcRagIndex.Action. JOB_QUERY gates inference, JOB_SEAR
 
 Python 使用 `Client(url, token, collection="docs")`，Go 使用 `bound, err := client.WithCollection("docs")`。用绑定后的客户端读取任务状态、审核、取消和重试。搜索与提交也必须使用同一集合。
 
-## 跨副本请求预算 · Shared HTTP quotas
+## 跨副本请求预算 · Shared task quotas
 
-升级所有节点前，先在同一任务主库重复执行 JdbcRagKeys.install(db) 以创建 jdi_budget_v1 与 jdi_permit_v1。运行 HTTP 的数据库角色需要这两张表的读写权限，授权表只需读取。所有副本必须使用同一主库与一致的集合名称。不同令牌共享同一命名空间和集合的请求预算。
+升级前在任务主库执行一次迁移（JDocIndex.migrate 或 CLI 迁移命令）。PostgreSQL 和 H2 都会创建 jdi_budget_v1 和 jdi_permit_v1。各节点须连接同一可写主库并具有两表读写权限。共享凭据认证还需要授权表读取权限。
 
 ```java
 var keys = index.jobKeys("docs");
 keys.configureQuota(namespace, "docs", 4, 120);
 ```
 
-以上由受信任的管理员执行。设置两个零会显式取消限制。额度变更不会取消已进入的请求。集合限流作用于共享 HTTP 模式，单管理员令牌、CLI、直接 SDK 调用不自动消耗配额。自建 HTTP 网关可对已授权 DocumentIndexer 调用 reserveRequest 并用 try-with-resources 释放。返回 null 时拒绝请求；处理长请求应定期续租。详见[运维手册](operations.md)。
+同一命名空间、集合的任务 SDK、CLI 和两种 HTTP 认证模式共用并发与分钟预算。提交、检索、删除、任务查询及状态变更、扫描和清理在 DocumentIndexer 自动计费。订阅每次轮询单独计费。不要再用 reserveRequest 包裹这些操作。建集合、授权管理、后台 worker、独立 RagIndex 不属于该预算。设置两个零会显式取消限制，在途请求仍可完成。详见[运维手册](operations.md)。
 
-All shared HTTP replicas must use the same writable primary database. A shared lease limits concurrent requests per namespace and collection. Re-run schema installation before upgrading and configure quotas centrally. The process-wide HTTP limit remains local.
+Task SDK calls, CLI operations and both HTTP authentication modes share the same writable primary. Each DocumentIndexer operation above takes one reservation. Remove manual wrappers before upgrading. Configure limits centrally. HTTP returns 429, the CLI exits with 75 and the SDK throws JDocIndex.CollectionLimit. Process-wide HTTP concurrency remains local.

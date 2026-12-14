@@ -21,6 +21,26 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(IsolatedIndexDatabase.class)
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
 class RagPgIT {
+    private static int cliStatus(org.postgresql.ds.PGSimpleDataSource db, String ns, Path dir, java.util.UUID job) throws Exception {
+        var command = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                "dev.docindex.cli.DocIndexMain", "job", "get", job.toString());
+        var env = command.environment();
+        env.put("DOCINDEX_NAMESPACE", ns);
+        env.put("DOCINDEX_DATA_DIR", dir.toString());
+        env.put("DOCINDEX_JDBC_URL", db.getURL());
+        env.put("DOCINDEX_JDBC_USER", db.getUser());
+        env.put("DOCINDEX_JDBC_PASSWORD", db.getPassword());
+        var process = command.redirectErrorStream(true).redirectOutput(dir.resolve("cli.log").toFile()).start();
+        try {
+            assertTrue(process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS));
+            var output = java.nio.file.Files.readString(dir.resolve("cli.log"));
+            assertTrue(output.contains(process.exitValue() == 75 ? "COLLECTION_LIMIT" : job.toString()),
+                    "CLI exit " + process.exitValue());
+            return process.exitValue();
+        } finally { process.destroyForcibly(); }
+    }
+
     @Test void unchangedRowsSurviveRevision(@TempDir Path dir) throws Exception {
         var db = PostgresIngestIT.testDatabase();
         IndexDatabase.migrate(db);
@@ -158,7 +178,14 @@ class RagPgIT {
             for (int i = 0; i < 300 && !index.getJob(job).active(); i++) Thread.sleep(200);
             assertTrue(index.getJob(job).active(), () -> "unpublished " + job);
             assertTrue(index.search("docs", "storage", 1).getFirst().content().contains("001.50"));
-            JdbcRagKeys.install(db);
+            var keys = index.jobKeys("docs");
+            keys.configureQuota(config.namespace(), "docs", 1, 0);
+            try (var held = JdbcRagKeys.reserveHost(db, config.namespace(), "docs", 0, 0)) {
+                assertNotNull(held);
+                assertEquals(75, cliStatus(db, config.namespace(), dir, job));
+            }
+            assertEquals(0, cliStatus(db, config.namespace(), dir, job));
+            keys.configureQuota(config.namespace(), "docs", 0, 0);
             UnifiedIT.verifyShared(index, config.namespace(), "manual", job);
             var wrong = new EmbeddingModel("other-model", 128, 1, _ -> fail("must reject before sending text"));
             try (var other = JDocIndex.openWithModel(config, db, wrong)) {

@@ -131,7 +131,7 @@ public final class JdbcRagKeys {
     /** Revalidate on the caller's own database transaction, retaining only the token digest. */
     public final class Session {
         public Permit reserve(String tenant, String collection, int concurrent, int rpm) throws SQLException {
-            return budget(this, tenant, collection, concurrent, rpm);
+            return budget(db, false, this, tenant, collection, concurrent, rpm);
         }
 
         private final String hash;
@@ -159,7 +159,7 @@ public final class JdbcRagKeys {
 
     /** Override replica defaults consistently. Zero means unlimited. */
     public void configureQuota(String tenant, String collection, int concurrent, int rpm) throws SQLException {
-        budget(null, tenant, collection, concurrent, rpm);
+        budget(db, true, null, tenant, collection, concurrent, rpm);
     }
 
     private static PreparedStatement statement(Connection c, String sql, Object... args) throws SQLException {
@@ -178,10 +178,11 @@ public final class JdbcRagKeys {
         }
     }
 
-    public final class Permit implements AutoCloseable {
+    public static final class Permit implements AutoCloseable {
+        private final DataSource db;
         private final String scope;
         private final UUID id;
-        private Permit(String scope, UUID id) { this.scope = scope; this.id = id; }
+        private Permit(DataSource db, String scope, UUID id) { this.db = db; this.scope = scope; this.id = id; }
         public boolean leased() { return id != null; }
         public boolean renew() throws SQLException {
             if (!leased()) return true;
@@ -206,7 +207,13 @@ public final class JdbcRagKeys {
         }
     }
 
-    private Permit budget(Session session, String tenant, String collection, int concurrent, int rpm) throws SQLException {
+    /** Trusted task callers share the same quota without impersonating a grant. */
+    public static Permit reserveHost(DataSource db, String tenant, String collection, int concurrent, int rpm)
+            throws SQLException {
+        return budget(db, false, null, tenant, collection, concurrent, rpm);
+    }
+
+    private static Permit budget(DataSource db, boolean configure, Session session, String tenant, String collection, int concurrent, int rpm) throws SQLException {
         if (concurrent < 0 || concurrent > 1024 || rpm < 0 || rpm > 1000000)
             throw new IllegalArgumentException("collection quota");
         String scope = digest(tenant.length() + ":" + tenant + collection);
@@ -216,7 +223,7 @@ public final class JdbcRagKeys {
                 c.setAutoCommit(false);
                 try {
                     if (session != null) session.verify(c, tenant, collection);
-                    Permit permit = lockedBudget(c, scope, session == null, concurrent, rpm);
+                    Permit permit = lockedBudget(db, c, scope, configure, concurrent, rpm);
                     c.commit();
                     return permit;
                 } catch (SQLException | RuntimeException failure) {
@@ -229,7 +236,7 @@ public final class JdbcRagKeys {
         }
     }
 
-    private Permit lockedBudget(Connection c, String scope, boolean configure, int concurrent, int rpm)
+    private static Permit lockedBudget(DataSource db, Connection c, String scope, boolean configure, int concurrent, int rpm)
             throws SQLException {
         long start = 0;
         int used = 0;
@@ -243,6 +250,7 @@ public final class JdbcRagKeys {
                     rpm = rows.getInt("rpm_limit");
                 }
             } else {
+                if (!configure && concurrent == 0 && rpm == 0) return new Permit(db, scope, null);
                 try (var insert = statement(c, "INSERT INTO jdi_budget_v1 VALUES (?,0,0,NULL,NULL)", scope)) {
                     insert.executeUpdate();
                 }
@@ -253,7 +261,7 @@ public final class JdbcRagKeys {
                     concurrent, rpm, scope)) { s.executeUpdate(); }
             return null;
         }
-        if (rpm == 0 && concurrent == 0) return new Permit(scope, null);
+        if (rpm == 0 && concurrent == 0) return new Permit(db, scope, null);
         long time = now(c);
         if (time - start >= 60000) { start = time; used = 0; }
         if (rpm > 0 && used >= rpm) return null;
@@ -276,7 +284,7 @@ public final class JdbcRagKeys {
             try (var s = statement(c, "UPDATE jdi_budget_v1 SET start_ms=?,used_count=? WHERE scope_id=?",
                     start, used + 1, scope)) { s.executeUpdate(); }
         }
-        return new Permit(scope, id);
+        return new Permit(db, scope, id);
     }
 
     public Session session(String token) { return new Session(token); }

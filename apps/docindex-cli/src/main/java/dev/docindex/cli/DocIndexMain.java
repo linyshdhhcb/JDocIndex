@@ -111,6 +111,9 @@ public final class DocIndexMain {
         } catch (IOException | IllegalArgumentException | SecurityException failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
+        } catch (dev.docindex.app.JDocIndex.CollectionLimit denied) {
+            System.err.println("COLLECTION_LIMIT");
+            System.exit(75);
         } catch (SQLException failure) {
             System.err.println("Database operation failed (SQLSTATE " + failure.getSQLState() + ")");
             System.exit(1);

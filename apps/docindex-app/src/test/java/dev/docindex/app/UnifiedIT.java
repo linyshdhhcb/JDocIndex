@@ -79,11 +79,13 @@ class UnifiedIT {
                         .header("X-Collection", "docs").header("Authorization", "Bearer " + token.token()).build();
                 try (var held = reader.reserveRequest(0, 0)) {
                     assertNotNull(held);
+                    assertThrows(JDocIndex.CollectionLimit.class, () -> reader.getJob(id));
+                    assertThrows(JDocIndex.CollectionLimit.class, () -> index.search("docs", "pressure", 1));
                     assertTrue(held.renew());
                     assertEquals(429, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
                 }
                 assertEquals(200, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
-                assertEquals(200, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+                assertEquals(id, reader.getJob(id).id());
                 assertEquals(429, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
             }
             keys.configureQuota(ns, "docs", 0, 0);

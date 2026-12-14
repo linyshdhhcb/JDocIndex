@@ -57,7 +57,11 @@ public final class PostgresTasks implements TaskBackend {
     }
 
     @Override public boolean supports(String product) { return "PostgreSQL".equals(product); }
-    @Override public int migrate(DataSource db) { return PostgresDatabase.migrate(db); }
+    @Override public int migrate(DataSource db) throws SQLException {
+        int applied = PostgresDatabase.migrate(db);
+        JdbcRagKeys.install(db);
+        return applied;
+    }
     @Override public Managed open(DataSource db, Context context) { return new Store(db, context); }
 
     @Override public Dispatcher start(DataSource db, TaskSettings settings, JobEmbeddings binding,
@@ -149,6 +153,23 @@ public final class PostgresTasks implements TaskBackend {
                 Files.deleteIfExists(input.path().getParent());
             }
             return PostgresMapping.task(submission.result());
+        }
+
+        @Override public String collectionOf(UUID id) throws SQLException {
+            host();
+            try (var c = db.getConnection(); var s = c.prepareStatement("""
+                    SELECT c.name FROM docindex.di_job j
+                    JOIN docindex.di_source src ON src.id=j.source_id
+                    JOIN docindex.di_collection c ON c.id=src.collection_id
+                    WHERE c.namespace=? AND j.id=?
+                    """)) {
+                s.setString(1, namespace());
+                s.setObject(2, id);
+                try (var rows = s.executeQuery()) {
+                    if (!rows.next()) throw new IllegalArgumentException("Job does not exist in this namespace");
+                    return rows.getString(1);
+                }
+            }
         }
 
         @Override public JobInfo info(UUID id) throws SQLException { return check(id, Action.JOB_STATUS); }

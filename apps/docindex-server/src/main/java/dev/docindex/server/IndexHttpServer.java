@@ -51,9 +51,6 @@ public final class IndexHttpServer implements AutoCloseable {
         return value;
     }
 
-    private final int collectionConcurrency = setting("DOCINDEX_COLLECTION_CONCURRENCY", 0, 0, 1024);
-    private final int collectionRpm = setting("DOCINDEX_COLLECTION_RPM", 0, 0, 1000000);
-    private final java.util.concurrent.ScheduledExecutorService renewals = Executors.newScheduledThreadPool(2);
     private final int jsonBytes = setting("DOCINDEX_HTTP_JSON_BYTES", 65536, 256, 16 << 20);
     private final int responseBytes = setting("DOCINDEX_HTTP_RESPONSE_BYTES", 16 << 20, 256, 256 << 20);
     private final int seconds = setting("DOCINDEX_HTTP_TIMEOUT_SECONDS", 60, 1, 3600);
@@ -121,21 +118,7 @@ public final class IndexHttpServer implements AutoCloseable {
                         reply(x, 401, Map.of("errorCode","UNAUTHORIZED"));
                         return;
                     }
-                    try (client; var permit = client.reserveRequest(collectionConcurrency, collectionRpm)) {
-                        if (permit == null) {
-                            reply(x, 429, Map.of("errorCode", "COLLECTION_LIMIT"));
-                            return;
-                        }
-                        var handler = Thread.currentThread();
-                        var renewal = permit.leased() ? renewals.scheduleAtFixedRate(() -> {
-                            try { if (permit.renew()) return; }
-                            catch (SQLException unavailable) { /* fail closed */ }
-                            handler.interrupt();
-                            x.close();
-                        }, 30, 30, TimeUnit.SECONDS) : null;
-                        try { route(x, route, client); }
-                        finally { if (renewal != null) renewal.cancel(false); }
-                    }
+                    try (client) { route(x, route, client); }
                     return;
                 }
                 if (auth == null || !MessageDigest.isEqual(credential, auth.getBytes(StandardCharsets.UTF_8))) {
@@ -143,6 +126,8 @@ public final class IndexHttpServer implements AutoCloseable {
                     return;
                 }
                 route(x, route, index);
+            } catch (JDocIndex.CollectionLimit denied) {
+                reply(x, 429, Map.of("errorCode", "COLLECTION_LIMIT"));
             } catch (SecurityException denied) {
                 reply(x, 403, Map.of("errorCode","FORBIDDEN"));
             } catch (InputTooLargeException large) {
@@ -286,7 +271,6 @@ public final class IndexHttpServer implements AutoCloseable {
         if (closed) return;
         closed = true;
         server.stop(1);
-        renewals.shutdownNow();
         deadlines.shutdownNow();
         requests.shutdownNow();
         telemetry.close();
