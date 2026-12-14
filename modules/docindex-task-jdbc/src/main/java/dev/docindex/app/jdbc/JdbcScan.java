@@ -123,7 +123,15 @@ public final class JdbcScan implements ScanFiles.Session {
                         """, item.id, jobs.scope, item.id)) != 1) continue;
                 ManagedFiles.remove(managed, item.snapshot, item.artifact);
                 jobs.tx(c -> {
+                    var hashes = new java.util.HashSet<String>();
+                    try (var s = sql(c, "SELECT payload FROM jdi_entry_v1 WHERE job_id=? AND payload IS NOT NULL", item.id);
+                         var rows = s.executeQuery()) {
+                        while (rows.next()) hashes.add(rows.getString(1));
+                    }
                     update(c, "DELETE FROM jdi_entry_v1 WHERE job_id=?", item.id);
+                    for (String hash : hashes)
+                        update(c, "DELETE FROM jdi_payload_v1 WHERE hash=? AND NOT EXISTS "
+                                + "(SELECT 1 FROM jdi_entry_v1 WHERE payload=?)", hash, hash);
                     return update(c, """
                             UPDATE jdi_job_v1 SET stage='PURGED',input_ref=NULL,artifact=NULL
                             WHERE id=? AND stage='PURGING'

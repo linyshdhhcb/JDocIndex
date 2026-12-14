@@ -15,6 +15,28 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcJobsIT {
+    @Test void sharedPayloadAcrossRevisions(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("delta"));
+        JDocIndex.migrateJobs(db);
+        var model = EmbeddingModel.characterNgrams(64);
+        var jobs = JDocIndex.jobs(db, root, "tenant", "docs", JDocIndex.Options.defaults(), model);
+        for (int revision = 1; revision <= 2; revision++) {
+            var file = Files.writeString(root.resolve("input.md"), "# Stable\n" + "pressure ".repeat(420)
+                    + "\n# Changed\nrevision " + revision);
+            var id = jobs.submit("pump", "r" + revision, file);
+            assertTrue(jobs.runNext());
+            assertTrue(jobs.review(id, jobs.status(id).qualityHash(), "ops", true));
+            assertTrue(jobs.runNext());
+            assertEquals("PUBLISHED", jobs.status(id).state());
+        }
+        try (var c = db.getConnection(); var s = c.createStatement(); var rows = s.executeQuery(
+                "SELECT payload FROM jdi_entry_v1 GROUP BY payload HAVING COUNT(DISTINCT job_id)=2")) {
+            assertTrue(rows.next());
+            assertNotNull(rows.getString(1));
+        }
+    }
+
     @Test void requestStripes(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());

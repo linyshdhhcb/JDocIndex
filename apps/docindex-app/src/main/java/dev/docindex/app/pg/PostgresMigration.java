@@ -208,7 +208,7 @@ final class PostgresMigration {
                 count++;
             }
         }
-        update(out, "INSERT INTO jdi_entry_v1 SELECT * FROM staged_chunks");
+        update(out, "INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance) SELECT * FROM staged_chunks");
         try (var s = sql(in, """
                 SELECT j.id,r.decision,r.request_key,r.actor,r.quality_hash,r.reason,
                     coalesce(r.dispatch_seq,j.dispatch_seq+1),r.created_at

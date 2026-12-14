@@ -164,7 +164,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
         while (true) {
             var page = new ArrayList<org.apache.lucene.document.Document>();
             try (var c = db.getConnection(); var s = c.prepareStatement(tasks ? """
-                    SELECT seq,embedding FROM jdi_entry_v1 WHERE job_id=? AND seq>? ORDER BY seq LIMIT 1024
+                    SELECT seq,COALESCE(v.data,e.embedding) FROM jdi_entry_v1 e LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload WHERE job_id=? AND seq>? ORDER BY seq LIMIT 1024
                     """ : """
                     SELECT ordinal_no,embedding FROM jdi_chunk_v1
                     WHERE scope_id=? AND source_id=? AND ordinal_no>? ORDER BY ordinal_no LIMIT 1024

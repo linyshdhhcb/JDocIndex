@@ -146,6 +146,9 @@ public final class JdbcJobs {
                 """);
             s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
+            s.execute("CREATE TABLE IF NOT EXISTS jdi_payload_v1 (hash CHAR(64) PRIMARY KEY, data BYTEA NOT NULL)");
+            s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS payload CHAR(64) REFERENCES jdi_payload_v1(hash)");
+            s.execute("CREATE INDEX IF NOT EXISTS jdi_payload_refs ON jdi_entry_v1(payload)");
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -482,27 +485,56 @@ public final class JdbcJobs {
             if (!tx(c -> current(c, t))) return;
             int offset = start;
             var chunks = prepared.chunks().subList(start, Math.min(start + batch, job.total));
-            var vectors = JobArtifacts.leased(
-                    () -> {
-                        try (var timer = dev.docindex.core.parser.StageTimer.EMBED.start()) {
-                            return model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList());
+            var hashes = chunks.stream().map(chunk -> dev.docindex.task.TaskHashes.hash(scope, job.source,
+                    model.identity(), Integer.toString(model.dimensions()), chunk.embeddingInput())).toList();
+            var cached = tx(c -> {
+                var values = new HashMap<String, byte[]>();
+                try (var s = sql(c, "SELECT data FROM jdi_payload_v1 WHERE hash=?")) {
+                    for (String hash : hashes) {
+                        s.setString(1, hash);
+                        try (var rows = s.executeQuery()) {
+                            if (rows.next()) values.put(hash, rows.getBytes(1));
                         }
-                    },
-                    () -> tx(c -> current(c, t)));
-            if (vectors == null) return;
+                    }
+                }
+                return values;
+            });
+            var missing = new LinkedHashMap<String,String>();
+            for (int i = 0; i < chunks.size(); i++)
+                if (!cached.containsKey(hashes.get(i))) missing.put(hashes.get(i), chunks.get(i).embeddingInput());
+            if (!missing.isEmpty()) {
+                var projected = JobArtifacts.leased(() -> {
+                    try (var timer = dev.docindex.core.parser.StageTimer.EMBED.start()) {
+                        return model.embed(List.copyOf(missing.values()));
+                    }
+                }, () -> tx(c -> current(c, t)));
+                if (projected == null) return;
+                int position = 0;
+                for (String hash : missing.keySet()) {
+                    var buffer = ByteBuffer.allocate(model.dimensions() * 4);
+                    projected.get(position++).forEach(buffer::putFloat);
+                    cached.put(hash, buffer.array());
+                }
+            }
             var data = new ArrayList<String>();
             var evidence = new ArrayList<String>();
             for (var chunk : chunks) {
                 data.add(JSON.writeValueAsString(chunk));
-                evidence.add(JobArtifacts.provenance(chunk, prepared, t.hash, null, false, maxTokens));
+                evidence.add(JobArtifacts.provenance(chunk, prepared, t.hash, null,
+                        !missing.containsKey(hashes.get(data.size() - 1)), maxTokens));
             }
             if (!tx(c -> {
                 if (!current(c, t)) return false;
                 for (int i = 0; i < chunks.size(); i++) {
-                    var buffer = ByteBuffer.allocate(model.dimensions() * 4);
-                    vectors.get(i).forEach(buffer::putFloat);
-                    update(c, "INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance) VALUES(?,?,?,?,?)",
-                            job.id, offset + i, data.get(i), buffer.array(), evidence.get(i));
+                    var hash = hashes.get(i);
+                    update(c, """
+                            INSERT INTO jdi_payload_v1(hash,data)
+                            SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM jdi_payload_v1 WHERE hash=?)
+                            """, hash, cached.get(hash), hash);
+                    update(c, """
+                            INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance,payload)
+                            VALUES(?,?,?,?,?,?)
+                            """, job.id, offset + i, data.get(i), new byte[0], evidence.get(i), hash);
                 }
                 if (update(c, "UPDATE jdi_job_v1 SET completed=? WHERE id=? AND completed=? AND claim=?",
                         offset + chunks.size(), job.id, offset, t.token) != 1) throw new SQLException("lost cursor");
@@ -611,9 +643,9 @@ public final class JdbcJobs {
     }
 
     private static final String EVIDENCE = """
-            SELECT h.src,e.job_id,e.chunk_json,e.embedding,j.generation,e.provenance,j.artifact,j.input_hash
+            SELECT h.src,e.job_id,e.chunk_json,COALESCE(v.data,e.embedding),j.generation,e.provenance,j.artifact,j.input_hash
             FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id
-            JOIN jdi_entry_v1 e ON h.active_id=e.job_id WHERE h.scope_id=?
+            JOIN jdi_entry_v1 e ON e.job_id=h.active_id LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload WHERE h.scope_id=?
             """;
 
     private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,

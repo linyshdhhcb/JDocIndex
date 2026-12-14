@@ -71,8 +71,8 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             while (true) {
                 var page = new ArrayList<Document>();
                 try (var c = db.getConnection(); var s = c.prepareStatement(tasks ? """
-                        SELECT h.src,e.seq,e.embedding FROM jdi_head_v1 h
-                        JOIN jdi_entry_v1 e ON e.job_id=h.active_id
+                        SELECT h.src,e.seq,COALESCE(v.data,e.embedding) FROM jdi_head_v1 h
+                        JOIN jdi_entry_v1 e ON e.job_id=h.active_id LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload
                         WHERE h.scope_id=? AND (h.src,e.seq)>(?,?)
                         ORDER BY h.src,e.seq LIMIT 1024
                         """ : """
