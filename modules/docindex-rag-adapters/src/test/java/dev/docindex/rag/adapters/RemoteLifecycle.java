@@ -59,6 +59,18 @@ public final class RemoteLifecycle {
                 try (var index = RagIndex.open(dir, backend, model, factory)) {
                     require(index.nearest("apple orchard", 5).size() == 2, "reopen");
                 }
+                try (var unexpected = RagIndex.open(dir, backend, model, (n, d) -> {
+                    throw new IOException("connection failure");
+                })) { throw new AssertionError("unexpected open"); }
+                catch (IOException failure) { require("connection failure".equals(failure.getMessage()), "factory failure"); }
+                try (var index = RagIndex.open(dir, backend, model, factory)) {
+                    require(index.stats().projectedBatches() == 0, "replayed healthy collection");
+                    var first = remote.get().search(model.embed(List.of("apple orchard")).getFirst(), 1).getFirst();
+                    remote.get().delete(List.of(first.id()));
+                    require(index.reconcile(false).equals(new RagIndex.Audit(2, 1, 0)), "audit");
+                    require(index.reconcile(true).equals(new RagIndex.Audit(2, 1, 1)), "partial repair");
+                    require(index.reconcile(false).missing() == 0, "recheck");
+                }
                 remote.get().drop();
                 try (var index = RagIndex.open(dir, backend, model, factory)) {
                     require(remote.get().createdOnOpen(), "replacement collection");

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
 
-public abstract class RemoteVectors implements VectorStore {
+public abstract class RemoteVectors implements VectorStore.Inspectable {
     protected boolean created;
     @Override public boolean createdOnOpen() { return created; }
 
@@ -20,6 +20,17 @@ public abstract class RemoteVectors implements VectorStore {
     protected RemoteVectors(JsonEndpoint endpoint, String collection) {
         this.endpoint = endpoint;
         name = VectorStore.collectionName(collection);
+    }
+
+    protected static java.util.Set<UUID> ids(JsonNode rows, String field) throws IOException {
+        require(rows.isArray());
+        var found = new java.util.HashSet<UUID>();
+        for (var row : rows) {
+            require(row.path(field).isTextual());
+            try { require(found.add(UUID.fromString(row.path(field).textValue()))); }
+            catch (IllegalArgumentException invalid) { throw new IOException("invalid vector ID", invalid); }
+        }
+        return java.util.Set.copyOf(found);
     }
 
     protected static void require(boolean condition) throws IOException {

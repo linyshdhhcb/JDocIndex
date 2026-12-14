@@ -47,5 +47,10 @@ public final class QdrantVectors extends RemoteVectors {
         return matches(result.path("points"), "id", "score", score -> score);
     }
 
+    @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
+        if (keys.isEmpty()) return java.util.Set.of();
+        return ids(call("POST", "/points", Map.of("ids", keys, "with_vector", false, "with_payload", false)), "id");
+    }
+
     @Override public void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
 }

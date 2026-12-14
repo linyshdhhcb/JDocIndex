@@ -160,6 +160,14 @@ class RagPgIT {
         }
         try (var index = RagIndex.open(dir, "a", model, pg)) {
             assertEquals(collection, index.collection());
+            assertEquals(new RagIndex.Audit(2, 0, 0), index.reconcile(false));
+            try (var c = db.getConnection(); var stmt = c.createStatement()) {
+                String table = "public." + VectorStore.collectionName(collection);
+                assertEquals(1, stmt.executeUpdate("DELETE FROM " + table + " WHERE id=(SELECT id FROM " + table + " LIMIT 1)"));
+            }
+            assertEquals(new RagIndex.Audit(2, 1, 0), index.reconcile(false));
+            assertEquals(new RagIndex.Audit(2, 1, 1), index.reconcile(true));
+            assertEquals(new RagIndex.Audit(2, 0, 0), index.reconcile(false));
             assertEquals("a", index.nearest("red kite", 1).getFirst().passage().source());
             index.put("a", 2, "blue sky", splitter);
             index.delete("b", 2);

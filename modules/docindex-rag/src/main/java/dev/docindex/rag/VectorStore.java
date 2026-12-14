@@ -19,6 +19,11 @@ public interface VectorStore {
         }
     }
 
+    /** Optional, read-only reconciliation. Return only the identifiers found in this collection. */
+    interface Inspectable extends VectorStore {
+        java.util.Set<UUID> present(List<UUID> ids) throws IOException, InterruptedException;
+    }
+
     @FunctionalInterface
     interface Factory {
         VectorStore open(String collection, int dimensions) throws IOException, InterruptedException;

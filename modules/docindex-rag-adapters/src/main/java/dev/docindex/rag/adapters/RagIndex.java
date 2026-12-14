@@ -93,8 +93,12 @@ public final class RagIndex implements AutoCloseable {
         // Mark before provisioning so a crash after remote creation cannot hide an empty replacement.
         var opening = root.resolve("opening.json");
         boolean interruptedOpen = Files.exists(opening);
+        // A create request may succeed remotely before its response is lost.
         write(opening, profile);
         store = Objects.requireNonNull(factory.open(physical, model.dimensions()));
+        // A failed connection must not schedule a billable replay. A confirmed replacement does.
+        Path replay = root.resolve("replay.json");
+        if (store.createdOnOpen()) write(replay, profile);
         try (var files = Files.newDirectoryStream(root, "*.source")) {
             for (var file : files) {
                 var source = read(file, Source.class);
@@ -108,12 +112,14 @@ public final class RagIndex implements AutoCloseable {
         if (Files.exists(journal()) && Files.exists(undo())) throw new IOException("ambiguous journal");
         if (pending && recovery == Recovery.ROLLBACK) rollbackPending();
         else recover();
-        if (store.persistent() && (interruptedOpen || store.createdOnOpen()) && !sources.isEmpty()) {
-            System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
-                    "Replaying local catalog after interrupted open or vector collection creation");
-            rebuild();
+        if (store.persistent() && (Files.exists(replay) || interruptedOpen && store instanceof VectorStore.Inspectable) && !sources.isEmpty()) {
+            System.getLogger(getClass().getName()).log(System.Logger.Level.INFO,
+                    "Checking projection after interrupted open or vector collection creation");
+            if (store instanceof VectorStore.Inspectable) reconcile(true);
+            else rebuild();
         }
-        Files.delete(opening);
+        Files.deleteIfExists(replay);
+        Files.deleteIfExists(opening);
     }
 
     public String collection() { return physical; }
@@ -194,6 +200,43 @@ public final class RagIndex implements AutoCloseable {
             for (int j = 0; j < count; j++) batch.add(id(source, i++));
             store.delete(List.copyOf(batch));
         }
+    }
+
+    public record Audit(long checked, long missing, long repaired) {}
+
+    /** Checks presence only. No embedding or writes in preview mode. Recheck after each repair batch. */
+    public synchronized Audit reconcile(boolean repair) throws IOException, InterruptedException {
+        ready();
+        if (!(store instanceof VectorStore.Inspectable probe))
+            throw new UnsupportedOperationException("store cannot verify IDs");
+        long checked = 0, missing = 0;
+        int size = Math.min(64, model.batchSize());
+        for (var source : sources.values()) {
+            for (int from = 0; from < source.spans.size(); from += size) {
+                var keys = new ArrayList<UUID>();
+                for (int i = from; i < Math.min(from + size, source.spans.size()); i++) keys.add(id(source, i));
+                var present = probe.present(List.copyOf(keys));
+                if (!keys.containsAll(present)) throw new IOException("unexpected projection identifiers");
+                checked += keys.size();
+                if (present.size() == keys.size()) continue;
+                missing += keys.size() - present.size();
+                if (!repair) continue;
+                var lost = new ArrayList<UUID>();
+                var inputs = new ArrayList<String>();
+                for (int i = 0; i < keys.size(); i++) {
+                    if (present.contains(keys.get(i))) continue;
+                    lost.add(keys.get(i));
+                    inputs.add(source.spans.get(from + i).text(source.text));
+                }
+                var vectors = model.embed(List.copyOf(inputs));
+                var points = new ArrayList<VectorStore.Point>();
+                for (int i = 0; i < lost.size(); i++) points.add(new VectorStore.Point(lost.get(i), vectors.get(i)));
+                store.upsert(List.copyOf(points));
+                projectedBatches++;
+                if (!probe.present(List.copyOf(lost)).containsAll(lost)) throw new IOException("repair not confirmed");
+            }
+        }
+        return new Audit(checked, missing, repair ? missing : 0);
     }
 
     public synchronized void rebuild() throws IOException, InterruptedException {

@@ -59,5 +59,11 @@ public final class MilvusVectors extends RemoteVectors {
         return matches(rows, "id", "distance", score -> score);
     }
 
+    @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
+        if (keys.isEmpty()) return java.util.Set.of();
+        return ids(call("entities/get", Map.of("id", keys, "outputFields", List.of("id"),
+                "consistencyLevel", "Strong")), "id");
+    }
+
     @Override public void drop() throws IOException, InterruptedException { call("collections/drop", Map.of()); }
 }

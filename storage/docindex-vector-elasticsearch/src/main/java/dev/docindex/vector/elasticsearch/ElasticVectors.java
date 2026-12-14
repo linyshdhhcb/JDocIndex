@@ -69,5 +69,19 @@ public final class ElasticVectors extends RemoteVectors {
         return matches(response.path("hits").path("hits"), "_id", "_score", score -> 2 * score - 1);
     }
 
+    @Override public java.util.Set<UUID> present(List<UUID> keys) throws IOException, InterruptedException {
+        if (keys.isEmpty()) return java.util.Set.of();
+        var rows = call("POST", "/_mget?_source=false", Map.of("ids", keys)).path("docs");
+        require(rows.isArray() && rows.size() == keys.size());
+        var found = new java.util.HashSet<UUID>();
+        for (int i = 0; i < keys.size(); i++) {
+            var row = rows.get(i);
+            require(!row.has("error") && row.path("found").isBoolean()
+                    && keys.get(i).toString().equals(row.path("_id").asText()));
+            if (row.get("found").booleanValue()) found.add(keys.get(i));
+        }
+        return java.util.Set.copyOf(found);
+    }
+
     @Override public void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
 }

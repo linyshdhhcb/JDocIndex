@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Dedicated pgvector projection. The host owns the DataSource and provisions the vector extension. */
-public final class PgVectors implements VectorStore {
+public final class PgVectors implements VectorStore.Inspectable {
     boolean created;
     @Override public boolean createdOnOpen() { return created; }
 
@@ -33,6 +33,23 @@ public final class PgVectors implements VectorStore {
                         + " (id uuid PRIMARY KEY, embedding public.vector(" + dimensions + ") NOT NULL)");
             }
         });
+    }
+
+    @Override public java.util.Set<UUID> present(List<UUID> ids) throws IOException {
+        var found = new java.util.HashSet<UUID>();
+        execute(c -> {
+            try (var s = c.prepareStatement("SELECT id FROM " + table + " WHERE id = ANY (?)")) {
+                s.setQueryTimeout(30);
+                var values = c.createArrayOf("uuid", ids.toArray());
+                try {
+                    s.setArray(1, values);
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) found.add(rows.getObject(1, UUID.class));
+                    }
+                } finally { values.free(); }
+            }
+        });
+        return java.util.Set.copyOf(found);
     }
 
     @FunctionalInterface private interface Task { void run(Connection c) throws SQLException; }
