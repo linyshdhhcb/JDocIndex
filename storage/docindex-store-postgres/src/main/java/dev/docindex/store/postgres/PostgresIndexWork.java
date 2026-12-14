@@ -51,9 +51,20 @@ public final class PostgresIndexWork {
             VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS public.vector), ?, ?)
             """;
 
+    @FunctionalInterface public interface Fence {
+        void verify(DataSource db, java.sql.Connection transaction) throws SQLException;
+    }
+
     private final DataSource dataSource;
 
+    private final PostgresIndexWork.Fence fence;
+
     public PostgresIndexWork(DataSource dataSource) {
+        this(dataSource, null);
+    }
+
+    public PostgresIndexWork(DataSource dataSource, PostgresIndexWork.Fence fence) {
+        this.fence = fence;
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
@@ -634,6 +645,7 @@ public final class PostgresIndexWork {
             connection.setAutoCommit(false);
             try {
                 T result = action.apply(connection);
+                if (fence != null) fence.verify(dataSource, connection);
                 connection.commit();
                 return result;
             } catch (SQLException | RuntimeException failure) {

@@ -172,7 +172,8 @@ public final class JdbcRagKeys {
     }
 
     private static long now(Connection c) throws SQLException {
-        try (var s = statement(c, "SELECT CURRENT_TIMESTAMP"); var r = s.executeQuery()) {
+        boolean pg = c.getMetaData().getDatabaseProductName().equals("PostgreSQL");
+        try (var s = statement(c, pg ? "SELECT clock_timestamp()" : "SELECT CURRENT_TIMESTAMP"); var r = s.executeQuery()) {
             r.next();
             return r.getTimestamp(1).getTime();
         }
@@ -183,6 +184,18 @@ public final class JdbcRagKeys {
         private final String scope;
         private final UUID id;
         private Permit(DataSource db, String scope, UUID id) { this.db = db; this.scope = scope; this.id = id; }
+        public boolean belongsTo(DataSource source) { return source == db; }
+
+        /** Hold the permit row through commit. Expired leases cannot be reused by late writers. */
+        public void fence(Connection c) throws SQLException {
+            if (!leased()) return;
+            if (c.getAutoCommit()) throw new SQLException("Lease requires a transaction");
+            try (var s = statement(c, "SELECT expires_ms FROM jdi_permit_v1 WHERE scope_id=? AND permit_id=? FOR UPDATE",
+                    scope, id); var rows = s.executeQuery()) {
+                if (!rows.next() || rows.getLong(1) <= now(c)) throw new SQLException("Collection lease expired", "53000");
+            }
+        }
+
         public boolean leased() { return id != null; }
         public boolean renew() throws SQLException {
             if (!leased()) return true;

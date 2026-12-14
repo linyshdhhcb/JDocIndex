@@ -168,6 +168,7 @@ public final class JdbcJobs {
             c.setAutoCommit(false);
             try {
                 T value = task.execute(c);
+                RequestLease.beforeCommit(db, c);
                 c.commit();
                 return value;
             } catch (SQLException | RuntimeException e) {

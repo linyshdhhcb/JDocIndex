@@ -123,7 +123,7 @@ public final class PostgresTasks implements TaskBackend {
         }
 
         private JobInfo check(UUID id, Action action) throws SQLException {
-            var job = new PostgresIngestRequests(db).requireJob(namespace(), id);
+            var job = new PostgresIngestRequests(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).requireJob(namespace(), id);
             require(job.collection(), job.sourceKey(), action);
             return PostgresMapping.task(job);
         }
@@ -147,7 +147,7 @@ public final class PostgresTasks implements TaskBackend {
             var version = TaskSettings.pipeline(context.settings().options()).version();
             var root = context.settings().directory().resolve("snapshots");
             var input = JobArtifacts.capture(root, name, source);
-            var submission = new PostgresIngestRequests(db).accept(profile, key, request, root, input, version);
+            var submission = new PostgresIngestRequests(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).accept(profile, key, request, root, input, version);
             if (!submission.retainedInputSnapshot()) {
                 Files.deleteIfExists(input.path());
                 Files.deleteIfExists(input.path().getParent());
@@ -175,23 +175,23 @@ public final class PostgresTasks implements TaskBackend {
         @Override public JobInfo info(UUID id) throws SQLException { return check(id, Action.JOB_STATUS); }
         @Override public String cancel(UUID id) throws SQLException {
             check(id, Action.JOB_CANCEL);
-            return new PostgresIndexWork(db).cancel(namespace(), id);
+            return new PostgresIndexWork(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).cancel(namespace(), id);
         }
 
         @Override public Recovery retry(UUID id, String request, String actor) throws SQLException {
             check(id, Action.JOB_RETRY);
-            return PostgresMapping.task(new PostgresIndexWork(db).retry(namespace(), id, request, actor(actor)));
+            return PostgresMapping.task(new PostgresIndexWork(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).retry(namespace(), id, request, actor(actor)));
         }
 
         @Override public java.util.Optional<Review> decision(UUID id) throws SQLException {
             check(id, Action.JOB_REVIEW);
-            return java.util.Optional.of(PostgresMapping.task(new PostgresIndexWork(db).review(namespace(), id)));
+            return java.util.Optional.of(PostgresMapping.task(new PostgresIndexWork(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).review(namespace(), id)));
         }
 
         @Override public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason)
                 throws SQLException {
             check(id, Action.JOB_REVIEW);
-            var work = new PostgresIndexWork(db);
+            var work = new PostgresIndexWork(db, dev.docindex.app.jdbc.RequestLease::beforeCommit);
             java.util.Objects.requireNonNull(request, "request");
             return PostgresMapping.task(work.decide(namespace(), id, hash, actor(actor), request,
                     approve ? PostgresIndexWork.Decision.APPROVE : PostgresIndexWork.Decision.REJECT, reason));
@@ -199,7 +199,7 @@ public final class PostgresTasks implements TaskBackend {
 
         @Override public Deletion delete(String collection, String key, String request) throws SQLException {
             require(collection, key, Action.JOB_DELETE);
-            return PostgresMapping.task(new PostgresIngestRequests(db).delete(profile(collection), key, request));
+            return PostgresMapping.task(new PostgresIngestRequests(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).delete(profile(collection), key, request));
         }
 
         @Override public List<SearchHit> search(String name, String query, int limit)

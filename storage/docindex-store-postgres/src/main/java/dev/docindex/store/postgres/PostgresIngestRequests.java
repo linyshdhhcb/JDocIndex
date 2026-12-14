@@ -75,7 +75,14 @@ public final class PostgresIngestRequests {
 
     private final DataSource dataSource;
 
+    private final PostgresIndexWork.Fence fence;
+
     public PostgresIngestRequests(DataSource dataSource) {
+        this(dataSource, null);
+    }
+
+    public PostgresIngestRequests(DataSource dataSource, PostgresIndexWork.Fence fence) {
+        this.fence = fence;
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
@@ -107,6 +114,7 @@ public final class PostgresIngestRequests {
                 lockRequest(connection, "INGEST", collection.namespace(), idempotencyKey);
                 var existing = existingRequest(connection, collection.namespace(), idempotencyKey, requestHash);
                 if (existing != null) {
+                    if (fence != null) fence.verify(dataSource, connection);
                     connection.commit();
                     return new Submission(existing, false);
                 }
@@ -120,6 +128,7 @@ public final class PostgresIngestRequests {
                     entry.record(connection, sourceKey, result, retained ? result.generation() : source.revision());
                 }
                 insertRequest(connection, collection.namespace(), idempotencyKey, requestHash, result);
+                if (fence != null) fence.verify(dataSource, connection);
                 connection.commit();
                 return new Submission(result, retained);
             } catch (SQLException | RuntimeException failure) {
@@ -138,7 +147,7 @@ public final class PostgresIngestRequests {
     public Deletion delete(CollectionProfile collection, String sourceKey, String key) throws SQLException {
         requireName(sourceKey, "Source key");
         requireName(key, "Idempotency key");
-        return new PostgresIndexWork(dataSource).transaction(connection -> {
+        return new PostgresIndexWork(dataSource, fence).transaction(connection -> {
             String hash = PostgresHashes.hash(collection.id().toString(), sourceKey);
             lockRequest(connection, "DELETE", collection.namespace(), key);
             try (var query = connection.prepareStatement("""

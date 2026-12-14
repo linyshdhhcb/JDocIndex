@@ -177,6 +177,7 @@ class RagPgIT {
             var profile = index.createCollection("docs");
             assertTrue(profile.usesProvider("custom"));
             assertFalse(profile.usesProvider("ollama"));
+            UnifiedIT.lostLease(db, index, config.namespace());
             var file = java.nio.file.Files.writeString(dir.resolve("doc.txt"), "Index storage 001.50 bar");
             var job = index.submit("docs", "manual", "first", file).jobId();
             worker.start();

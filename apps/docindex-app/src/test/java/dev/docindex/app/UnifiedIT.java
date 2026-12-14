@@ -30,6 +30,7 @@ class UnifiedIT {
              var worker = JDocIndex.workerWithModel(config, db, model);
              var connection = db.getConnection(); var sql = connection.createStatement()) {
             index.createCollection("docs");
+            UnifiedIT.lostLease(db, index, "tenant");
             for (int i = 0; i < 3; i++) {
                 var file = Files.writeString(root.resolve(i + ".txt"), "pressure " + i);
                 index.submit("docs", "pump" + i, "id" + i, file);
@@ -56,6 +57,20 @@ class UnifiedIT {
             }
             assertEquals(2, peak);
         }
+    }
+
+    static void lostLease(javax.sql.DataSource db, JDocIndex.DocumentIndexer index, String namespace) throws Exception {
+        var keys = index.jobKeys("docs");
+        keys.configureQuota(namespace, "docs", 1, 0);
+        var failure = assertThrows(java.sql.SQLException.class, () ->
+                index.submit("docs", "late", "expired", "late.txt", () -> {
+                    try (var c = db.getConnection(); var s = c.createStatement()) {
+                        assertEquals(1, s.executeUpdate("UPDATE jdi_permit_v1 SET expires_ms=0"));
+                    } catch (java.sql.SQLException e) { throw new java.io.IOException(e); }
+                    return new java.io.ByteArrayInputStream(new byte[]{65});
+                }));
+        assertEquals("53000", failure.getSQLState());
+        keys.configureQuota(namespace, "docs", 0, 0);
     }
 
     static void verifyShared(JDocIndex.DocumentIndexer index, String ns, String source, UUID id) throws Exception {

@@ -7,13 +7,25 @@ import java.sql.SQLException;
 public final class RequestLease implements AutoCloseable {
     private final JdbcRagKeys.Permit permit;
     private final Thread renewal;
+    private static final ThreadLocal<RequestLease> CURRENT = new ThreadLocal<>();
+    private final RequestLease parent = CURRENT.get();
+
+    public static void beforeCommit(javax.sql.DataSource db, java.sql.Connection connection) throws SQLException {
+        for (var lease = CURRENT.get(); lease != null; lease = lease.parent) {
+            if (!lease.permit.belongsTo(db)) continue;
+            if (lease.lost || Thread.currentThread().isInterrupted())
+                throw new SQLException("Request cancelled", "57014");
+            lease.permit.fence(connection);
+        }
+    }
     private boolean closed;
-    private boolean lost;
+    private volatile boolean lost;
 
     public RequestLease(JdbcRagKeys.Permit permit) {
         this.permit = permit;
         var caller = Thread.currentThread();
         renewal = permit.leased() ? Thread.startVirtualThread(() -> renew(caller)) : null;
+        CURRENT.set(this);
     }
 
     private void renew(Thread caller) {
@@ -36,6 +48,8 @@ public final class RequestLease implements AutoCloseable {
     }
 
     @Override public void close() throws SQLException {
+        if (parent == null) CURRENT.remove();
+        else CURRENT.set(parent);
         synchronized (this) { closed = true; }
         if (renewal != null) renewal.interrupt();
         permit.close();
