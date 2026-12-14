@@ -634,11 +634,12 @@ public final class JdbcJobs {
             c.setAutoCommit(false);
             var policy = require(c, "", Action.JOB_QUERY);
             if (expected != null && expected.equals(TaskSnapshot.generation(c, scope))) {
+                var probe = ScanVector.of(vector);
                 try (var s = sql(c, EVIDENCE + " AND h.src=? AND e.seq=?", scope)) {
                     for (var key : new LinkedHashSet<>(candidates)) {
                         s.setString(2, key.sourceId());
                         s.setInt(3, key.ordinal());
-                        try (var rows = s.executeQuery()) { rank(rows, vector, policy, best, limit); }
+                        try (var rows = s.executeQuery()) { rank(rows, probe, policy, best, limit); }
                     }
                 }
             }
@@ -761,9 +762,8 @@ public final class JdbcJobs {
         }
     }
 
-    private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,
+    private void rank(ResultSet r, ScanVector probe, JdbcRagKeys.Policy policy,
                       PriorityQueue<Evidence> best, int limit) throws IOException, SQLException {
-        var probe = ScanVector.of(vector);
         while (r.next()) {
             if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
             double score = probe.similarity(ScanVector.decode(r.getBytes(4)));
