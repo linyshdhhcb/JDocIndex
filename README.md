@@ -113,4 +113,4 @@ python scripts/quickstart/demo.py
 
 自有代码采用 [MIT 许可证](LICENSE)。[第三方依赖](distribution/licenses.tsv)和模型遵循各自许可。
 
-[路线图](ROADMAP.md) · [兼容矩阵](docs/compatibility.md) · [运维手册](docs/operations.md)
+[路线图](ROADMAP.md) · [兼容矩阵](docs/compatibility.md) · [运维手册](docs/operations.md) · [验收状态](docs/acceptance.md)

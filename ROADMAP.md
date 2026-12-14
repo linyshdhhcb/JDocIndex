@@ -1,5 +1,7 @@
 # JDocIndex roadmap · 路线图
 
+[Verification status · 本轮验收](docs/acceptance.md)
+
 | Priority | Exit criterion | 验收标准 |
 |---|---|---|
 | Release | Independently resolve a signed, versioned SDK and verify the packaged clients | 正式签名、独立仓库解析及客户端验收 |

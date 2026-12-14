@@ -113,4 +113,4 @@ We also checked real GDPval-CN files. All 118 slides in four presentations mappe
 
 JDocIndex is [MIT licensed](LICENSE). [Dependencies](distribution/licenses.tsv) and models retain their own licenses.
 
-[Roadmap](ROADMAP.md) · [Compatibility](docs/compatibility.md) · [Operations (中文)](docs/operations.md)
+[Roadmap](ROADMAP.md) · [Compatibility](docs/compatibility.md) · [Operations (中文)](docs/operations.md) · [Verification status](docs/acceptance.md)

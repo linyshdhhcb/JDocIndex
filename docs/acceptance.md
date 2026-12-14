@@ -1,0 +1,25 @@
+# 验收状态 · Verification status
+
+2026-12-14 · 本轮以 `1ef7d2f` 为基线。下表跟踪 52 个工程审查项，编号仅用于 B09–B16。[开源 Issue 清单](ISSUES.md) 的 50 项和 [B01–B08](development/roadmap/B01.md) 的历史记录各自独立。批次文档逐项记录了环境、证据和保留条件。
+
+| 批次 | 范围 | 需要注意的条件 |
+|---|---|---|
+| [B09](development/roadmap/B09.md) | 数据恢复 | PostgreSQL → H2 只验证了离线迁移。Windows 不保证目录刷盘，集群真实断电未验 |
+| [B10](development/roadmap/B10.md) | 限流与授权 | 在共享数据库中验证配额，外部模型已经消耗的调用无法撤销 |
+| [B11](development/roadmap/B11.md) | 模块与 SPI | 修订库支持非 JDBC，持久任务调度仍需 JDBC |
+| [B12](development/roadmap/B12.md) | 任务检索 | 自动 Lucene 投影适用于 H2。高级检索按授权过滤后精确计算 |
+| [B13](development/roadmap/B13.md) | 性能与增量 | H2 共享向量，PG 代际行保留。384 维测得召回改善，未见延迟收益 |
+| [B14](development/roadmap/B14.md) | 解析 | 仅 PDF 自动降级。真实跨页表缺标注，拍摄图参考词 7/8 |
+| [B15](development/roadmap/B15.md) | 持续集成 | 三模块覆盖率门槛。托管运行尚未核实 |
+| [B16](development/roadmap/B16.md) | 安装与示例 | Windows x64 本地验证。Linux ARM64 真机待验 |
+
+## 如何解读测试
+
+- [检索质量](rag-evaluation.md)按证据文本和来源同时匹配。14 个项目问题参与过词表调优，扩展后命中 14/14。未经扩展时 BM25 为 11/14，Ollama all-minilm 为 2/14，等权融合为 5/14。
+- 十万分块测试使用合成向量。重叠数是 30 次查询中与精确 Top 10 一致的结果数。64 维任务链路 299/300，384 维独立检索 285/300。两套数据的延迟不能直接互比。
+- 自定义外部脚本与本地缓存只用于受信任部署。迁移前保留备份及旧库，先在隔离环境演练。禁止把不同信任域的 OCR 明文写入同一目录。
+- 本轮不执行 24 小时长稳、macOS 或正式发布。所有数字均为特定机器和输入下的观察值。
+
+## Scope for English readers
+
+The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Hardware fault recovery, native Linux ARM64 and hosted workflow results remain unverified. Read the deployment guide before enabling optional caches or moving a database.
