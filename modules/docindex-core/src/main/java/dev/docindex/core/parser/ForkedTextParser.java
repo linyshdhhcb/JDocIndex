@@ -47,6 +47,22 @@ public final class ForkedTextParser {
     private final Duration timeout;
     private final int maxLogBytes;
     private final int maxResultBytes;
+
+    static void validatePages(DocumentStructure tree, PdfPageCoverage coverage) throws IOException {
+        if (tree == null || !tree.parser().startsWith("external:") || coverage == null) return;
+        var actual = new java.util.HashSet<Integer>();
+        for (var node : tree.nodes()) {
+            if (!"source-page".equals(node.type())) continue;
+            var page = node.nativePage();
+            if (page == null || !page.equals(node.nativePageEnd()) || !actual.add(page))
+                throw new IOException("Invalid source page");
+        }
+        for (var page : coverage.pages()) {
+            if (actual.remove(page.number()) != (page.markdownRange() != null))
+                throw new IOException("Page structure and Markdown disagree");
+        }
+        if (!actual.isEmpty()) throw new IOException("Unknown source page");
+    }
     private final boolean directUtf8;
 
     public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
@@ -113,6 +129,7 @@ public final class ForkedTextParser {
             throw new IOException("Parser exceeded the page limit");
         }
         var tree = response.structure();
+        validatePages(tree, coverage);
         if (tree != null && tree.resources() != null) {
             var nativeFile = tree.resources().nativeResult();
             Path raw = attempt.resolve(nativeFile.name());

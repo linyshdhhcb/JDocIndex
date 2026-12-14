@@ -905,6 +905,18 @@ def main(name, digest, mode):
         diagnostics["warnings"].extend(dict(source="mineru", impact="REVIEW", shortened=False,
                                              message=f"Supplemental reaction LaTeX from text layer on page {n}")
                                        for n in sorted(reactions)[:64 - len(diagnostics["warnings"])])
+    # Page-level observations only. Never infer a table or section tree from flat text.
+    nodes = []
+    for page in (result["pdfPageCoverage"] or {}).get("pages", []):
+        if page["markdownRange"]:
+            number = page["number"]
+            nodes.append(dict(id=f"page-{number}", type="source-page", parent=None, children=[],
+                              text=None, nativePage=number, nativePageEnd=number, headingLevel=None,
+                              grid=None, imageIndex=None))
+    if count:
+        result["structure"] = dict(mimeType="application/pdf", parser="external:" + name,
+                                   metadata=None, nodes=nodes, tables=[], formulas=[], attachmentCount=0,
+                                   resources=None, wordSource=None)
     data = json.dumps(result, ensure_ascii=False).encode()
     if len(data) > req["maxResultBytes"]:
         raise ValueError("Result too large")
