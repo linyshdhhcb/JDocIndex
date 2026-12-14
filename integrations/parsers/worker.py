@@ -154,7 +154,104 @@ def photo_view(bgr):
     return cv2.cvtColor(normalized, cv2.COLOR_GRAY2BGR)
 
 
-def paddleocr(source, count, *, photo=False):
+def diagram_evidence(bgr, lines):
+    """Conservative axis-aligned bar/value pairs and rows of closed flowchart nodes."""
+    import cv2
+    import numpy as np
+    import re
+    height, width = bgr.shape[:2]
+    if width * height > 8_000_000:
+        raise ValueError("Diagram exceeds geometry budget")
+    labels = [(int(sum(x for x, y in points) / 4), int(sum(y for x, y in points) / 4), text.strip())
+              for points, (text, confidence) in lines if confidence >= .80 and text.strip()]
+
+    def regions(mask):
+        count, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=4)
+        if count > 100000:
+            return []
+        return [(x, y, w, h, area) for x, y, w, h, area in stats[1:].tolist()
+                if width * .05 < w < width * .94 and height * .012 < h < height * .55]
+
+    bars = []
+    for x, y, w, h, area in regions(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)[:, :, 1] > 60):
+        if area < w * h * .88 or w < 1.5 * h:
+            continue
+        keys = [text for cx, cy, text in labels if cx < x and y <= cy < y + h]
+        values = [text for cx, cy, text in labels if x + w <= cx <= x + w + .1 * width
+                  and y <= cy < y + h and re.fullmatch(r"[-+]?\d+(?:\.\d+)?%?", text)]
+        if len(keys) == len(values) == 1:
+            bars.append((x, y, keys[0], values[0]))
+    if len(bars) >= 2 and max(row[0] for row in bars) - min(row[0] for row in bars) <= width * .01:
+        return ["Horizontal bars detected: " + str(len(bars))] + [
+            f"{key} = {value}" for _, y, key, value in sorted(bars, key=lambda b: b[1])]
+
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    nodes = []
+    for x, y, w, h, area in regions(gray > 185):
+        if area < w * h * .32 or not .4 < w / h < 8:
+            continue
+        inside = [text for cx, cy, text in labels if x < cx < x + w and y < cy < y + h]
+        if not inside:
+            continue
+        if area < w * h * .7:
+            # Diamond interiors are widest at the midline. Reject spaces between rectangles.
+            strip = gray[y + h // 2, x:x + w]
+            if (strip < 128).mean() > .45:
+                continue
+            if any(x < cx < x+w and (cy < y+h*.18 or cy > y+h*.82) for cx, cy, _ in labels
+                   if y < cy < y+h):
+                continue
+        nodes.append((x, y, w, h, " ".join(inside)))
+    if len(nodes) > 512:
+        return []
+    # Ignore exterior spaces whose bounding boxes overlap other nodes.
+    nodes = [n for n in nodes if not any(m != n and m[1] >= n[1] and m[1]+m[3] <= n[1]+n[3]
+             and min(n[0]+n[2], m[0]+m[2]) - max(n[0], m[0]) > m[2]*.25 for m in nodes)]
+    rows = []
+    for node in sorted(nodes, key=lambda n: n[1]):
+        if not rows or node[1] - rows[-1][0][1] > height * .012:
+            rows.append([])
+        rows[-1].append(node)
+    result = []
+    for row in rows:
+        if len(row) < 2 or len(row) > 12:
+            continue
+        row.sort()
+        if any(a[0] + a[2] >= b[0] - 2 for a, b in zip(row, row[1:])):
+            continue
+        # Require a visible incoming vertical stroke above each box.
+        if not all(y >= 8 and np.mean(np.min(gray[y-8:y, x+w//2-2:x+w//2+3], axis=1) < 155) >= .6
+                   for x, y, w, h, _ in row):
+            continue
+        previous = [n for n in nodes if n[1] + n[3] < row[0][1]]
+        if not previous:
+            continue
+        left = row[0][0] + row[0][2] // 2
+        right = row[-1][0] + row[-1][2] // 2
+        bottom = row[0][1] - 2
+        top = max(0, bottom - height // 10)
+        if top >= bottom or right <= left:
+            continue
+        # Require a crossbar above the boxes and a visible stem from the parent.
+        coverage = np.mean(gray[top:bottom, left:right] < 180, axis=1)
+        if coverage.max() < .88:
+            continue
+        bar = top + int(coverage.argmax())
+        parents = []
+        for n in previous:
+            centre, base = n[0] + n[2] // 2, n[1] + n[3]
+            if left < centre < right and 2 <= bar - base <= height // 8:
+                if np.mean(np.min(gray[base:bar, centre-2:centre+3], axis=1) < 175) >= .75:
+                    parents.append(n)
+        if len(parents) != 1:
+            continue
+        result.append(f"Above row: {parents[0][4]}")
+        result.append(f"Parallel nodes detected: {len(row)}")
+        result.extend(f"Node {i}: {node[4]}" for i, node in enumerate(row, 1))
+    return result
+
+
+def paddleocr(source, count, *, photo=False, diagram=False):
     from paddleocr import PaddleOCR
     import numpy as np
     from PIL import Image
@@ -191,9 +288,14 @@ def paddleocr(source, count, *, photo=False):
             lines = max((original, corrected), key=score)
         else:
             lines = engine.ocr(bgr, cls=True)[0] or []
-        return "\n".join(line[1][0] for line in lines)
+        text = "\n".join(line[1][0] for line in lines)
+        if diagram:
+            evidence = diagram_evidence(bgr, lines)
+            if evidence:
+                text += "\n\n" + "\n".join(evidence)
+        return text
 
-    if photo and source.suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
+    if (photo or diagram) and source.suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
         raise ValueError("Expected a document photo")
     if source.suffix.lower() == ".pptx":
         return presentation(source, recognize)
@@ -297,13 +399,13 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    package = {"mineru-text": "mineru", "paddleocr-photo": "paddleocr"}.get(name, name)
+    package = {"mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
-    backend = {"docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo"),
+    backend = {"docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered)}[package]
     if mode == "probe":
         backend(None, 0)
@@ -332,6 +434,10 @@ def main(name, digest, mode):
             impact="REVIEW", shortened=False)])
     else:
         result = response(req, parsed, count)
+    if name == "paddleocr-diagram":
+        result["diagnostics"].update(warningCount=1, warnings=[dict(
+            source="paddleocr", message="Check detected chart labels and node groups against the original image",
+            impact="REVIEW", shortened=False)])
     if recovered:
         result["diagnostics"].update(warningCount=len(recovered), warnings=[
             dict(source="mineru", message=f"Using PDF text layer for omitted page {page}",

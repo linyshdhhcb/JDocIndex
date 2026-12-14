@@ -58,3 +58,12 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 - [Water-Filling](https://github.com/seungjun45/Water-Filling/tree/9e1fee10ccc78aa44111ad0b29191629278f5833/Original) 的 rect_1.jpg.bmp、rect_10.jpg.bmp 对应 shadow0.bmp、shadow1.bmp。对应的 GroundTruth 图只用于对照。
 
 运行 `python integrations/parsers/check_photos.py <样本目录> --classpath "<classpath>"`。脚本验证非空分块、复核及书页关键词。
+
+## 图表和流程图
+
+选择 `DOCINDEX_PARSER=paddleocr-diagram`，输入不超过 800 万像素的静态图。输出先保留 OCR，再附加启发式结构证据。横条需要左对齐、足够大的色块、同一高度唯一的左侧标签及右侧数值。并行节点需要封闭框、竖线、横向分支和上方唯一连接节点。请人工核对 OCR、漏检、箭头方向和图例。没有足够证据时只输出文字，不推断业务规则。
+
+`python integrations/parsers/check_diagrams.py <样本目录> --classpath "<classpath>"` 使用 Hugging Face 数据集 rows 接口的前几行及对应图片，答案只供测试程序对比，解析进程仅读取图片。样本目录保留以下文件。
+
+- [ChartQA](https://huggingface.co/datasets/HuggingFaceM4/ChartQA) default / test 前四行响应 hfrows.json，第 0、2 行图片 chart0.jpg、chart2.jpg。4 个计数、差值与比较验证通过，计算在测试程序内执行。
+- [QZhou-Flowchart-QA-Benchmark](https://huggingface.co/datasets/Kingsoft-LLM/QZhou-Flowchart-QA-Benchmark) default / train 前三行响应 flowrows.json，各行首张图片 flow0.png 至 flow2.png。首张并行数命中 4，另外两张仅验证 OCR 与保守降级。
