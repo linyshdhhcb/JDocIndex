@@ -19,6 +19,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Fault injection only. RemoteStoreIT is the backend acceptance gate. */
 class ProtocolTest {
+    @Test void transientFailureStopsAtThreeAndPermanentFailureStopsImmediately() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(exchange.getRequestURI().getPath().equals("/busy") ? 503 : 400, -1);
+            }
+        });
+        server.start();
+        try (var http = HttpClient.newHttpClient()) {
+            var ep = new JsonEndpoint(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), http,
+                    "test", Duration.ofSeconds(3), 1);
+            for (var path : List.of("/busy", "/bad")) {
+                assertThrows(IOException.class, () -> ep.call("GET", path, null, "Bearer"));
+                assertEquals(path.equals("/busy") ? 3 : 4, ep.stats().attempts());
+            }
+            assertEquals(2, ep.stats().retries());
+        } finally { server.stop(0); }
+    }
+
     @Test void rejectsRedirectsTransientErrorsAndInvalidRows() throws Exception {
         var calls = new AtomicInteger();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

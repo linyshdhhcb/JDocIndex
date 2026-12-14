@@ -36,6 +36,13 @@ class ClientTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.client = Client(f"http://127.0.0.1:{server.server_port}", "test")
 
+    def test_custom_limit(self):
+        self.client._max_response_bytes = 1
+        with self.assertRaisesRegex(OSError, "response too large"):
+            self.client.health()
+        with self.assertRaises(ValueError):
+            Client("http://127.0.0.1", "token", max_response_bytes=0)
+
     def test_budget(self):
         self.client.health()
         with self.assertRaisesRegex(OSError, "response too large"):

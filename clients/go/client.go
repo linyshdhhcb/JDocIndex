@@ -15,10 +15,11 @@ import (
 )
 
 type Client struct {
-	collection string
-	origin     string
-	token      string
-	http       *http.Client
+	maxResponse int
+	collection  string
+	origin      string
+	token       string
+	http        *http.Client
 }
 
 type APIError struct {
@@ -44,6 +45,14 @@ func validHeader(s string) bool {
 
 // New creates a client for a trusted HTTP(S) origin. Redirects are never followed.
 func New(origin, token string) (*Client, error) {
+	return NewWithResponseLimit(origin, token, 16<<20)
+}
+
+// NewWithResponseLimit bounds a successful response in bytes before decoding.
+func NewWithResponseLimit(origin, token string, maxBytes int) (*Client, error) {
+	if maxBytes < 1 || maxBytes > 256<<20 {
+		return nil, errors.New("invalid response budget")
+	}
 	u, err := url.Parse(origin)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil ||
 		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
@@ -52,7 +61,7 @@ func New(origin, token string) (*Client, error) {
 	if !validHeader(token) {
 		return nil, errors.New("expected a printable ASCII token")
 	}
-	return &Client{origin: u.Scheme + "://" + u.Host, token: token, http: &http.Client{
+	return &Client{maxResponse: maxBytes, origin: u.Scheme + "://" + u.Host, token: token, http: &http.Client{
 		Timeout:       65 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
@@ -119,8 +128,8 @@ func request[T any](ctx context.Context, c *Client, method, path string, data an
 		}
 		return value, &APIError{Status: res.StatusCode, Code: failure.ErrorCode}
 	}
-	const limit = 16 << 20
-	payloadBytes, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	limit := c.maxResponse
+	payloadBytes, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
 	if err != nil {
 		return value, err
 	}

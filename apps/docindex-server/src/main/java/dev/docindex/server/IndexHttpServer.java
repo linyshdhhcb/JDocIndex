@@ -45,7 +45,16 @@ public final class IndexHttpServer implements AutoCloseable {
     private final HttpServer server;
     private final byte[] credential;
     private final HttpTelemetry telemetry;
-    private final Semaphore permits = new Semaphore(8);
+    private static int setting(String name, int fallback, int min, int max) {
+        int value = Integer.parseInt(System.getenv().getOrDefault(name, Integer.toString(fallback)));
+        if (value < min || value > max) throw new IllegalArgumentException("invalid " + name);
+        return value;
+    }
+
+    private final int jsonBytes = setting("DOCINDEX_HTTP_JSON_BYTES", 65536, 256, 16 << 20);
+    private final int responseBytes = setting("DOCINDEX_HTTP_RESPONSE_BYTES", 16 << 20, 256, 256 << 20);
+    private final int seconds = setting("DOCINDEX_HTTP_TIMEOUT_SECONDS", 60, 1, 3600);
+    private final Semaphore permits = new Semaphore(setting("DOCINDEX_HTTP_CONCURRENCY", 8, 1, 1024));
     private final java.util.concurrent.ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
     private boolean closed;
@@ -87,7 +96,7 @@ public final class IndexHttpServer implements AutoCloseable {
                 reply(x, 429, Map.of("errorCode","BUSY"));
                 return;
             }
-            var timeout = deadlines.schedule(x::close, 60, TimeUnit.SECONDS);
+            var timeout = deadlines.schedule(x::close, seconds, TimeUnit.SECONDS);
             try {
                 if (telemetry.scrape(x)) return;
                 String route = x.getRequestMethod() + " " + x.getRequestURI().getRawPath();
@@ -210,18 +219,47 @@ public final class IndexHttpServer implements AutoCloseable {
         return body.path(name).asText();
     }
 
-    private static JsonNode json(HttpExchange x) throws IOException {
-        byte[] bytes = x.getRequestBody().readNBytes(65537);
-        if (bytes.length > 65536) throw new InputTooLargeException(65536);
+    private JsonNode json(HttpExchange x) throws IOException {
+        byte[] bytes = x.getRequestBody().readNBytes(jsonBytes + 1);
+        if (bytes.length > jsonBytes) throw new InputTooLargeException(jsonBytes);
         return JSON.readTree(bytes);
     }
 
-    private static void missing(HttpExchange x) throws IOException {
+    private void missing(HttpExchange x) throws IOException {
         reply(x, 404, Map.of("errorCode","NOT_FOUND"));
     }
 
-    private static void reply(HttpExchange x, int status, Object body) throws IOException {
-        byte[] data = JSON.writeValueAsBytes(body);
+    static byte[] serialize(Object body, int max) throws IOException {
+        var bytes = new java.io.ByteArrayOutputStream(Math.min(max, 8192));
+        var output = new java.io.OutputStream() {
+            boolean tooLarge;
+            @Override public void write(int b) throws IOException {
+                if (bytes.size() >= max) reject();
+                bytes.write(b);
+            }
+            @Override public void write(byte[] data, int off, int len) throws IOException {
+                if (len > max - bytes.size()) reject();
+                bytes.write(data, off, len);
+            }
+            void reject() throws IOException {
+                tooLarge = true;
+                throw new IOException("HTTP response limit");
+            }
+        };
+        try { JSON.writeValue(output, body); }
+        catch (IOException failure) {
+            if (output.tooLarge) return null;
+            throw failure;
+        }
+        return bytes.toByteArray();
+    }
+
+    private void reply(HttpExchange x, int status, Object body) throws IOException {
+        byte[] data = serialize(body, responseBytes);
+        if (data == null) {
+            status = 500;
+            data = JSON.writeValueAsBytes(Map.of("errorCode", "RESPONSE_TOO_LARGE"));
+        }
         x.getResponseHeaders().set("Content-Type","application/json; charset=utf-8");
         x.sendResponseHeaders(status, data.length);
         x.getResponseBody().write(data);

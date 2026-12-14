@@ -20,6 +20,7 @@ import java.util.UUID;
 /** Java 17+ collection-scoped HTTP client. No native parser, database or JVM preview features. */
 public final class DocIndexClient {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private final int maxResponseBytes;
     private final HttpClient transport;
     private final URI endpoint;
     private final String token;
@@ -32,6 +33,19 @@ public final class DocIndexClient {
      * @param collection collection name
      */
     public DocIndexClient(URI endpoint, String token, String collection) {
+        this(endpoint, token, collection, 16 << 20);
+    }
+
+    /** Creates a client with a bounded response subscriber.
+     * @param endpoint service origin
+     * @param token bearer credential
+     * @param collection collection name
+     * @param maxResponseBytes response budget in bytes, up to 256 MiB
+     */
+    public DocIndexClient(URI endpoint, String token, String collection, int maxResponseBytes) {
+        if (maxResponseBytes < 1 || maxResponseBytes > (256 << 20))
+            throw new IllegalArgumentException("invalid response budget");
+        this.maxResponseBytes = maxResponseBytes;
         if (endpoint.getHost() == null || endpoint.getRawUserInfo() != null || endpoint.getQuery() != null
                 || endpoint.getFragment() != null || !endpoint.getPath().matches("/?")
                 || !("https".equals(endpoint.getScheme()) || "http".equals(endpoint.getScheme())
@@ -179,11 +193,11 @@ public final class DocIndexClient {
         return JSON.readTree(result.body());
     }
 
-    private static HttpResponse.BodySubscriber<byte[]> bounded() {
+    private HttpResponse.BodySubscriber<byte[]> bounded() {
         var delegate = HttpResponse.BodySubscribers.ofByteArray();
         return new HttpResponse.BodySubscriber<>() {
             private Flow.Subscription subscription;
-            private int remaining = 16 * 1024 * 1024;
+            private int remaining = maxResponseBytes;
             public java.util.concurrent.CompletionStage<byte[]> getBody() { return delegate.getBody(); }
             public void onSubscribe(Flow.Subscription s) {
                 subscription = s;

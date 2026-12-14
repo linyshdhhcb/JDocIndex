@@ -27,7 +27,10 @@ def _job(job_id: str) -> str:
 class Client:
     """Use a trusted origin. Credentials are never forwarded to redirects or environment proxies."""
 
-    def __init__(self, base_url: str, token: str, timeout: float = 65, *, collection=None):
+    def __init__(self, base_url: str, token: str, timeout: float = 65, *, collection=None, max_response_bytes=16 << 20):
+        if type(max_response_bytes) is not int or not 1 <= max_response_bytes <= 256 << 20:
+            raise ValueError("invalid response budget")
+        self._max_response_bytes = max_response_bytes
         url = urlsplit(base_url)
         if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
                 or url.query or url.fragment or url.path not in ("", "/")):
@@ -63,7 +66,7 @@ class Client:
                 except ValueError:
                     code = None
                 raise APIError(response.status, code or "HTTP_ERROR")
-            limit = 16 * 1024 * 1024
+            limit = self._max_response_bytes
             data = response.read(limit + 1)
             if len(data) > limit:
                 raise OSError("response too large")

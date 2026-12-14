@@ -9,6 +9,23 @@ import (
 	"testing"
 )
 
+func TestCustomBudget(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer server.Close()
+	for _, max := range []int{1, 2} {
+		client, err := NewWithResponseLimit(server.URL, "test", max)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Health(context.Background())
+		if (err == nil) != (max == 2) {
+			t.Fatal(max, err)
+		}
+	}
+}
+
 func TestOversizedResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(make([]byte, (16<<20)+1))

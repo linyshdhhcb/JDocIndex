@@ -29,7 +29,7 @@ class LiveClient {
         server.start();
         try {
             var local = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-            new DocIndexClient(local, "dummy", "docs").search("pressure", 1);
+            new DocIndexClient(local, "dummy", "docs", 1024).search("pressure", 1);
             throw new AssertionError("oversized response accepted");
         } catch (java.io.IOException expected) {
             if (!expected.toString().contains("response too large")) throw expected;
