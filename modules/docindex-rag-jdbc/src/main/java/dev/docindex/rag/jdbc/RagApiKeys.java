@@ -1,4 +1,4 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.rag.jdbc;
 
 import dev.docindex.rag.EmbeddingModel;
 import javax.sql.DataSource;

@@ -1,8 +1,10 @@
+import dev.docindex.rag.jdbc.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.app.JDocIndex;
 import dev.docindex.lucene.LuceneProjection;
 import dev.docindex.rag.*;
 import dev.docindex.rag.adapters.*;
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 import org.postgresql.ds.PGSimpleDataSource;
 import java.nio.file.*;
 import java.time.Instant;

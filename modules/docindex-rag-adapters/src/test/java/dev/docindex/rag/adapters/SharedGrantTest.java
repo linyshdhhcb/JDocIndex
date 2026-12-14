@@ -1,5 +1,7 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.rag.jdbc.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.rag.*;
 import org.h2.jdbcx.JdbcDataSource;
 import org.h2.tools.Server;
@@ -11,7 +13,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletableFuture;
 
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class SharedGrantTest {

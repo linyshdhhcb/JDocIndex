@@ -36,6 +36,7 @@
         <module>apps/docindex-server</module>
         <module>apps/docindex-worker</module>
         <module>apps/docindex-cli</module>
+        <module>modules/docindex-rag-jdbc</module>
         <module>modules/docindex-rag-adapters</module>
         <module>storage/docindex-store-postgres</module>
         <module>apps/docindex-job-dbscheduler</module>

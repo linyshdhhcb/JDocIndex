@@ -1,14 +1,15 @@
 package dev.docindex.app.jdbc;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
-import dev.docindex.rag.adapters.JdbcRagIndex.Projection;
-import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
+import dev.docindex.rag.jdbc.JdbcRagIndex.Projection;
+import dev.docindex.rag.jdbc.JdbcRagIndex.ChunkKey;
 import dev.docindex.api.InputSnapshot;
 import dev.docindex.core.parser.FrozenIndexDocument;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagKeys;
-import dev.docindex.rag.adapters.JdbcRagIndex.Action;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex.Action;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -510,7 +511,7 @@ public final class JdbcJobs {
         if (projection != null) {
             if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("projection scope mismatch");
             try {
-                if (projection instanceof dev.docindex.rag.adapters.JdbcRagIndex.Refreshable live) live.refreshForQuery();
+                if (projection instanceof JdbcRagIndex.Refreshable live) live.refreshForQuery();
                 expected = projection.generation();
                 if (expected != null) candidates = List.copyOf(projection.nearest(vector, 2 * limit));
                 if (!Objects.equals(expected, projection.generation())) expected = null;

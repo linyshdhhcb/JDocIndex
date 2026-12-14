@@ -1,5 +1,6 @@
 package dev.docindex.app;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.app.jdbc.*;
 
 
@@ -9,8 +10,8 @@ import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.ReviewPolicy;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagKeys;
-import dev.docindex.rag.adapters.JdbcRagIndex.Action;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex.Action;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -185,11 +186,11 @@ public final class JDocIndex {
 
         private JdbcRagKeys.Session session;
         private String boundCollection;
-        private final java.util.concurrent.ConcurrentMap<String, dev.docindex.rag.adapters.JdbcRagIndex.Projection>
+        private final java.util.concurrent.ConcurrentMap<String, JdbcRagIndex.Projection>
                 projections = new java.util.concurrent.ConcurrentHashMap<>();
 
         /** Register a caller-owned live or immutable projection. Pass null to restore exact search. */
-        public void projection(String name, dev.docindex.rag.adapters.JdbcRagIndex.Projection snapshot) throws SQLException {
+        public void projection(String name, JdbcRagIndex.Projection snapshot) throws SQLException {
             require(name, "", Action.JOB_QUERY);
             projected();
             if (snapshot == null) projections.remove(name);

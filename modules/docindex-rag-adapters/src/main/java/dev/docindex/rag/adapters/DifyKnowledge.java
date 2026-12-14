@@ -1,5 +1,7 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.rag.jdbc.RagApiKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;

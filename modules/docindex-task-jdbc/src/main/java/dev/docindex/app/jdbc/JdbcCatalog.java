@@ -1,7 +1,8 @@
 package dev.docindex.app.jdbc;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import dev.docindex.task.TaskHashes;
 import dev.docindex.task.TaskStore;
 import javax.sql.DataSource;
@@ -11,7 +12,7 @@ import java.sql.*;
 import java.util.*;
 
 import static dev.docindex.app.jdbc.JdbcJobs.*;
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */
 public final class JdbcCatalog implements TaskBackend.Projected {
@@ -290,7 +291,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     }
 
     public List<SearchHit> search(String name, String query, int limit,
-                                   dev.docindex.rag.adapters.JdbcRagIndex.Projection projection)
+                                   JdbcRagIndex.Projection projection)
             throws SQLException, IOException, InterruptedException {
         if (limit > 100) throw new IllegalArgumentException("invalid limit");
         var jobs = collection(name);

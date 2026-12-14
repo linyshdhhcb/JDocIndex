@@ -1,7 +1,7 @@
 package dev.docindex.lucene;
 import org.junit.jupiter.api.Test;
 import dev.docindex.rag.*;
-import dev.docindex.rag.adapters.JdbcRagIndex;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import org.h2.jdbcx.JdbcConnectionPool;
 import java.nio.file.*;
 import java.util.*;

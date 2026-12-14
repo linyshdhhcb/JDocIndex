@@ -1,5 +1,6 @@
 package dev.docindex.app.pg;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.app.*;
 import dev.docindex.app.jdbc.*;
 
@@ -9,8 +10,8 @@ import dev.docindex.store.postgres.PostgresCollections;
 import dev.docindex.store.postgres.PostgresEmbeddingCache;
 import dev.docindex.store.postgres.PostgresIndexWork;
 import dev.docindex.store.postgres.PostgresIngestRequests;
-import dev.docindex.rag.adapters.JdbcRagIndex.Action;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex.Action;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.io.IOException;
@@ -20,7 +21,7 @@ import java.util.UUID;
 
 public final class PostgresTasks implements TaskBackend {
     static List<PostgresCollections.SearchHit> search(javax.sql.DataSource db, String namespace, String collection,
-            String query, int limit, JobEmbeddings client, dev.docindex.rag.adapters.JdbcRagKeys.Policy policy)
+            String query, int limit, JobEmbeddings client, JdbcRagKeys.Policy policy)
             throws IOException, InterruptedException, SQLException {
         if (query.isBlank() || limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Search requires a nonblank query and a limit between 1 and 100");
@@ -48,7 +49,7 @@ public final class PostgresTasks implements TaskBackend {
             vector = cached.vector();
         }
         if (policy == null) return collections.search(profile, vector, limit);
-        var search = dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_SEARCH;
+        var search = JdbcRagIndex.Action.JOB_SEARCH;
         boolean allowed = policy.defaults().contains(search);
         var exceptions = policy.overrides().entrySet().stream()
                 .filter(e -> e.getValue().contains(search) != allowed).map(java.util.Map.Entry::getKey).toList();

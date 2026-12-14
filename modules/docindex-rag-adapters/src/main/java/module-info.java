@@ -1,8 +1,7 @@
 module docindex.rag.adapters {
     requires transitive docindex.rag;
     requires transitive java.net.http;
-    requires transitive java.sql;
-    requires java.naming;
+    requires transitive docindex.rag.jdbc;
     requires jdk.httpserver;
     requires com.fasterxml.jackson.databind;
     exports dev.docindex.rag.adapters;

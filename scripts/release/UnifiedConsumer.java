@@ -1,12 +1,13 @@
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.app.JDocIndex;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import org.h2.jdbcx.JdbcDataSource;
 import java.net.URI;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 
 /** Compile against the extracted H2 release only. Token passes through a private subprocess pipe. */
 public class UnifiedConsumer {

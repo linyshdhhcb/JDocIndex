@@ -1,8 +1,8 @@
 package dev.docindex.lucene;
 
 import dev.docindex.app.jdbc.TaskSnapshot;
-import dev.docindex.rag.adapters.JdbcRagIndex;
-import dev.docindex.rag.adapters.JdbcRagIndex.ChunkKey;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
+import dev.docindex.rag.jdbc.JdbcRagIndex.ChunkKey;
 import org.apache.lucene.index.*;
 import org.apache.lucene.store.FSDirectory;
 

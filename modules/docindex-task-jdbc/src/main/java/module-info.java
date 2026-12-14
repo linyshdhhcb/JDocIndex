@@ -1,7 +1,7 @@
 module docindex.task.jdbc {
     requires transitive docindex.task.api;
     requires transitive docindex.rag;
-    requires transitive docindex.rag.adapters;
+    requires transitive docindex.rag.jdbc;
     requires transitive docindex.core;
     requires com.fasterxml.jackson.databind;
     exports dev.docindex.app.jdbc;

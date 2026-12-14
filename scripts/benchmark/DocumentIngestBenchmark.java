@@ -1,6 +1,6 @@
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Splitters;
-import dev.docindex.rag.adapters.JdbcRagIndex;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import org.h2.jdbcx.JdbcConnectionPool;
 
 import java.lang.management.ManagementFactory;

@@ -1,5 +1,6 @@
 package dev.docindex.app.jdbc;
 
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import javax.sql.DataSource;
 import java.sql.SQLException;
 
@@ -44,7 +45,7 @@ public final class H2Tasks implements TaskBackend {
             while (r.next()) if ("jdi_catalog_v1".equalsIgnoreCase(r.getString("TABLE_NAME"))) installed = true;
         }
         JdbcJobs.install(db);
-        dev.docindex.rag.adapters.JdbcRagKeys.install(db);
+        JdbcRagKeys.install(db);
         return installed ? 0 : 1;
     }
 }

@@ -1,5 +1,7 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.rag.jdbc.RagApiKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.rag.*;
 import org.h2.jdbcx.JdbcConnectionPool;
 import java.net.*;

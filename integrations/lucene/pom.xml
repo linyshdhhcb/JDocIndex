@@ -10,7 +10,7 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
-            <artifactId>docindex-rag-adapters</artifactId>
+            <artifactId>docindex-rag-jdbc</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

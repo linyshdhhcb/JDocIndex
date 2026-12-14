@@ -1,7 +1,7 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.rag.jdbc;
 
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagIndex.Action;
+import dev.docindex.rag.jdbc.JdbcRagIndex.Action;
 import javax.sql.DataSource;
 import java.io.*;
 import java.nio.charset.StandardCharsets;

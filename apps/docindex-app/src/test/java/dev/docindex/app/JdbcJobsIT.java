@@ -1,8 +1,9 @@
 package dev.docindex.app;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagKeys;
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 import java.util.Map;
 import java.util.Set;
 import org.h2.jdbcx.JdbcDataSource;

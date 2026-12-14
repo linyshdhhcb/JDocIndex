@@ -1,17 +1,18 @@
 package dev.docindex.app;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.server.IndexHttpServer;
 
 import dev.docindex.rag.EmbeddingModel;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Instant;
 import java.util.*;
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.*;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;

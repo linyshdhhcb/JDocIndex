@@ -1,11 +1,12 @@
 package dev.docindex.lucene;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
 import dev.docindex.app.JDocIndex;
 import dev.docindex.app.jdbc.TaskSnapshot;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import org.h2.jdbcx.JdbcConnectionPool;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -15,7 +16,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 
-import static dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_QUERY;
+import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_QUERY;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TaskScaleTest {

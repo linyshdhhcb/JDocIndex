@@ -1,8 +1,9 @@
 package dev.docindex.app.jdbc;
 
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.task.TaskProvider;
 import dev.docindex.task.TaskStore;
-import dev.docindex.rag.adapters.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagKeys;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -23,7 +24,7 @@ public interface TaskBackend extends TaskProvider<TaskBackend.Context, TaskBacke
     /** Optional candidate retrieval. Always recheck current grants and active jobs in the store. */
     interface Projected extends Managed {
         java.util.List<SearchHit> search(String name, String query, int limit,
-                                         dev.docindex.rag.adapters.JdbcRagIndex.Projection projection)
+                                         JdbcRagIndex.Projection projection)
                 throws SQLException, IOException, InterruptedException;
     }
 
