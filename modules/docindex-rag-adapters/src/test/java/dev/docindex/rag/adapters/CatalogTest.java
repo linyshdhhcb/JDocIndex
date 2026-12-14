@@ -12,6 +12,26 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void rollbackKeepsMovedAndDuplicateIds(@TempDir Path root) throws Exception {
+        var base = EmbeddingModel.characterNgrams(64);
+        var model = new EmbeddingModel(base.identity(), 64, 1, texts -> {
+            if (texts.contains("fail")) throw new IOException("reject this chunk");
+            return base.embed(texts);
+        });
+        var split = Splitters.recursive(4);
+        try (var index = RagIndex.open(root, "dup", model, MemoryVectors::new)) {
+            index.put("x", 1, "aaaabbbbaaaa", split);
+            var before = index.nearest("aaaa", 3).stream().map(h -> h.passage().id()).toList();
+            assertEquals(3, new java.util.HashSet<>(before).size());
+            assertThrows(IOException.class, () -> index.put("x", 2, "aaaaaaaaccccfail", split));
+            index.rollbackPending();
+            assertEquals(before, index.nearest("aaaa", 5).stream().map(h -> h.passage().id()).toList());
+            index.put("x", 2, "aaaaaaaabbbb", split);
+            var after = index.nearest("aaaa", 3).stream().map(h -> h.passage().id()).toList();
+            assertEquals(java.util.Set.copyOf(before), java.util.Set.copyOf(after));
+        }
+    }
+
     @Test void reuseMovedVectorsAcrossReopens(@TempDir Path dir) throws Exception {
         var base = EmbeddingModel.characterNgrams(64);
         var encoded = new AtomicInteger();

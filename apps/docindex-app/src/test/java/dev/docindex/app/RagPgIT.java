@@ -1,6 +1,7 @@
 package dev.docindex.app;
 
 import dev.docindex.rag.jdbc.JdbcRagKeys;
+import dev.docindex.rag.jdbc.JdbcRagIndex;
 import dev.docindex.cli.IndexCommands;
 
 import dev.docindex.rag.EmbeddingModel;
@@ -20,6 +21,59 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(IsolatedIndexDatabase.class)
 @EnabledIfEnvironmentVariable(named = "DOCINDEX_TEST_JDBC_URL", matches = ".+")
 class RagPgIT {
+    @Test void unchangedRowsSurviveRevision(@TempDir Path dir) throws Exception {
+        var db = PostgresIngestIT.testDatabase();
+        IndexDatabase.migrate(db);
+        JdbcRagIndex.install(db);
+        var model = EmbeddingModel.characterNgrams(64);
+        var split = Splitters.recursive(4);
+        var catalog = new JdbcRagIndex(db, "delta", "test", model, (t,c,s,a) -> true);
+        var reader = new JdbcRagIndex(db, "delta", "test", model, (t,c,s,a) -> true);
+        catalog.put("unchanged-rows", 1, "aaaabbbbcccc", split);
+        assertEquals(3, reader.search("aaaa", 3).size());
+        try (var connection = db.getConnection(); var statement = connection.prepareStatement("""
+                SELECT v.xmin::text FROM jdi_chunk_v1 v JOIN jdi_source_v1 d USING(scope_id,source_id)
+                WHERE d.source_key='unchanged-rows' ORDER BY v.ordinal_no
+                """)) {
+            String original;
+            try (var rows = statement.executeQuery()) {
+                assertTrue(rows.next());
+                original = rows.getString(1);
+            }
+            catalog.put("unchanged-rows", 2, "aaaaddddcccc", split);
+            try (var rows = statement.executeQuery()) {
+                assertTrue(rows.next());
+                assertEquals(original, rows.getString(1));
+                assertTrue(rows.next());
+                assertNotEquals(original, rows.getString(1));
+                assertTrue(rows.next());
+                assertEquals(original, rows.getString(1));
+                assertFalse(rows.next());
+            }
+            assertEquals(2, reader.search("dddd", 1).getFirst().passage().revision());
+        }
+        try (var index = RagIndex.open(dir, "delta", model, (name, dim) -> new PgVectors(db, name, dim))) {
+            index.put("moved", 1, "aaaabbbbcccc", split);
+            var key = index.nearest("aaaa", 1).getFirst().passage().id();
+            try (var c = db.getConnection(); var s = c.prepareStatement("SELECT xmin::text FROM public."
+                    + VectorStore.collectionName(index.collection()) + " WHERE id=?")) {
+                s.setObject(1, key);
+                String original;
+                try (var rows = s.executeQuery()) {
+                    assertTrue(rows.next());
+                    original = rows.getString(1);
+                }
+                index.put("moved", 2, "ccccddddaaaa", split);
+                try (var rows = s.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(original, rows.getString(1));
+                }
+                assertEquals(8, index.nearest("aaaa", 1).getFirst().passage().span().start());
+                assertEquals(new RagIndex.Audit(3, 0, 0), index.reconcile(false));
+            }
+        }
+    }
+
     @Test void migrateFrozenReviewAndPublishedHead(@TempDir Path root) throws Exception {
         var pg = PostgresIngestIT.testDatabase();
         JDocIndex.migrate(pg);
