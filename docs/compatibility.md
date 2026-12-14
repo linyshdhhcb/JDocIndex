@@ -12,3 +12,5 @@
 Run `python scripts/release/rehearse.py v0.1.0 ARCHIVE.zip` with Python 3.11+ and cryptography. It checks Maven parent metadata, archive and file digests, CycloneDX inventory and a disposable signature including tampering. A public release still needs a trusted publisher signature, release coordinates and independent Central resolution. Never distribute rehearsal keys.
 
 Set DOCINDEX_APP_IMAGE to the locally loaded application image. Check `docker compose -f compose.quickstart.yaml config --images` and verify each with `docker image inspect`. Reuse the same project and its populated models volume. Use `up --no-build --pull never` only after confirming all-minilm:22m with ollama show. Image pull policy alone cannot block model downloads.
+
+To save a rehearsal signature, append `--proof NEW_DIRECTORY`. Record the displayed fingerprint separately. Run the same command with `--verify DIRECTORY --fingerprint SHA256` in a fresh process. The ephemeral private key is discarded. This checks the exact tag, archive name and digest and does not establish maintainer identity.
