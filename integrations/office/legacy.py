@@ -9,12 +9,13 @@ import tempfile
 import uuid
 
 FORMATS = {"doc": "docx", "xls": "xlsx", "ppt": "pptx"}
+IMPORTS = {**FORMATS, "wps": "docx"}
 OLE = bytes.fromhex("d0cf11e0a1b11ae1")
 LIMIT = 50 << 20
 
 
 def convert(source, extension, target, image):
-    if (source.suffix[1:].lower(), extension) not in [*FORMATS.items(), *((b, a) for a, b in FORMATS.items())]:
+    if (source.suffix[1:].lower(), extension) not in [*IMPORTS.items(), *((b, a) for a, b in FORMATS.items())]:
         raise ValueError("Unsupported format pair")
     name = "jdi-convert-" + uuid.uuid4().hex
     command = ["docker", "run", "--rm", "--pull", "never", "--name", name, "--network", "none",
@@ -39,7 +40,7 @@ def convert(source, extension, target, image):
 
 def process(source, output, cp, image):
     kind = source.suffix[1:].lower()
-    if kind not in FORMATS or output.exists() or source.stat().st_size > LIMIT:
+    if kind not in IMPORTS or output.exists() or source.stat().st_size > LIMIT:
         raise ValueError("Expected a DOC, XLS or PPT up to 50 MiB and a new output path")
     identity = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", image],
                                        text=True, timeout=20).strip()
@@ -55,8 +56,8 @@ def process(source, output, cp, image):
                 raise ValueError("Expected OLE compound file")
         dest = root / "output"
         dest.mkdir()
-        derived = dest / ("converted." + FORMATS[kind])
-        convert(local, FORMATS[kind], derived, identity)
+        derived = dest / ("converted." + IMPORTS[kind])
+        convert(local, IMPORTS[kind], derived, identity)
         subprocess.run(["java", "--enable-preview", "-cp", cp, "dev.docindex.app.DocIndexMain", "process",
                         str(derived), "--out", str(dest)], check=True, timeout=310, capture_output=True)
         folder, = dest.glob("document-*")

@@ -552,3 +552,7 @@ pdf-tables 通过两页生成 PDF 共 56 行逐行比对、页码定位、正反
 ## #11 客户端发布准备
 
 完成 MIT、SCM、维护者元数据与公开 API 文档。publication 配置离线 verify 通过，逐包校验内容后 JDK 17/21 真实客户端回归成功。命名空间、正式版签名与 Central 发布未验证。
+
+## #30 OLE .wps
+
+用 Apache POI、Tika 两个原始文件在断网 LibreOffice 容器内转换，CLI 处理后两个文件均命中原始二进制正文锚点并要求审核。保留金山原生格式验收缺口。
