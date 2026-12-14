@@ -398,15 +398,17 @@ public final class JdbcRagIndex implements RevisionStore {
                 if (current != null && snapshot != null && current.equals(snapshot.generation)) {
                     for (var row : snapshot.rows) offer(row, probe, best, limit);
                 } else {
-                    boolean warm = current != null && admission == null && warming.compareAndSet(false, true);
+                    boolean warm = current != null && warming.compareAndSet(false, true);
                     try (var s = sql(c, ROWS, scope)) {
                         List<Row> buffer = warm ? new ArrayList<>() : null;
-                        long budget = 64L << 20;
+                        long budget = Math.clamp(Long.getLong("docindex.scan.mib", 64L), 0, 1024) << 20;
+                        if (warm) scan = null;
                         s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
                         try (var rows = s.executeQuery()) {
                             while (rows.next()) {
                                 Row row = readRow(rows);
-                                offer(row, probe, best, limit);
+                                boolean allowed = offer(row, probe, best, limit);
+                                if (!allowed && admission != null) continue;
                                 if (buffer != null) {
                                     budget -= 256L + row.data.length + 2L * (row.id.length() + row.source.length());
                                     if (budget < 0) buffer = null;

@@ -131,7 +131,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         float[] vector = new float[query.size()];
         for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
         // Widen graph traversal independently of the number of catalog lookups.
-        int breadth = Math.max(512, count);
+        int breadth = Math.max(vector.length >= 256 ? 2048 : 512, count);
         var hits = searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count);
         var stored = searcher.storedFields();
         var keys = new ArrayList<ChunkKey>();

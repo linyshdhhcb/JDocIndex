@@ -57,7 +57,7 @@ class TaskScaleTest {
                     String text = Integer.toString(10000000 + i * CHUNKS + j);
                     var chunk = new DocumentChunk(text, j, List.of(), text, text, text, List.of());
                     var buffer = ByteBuffer.allocate(256);
-                    ScaleTest.vector(text).forEach(buffer::putFloat);
+                    ScaleTest.vector(text, 64).forEach(buffer::putFloat);
                     entry.setInt(2, j);
                     entry.setString(3, json.writeValueAsString(chunk));
                     entry.setBytes(4, buffer.array());
@@ -81,7 +81,7 @@ class TaskScaleTest {
             var config = new JDocIndex.Config("a", root, URI.create("http://localhost"), "random64",
                     JDocIndex.Options.defaults());
             var model = new EmbeddingModel("random64", 64, 64, inputs -> inputs.stream()
-                    .map(s -> ScaleTest.vector(s.equals("dimension check") ? "0" : s)).toList());
+                    .map(s -> ScaleTest.vector(s.equals("dimension check") ? "0" : s, 64)).toList());
             try (var index = JDocIndex.openWithModel(config, db, model);
                  var fast = JDocIndex.openWithModel(config, db, model)) {
                 index.createCollection("docs");

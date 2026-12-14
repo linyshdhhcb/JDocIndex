@@ -7,10 +7,15 @@ import java.nio.file.*;
 import java.util.*;
 
 class ScaleTest {
+    static final int DIM = Integer.getInteger("rag.scale.dim", 64);
     static List<Float> vector(String input) {
+        return vector(input, DIM);
+    }
+
+    static List<Float> vector(String input, int dimensions) {
         var random = new SplittableRandom(Long.parseLong(input));
         var values = new ArrayList<Float>();
-        for (int i = 0; i < 64; i++) values.add(random.nextFloat(-1, 1));
+        for (int i = 0; i < dimensions; i++) values.add(random.nextFloat(-1, 1));
         return values;
     }
 
@@ -19,7 +24,7 @@ class ScaleTest {
         var pool = JdbcConnectionPool.create("jdbc:h2:file:" + root.resolve("db"), "sa", "");
         try {
             JdbcRagIndex.install(pool);
-            var model = new EmbeddingModel("random64", 64, 64, inputs -> inputs.stream().map(ScaleTest::vector).toList());
+            var model = new EmbeddingModel("random" + DIM, DIM, 64, inputs -> inputs.stream().map(ScaleTest::vector).toList());
             var index = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
             var replica = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
             try (var empty = LiveLuceneIndex.rag(pool, replica, root.resolve("empty"))) {
@@ -43,13 +48,19 @@ class ScaleTest {
                     new JdbcRagIndex(pool, "b", "docs", model, (t,c,s,a) -> true).accelerated(ann);
                     throw new AssertionError();
                 } catch (IllegalArgumentException expected) {}
+                dev.docindex.rag.jdbc.JdbcRagKeys.install(pool);
+                var keys = new dev.docindex.rag.jdbc.JdbcRagKeys(pool, model);
+                var grant = keys.issue("a", "docs", new dev.docindex.rag.jdbc.JdbcRagKeys.Policy(
+                        Set.of(JdbcRagIndex.Action.SEARCH, JdbcRagIndex.Action.QUERY), Map.of()),
+                        java.time.Instant.now().plusSeconds(3600));
+                var authorized = keys.authenticate(grant.token());
                 var exact = new long[30];
                 var approx = new long[30];
                 int hits = 0;
                 for (int i = 0; i < exact.length; i++) {
                     String query = Integer.toString(20000000 + i);
                     long start = System.nanoTime();
-                    var truth = index.search(query, 10);
+                    var truth = authorized.search(query, 10);
                     exact[i] = System.nanoTime() - start;
                     start = System.nanoTime();
                     var result = fast.search(query, 10);
@@ -61,6 +72,8 @@ class ScaleTest {
                     System.out.printf("p50 %.2f p95 %.2f ms%n", times[14]/1e6, times[28]/1e6);
                 }
                 System.out.println("recall " + hits + "/300");
+                keys.revoke(grant.id());
+                org.junit.jupiter.api.Assertions.assertThrows(SecurityException.class, () -> authorized.search("20000000", 10));
                 if (hits < 270) throw new AssertionError();
                 long started = System.nanoTime();
                 var latencies = new long[240];
