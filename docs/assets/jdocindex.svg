@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="334" viewBox="0 0 1080 334" role="img" aria-labelledby="title desc">
+  <title id="title">JDocIndex</title>
+  <desc id="desc">Searching for pressure finds the original sentence in pump.txt.</desc>
+  <defs>
+    <clipPath id="frame"><rect width="1080" height="334" rx="20"/></clipPath>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <path d="M0 0V9" stroke="#551933" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <g clip-path="url(#frame)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="1080" height="334" fill="#241420"/>
+    <g transform="translate(699 72)" stroke="#241420" stroke-width="3" stroke-linejoin="round">
+      <g transform="rotate(26 130 310)">
+        <path d="M0 0H297V390H0Z" fill="#ff7494"/>
+        <path d="M0 0H297V390H0Z" fill="url(#hatch)"/>
+      </g>
+      <path transform="rotate(15 130 310)" d="M0 0H297V390H0Z" fill="#ffc2ce"/>
+      <path transform="rotate(6 130 310)" d="M0 0H297V390H0Z" fill="#f06787"/>
+      <g transform="rotate(-7 130 310)">
+        <path d="M0 0H246L297 51V390H0Z" fill="#fffaf7"/>
+        <path d="M246 0V51H297" fill="#ffd7df"/>
+        <text x="28" y="53" stroke="none" font-size="25" font-weight="700" fill="#331928">pump.txt</text>
+        <path d="M28 84H263M28 104H190M28 225H265M28 245H237M28 265H161" stroke="#d7c7ce" stroke-width="8"/>
+      </g>
+    </g>
+    <g transform="translate(47 0)">
+      <text x="0" y="157" fill="#fff8f6" font-size="108" font-weight="700" letter-spacing="-6">JDoc<tspan fill="#ff99b1">Index</tspan></text>
+      <text x="5" y="219" font-size="30" font-weight="500" fill="#fff5f3">Document retrieval for Java</text>
+    </g>
+    <g transform="translate(592 175)">
+      <path fill="#241420" d="M9 10H450V90H9Z"/>
+      <rect width="450" height="80" fill="#fffaf7" stroke="#241420" stroke-width="3"/>
+      <rect x="102" y="19" width="131" height="42" fill="#ff9fb5"/>
+      <text x="20" y="50" font-size="29" fill="#241420">Pump <tspan font-weight="700">pressure</tspan> is 001.50 bar.</text>
+    </g>
+  </g>
+</svg>
