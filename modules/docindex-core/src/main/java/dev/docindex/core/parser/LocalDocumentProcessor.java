@@ -150,7 +150,7 @@ public final class LocalDocumentProcessor {
         var cleaned = scope == null ? null : cleaner.clean(document);
         List<DocumentChunk> chunks;
         String budgetFailure = null;
-        try {
+        try (var timer = StageTimer.CHUNK.start()) {
             chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
         } catch (HeadingChunker.BudgetExceeded failure) {
             chunks = List.of();

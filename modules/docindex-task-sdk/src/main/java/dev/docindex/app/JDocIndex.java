@@ -386,7 +386,7 @@ public final class JDocIndex {
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
-            try (var lease = admit(collection, "SEARCH")) {
+            try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {
                 require(collection, "", Action.JOB_QUERY);
                 var snapshot = projections.get(collection);
                 var hits = snapshot == null ? store().search(collection, query, limit)

@@ -27,7 +27,9 @@ class HttpTelemetryTest {
             metrics.end(span, 200);
             metrics.end(span, 201);
             metrics.end(span, 403);
+            try (var sample = dev.docindex.core.parser.StageTimer.SEARCH.start()) { Thread.onSpinWait(); }
             String text = metrics.render();
+            assertTrue(text.contains("jdocindex_stage_seconds_count{stage=\"SEARCH\"} 1"));
             assertTrue(text.contains("jdocindex_http_requests_total{operation=\"search\",status=\"2xx\"} 2\n"));
             assertTrue(text.contains("status=\"4xx\"} 1\n"));
         }

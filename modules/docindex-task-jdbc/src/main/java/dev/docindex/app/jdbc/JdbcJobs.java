@@ -494,7 +494,11 @@ public final class JdbcJobs {
             int offset = start;
             var chunks = prepared.chunks().subList(start, Math.min(start + batch, job.total));
             var vectors = JobArtifacts.leased(
-                    () -> model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList()),
+                    () -> {
+                        try (var timer = dev.docindex.core.parser.StageTimer.EMBED.start()) {
+                            return model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList());
+                        }
+                    },
                     () -> tx(c -> current(c, t)));
             if (vectors == null) return;
             var data = new ArrayList<String>();
@@ -518,15 +522,17 @@ public final class JdbcJobs {
         }
         JobArtifacts.approved(processor, artifacts, identity, t.hash, job.artifact, t.manifest, job.qualityHash, job.total);
         FrozenIndexDocument.snapshot(snapshots, t.ref, t.name, t.size, t.hash);
-        tx(c -> {
-            if (lockHead(c, job.source) != job.generation || !current(c, t)) return false;
-            if (update(c, """
-                UPDATE jdi_job_v1 SET stage='PUBLISHED',claim=NULL WHERE id=? AND claim=? AND completed=total
-                AND total=(SELECT COUNT(*) FROM jdi_entry_v1 WHERE job_id=?)
-                """, job.id, t.token, job.id) != 1) throw new SQLException("incomplete generation");
-            retire(c, job.source);
-            return update(c, "UPDATE jdi_head_v1 SET active_id=? WHERE scope_id=? AND src=?", job.id, scope, job.source) == 1;
-        });
+        try (var timer = dev.docindex.core.parser.StageTimer.PUBLISH.start()) {
+            tx(c -> {
+                if (lockHead(c, job.source) != job.generation || !current(c, t)) return false;
+                if (update(c, """
+                    UPDATE jdi_job_v1 SET stage='PUBLISHED',claim=NULL WHERE id=? AND claim=? AND completed=total
+                    AND total=(SELECT COUNT(*) FROM jdi_entry_v1 WHERE job_id=?)
+                    """, job.id, t.token, job.id) != 1) throw new SQLException("incomplete generation");
+                retire(c, job.source);
+                return update(c, "UPDATE jdi_head_v1 SET active_id=? WHERE scope_id=? AND src=?", job.id, scope, job.source) == 1;
+            });
+        }
     }
 
     record Evidence(Hit hit, long generation, String provenance) {}

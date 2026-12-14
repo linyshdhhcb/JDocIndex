@@ -45,7 +45,9 @@ public final class JobArtifacts {
 
     public static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,
                       Integer maxTokens, Current current) throws IOException, InterruptedException, SQLException {
-        return leased(() -> processor.processSnapshot(snapshot, artifactRoot, scope, maxTokens), current);
+        try (var timer = dev.docindex.core.parser.StageTimer.PARSE.start()) {
+            return leased(() -> processor.processSnapshot(snapshot, artifactRoot, scope, maxTokens), current);
+        }
     }
 
     static <T> T leased(java.util.concurrent.Callable<T> work, Current current)

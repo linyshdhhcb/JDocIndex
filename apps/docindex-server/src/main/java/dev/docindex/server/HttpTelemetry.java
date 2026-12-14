@@ -71,6 +71,7 @@ final class HttpTelemetry implements AutoCloseable {
         text.append("# TYPE jdocindex_http_duration_seconds_total counter\n");
         counters.forEach((key, stats) -> text.append("jdocindex_http_duration_seconds_total").append(key)
                 .append(' ').append(stats.nanos.sum() / 1e9).append('\n'));
+        text.append(dev.docindex.core.parser.StageTimer.prometheus());
         return text.append("# TYPE jdocindex_spans_dropped_total counter\njdocindex_spans_dropped_total ")
                 .append(dropped.sum()).append('\n').toString();
     }

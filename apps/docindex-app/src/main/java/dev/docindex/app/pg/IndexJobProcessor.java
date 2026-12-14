@@ -107,7 +107,10 @@ public final class IndexJobProcessor {
             var computed = new java.util.HashMap<String, Value>();
             if (!missing.isEmpty()) {
                 try {
-                    var result = embedding.embedMeasured(profile, List.copyOf(missing.values()));
+                    JobEmbeddings.Batch result;
+                    try (var timer = dev.docindex.core.parser.StageTimer.EMBED.start()) {
+                        result = embedding.embedMeasured(profile, List.copyOf(missing.values()));
+                    }
                     int i = 0;
                     for (String key : missing.keySet()) {
                         computed.put(key, new Value(result.vectors().get(i++), result.actualTokens()));
@@ -139,7 +142,9 @@ public final class IndexJobProcessor {
         var input = attempt.input();
         FrozenIndexDocument.snapshot(snapshotRoot, input.reference(), input.name(), input.bytes(), input.hash());
         embedding.verifyProfile(profile);
-        work.publish(attempt);
+        try (var timer = dev.docindex.core.parser.StageTimer.PUBLISH.start()) {
+            work.publish(attempt);
+        }
     }
 
     private Path parseWhileOwned(Attempt attempt, dev.docindex.api.InputSnapshot snapshot, Scope scope)
