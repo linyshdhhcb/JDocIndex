@@ -7,6 +7,9 @@ core :: requires transitive docindex.api;
 http-json :: exports dev.docindex.http.json;
 http-json :: requires transitive com.fasterxml.jackson.databind;
 http-json :: requires transitive java.net.http;
+jdocindex-sdk :: exports dev.docindex.sdk;
+jdocindex-sdk :: requires transitive docindex.rag.adapters;
+jdocindex-sdk :: requires transitive docindex.task.sdk;
 public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.DocumentChunk(java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, java.util.List<dev.docindex.api.DocumentChunk$SourceRange>);
 public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.DocumentChunk(java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, java.util.List<dev.docindex.api.DocumentChunk$SourceRange>); descriptor: (Ljava/lang/String;ILjava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.DocumentChunk(java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, java.util.List<dev.docindex.api.DocumentChunk$SourceRange>, dev.docindex.api.ParsedDocument$Kind, java.lang.String, java.lang.Integer);
@@ -2502,6 +2505,19 @@ public final class dev.docindex.rag.jdbc.RagApiKeys$Issued extends java.lang.Rec
 public final class dev.docindex.rag.jdbc.RagApiKeys$Issued extends java.lang.Record :: public java.util.UUID id();
 public final class dev.docindex.rag.jdbc.RagApiKeys$Issued extends java.lang.Record :: public java.util.UUID id(); descriptor: ()Ljava/util/UUID;
 public final class dev.docindex.rag.jdbc.RagApiKeys$Issued extends java.lang.Record {
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public boolean delete(java.lang.String, long) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public boolean delete(java.lang.String, long) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/lang/String;J)Z
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public boolean put(java.lang.String, long, java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public boolean put(java.lang.String, long, java.lang.String) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/lang/String;JLjava/lang/String;)Z
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public java.util.List<dev.docindex.rag.Retrieval$Hit> search(java.lang.String, int) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public java.util.List<dev.docindex.rag.Retrieval$Hit> search(java.lang.String, int) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/lang/String;I)Ljava/util/List;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public static dev.docindex.sdk.LocalIndex open(java.nio.file.Path, java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public static dev.docindex.sdk.LocalIndex open(java.nio.file.Path, java.lang.String) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/nio/file/Path;Ljava/lang/String;)Ldev/docindex/sdk/LocalIndex;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public static dev.docindex.sdk.LocalIndex open(java.nio.file.Path, java.lang.String, dev.docindex.rag.EmbeddingModel, dev.docindex.rag.ChunkStrategy) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public static dev.docindex.sdk.LocalIndex open(java.nio.file.Path, java.lang.String, dev.docindex.rag.EmbeddingModel, dev.docindex.rag.ChunkStrategy) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/nio/file/Path;Ljava/lang/String;Ldev/docindex/rag/EmbeddingModel;Ldev/docindex/rag/ChunkStrategy;)Ldev/docindex/sdk/LocalIndex;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public void close() throws java.io.IOException;
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable :: public void close() throws java.io.IOException; descriptor: ()V
+public final class dev.docindex.sdk.LocalIndex implements java.lang.AutoCloseable {
 public final class dev.docindex.task.TaskHashes :: public static java.lang.String hash(java.lang.String...);
 public final class dev.docindex.task.TaskHashes :: public static java.lang.String hash(java.lang.String...); descriptor: ([Ljava/lang/String;)Ljava/lang/String;
 public final class dev.docindex.task.TaskHashes :: public static java.lang.String profileHash(java.lang.String, java.lang.String, java.lang.String, int, java.lang.Integer);

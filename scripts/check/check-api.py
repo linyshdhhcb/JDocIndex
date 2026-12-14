@@ -5,8 +5,9 @@ from pathlib import Path
 
 baseline = Path("docs/development/public-api.txt")
 members = set()
-for name in ("api", "core", "http-json", "task-api", "task-jdbc", "rag", "rag-jdbc", "rag-adapters", "task-sdk"):
-    root = Path("modules/docindex-" + name + "/target/classes")
+for name in ("api", "core", "http-json", "task-api", "task-jdbc", "rag", "rag-jdbc", "rag-adapters", "task-sdk", "jdocindex-sdk"):
+    artifact = name if name == "jdocindex-sdk" else "docindex-" + name
+    root = Path("modules", artifact, "target/classes")
     classes = sorted(str(p.relative_to(root))[:-6].replace(chr(92), ".").replace("/", ".")
                      for p in root.rglob("*.class") if "-" not in p.name)
     if not classes:

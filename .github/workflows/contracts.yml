@@ -71,9 +71,15 @@ jobs:
           python scripts/release/package-release.py --platform linux-x64 --bundle-onnx --h2-driver "$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
           python scripts/release/check-h2-release.py .build/release/*-h2.zip --module-path
           unzip -q .build/release/*-h2.zip -d .build/client-test
-          mvn -B -ntp -f clients/java/pom.xml package dependency:copy-dependencies
+          mvn -B -ntp -f clients/java/pom.xml install dependency:copy-dependencies
+          mvn -B -ntp -pl modules/jdocindex-sdk -am -DskipTests install
+          mvn -B -ntp -f integrations/spring-boot-starter/pom.xml install
+          mvn -B -ntp -f integrations/spring-boot-embedded/pom.xml test
           lib=$(find "$PWD/.build/client-test" -name lib -type d | head -1)
           export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
+          python scripts/release/central.py 0.1.0-rc.1 .build/central-test
+          python scripts/release/central-bundle.py .build/central-test/repository --rehearse
+          python scripts/release/check-maven.py --client-java "$JAVA_HOME_17_X64/bin/java" --client-java "$JAVA_HOME_21_X64/bin/java" --server-cp "$lib/*" "file://$PWD/.build/central-test/repository" 0.1.0-rc.1
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
       - name: PDF recovery and table provenance against the H2 archive
         run: |

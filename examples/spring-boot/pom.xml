@@ -8,11 +8,19 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+    <repositories>
+        <repository>
+            <id>jdocindex-preview</id>
+            <url>https://raw.githubusercontent.com/linyshdhhcb/JDocIndex/maven-repo</url>
+            <releases><checksumPolicy>fail</checksumPolicy></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
-            <groupId>dev.docindex</groupId>
+            <groupId>io.github.linyshdhhcb</groupId>
             <artifactId>jdocindex-spring-boot-starter</artifactId>
-            <version>0.1.0-SNAPSHOT</version>
+            <version>0.1.0-preview.2</version>
         </dependency>
     </dependencies>
     <build>
