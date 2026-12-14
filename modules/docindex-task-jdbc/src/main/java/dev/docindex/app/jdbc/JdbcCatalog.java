@@ -16,7 +16,7 @@ import static dev.docindex.app.internal.MigrationSql.*;
 import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */
-public final class JdbcCatalog implements TaskBackend.Projected {
+public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Advanced {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
     private final TaskSettings config;
@@ -290,6 +290,11 @@ public final class JdbcCatalog implements TaskBackend.Projected {
                 throw new IllegalArgumentException("invalid retry");
             return new Recovery(id, recordAction(c, id, "RETRY", request, principal, null, "FAILED"), "FAILED", 2 - count);
         });
+    }
+
+    public List<TaskSearch.Result> advanced(String name, String query, TaskSearch.Options options,
+            dev.docindex.rag.Retrieval.Reranker reranker) throws SQLException, IOException, InterruptedException {
+        return collection(name).advanced(query, options, reranker);
     }
 
     public List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {

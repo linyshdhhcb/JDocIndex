@@ -419,6 +419,15 @@ public final class JDocIndex {
             }
         }
 
+        public List<TaskSearch.Result> advanced(String collection, String query, TaskSearch.Options options,
+                dev.docindex.rag.Retrieval.Reranker reranker) throws IOException, SQLException, InterruptedException {
+            try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {
+                require(collection, "", Action.JOB_QUERY);
+                if (!(store() instanceof TaskBackend.Advanced engine)) throw new UnsupportedOperationException();
+                return engine.advanced(collection, query, options, reranker);
+            }
+        }
+
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
             try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {

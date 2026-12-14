@@ -80,7 +80,7 @@ public final class PostgresTasks implements TaskBackend {
         };
     }
 
-    private record Store(DataSource db, Context context) implements Managed {
+    private record Store(DataSource db, Context context) implements Managed, TaskBackend.Advanced {
         private void host() {
             if (context.session() != null) throw new SecurityException("host only");
         }
@@ -200,6 +200,42 @@ public final class PostgresTasks implements TaskBackend {
         @Override public Deletion delete(String collection, String key, String request) throws SQLException {
             require(collection, key, Action.JOB_DELETE);
             return PostgresMapping.task(new PostgresIngestRequests(db, dev.docindex.app.jdbc.RequestLease::beforeCommit).delete(profile(collection), key, request));
+        }
+
+        @Override public List<TaskSearch.Result> advanced(String name, String query, TaskSearch.Options options,
+                dev.docindex.rag.Retrieval.Reranker reranker) throws SQLException, IOException, InterruptedException {
+            var snapshot = new TaskSearch.Snapshot(require(name, "", Action.JOB_QUERY));
+            var p = profile(name);
+            var binding = context.embeddings();
+            var model = binding.portable(binding.bind(PostgresMapping.task(p)));
+            try (var c = db.getConnection()) {
+                c.setAutoCommit(false);
+                try (var s = c.prepareStatement("""
+                        SELECT k.id, s.source_key, k.generation, k.ordinal, k.content, k.provenance::text, k.embedding::text
+                        FROM docindex.di_chunk k JOIN docindex.di_source s ON s.id=k.source_id
+                        AND s.collection_id=k.collection_id WHERE k.collection_id=? AND k.profile_hash=?
+                        AND k.dimensions=? AND s.deleted_at IS NULL AND s.active_generation=k.generation
+                        ORDER BY s.source_key,k.ordinal
+                        """)) {
+                    s.setQueryTimeout(30);
+                    s.setFetchSize(64);
+                    s.setObject(1, p.id());
+                    s.setString(2, p.profileHash());
+                    s.setInt(3, p.dimensions());
+                    try (var rows = s.executeQuery()) {
+                        while (rows.next()) {
+                            if (!snapshot.allows(rows.getString(2))) continue;
+                            String data = rows.getString(7);
+                            List<Float> vector = options.vector() == 0 ? List.of() : java.util.Arrays.stream(
+                                    data.substring(1, data.length()-1).split(",")).map(Float::valueOf).toList();
+                            snapshot.add(new TaskSearch.Chunk(rows.getString(1), rows.getString(2), rows.getLong(3),
+                                    rows.getInt(4), rows.getString(5), rows.getString(6)), vector);
+                        }
+                    }
+                }
+                c.commit();
+            }
+            return snapshot.rank(query, options, model, reranker);
         }
 
         @Override public List<SearchHit> search(String name, String query, int limit)

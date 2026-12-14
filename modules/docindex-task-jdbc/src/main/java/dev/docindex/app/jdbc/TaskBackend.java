@@ -23,6 +23,11 @@ public interface TaskBackend extends TaskProvider<TaskBackend.Context, TaskBacke
     }
 
     /** Optional candidate retrieval. Always recheck current grants and active jobs in the store. */
+    interface Advanced extends Managed {
+        java.util.List<TaskSearch.Result> advanced(String collection, String query, TaskSearch.Options options,
+                dev.docindex.rag.Retrieval.Reranker reranker) throws SQLException, IOException, InterruptedException;
+    }
+
     interface Projected extends Managed {
         java.util.List<SearchHit> search(String name, String query, int limit,
                                          JdbcRagIndex.Projection projection)

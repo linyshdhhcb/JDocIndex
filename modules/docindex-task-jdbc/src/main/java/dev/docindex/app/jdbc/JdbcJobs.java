@@ -584,6 +584,28 @@ public final class JdbcJobs {
         return best.stream().sorted(order).toList();
     }
 
+    List<TaskSearch.Result> advanced(String query, TaskSearch.Options options, dev.docindex.rag.Retrieval.Reranker reranker)
+            throws SQLException, IOException, InterruptedException {
+        TaskSearch.Snapshot snapshot;
+        try (var c = db.getConnection()) {
+            c.setAutoCommit(false);
+            snapshot = new TaskSearch.Snapshot(require(c, "", Action.JOB_QUERY));
+            try (var s = sql(c, EVIDENCE + " ORDER BY h.src,e.seq", scope); var rows = s.executeQuery()) {
+                while (rows.next()) {
+                    if (!snapshot.allows(rows.getString(1))) continue;
+                    var chunk = JSON.readValue(rows.getString(3), DocumentChunk.class);
+                    var data = ByteBuffer.wrap(rows.getBytes(4));
+                    var values = new ArrayList<Float>();
+                    if (options.vector() > 0) while (data.hasRemaining()) values.add(data.getFloat());
+                    snapshot.add(new TaskSearch.Chunk(chunk.id(), rows.getString(1),
+                            rows.getLong(5), chunk.ordinal(), chunk.text(), Objects.toString(rows.getString(6), "{}")), values);
+                }
+            }
+            c.commit();
+        }
+        return snapshot.rank(query, options, model, reranker);
+    }
+
     private static final String EVIDENCE = """
             SELECT h.src,e.job_id,e.chunk_json,e.embedding,j.generation,e.provenance,j.artifact,j.input_hash
             FROM jdi_head_v1 h JOIN jdi_job_v1 j ON j.id=h.active_id

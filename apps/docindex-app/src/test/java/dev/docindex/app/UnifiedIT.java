@@ -108,6 +108,11 @@ class UnifiedIT {
                 assertEquals(429, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
             }
             keys.configureQuota(ns, "docs", 0, 0);
+            var hybrid = dev.docindex.app.jdbc.TaskSearch.Options.hybrid(1);
+            assertTrue(limited.advanced("docs", "pressure", hybrid, null).isEmpty());
+            var advanced = reader.advanced("docs", source.equals("manual") ? "storage" : "pressure", hybrid, dev.docindex.rag.Retrieval.phraseBoost(0.2));
+            assertEquals(source, advanced.getFirst().hit().sourceKey());
+            assertTrue(advanced.getFirst().trace().size() >= 2);
             assertTrue(limited.search("docs", "pressure", 1).isEmpty());
             assertEquals(source, reader.search("docs", "pressure", 1).getFirst().sourceKey());
             assertThrows(SecurityException.class, () -> reader.delete("docs", source, "denied"));
