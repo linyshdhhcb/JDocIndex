@@ -131,6 +131,11 @@ public final class JobArtifacts {
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());
         }
+        String cache = System.getenv("DOCINDEX_PDF_CACHE_DIR");
+        if (!probe && ocr.enabled() && cache != null && !cache.isBlank()) {
+            command.add("-Ddocindex.pdf.cache=" + Path.of(cache).toAbsolutePath().normalize());
+            command.add("-Ddocindex.pdf.profile=" + pipeline.parserProfile());
+        }
         String override = System.getProperty("xberg_ffi.library.path");
         if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
         command.add("-Ddocindex.parser.probe=" + probe);

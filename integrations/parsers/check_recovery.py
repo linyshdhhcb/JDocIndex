@@ -26,8 +26,25 @@ if __name__ == "__main__":
         sample(Path(directory, "sample.pdf"))
         if len(sys.argv) > 2 and sys.argv[2] == "--blank":
             sample(Path(directory, "sample.pdf"), blank=True)
-        subprocess.run(["java", "-cp", sys.argv[1], str(Path(__file__).with_name("RecoveryJob.java")),
-                        directory, *sys.argv[2:3]], check=True, timeout=360)
+        import os
+        command = ["java", "-cp", sys.argv[1], str(Path(__file__).with_name("RecoveryJob.java"))]
+        if os.environ.get("JDI_CHECK_PAGE_CACHE") == "1":
+            cache = Path(directory, "private")
+            cache.mkdir()
+            before = None
+            for name in ("first", "second"):
+                dest = Path(directory, name)
+                dest.mkdir()
+                (dest / "sample.pdf").write_bytes(Path(directory, "sample.pdf").read_bytes())
+                subprocess.run([*command, str(dest)], check=True, timeout=360,
+                               env=dict(os.environ, DOCINDEX_PDF_CACHE_DIR=str(cache)))
+                page, = cache.glob("*.page")
+                stamp = page.stat().st_mtime_ns
+                if before is not None and before != stamp:
+                    raise ValueError("second worker rewrote cached page")
+                before = stamp
+        else:
+            subprocess.run([*command, directory, *sys.argv[2:3]], check=True, timeout=360)
     if len(sys.argv) > 2 and sys.argv[2] != "--blank":
         for path in sorted(Path(sys.argv[2]).rglob("*.pdf")):
             with tempfile.TemporaryDirectory() as directory, pymupdf.open(path) as doc:

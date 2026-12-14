@@ -25,10 +25,11 @@ final class PdfRecovery {
         if (!anchored || missing.isEmpty()) return null;
         var provider = ServiceLoader.load(PdfBlankPageVerifier.class).findFirst();
         if (provider.isEmpty()) return null;
+        var cache = PageCache.open(source);
         var recovered = new HashMap<Integer, String>();
         int[] bytes = {markdown.getBytes(java.nio.charset.StandardCharsets.UTF_8).length};
         if (!provider.get().renderPages(source, coverage.expectedPages(), missing, attempt, (number, png) -> {
-            String text = ocr.read(png).strip();
+            String text = cache == null ? ocr.read(png).strip() : cache.read(number, png, ocr);
             bytes[0] += text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 4;
             if (bytes[0] > 8388608) throw new IOException("Recovered PDF exceeds 8 MiB");
             recovered.put(number, text);
