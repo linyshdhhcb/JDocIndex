@@ -213,6 +213,21 @@ public final class JdbcRagKeys {
         return budget(db, false, null, tenant, collection, concurrent, rpm);
     }
 
+    /** Copy the persistent quota in the caller's frozen source and destination transactions. */
+    public static void transferQuota(Connection source, Connection target, String tenant, String collection)
+            throws SQLException {
+        String scope = digest(tenant.length() + ":" + tenant + collection);
+        try (var query = statement(source, "SELECT * FROM jdi_budget_v1 WHERE scope_id=?", scope);
+             var row = query.executeQuery()) {
+            if (!row.next()) return;
+            try (var insert = statement(target, "INSERT INTO jdi_budget_v1 VALUES (?,?,?,?,?)", scope,
+                    row.getLong("start_ms"), row.getInt("used_count"), row.getObject("concurrency_limit"),
+                    row.getObject("rpm_limit"))) {
+                insert.executeUpdate();
+            }
+        }
+    }
+
     private static Permit budget(DataSource db, boolean configure, Session session, String tenant, String collection, int concurrent, int rpm) throws SQLException {
         if (concurrent < 0 || concurrent > 1024 || rpm < 0 || rpm > 1000000)
             throw new IllegalArgumentException("collection quota");

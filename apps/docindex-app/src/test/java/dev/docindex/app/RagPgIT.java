@@ -108,6 +108,7 @@ class RagPgIT {
         try (var source = JDocIndex.openWithModel(old, pg, model);
              var target = JDocIndex.openWithModel(next, h2, model)) {
             source.createCollection("docs");
+            source.jobKeys("docs").configureQuota("transfer", "docs", 1, 0);
             var first = source.submit("docs", "paper", "first", file);
             var id = first.jobId();
             java.util.UUID pending;
@@ -134,6 +135,10 @@ class RagPgIT {
             assertEquals(2, JDocIndex.importPostgres(pg, old.directory(), h2, next, model, "docs"));
             assertThrows(java.io.IOException.class,
                     () -> JDocIndex.importPostgres(pg, old.directory(), h2, next, model, "docs"));
+            try (var held = JdbcRagKeys.reserveHost(h2, "transfer", "docs", 0, 0)) {
+                assertNotNull(held);
+                assertThrows(JDocIndex.CollectionLimit.class, () -> target.getJob(id));
+            }
             assertEquals(deleted, target.delete("docs", "obsolete", "remove"));
             assertEquals(first.sourceId(), target.getJob(id).sourceId());
             assertEquals(pending, target.submit("docs", "paper", "second", file).jobId());

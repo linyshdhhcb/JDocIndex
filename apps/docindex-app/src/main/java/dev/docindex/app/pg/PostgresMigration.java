@@ -79,10 +79,11 @@ final class PostgresMigration {
                 lock.execute("""
                         LOCK TABLE docindex.di_source,docindex.di_job,docindex.di_generation,docindex.di_checkpoint,
                         docindex.di_chunk,docindex.di_request,docindex.di_review,docindex.di_recovery,
-                        docindex.di_collection IN SHARE MODE NOWAIT
+                        docindex.di_collection,jdi_budget_v1 IN SHARE MODE NOWAIT
                         """);
             }
             if (!stamp.equals(stamp(in, profile.id()))) throw new IOException("source changed during migration");
+            dev.docindex.rag.jdbc.JdbcRagKeys.transferQuota(in, out, profile.namespace(), name);
             jobs.profile(out, true);
             update(out, "INSERT INTO jdi_catalog_v1 VALUES (?,?,?,?)", jobs.scope, profile.namespace(), name, json);
             int count = publish(in, out, jobs, profile, version);
