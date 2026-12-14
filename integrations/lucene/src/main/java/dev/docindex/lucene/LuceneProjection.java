@@ -21,6 +21,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
     private final IndexSearcher searcher;
     private final String scope;
     private final UUID tag;
+    private final boolean normalized;
 
     public LuceneProjection(Path path) throws IOException {
         directory = FSDirectory.open(path);
@@ -29,6 +30,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             try {
                 var metadata = reader.getIndexCommit().getUserData();
                 scope = Objects.requireNonNull(metadata.get("jdi.scope"));
+                normalized = "dot".equals(metadata.get("jdi.metric"));
                 tag = UUID.fromString(metadata.get("jdi.tag"));
                 searcher = new IndexSearcher(reader);
             } catch (IOException | RuntimeException error) {
@@ -89,7 +91,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                             source = rows.getString(1);
                             ordinal = rows.getInt(2);
                             var bytes = rows.getBytes(3);
-                            page.add(document(source, ordinal, bytes));
+                            page.add(document(source, ordinal, bytes, true));
                         }
                     }
                 }
@@ -100,7 +102,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                 if (!tag.equals(generation(c, scope, tasks)))
                     throw new IOException("concurrent modification, discard snapshot");
             }
-            writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString()).entrySet());
+            writer.setLiveCommitData(Map.of("jdi.scope", scope, "jdi.tag", tag.toString(), "jdi.metric", "dot").entrySet());
             writer.commit();
         }
     }
@@ -113,7 +115,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         }
     }
 
-    static Document document(String source, int ordinal, byte[] bytes) throws IOException {
+    static Document document(String source, int ordinal, byte[] bytes, boolean normalized) throws IOException {
         if (bytes.length == 0 || bytes.length % 4 != 0 || bytes.length > 4096)
             throw new IOException("expected 1 to 1024 float dimensions");
         var vector = new float[bytes.length / 4];
@@ -123,7 +125,9 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         doc.add(new StoredField("ordinal", ordinal));
         doc.add(new StringField("slot", source + ":" + ordinal, Field.Store.NO));
         doc.add(new StoredField("digest", fingerprint(bytes)));
-        doc.add(new KnnFloatVectorField("v", vector, VectorSimilarityFunction.COSINE));
+        if (normalized) org.apache.lucene.util.VectorUtil.l2normalize(vector);
+        doc.add(new KnnFloatVectorField("v", vector,
+                normalized ? VectorSimilarityFunction.DOT_PRODUCT : VectorSimilarityFunction.COSINE));
         return doc;
     }
 
@@ -131,7 +135,8 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         float[] vector = new float[query.size()];
         for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
         // Widen graph traversal independently of the number of catalog lookups.
-        int breadth = Math.max(vector.length >= 256 ? 2048 : 512, count);
+        if (normalized) org.apache.lucene.util.VectorUtil.l2normalize(vector);
+        int breadth = Math.max(vector.length >= 256 ? 2048 : 256, count);
         var hits = searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count);
         var stored = searcher.storedFields();
         var keys = new ArrayList<ChunkKey>();

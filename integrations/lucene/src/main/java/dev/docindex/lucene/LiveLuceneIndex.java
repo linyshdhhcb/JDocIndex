@@ -106,6 +106,8 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                     || !"1".equals(previous.get("jdi.live"))))
                 throw new IllegalArgumentException("not a matching live task index");
             var next = new HashMap<String,String>();
+            // Never mix similarity functions in an existing field.
+            boolean normalized = !DirectoryReader.indexExists(fs) || "dot".equals(previous.get("jdi.metric"));
             UUID tag;
             try (var c = db.getConnection()) {
                 c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
@@ -156,10 +158,11 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                             slots.clear();
                         }
                     }
-                    added += append(writer, source, entry.getValue(), slots);
+                    added += append(writer, source, entry.getValue(), slots, normalized);
                 }
             }
             if (!tag.equals(current())) throw new StaleBuild();
+            if (normalized) next.put("jdi.metric", "dot");
             next.put("jdi.scope", scope);
             next.put("jdi.tag", tag.toString());
             next.put("jdi.live", "1");
@@ -180,7 +183,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
         }
     }
 
-    private int append(IndexWriter writer, String source, String version, Map<Integer,String> slots) throws SQLException, IOException {
+    private int append(IndexWriter writer, String source, String version, Map<Integer,String> slots, boolean normalized) throws SQLException, IOException {
         int cursor = -1;
         int count = 0;
         while (true) {
@@ -211,7 +214,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                             if (previous.equals(LuceneProjection.fingerprint(bytes))) continue;
                             writer.deleteDocuments(new Term("slot", source + ":" + cursor));
                         }
-                        page.add(LuceneProjection.document(source, cursor, bytes));
+                        page.add(LuceneProjection.document(source, cursor, bytes, normalized));
                     }
                 }
             }
