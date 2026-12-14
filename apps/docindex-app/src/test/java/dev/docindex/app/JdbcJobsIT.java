@@ -21,14 +21,28 @@ class JdbcJobsIT {
         JDocIndex.migrateJobs(db);
         var model = EmbeddingModel.characterNgrams(64);
         var jobs = JDocIndex.jobs(db, root, "tenant", "docs", JDocIndex.Options.defaults(), model);
+        java.util.UUID previous = null;
         for (int revision = 1; revision <= 2; revision++) {
             var file = Files.writeString(root.resolve("input.md"), "# Stable\n" + "pressure ".repeat(420)
                     + "\n# Changed\nrevision " + revision);
             var id = jobs.submit("pump", "r" + revision, file);
             assertTrue(jobs.runNext());
             assertTrue(jobs.review(id, jobs.status(id).qualityHash(), "ops", true));
+            if (revision == 2) {
+                try (var c = db.getConnection(); var s = c.createStatement()) {
+                    s.execute("ALTER TABLE jdi_job_v1 ADD CONSTRAINT fail_switch CHECK "
+                            + "(generation <> 2 OR blocks_kept IS NULL)");
+                    assertThrows(java.sql.SQLException.class, jobs::runNext);
+                    assertEquals("FAILED", jobs.status(id).state());
+                    assertEquals(previous, jobs.search("pressure", 1).getFirst().job());
+                    s.execute("ALTER TABLE jdi_job_v1 DROP CONSTRAINT fail_switch");
+                }
+                assertTrue(jobs.retry(id));
+            }
             assertTrue(jobs.runNext());
             assertEquals("PUBLISHED", jobs.status(id).state());
+            assertEquals(id, jobs.search("pressure", 1).getFirst().job());
+            previous = id;
         }
         try (var c = db.getConnection(); var s = c.createStatement(); var rows = s.executeQuery(
                 "SELECT payload FROM jdi_entry_v1 GROUP BY payload HAVING COUNT(DISTINCT job_id)=2")) {
