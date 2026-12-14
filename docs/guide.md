@@ -127,6 +127,8 @@ docker compose -f compose.quickstart.yaml up -d --build --wait
 
 ## 使用 Python 或 Go 调用 HTTP 服务
 
+Java、Python 和 Go HTTP 客户端对每个成功响应设置 16 MiB 上限。遇到响应过大时可减少检索 limit。
+
 发行包和源码目录均提供 [Python 客户端](../sdk/python/jdocindex.py)和 [Go 客户端](../sdk/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
 
 ## 内网部署

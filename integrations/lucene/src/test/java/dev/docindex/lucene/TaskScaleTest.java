@@ -19,6 +19,9 @@ import static dev.docindex.rag.adapters.JdbcRagIndex.Action.JOB_QUERY;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TaskScaleTest {
+    private static final int SOURCES = Integer.getInteger("task.scale.sources", 100);
+    private static final int CHUNKS = 100000 / SOURCES;
+
     // Bulk published rows isolate retrieval from parser and model throughput.
     private static void load(JdbcConnectionPool db) throws Exception {
         var json = new ObjectMapper();
@@ -26,14 +29,17 @@ class TaskScaleTest {
         try (var c = db.getConnection();
              var job = c.prepareStatement("""
                      INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage,completed,total)
-                     VALUES(?,?,?,1,?,'PUBLISHED',1000,1000)
+                     VALUES(?,?,?,1,?,'PUBLISHED',?,?)
                      """);
              var head = c.prepareStatement("INSERT INTO jdi_head_v1 VALUES(?,?,1,?)");
              var entry = c.prepareStatement("""
                      INSERT INTO jdi_entry_v1(job_id,seq,chunk_json,embedding,provenance) VALUES(?,?,?,?,'{}')
                      """)) {
             c.setAutoCommit(false);
-            for (int i = 0; i < 100; i++) {
+            assertTrue(SOURCES > 0 && SOURCES * CHUNKS == 100000);
+            job.setInt(5, CHUNKS);
+            job.setInt(6, CHUNKS);
+            for (int i = 0; i < SOURCES; i++) {
                 var id = UUID.randomUUID();
                 var source = "doc" + i;
                 job.setObject(1, id);
@@ -46,8 +52,8 @@ class TaskScaleTest {
                 head.setObject(3, id);
                 head.executeUpdate();
                 entry.setObject(1, id);
-                for (int j = 0; j < 1000; j++) {
-                    String text = Integer.toString(10000000 + i * 1000 + j);
+                for (int j = 0; j < CHUNKS; j++) {
+                    String text = Integer.toString(10000000 + i * CHUNKS + j);
                     var chunk = new DocumentChunk(text, j, List.of(), text, text, text, List.of());
                     var buffer = ByteBuffer.allocate(256);
                     ScaleTest.vector(text).forEach(buffer::putFloat);
@@ -57,8 +63,11 @@ class TaskScaleTest {
                     entry.addBatch();
                 }
                 entry.executeBatch();
-                c.commit();
+                if ((i + 1) % 100 == 0) c.commit();
             }
+            TaskSnapshot.invalidate(c, scope);
+            c.commit();
+            System.out.printf("sources=%d chunks/source=%d%n", SOURCES, CHUNKS);
         }
     }
 
@@ -134,10 +143,34 @@ class TaskScaleTest {
                     Arrays.sort(latencies);
                     System.out.printf("8 threads %.1f qps p95 %.2f ms%n",
                             latencies.length * 1e9 / (System.nanoTime() - started), latencies[227]/1e6);
+                    int changes = Integer.getInteger("task.scale.changes", 0);
+                    assertTrue(changes >= 0 && changes < SOURCES - 1);
+                    if (changes > 0) {
+                        long begin = System.nanoTime();
+                        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                            for (int i = 1; i <= changes; i++) {
+                                String key = "doc" + i;
+                                String query = Integer.toString(10000000 + i * CHUNKS);
+                                var read = workers.submit(() -> fast.search("docs", query, 10));
+                                index.delete("docs", key, "remove-" + i);
+                                assertEquals(10, read.get().size());
+                                var after = fast.search("docs", query, 10);
+                                assertEquals(10, after.size());
+                                assertTrue(after.stream().noneMatch(hit -> hit.sourceKey().equals(key)));
+                            }
+                        }
+                        ann.refresh();
+                        System.out.printf("mixed deletes=%d searches=%d seconds=%.2f%n", changes, changes * 2,
+                                (System.nanoTime() - begin) / 1e9);
+                    }
                     index.delete("docs", "doc0", "remove");
                     var remaining = index.search("docs", "10000000", 10);
                     assertTrue(remaining.stream().noneMatch(hit -> hit.sourceKey().equals("doc0")));
-                    assertEquals(remaining, fast.search("docs", "10000000", 10));
+                    var fresh = fast.search("docs", "10000000", 10);
+                    assertEquals(10, fresh.size());
+                    // A refresh can finish before the read. ANN and exact order need not coincide.
+                    assertTrue(fresh.stream().filter(remaining::contains).count() >= 8);
+                    assertTrue(fresh.stream().noneMatch(hit -> hit.sourceKey().equals("doc0")));
                     assertEquals(100000, ann.indexedChunks());
                 }
             }

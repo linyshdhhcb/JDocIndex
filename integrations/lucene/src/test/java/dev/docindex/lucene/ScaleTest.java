@@ -22,6 +22,10 @@ class ScaleTest {
             var model = new EmbeddingModel("random64", 64, 64, inputs -> inputs.stream().map(ScaleTest::vector).toList());
             var index = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
             var replica = new JdbcRagIndex(pool, "a", "docs", model, (t,c,s,a) -> true);
+            try (var empty = LiveLuceneIndex.rag(pool, replica, root.resolve("empty"))) {
+                empty.refreshForQuery();
+                if (empty.generation() != null) throw new AssertionError("unexpected generation");
+            }
             var split = Splitters.recursive(8);
             for (int i = 0; i < 100; i++) {
                 var text = new StringBuilder();

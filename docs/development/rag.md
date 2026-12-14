@@ -47,9 +47,9 @@ try (var index = RagIndex.open(directory, "tenant-a/manual/local-v1", model, fac
 }
 ```
 
-每个独占目录只绑定一个租户、集合、后端部署和模型。使用受信任、支持原子改名及文件锁的本地盘。保存原文，限制目录权限。每次更新传入递增正版本号，同版本内容与分块相同则返回 false，删除保留墓碑。同步写入时先持久化待办，再分批投影、删除旧 ID、原子激活。失败时阻止读写，修复原因后 recover() 或重开。单进程互斥，语料需装入内存，内存后端重开会重新向量化。持久后端数据丢失需 rebuild()。不得复制目录后双写。pgvector 需预装 public.vector 和建表权限，每个目录独立一张表。原有带复核、租约、证据的 PG 工作流保持不变。
+每个独占目录只绑定一个租户、集合、后端部署和模型。使用受信任、支持原子改名及文件锁的本地盘。保存原文，限制目录权限。每次更新传入递增正版本号，同版本内容与分块相同则返回 false，删除保留墓碑。同步写入时先持久化待办，再分批投影、删除旧 ID、原子激活。失败时阻止读写，修复原因后 recover() 或重开。单进程互斥，语料需装入内存，内存后端重开会重新向量化。内置持久后端重建缺失集合或上次打开中断时自动重放，可能产生模型费用。部分数据丢失需 rebuild()。不得复制目录后双写。pgvector 需预装 public.vector 和建表权限，每个目录独立一张表。原有带复核、租约、证据的 PG 工作流保持不变。
 
-Use a protected local directory with file locks and atomic rename per tenant, collection, deployment and model. Back up text and metadata together while closed. Source revisions start at 1. Replay the identical change safely. A pending write blocks reads until recover() or reopen succeeds. A single owner serializes operations and keeps active text in RAM. Memory projections re-embed on open. Call rebuild() after restoring a lost durable projection. Never run two copies against one physical collection. Provision public.vector and CREATE rights for one table per PG projection. Custom factories bind one physical collection and implement idempotent upsert/delete and cosine search. Borrowed clients and pools remain host-owned.
+Use a protected local directory with file locks and atomic rename per tenant, collection, deployment and model. Back up text and metadata together while closed. Source revisions start at 1. Replay the identical change safely. A pending write blocks reads until recover() or reopen succeeds. A single owner serializes operations and keeps active text in RAM. Memory projections re-embed on open. Built-in adapters replay after recreating a missing collection or an interrupted open. This can incur embedding charges. Call rebuild() for partial loss. Never run two copies against one physical collection. Provision public.vector and CREATE rights for one table per PG projection. Custom factories bind one physical collection and implement idempotent upsert/delete and cosine search. Borrowed clients and pools remain host-owned.
 
 ## 37 远程投影 / Remote projections
 

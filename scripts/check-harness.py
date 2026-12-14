@@ -34,7 +34,13 @@ def check_agents():
 
 def check_skills():
     skills_root = ROOT / ".agents" / "skills"
-    skill_dirs = sorted(path for path in skills_root.iterdir() if path.is_dir())
+    skill_dirs = sorted(path for path in skills_root.iterdir()
+                        if path.is_dir() and path.name.lower().startswith("jdocindex-"))
+    workflow = (ROOT / "docs/development/workflow.md").read_text(encoding="utf-8")
+    registered = set(re.findall(rf"`\$({NAME_PATTERN})`", workflow))
+    missing = registered.difference(folder.name for folder in skill_dirs)
+    if missing:
+        raise ValueError(f"Missing project skills: {sorted(missing)}")
     if not skill_dirs:
         raise ValueError("JDocIndex project skills are missing")
     for folder in skill_dirs:
@@ -76,6 +82,8 @@ def check_docs(roles, skills):
         "docs/guide.md", "docs/quickstart.md", "docs/architecture.md",
     )]
     docs.extend(sorted(development.glob("*.md")))
+    docs.extend(sorted((development / "audit").glob("*.md")))
+    docs.append(ROOT / "docs/ISSUES.md")
     for path in docs:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             target = link.split("#", 1)[0]

@@ -27,15 +27,28 @@ public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoClos
     private volatile LuceneProjection reader;
     private volatile boolean closed;
     private long indexed;
+    private static final class StaleBuild extends IOException {
+        StaleBuild() { super("active jobs changed while indexing"); }
+    }
     private final java.util.concurrent.atomic.AtomicBoolean pending = new java.util.concurrent.atomic.AtomicBoolean();
 
     @Override public void refreshForQuery() throws SQLException, IOException {
         if (closed) throw new IOException("index closed");
-        if (pending.get() || current().equals(generation()) || !pending.compareAndSet(false, true)) return;
+        if (pending.get()) return;
+        UUID latest = current();
+        if (latest == null || latest.equals(generation()) || !pending.compareAndSet(false, true)) return;
         Thread.ofVirtual().name("docindex-lucene-refresh").start(() -> {
             try {
-                refresh();
-            } catch (SQLException | IOException failure) {
+                try {
+                    refresh();
+                } catch (StaleBuild changed) {
+                    // Coalesce one more generation without looping under sustained writes.
+                    refresh();
+                }
+            } catch (StaleBuild changedAgain) {
+                System.getLogger(getClass().getName()).log(System.Logger.Level.DEBUG,
+                        "Scope changed during refresh, deferring until the next query");
+            } catch (SQLException | IOException | IllegalArgumentException failure) {
                 if (!closed) System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
                         "Background refresh failed ({0})", failure.getClass().getSimpleName());
             } finally {
@@ -124,7 +137,7 @@ public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoClos
                 if (!entry.getValue().equals(previous.get(entry.getKey())))
                     added += append(writer, entry.getKey().substring(PREFIX.length()), entry.getValue());
             }
-            if (!tag.equals(current())) throw new IOException("active jobs changed while indexing");
+            if (!tag.equals(current())) throw new StaleBuild();
             next.put("jdi.scope", scope);
             next.put("jdi.tag", tag.toString());
             next.put("jdi.live", "1");

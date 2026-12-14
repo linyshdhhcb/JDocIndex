@@ -86,11 +86,11 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 - 新调用方使用 `dev.docindex.task.TaskStore`。公共记录、任务操作和 `TaskProvider` 位于 docindex-task-api。
 - docindex-task-jdbc 提供 `TaskBackend`、H2 持久队列、文件扫描和维护。为 JDBC 产品实现 `TaskBackend` 后，在 META-INF/services/dev.docindex.app.jdbc.TaskBackend 注册提供者。产品名匹配必须唯一。启动调度器的调用方负责关闭它，连接池和外部线程池仍由宿主关闭。
 - docindex-task-sdk 保留原入口与返回类型，连接配置和备份命令支持 H2 与完整发行版的 PostgreSQL 扩展。第三方后端需要自行提供 DataSource 和运维工具。跨库导入需要完整发行版、H2 驱动及独立目标库。
-- 旧 H2 库不需要为了启用投影更改表结构。快照以当前来源和活动任务 UUID 的有序摘要标识版本，依赖已发布分块不可变。禁止绕开任务链路原地改写分块。
+- 升级旧 H2 库须停写并重跑 migrate。发布、删除和扫描清理与 jdi_task_generation_v1 集合版本同事务提交。禁止绕开任务链路原地改写分块。
 
 ## 原任务 Lucene 检索 / Task retrieval
 
-[自动增量模式](../integrations/lucene/README.md)使用 LiveLuceneIndex.tasks，首次查询自动建图，发布后只更新变化来源。以下为可选静态快照模式。
+[自动增量模式](../integrations/lucene/README.md)使用 LiveLuceneIndex.tasks，首次查询后台建图，发布后只更新变化来源。以下为可选静态快照模式。
 
 Build with `./mvnw -Plucene -pl integrations/lucene -am package`. Add docindex-lucene and Lucene Core 9.12.3 to the SDK classpath. Use a new, private directory on each build. The caller owns each projection and must keep it open until all readers finish.
 
@@ -104,9 +104,9 @@ try (var projection = new LuceneProjection(newPath);
 }
 ```
 
-HNSW returns candidates for cosine rescoring. Every query verifies the active generation and reads authorized results from SQL. Stale generations or insufficient visible candidates trigger exact search. Rebuild after publishing or deleting tasks to regain acceleration. The generation check reads all active source IDs, so benchmark with your actual source count. PostgreSQL uses its native retrieval. Only the Java API opts in to this projection.
+HNSW returns candidates for cosine rescoring. Every query verifies the active generation and reads authorized results from SQL. Stale generations or insufficient visible candidates trigger exact search. Rebuild static projections after publishing or deleting tasks. Live projections refresh asynchronously. Stop old writers and run migrate before upgrading. Generation checks use a scope key lookup after migration. PostgreSQL uses its native retrieval. Only the Java API opts in to this projection.
 
-`TaskScaleTest` uses 100 synthetic published jobs and 100,000 deterministic 64-dimensional vectors in H2 memory by default. Set `-Dtask.scale.file=true` for the [file-backed run](../integrations/lucene/README.md). It times retrieval via the original DocumentIndexer, with 30 exact comparisons and 240 requests across eight threads. Bulk SQL fixtures exclude parsing, inference services and ingest throughput. Its recall measures agreement with exact cosine ranking, not relevance on a labeled corpus.
+`TaskScaleTest` uses 100 synthetic published jobs and 100,000 deterministic 64-dimensional vectors in H2 memory by default. See the [10,000-source run](development/audit/06.md) for the mixed workload. Set `-Dtask.scale.file=true` for the [file-backed run](../integrations/lucene/README.md). It times retrieval via the original DocumentIndexer, with 30 exact comparisons and 240 requests across eight threads. Bulk SQL fixtures exclude parsing, inference services and ingest throughput. Its recall measures agreement with exact cosine ranking, not relevance on a labeled corpus.
 
 ## JPMS
 

@@ -15,13 +15,13 @@ try (var live = LiveLuceneIndex.rag(db, catalog, otherPrivatePath)) {
 }
 ```
 
-第一次查询自动建图。之后查询检测版本，只向 Lucene 提交变化的来源。任务表使用已发布任务 UUID，JdbcRagIndex 使用来源修订号与指纹。删除和替换使用来源字段删除旧向量。来源清单与索引原子提交，重启可直接复用。查询端读锁允许并发检索，写锁用于切换读取器和关闭。使用专属目录，不与静态快照混用。每个副本用自己的本地目录，宿主关闭前等待在途查询结束。
+首次查询触发后台建图。建图期间版本不匹配时使用精确检索。之后查询检测版本，只向 Lucene 提交变化的来源。任务表使用已发布任务 UUID，JdbcRagIndex 使用来源修订号与指纹。删除和替换使用来源字段删除旧向量。来源清单与索引原子提交，重启可直接复用。查询端读锁允许并发检索，写锁用于切换读取器和关闭。使用专属目录，不与静态快照混用。每个副本用自己的本地目录，宿主关闭前等待在途查询结束。
 
-The first query after publication refreshes the graph synchronously. Call refresh() to warm it before serving traffic. The builder requires read access to the entire scope. SQL checks current permissions and versions before returning evidence. The manifest scales with the number of sources. Lucene may merge segments internally. No background thread is required.
+The first query after publication schedules a background refresh. Queries use exact search until a matching reader is available. Call refresh() to warm it before serving traffic. The builder requires read access to the entire scope. SQL checks current permissions and versions before returning evidence. The manifest scales with the number of sources. Lucene may merge segments internally. A virtual thread handles each coalesced refresh. Close the index after draining requests.
 
 ## 静态投影 / Immutable snapshot
 
-原任务表使用 `LuceneProjection.buildTasks(db, namespace, collection, path)` 和 `DocumentIndexer.projection(collection, snapshot)`。[构建示例与性能边界](../../docs/jdbc-jobs.md)包括 10 万合成分块验收方法。任务表通过活动任务 ID 验证版本，无需额外版本表。
+原任务表使用 `LuceneProjection.buildTasks(db, namespace, collection, path)` 和 `DocumentIndexer.projection(collection, snapshot)`。[构建示例与性能边界](../../docs/jdbc-jobs.md)包括 10 万合成分块验收方法。任务库升级前停写，运行迁移建立 jdi_task_generation_v1，授予读端查询权限与写端读写权限。
 
 ## JdbcRagIndex
 
