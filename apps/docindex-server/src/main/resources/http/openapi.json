@@ -3,7 +3,7 @@
   "info": {
     "title": "JDocIndex HTTP API",
     "version": "1.0.0",
-    "description": "选择 Authorize 并仅输入服务令牌。调试请求会访问当前实例并修改实际数据。JSON 请求体上限 64 KiB。健康检查无需令牌。"
+    "description": "选择 Authorize 并仅输入服务令牌。调试请求会访问当前实例并修改实际数据。JSON 请求体默认上限 64 KiB。健康检查无需令牌。"
   },
   "servers": [{"url":"/"}],
   "security": [{"bearerAuth":[]}],
@@ -50,6 +50,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "413": {"$ref":"#/components/responses/Http413"},
           "429": {"$ref":"#/components/responses/Http429"},
@@ -81,6 +83,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "413": {"$ref":"#/components/responses/Http413"},
           "429": {"$ref":"#/components/responses/Http429"},
@@ -101,6 +105,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "429": {"$ref":"#/components/responses/Http429"},
           "503": {"$ref":"#/components/responses/Http503"}
@@ -122,6 +128,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "413": {"$ref":"#/components/responses/Http413"},
           "429": {"$ref":"#/components/responses/Http429"},
@@ -142,6 +150,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "429": {"$ref":"#/components/responses/Http429"},
           "503": {"$ref":"#/components/responses/Http503"}
@@ -161,6 +171,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "429": {"$ref":"#/components/responses/Http429"},
           "503": {"$ref":"#/components/responses/Http503"}
@@ -181,6 +193,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "413": {"$ref":"#/components/responses/Http413"},
           "429": {"$ref":"#/components/responses/Http429"},
@@ -206,6 +220,8 @@
           },
           "400": {"$ref":"#/components/responses/Http400"},
           "401": {"$ref":"#/components/responses/Http401"},
+          "403": {"$ref":"#/components/responses/Http403"},
+          "500": {"$ref":"#/components/responses/Http500"},
           "404": {"$ref":"#/components/responses/Http404"},
           "429": {"$ref":"#/components/responses/Http429"},
           "503": {"$ref":"#/components/responses/Http503"}
@@ -282,7 +298,9 @@
       },
       "Http404": {"description":"路由不存在。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
       "Http413": {"description":"请求体过大。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
-      "Http429": {"description":"服务繁忙。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http403": {"description":"凭据无权执行此操作。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http500": {"description":"响应超出服务端配置的上限。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+      "Http429": {"description":"实例并发已满或共享集合额度已用尽。","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
       "Http503": {
         "description": "依赖服务或 I/O 不可用。",
         "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
@@ -296,7 +314,7 @@
         "properties": {
           "errorCode": {
             "type": "string",
-            "enum": ["BUSY","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","NOT_FOUND"]
+            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","NOT_FOUND"]
           }
         }
       },
