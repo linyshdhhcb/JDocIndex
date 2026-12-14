@@ -34,6 +34,9 @@ class IndexPipelineTest {
         assertNotEquals(parser, PythonParser.load("docling", python, script, "model2"));
         java.nio.file.Files.writeString(script, "second");
         assertNotEquals(parser, PythonParser.load("docling", python, script, "model1"));
+        var custom = PythonParser.load("custom-acme", python, script, "v1");
+        assertEquals("custom-acme", custom.backend());
+        assertThrows(IllegalArgumentException.class, () -> PythonParser.load("custom-../x", python, script, "v1"));
         assertThrows(IllegalArgumentException.class, () -> PythonParser.load("custom", python, script, "v1"));
         assertThrows(IllegalArgumentException.class, () -> new IndexPipeline(OcrProfile.disabled(), 2048,
                 null, dev.docindex.api.ReviewPolicy.ALLOW_UNPAGED, parser));

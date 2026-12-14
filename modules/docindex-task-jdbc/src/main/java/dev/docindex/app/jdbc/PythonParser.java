@@ -14,8 +14,12 @@ import java.util.Set;
 public record PythonParser(String backend, Path python, Path script, String revision, String digest) {
     private static final Set<String> BACKENDS = Set.of("bundle", "pdf-tables", "pdf-recover", "docling", "paddleocr", "paddleocr-photo", "paddleocr-diagram", "mineru", "mineru-text");
 
+    private static boolean supported(String name) {
+        return BACKENDS.contains(name) || name.matches("custom-[a-z][a-z0-9-]{0,30}");
+    }
+
     public PythonParser {
-        if (!BACKENDS.contains(backend) || !python.isAbsolute() || !script.isAbsolute()
+        if (!supported(backend) || !python.isAbsolute() || !script.isAbsolute()
                 || !revision.matches("[a-zA-Z0-9._-]{1,64}") || !digest.matches("[a-f0-9]{64}")) {
             throw new IllegalArgumentException("Invalid parser name, absolute paths, revision or script digest");
         }
@@ -37,8 +41,8 @@ public record PythonParser(String backend, Path python, Path script, String revi
     static PythonParser configured(Map<String, String> env) throws IOException {
         String name = env.getOrDefault("DOCINDEX_PARSER", "xberg");
         if ("xberg".equals(name)) return null;
-        if (!BACKENDS.contains(name)) {
-            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, bundle, pdf-tables, pdf-recover, docling, paddleocr, paddleocr-photo, paddleocr-diagram, mineru or mineru-text");
+        if (!supported(name)) {
+            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, bundle, pdf-tables, pdf-recover, docling, paddleocr, paddleocr-photo, paddleocr-diagram, mineru, mineru-text or custom-<id>");
         }
         return load(name, Path.of(required(env, "DOCINDEX_PARSER_PYTHON")),
                 Path.of(required(env, "DOCINDEX_PARSER_SCRIPT")), required(env, "DOCINDEX_PARSER_REVISION"));
