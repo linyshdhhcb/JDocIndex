@@ -47,7 +47,7 @@ Context7 在项目配置中可选且默认关闭。需要文档检索时，可�
 - `main` 在同一次 Maven 构建中加入 PostgreSQL 17 和 pgvector 集成测试。手动在 `main` 运行 CI 使用相同范围。
 - 在 Actions 中选择工作流并点击 Run workflow，按需运行 [Windows 和 Linux 全链路](../../.github/workflows/harness.yml)、[发行契约或十万分块性能测试](../../.github/workflows/contracts.yml)、[平台包](../../.github/workflows/platform-packages.yml)、[向量服务](../../.github/workflows/rag-services.yml) 和[离线套件](../../.github/workflows/offline-kit.yml)。平台包默认不包含 macOS。合并前涉及这些路径的高风险改动需要单独验证。
 
-[Dependabot](../../.github/dependabot.yml) 每月按 GitHub Actions、根 Maven 工程、Java 客户端和 Go 客户端分组检查。每组同时最多保留一个常规版本更新 PR。安全更新独立处理。
+[Dependabot](../../.github/dependabot.yml) 仅自动创建安全修复 PR。GitHub Actions、根 Maven 工程、Java 客户端和 Go 客户端均设置 `open-pull-requests-limit: 0`，常规版本升级由维护者按需发起。
 
 真实 Ollama 索引验收需要配置本地模型，见 [P0 开工清单](p0-kickoff.md#运行索引集成验收)。大型可重放证据存本机忽略目录 `.build/evidence/`。评审摘要保留命令、样本哈希、环境、主要结论与未覆盖项。
 

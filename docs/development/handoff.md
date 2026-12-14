@@ -1,6 +1,6 @@
 # 当前交接
 
-2026-12-15 · [自动检查与手动验收](workflow.md#github-actions)已分开。Dependabot 按月分组。Windows JDK 25 对主分支所选测试运行 Maven verify，临时 PostgreSQL 17 与 pgvector 0.8.7 下 178 项通过，含 21 项集成测试。actionlint 及 2,951 项 API 声明检查通过。此前 f9ed90a 的托管任务因 GitHub 账户付款或支出上限未能启动，恢复后在 main 手动运行 CI 核验 Linux 环境。
+2026-12-15 · [自动检查与手动验收](workflow.md#github-actions)已分开。Dependabot 已关闭四个范围的常规升级 PR，保留安全修复。Windows JDK 25 对主分支所选测试运行 Maven verify，临时 PostgreSQL 17 与 pgvector 0.8.7 下 178 项通过，含 21 项集成测试。actionlint 及 2,951 项 API 声明检查通过。此前 f9ed90a 的托管任务因 GitHub 账户付款或支出上限未能启动，恢复后在 main 手动运行 CI 核验 Linux 环境。
 
 当前以 [B09–B16 验收记录](../acceptance.md)为准。Xberg 解析配置为 v18，PostgreSQL 迁移至 V13。升级前排空任务并备份，停写迁移后重启。bea81f5 独立目录完整回归 233 项通过。544a304 的 5 组非发布工作流均通过，52 项中仍保留 08 实机容灾和 26 Windows 并发性能可重复性。复现配置及分项结果见验收记录。下文按历史批次保留。
 
