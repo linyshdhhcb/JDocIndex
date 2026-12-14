@@ -1,6 +1,6 @@
 # 可选本地解析器 / Local parser backends
 
-默认解析仍为 Xberg。外部后端由部署方提供独立 Python 3.12 虚拟环境、模型与本目录的 `worker.py`，不通过 HTTP 接收命令或脚本地址。每个环境只安装一种后端。不要在共享系统 Python 里混装三个依赖树。
+默认解析仍为 Xberg。[混合 PDF 局部恢复](../../docs/guide.md)可使用本地 Tesseract 和 pdf-evidence，不需要切换到 Python。外部后端由部署方提供独立 Python 3.12 虚拟环境、模型与本目录的 `worker.py`，不通过 HTTP 接收命令或脚本地址。每个环境只安装一种后端。不要在共享系统 Python 里混装三个依赖树。
 
 | DOCINDEX_PARSER | 安装到独立环境 | 输入与边界 |
 | --- | --- | --- |

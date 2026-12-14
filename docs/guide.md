@@ -244,6 +244,8 @@ python scripts/check/check-harness.py
 
 `DOCINDEX_CHUNK_MAX_CODE_POINTS` 控制每个分块的 Unicode 代码点上限，默认 2048。标题和重复表头计入预算。提交端和 worker 使用相同设置。若任务返回 `EMBEDDING_INPUT_TOO_LONG`，可调小预算并使用新的幂等键重新提交同一文件，系统会建立新的 generation。代码点预算与模型 token 上限分别计量。
 
+使用默认 Xberg 处理混合 PDF 时，同时加载 pdf-evidence 和本地 OCR 语言包。首轮页数完整且已有可靠文字范围时，系统仅对未确认的空页渲染识别。确认的空白页不重试。报告中查看 xberg-local 警告和页码，核对恢复内容后再批准。没有可靠锚点的扫描件仍走原整篇 OCR。恢复文档保留原 Markdown 及重新定位的页码，不沿用原结构树。升级时让旧 worker 处理完在途任务，再同步切换提交端和 worker 的解析版本。
+
 处理扫描件时通过 `DOCINDEX_OCR_TESSDATA_DIR` 指定本机 Tesseract 语言包目录。可用 `-Ppdf-evidence` 构建空白页核验模块，加入运行类路径后，PDFBox 3.0.5 核对页树及页面字典，也会在每行均与原字形匹配时校验简单双栏的阅读顺序。仅在原页缺少内容流、注释及交互动作且主解析也无正文时确认空白。缺页、只有图片占位符或含未识别内容的页会限制批准。
 
 如需 Excel 原始坐标，构建时加 `-Poffice` 并将 `docindex-parser-office` 及其运行依赖放入应用类路径。在解析、入库和 worker 终端统一设置 `DOCINDEX_XLSX_CELLS=true`。默认关闭。用 `parsed.json` 的 `xlsxSheets[].evidence` 查看原始地址、格式、显示值、公式、文件中的缓存结果与合并范围。显示格式使用 `Locale.US`，结果随文件保存，可能过期。质量报告里的 `cellRangesVerified` 表示是否能将原表逐行对应到 Markdown。只有完整匹配的数据行或表头会在检索出处中带 `xlsxCellRange`，如 `D4:E5`。

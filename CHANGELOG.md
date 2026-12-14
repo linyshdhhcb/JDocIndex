@@ -22,6 +22,9 @@
 
 ### Breaking changes · 不兼容变更
 
+- Run task migrations before upgrading. SDK, CLI and HTTP collection operations now share [one quota](docs/shared-authorization.md). Remove manual reservations around SDK calls. 先迁移任务库，移除调用方重复预留。
+- Drain old OCR jobs before switching parser profiles. Xberg can recover missing pages using local Tesseract and pdf-evidence. 先排空旧 OCR 任务再升级，单页识别失败会保留质量报告并阻止发布。
+
 - JDBC retrieval and grant classes moved to [docindex-rag-jdbc](modules/docindex-rag-jdbc). Replace the adapters package with `dev.docindex.rag.jdbc` for these types. Native Ollama binding now uses `OllamaJobs.nativeClient` in the task SDK. 更新导入并重编译，旧 H2 任务库先执行 migrate。
 
 - [Module migration](docs/development/repository-restructure.md) separates CLI, HTTP, worker, model providers and vector drivers. Update adapter imports and Maven project paths. Go clients now import `github.com/linyshdhhcb/JDocIndex/clients/go`. 嵌入入口 JDocIndex 与发行包启动命令保持不变，直接运行主类、编译驱动或使用 Go 模块时请按迁移表更新。

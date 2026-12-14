@@ -59,7 +59,7 @@ Already have a vector store? Use extraction and chunking on their own. Already h
 
 | Module | What it does |
 | --- | --- |
-| [Parsing](integrations/parsers/README.md) | Start with Xberg. Add OCR for scans, cross-page tables, PDF column ordering or PPTX chart extraction. |
+| [Parsing](integrations/parsers/README.md) | Start with Xberg. Add selective OCR for mixed PDFs, OCR for scans, cross-page tables, PDF column ordering or PPTX chart extraction. |
 | [Cleaning and export](docs/development/p2-acceptance.md) | Exclude reviewed headers, footers, watermarks and contents by location. Export Markdown, JSONL and a quality report. |
 | [Chunking and provenance](examples/consumer/RagConsumer.java) | Choose structural, recursive, semantic, parent-child or custom splits. Keep source spans and look up the parent of a matching passage. |
 | [Hybrid retrieval](docs/development/rag.md) | Match identifiers with BM25, retrieve related wording with vectors, fuse ranked lists with weighted RRF and optionally rerank. Plug in your own stores and models. |
@@ -76,7 +76,7 @@ Already have a vector store? Use extraction and chunking on their own. Already h
 | --- | --- |
 | [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
 | [`docindex-rag`](modules/docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
-| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | [Incremental chunk storage](docs/development/rag.md), access control and [shared quotas](docs/operations.md) |
+| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | [Incremental chunk storage](docs/development/rag.md), access control and [shared SDK, CLI and HTTP quotas](docs/shared-authorization.md) |
 | [Model providers](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Embeddings, HTTP reranking and standalone catalog |
 | [Vector adapters](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |

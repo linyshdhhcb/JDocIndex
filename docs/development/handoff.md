@@ -1,5 +1,7 @@
 # 当前交接
 
+2026-12-14 · 默认 Xberg 加本地 OCR 与 pdf-evidence 支持[混合 PDF 局部恢复](roadmap/B05.md)，不可识别页保留诊断并拒绝发布。升级先排空旧解析任务，迁移主库后同步更新客户端。原任务 DocumentIndexer 统一[跨副本配额](../shared-authorization.md)，移除宿主手工预留，CLI 超限退出 75。新增[持续读写重开测试](roadmap/B06.md)。以下为先前批次记录。
+
 2026-12-14 · 生产边界回归。已完成[精确检索与性能复测](roadmap/B06.md)、[目录和 JDBC 差异写入](roadmap/B04.md)、[多 JVM 共享配额](roadmap/B07.md)、[PDF 局部恢复任务](roadmap/B05.md)。全量 210 项通过。Windows x64 与 H2 模块包均完成本地演练。共享授权先在主库运行 JdbcRagKeys.install。目录新修订会保留向量 ID，升级前备份。PDF 恢复使用 pdf-recover 加 MANUAL，默认 Xberg 流程不变。十分钟持续测试通过，未执行 24 小时长稳。macOS、正式发布、远程托管 CI、多台物理机故障演练未执行。
 
 2026-12-14 · 以下为本轮修复前的八批历史记录，60 项已逐批执行。完整回归 208 测试通过，见 [B06 结果与性能](roadmap/B06.md)。[B03](roadmap/B03.md) 仅做本地发布预演。未使用正式发布身份、未发布 Central、未执行 GitHub 托管工作流。集合限流按进程，PDF 缺页复核是离线工具，缓存只复用驻留嵌入。实机多主机断电、Linux ARM64 仍待验证，macOS 暂缓。

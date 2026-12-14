@@ -59,7 +59,7 @@ python scripts/quickstart/demo.py
 
 | 模块 | 能做什么 |
 | --- | --- |
-| [文档解析](integrations/parsers/README.md) | 默认使用 Xberg。按需启用扫描件 OCR、跨页表格提取、PDF 分栏和 PPTX 图表解析。 |
+| [文档解析](integrations/parsers/README.md) | 默认使用 Xberg。按需启用[混合 PDF 局部 OCR](docs/guide.md)、扫描件 OCR、跨页表格提取、PDF 分栏和 PPTX 图表解析。 |
 | [清洗与导出](docs/development/p2-acceptance.md) | 按位置排除已复核的页眉、页脚、水印和目录，导出 Markdown、JSONL 和质量报告。 |
 | [分块与定位](examples/consumer/RagConsumer.java) | 支持结构化、递归、语义、父子和自定义分块。保留原文区间，用小段匹配问题，回查上层段落。 |
 | [混合检索](docs/development/rag.md) | 用 BM25 匹配编号，用向量召回相关表述，按权重融合多路排名，再按需重排。支持自定义存储和模型。 |
@@ -76,7 +76,7 @@ python scripts/quickstart/demo.py
 | --- | --- |
 | [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | 文档契约、清洗与 Xberg 解析 |
 | [`docindex-rag`](modules/docindex-rag) | 独立分块、检索与存储 SPI，无第三方运行时依赖 |
-| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | [分块增量更新](docs/development/rag.md)、访问控制与[跨副本配额](docs/operations.md) |
+| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | [分块增量更新](docs/development/rag.md)、访问控制与[SDK、CLI、HTTP 共享配额](docs/shared-authorization.md) |
 | [模型供应商](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | 嵌入、HTTP 重排和独立 RAG 目录 |
 | [向量适配器](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |
