@@ -4,7 +4,7 @@
 
 | 批次 | 范围 | 需要注意的条件 |
 |---|---|---|
-| [B09](development/roadmap/B09.md) | 数据恢复 | PostgreSQL ↔ H2 停写切换，反向只同步活动修订和删除。Windows 目录同步实测通过，跨主机断电未验 |
+| [B09](development/roadmap/B09.md) | 数据恢复 | PostgreSQL ↔ H2 停写切换，H2 到 PostgreSQL 只同步活动修订和删除。Windows 目录同步实测通过，跨主机断电未验 |
 | [B10](development/roadmap/B10.md) | 限流与授权 | 在共享数据库中验证配额，外部模型已经消耗的调用无法撤销 |
 | [B11](development/roadmap/B11.md) | 模块与 SPI | 非 JDBC 文件队列支持单写者和已发布文本。审批和事务任务使用 H2 或 PostgreSQL |
 | [B12](development/roadmap/B12.md) | 任务检索 | 自动 Lucene 投影适用于 H2。高级检索按授权过滤后精确计算 |
@@ -15,11 +15,24 @@
 
 ## 复查进度
 
-52 项中 50 项通过。原来 13 个缺口中的 05、06、11、16、24、26、31、32、33、35、38 已有实测证据。08 需要独立故障域和真实断电设备。41 的完整托管结果仍须核对。
+**52 项中 50 项通过，2 项保留。** 原来 13 个缺口中的 05、06、11、16、24、31、32、33、35、38、41 已通过对应验收。
 
-- 独立目录 a649b21 执行 JDK 25 离线 clean verify，229 项通过，未跳过。后续 V13 双向迁移、配额回滚和备份使用定向回归。
+- 08 需要独立故障域和真实断电设备。同机容器恢复不能验证跨物理主机容灾。
+- 26 的 Linux 托管基准通过。Windows 同一版本默认配置连续两轮未能同时满足独立与任务检索的性能门槛，详见下表。
+
+- 独立目录 bea81f5 执行 JDK 25 离线 clean verify，233 项通过，未跳过。后续向量块、授权撤销、投影及旧索引重开 16 项定向测试通过。
 - da5d7e7 的 Windows 标准包和 H2 包在本地通过原生加载、SDK、CLI、授权、备份恢复和临时密钥验签。拍摄图从 7/8 到 8/8 源于修正一处错误标注，不代表模型升级。
-- 专用验收分支 da5d7e7 的 [平台包](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837860)、[离线套件](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837872)、[开发环境](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838066) 和[向量服务](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837896)通过。[检索与打包契约](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838524)通过覆盖率步骤。未执行正式发布。
+## GitHub 非发布 CI
+
+专用分支 `acceptance/b17-20261214` 的代码提交 `544a304` 五组通过。以下记录仅对应该提交，后续本地证据文档不在该次构建中。
+
+| 工作流 | 验证范围 | 结果 |
+|---|---|---|
+| [平台包](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333058491) | Windows x64、Linux x64 和 ARM64 | 通过 |
+| [向量服务](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333054607) | Milvus、Qdrant、Elasticsearch | 通过 |
+| [离线套件](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333130889) | Linux amd64、ARM64 导入及重建后检索 | 通过 |
+| [开发环境](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333054629) | Windows、Linux、快速入门 | 通过 |
+| [检索与发行契约](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333054656) | 性能、覆盖率、API、H2、Java 客户端、PDF、表格和跨进程限流 | 通过 |
 
 ## 十万分块检索
 
@@ -30,7 +43,7 @@
 | 独立 | 572.53 / 8.95 | 9.56 / 6.30 | 23.01 | 486.6 | 288/300 |
 | 任务 | 180.64 / 15.02 | 14.52 / 5.26 | 20.88 | 637.2 | 290/300 |
 
-任务图在该次运行建图耗时 62.25 秒。Windows 上同版本一次预热后任务并发 P95 达 33.70 ms，超过 24.68 ms 的历史门槛。首次访问、建图和并发尾延迟均应在部署机器上复测。可从 [B13](development/roadmap/B13.md) 下载指标并重放判定。
+任务图在该次运行建图耗时 62.25 秒。Windows 上同版本一次预热后任务并发 P95 达 33.70 ms，超过 24.68 ms 的历史门槛。Windows 默认模式没有显式预热，独立链路一次仅 187.2 QPS、并发 P95 68.09 ms，未通过历史门槛。相同默认配置复测独立链路 805.4 QPS，但任务链路仅 270.3 QPS、并发 P95 49.98 ms。两轮均未同时通过，不能对调两轮数据。首次访问、建图和并发尾延迟均应在部署机器上复测。可从 [B13](development/roadmap/B13.md) 下载指标并重放判定。
 
 ## 如何解读测试
 
@@ -41,7 +54,7 @@
 
 ## Scope for English readers
 
-The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Native Linux ARM64 ran on a hosted runner. Multi-host outages and physical power loss remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
+The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. All five non-release workflows passed at 544a304, including native Linux ARM64. Two of 52 findings remain open. Windows concurrency results varied across repeated runs. Multi-host outages and physical power loss remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
 
 ## 初审记录（历史快照）
 
