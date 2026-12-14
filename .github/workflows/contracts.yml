@@ -58,6 +58,22 @@ jobs:
           lib=$(find .build/client-test -name lib -type d | head -1)
           export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
+      - name: PDF recovery and table provenance against the H2 archive
+        run: |
+          python -m pip install pymupdf==2.0 pypdfium2
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-eng
+          lib=$(find .build/client-test -name lib -type d | head -1)
+          export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
+          export DOCINDEX_OCR_TESSDATA_DIR="$(dirname "$(dpkg -L tesseract-ocr-eng | grep '/eng.traineddata$' | head -1)")"
+          export DOCINDEX_OCR_LANGUAGES=eng DOCINDEX_REVIEW_POLICY=MANUAL
+          JDI_CHECK_PAGE_CACHE=1 python integrations/parsers/check_recovery.py "$lib/*"
+          python integrations/parsers/check_recovery.py "$lib/*" --blank
+          unset DOCINDEX_OCR_LANGUAGES DOCINDEX_OCR_TESSDATA_DIR
+          export DOCINDEX_PARSER=pdf-tables DOCINDEX_PARSER_REVISION=tables-v17
+          export DOCINDEX_PARSER_SCRIPT="$PWD/integrations/parsers/worker.py"
+          export DOCINDEX_PARSER_PYTHON="$(which python)"
+          python integrations/parsers/check_tables.py "$lib/*"
       - name: Verify shared quota across eight JVMs and reclaim abandoned leases
         run: |
           python scripts/release/package-release.py --platform linux-x64
