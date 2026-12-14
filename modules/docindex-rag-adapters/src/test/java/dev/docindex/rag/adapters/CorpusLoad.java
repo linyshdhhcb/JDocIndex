@@ -44,39 +44,59 @@ public final class CorpusLoad {
                         docs.put(path.getFileName().toString().replace(".md", ""), Files.readString(path));
                 }
             }
-            try (var index = RagIndex.open(root.resolve("memory"), "quality", MODEL, MemoryVectors::new)) {
-                for (var doc : docs.entrySet()) index.put(doc.getKey(), 1, doc.getValue(), Splitters.structured(384));
-                System.out.println("docs=" + docs.size() + " passages=" + index.stats().passages());
-                var translations = new HashMap<String, String>();
-                for (String row : Files.readAllLines(Path.of("benchmarks/evaluation/technical-terms.tsv"))) {
-                    var pair = row.split("\t", 2);
-                    translations.put(pair[0], pair[1]);
+            try (var http = HttpClient.newHttpClient()) {
+                var models = new ArrayList<>(List.of(MODEL, EmbeddingModel.characterNgrams(512)));
+                String endpoint = System.getenv("DOCINDEX_TEST_OLLAMA_URL");
+                if (endpoint != null) {
+                    var api = new dev.docindex.http.json.JsonEndpoint(URI.create(endpoint).resolve("/v1/"),
+                            http, null, Duration.ofSeconds(60), 2);
+                    models.add(dev.docindex.embedding.openai.OpenAiModels.open(api, "all-minilm:22m", "test", 384, 16));
                 }
-                var expand = Bm25.glossary(translations);
-                for (var mode : List.of("bm25", "vector", "hybrid", "lexical-heavy", "glossary")) {
-                    double reciprocal = 0;
-                    var ranks = new ArrayList<Integer>();
-                    for (var sample : CASES) {
-                        if (!docs.get(sample.file).contains(sample.evidence)) throw new AssertionError(sample.file);
-                        boolean glossary = mode.equals("glossary");
-                        var hits = index.search(glossary ? expand.apply(sample.query) : sample.query,
-                                10, 50, mode.equals("bm25") || glossary ? 0 : 1,
-                                mode.equals("vector") ? 0 : mode.equals("lexical-heavy") ? 10 : 1, List.of(), null);
-                        int rank = 0;
-                        for (int i = 0; i < hits.size(); i++) {
-                            var p = hits.get(i).passage();
-                            if (p.source().equals(sample.file) && p.text().contains(sample.evidence)) {
-                                rank = i + 1;
-                                reciprocal += 1.0 / rank;
-                                break;
-                            }
+                for (var model : models) {
+                    int dim = model.dimensions();
+                    try (var index = RagIndex.open(root.resolve("memory" + dim), "quality", model, MemoryVectors::new)) {
+                        for (var doc : docs.entrySet()) index.put(doc.getKey(), 1, doc.getValue(), Splitters.structured(384));
+                        System.out.println("model=" + model.identity() + " dim=" + dim + " docs=" + docs.size() + " passages=" + index.stats().passages());
+                        var translations = new HashMap<String, String>();
+                        for (String row : Files.readAllLines(Path.of("benchmarks/evaluation/technical-terms.tsv"))) {
+                            var pair = row.split("\t", 2);
+                            translations.put(pair[0], pair[1]);
                         }
-                        ranks.add(rank);
+                        var expand = Bm25.glossary(translations);
+                        for (var mode : List.of("bm25", "vector", "hybrid", "lexical-heavy", "glossary", "expanded-hybrid")) {
+                            double reciprocal = 0;
+                            var ranks = new ArrayList<Integer>();
+                            for (var sample : CASES) {
+                                if (!docs.get(sample.file).contains(sample.evidence)) throw new AssertionError(sample.file);
+                                boolean glossary = mode.equals("glossary");
+                                var hits = index.search(glossary || mode.equals("expanded-hybrid") ? expand.apply(sample.query) : sample.query,
+                                        10, 50, mode.equals("bm25") || glossary ? 0 : 1,
+                                        mode.equals("vector") ? 0 : mode.endsWith("heavy") || mode.equals("expanded-hybrid") ? 10 : 1, List.of(), null);
+                                int rank = 0;
+                                for (int i = 0; i < hits.size(); i++) {
+                                    var p = hits.get(i).passage();
+                                    if (p.source().equals(sample.file) && p.text().contains(sample.evidence)) {
+                                        rank = i + 1;
+                                        reciprocal += 1.0 / rank;
+                                        break;
+                                    }
+                                }
+                                ranks.add(rank);
+                            }
+                            long hitsAtTen = ranks.stream().filter(rank -> rank > 0).count();
+                            int floor = switch (mode) {
+                                case "glossary" -> CASES.size();
+                                case "vector" -> dim == 384 ? 2 : dim == 512 ? 5 : 4;
+                                case "hybrid" -> dim == 384 ? 5 : 11;
+                                case "expanded-hybrid" -> 14;
+                                default -> 11;
+                            };
+                            if (hitsAtTen < floor)
+                                throw new AssertionError(model.identity() + " " + mode + " below " + floor + " " + ranks);
+                            System.out.printf(Locale.ROOT, "%s hits@10=%d/%d MRR@10=%.3f ranks=%s%n", mode,
+                                    ranks.stream().filter(i -> i > 0).count(), CASES.size(), reciprocal / CASES.size(), ranks);
+                        }
                     }
-                    if (mode.equals("glossary") && ranks.contains(0))
-                        throw new AssertionError("missing glossary evidence " + ranks);
-                    System.out.printf(Locale.ROOT, "%s hits@10=%d/%d MRR@10=%.3f ranks=%s%n", mode,
-                            ranks.stream().filter(i -> i > 0).count(), CASES.size(), reciprocal / CASES.size(), ranks);
                 }
             }
             var db = JdbcConnectionPool.create("jdbc:h2:file:" + root.resolve("db") + ";LOCK_TIMEOUT=15000", "sa", "");
