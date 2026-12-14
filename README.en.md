@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[中文](README.md) · **English** · [Quickstart](docs/quickstart.md) · [Design](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
+[中文](README.md) · **English** · [Quickstart](docs/quickstart.md) · [Modules](#modules) · [Benchmarks](docs/benchmarks.md)
 
 </div>
 
@@ -51,13 +51,39 @@ The demo removes its temporary containers and volumes on exit. [Keep the service
 
 </details>
 
-## From one file to a changing collection
+## Modules
 
-**How do I handle scans and tables?** Start with Xberg for text extraction. Add [OCR and layout parsing](integrations/parsers/README.md) for image-only slides, tables across pages or multi-column PDFs. [Exclude repeated headers by location](docs/development/p2-acceptance.md) while keeping identical words in the body.
+Already have a vector store? Use extraction and chunking on their own. Already have text? Start with `docindex-rag`. Add a job store when you need revision tracking and review.
 
-**How do I keep the paragraph around a match?** [Parent-child chunking](examples/consumer/RagConsumer.java) matches short passages and links them to larger sections. Structural, recursive and semantic splitters are also available. Use BM25 for identifiers, add vectors for natural language and [combine the rankings with RRF](docs/development/rag.md) before optional reranking.
+| Module | What it does |
+| --- | --- |
+| [Parsing](integrations/parsers/README.md) | Start with Xberg. Add OCR for scans, cross-page tables, PDF column ordering or PPTX chart extraction. |
+| [Cleaning and export](docs/development/p2-acceptance.md) | Exclude reviewed headers, footers, watermarks and contents by location. Export Markdown, JSONL and a quality report. |
+| [Chunking and provenance](examples/consumer/RagConsumer.java) | Choose structural, recursive, semantic, parent-child or custom splits. Keep source spans and look up the parent of a matching passage. |
+| [Hybrid retrieval](docs/development/rag.md) | Match identifiers with BM25, retrieve related wording with vectors, fuse ranked lists with weighted RRF and optionally rerank. Plug in your own stores and models. |
+| [Search acceleration](integrations/lucene/README.md) | Optionally maintain a Lucene HNSW index as revisions go live. Exact search remains available. |
+| [Jobs and publication](docs/jdbc-jobs.md) | Manage snapshots, incremental scans, retries, review and publication with H2 or PostgreSQL. Readers see the active revision until its replacement goes live. |
+| [Access and operations](docs/shared-authorization.md) | Manage credentials and source permissions centrally. Back up and restore data, and collect [Prometheus metrics and traces](integrations/observability/README.md). |
 
-**What happens while a manual is being updated?** The [job pipeline](docs/jdbc-jobs.md) snapshots the input and flags missing pages, truncation and OCR failures. Readers continue searching the active revision until the next one passes its checks and is published.
+<details>
+<summary><strong>Developer index · 13 default Maven modules and 3 optional modules</strong></summary>
+
+[Architecture](docs/architecture.md) · [Maven example](examples/maven-host/pom.xml)
+
+| Source modules | Responsibility and build options |
+| --- | --- |
+| [`docindex-api`](docindex-api) · [`docindex-core`](docindex-core) · [`docindex-parser-xberg`](docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
+| [`docindex-rag`](docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
+| [`docindex-embedding-ollama`](docindex-embedding-ollama) · [`docindex-rag-adapters`](docindex-rag-adapters) | Ollama, compatible embedding endpoints, vector stores and HTTP reranking |
+| [`docindex-task-api`](docindex-task-api) · [`docindex-task-jdbc`](docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
+| [`docindex-task-sdk`](docindex-task-sdk) | Java SDK, CLI and HTTP server |
+| [`docindex-store-postgres`](docindex-store-postgres) · [`docindex-job-dbscheduler`](docindex-job-dbscheduler) · [`docindex-app`](docindex-app) | PostgreSQL store, persistent scheduling and application wiring |
+| [`docindex-bom`](docindex-bom) | Maven dependency version management |
+| [`docindex-parser-office`](docindex-parser-office) | Excel cell evidence and formula cache checks · `-Poffice` |
+| [`docindex-pdf-evidence`](docindex-pdf-evidence) | PDF blank pages, columns and highlight coordinates · `-Ppdf-evidence` |
+| [`docindex-lucene`](integrations/lucene) | Incremental HNSW indexing · `-Plucene` |
+
+</details>
 
 ## How fast is search over 100,000 chunks?
 

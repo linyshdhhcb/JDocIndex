@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**中文** · [English](README.en.md) · [快速入门](docs/quickstart.md) · [架构](docs/architecture.md) · [实测报告](docs/benchmarks.md)
+**中文** · [English](README.en.md) · [快速入门](docs/quickstart.md) · [功能模块](#功能模块) · [实测报告](docs/benchmarks.md)
 
 </div>
 
@@ -51,13 +51,39 @@ python scripts/demo.py
 
 </details>
 
-## 从一份文件到持续更新的知识库
+## 功能模块
 
-**扫描页和复杂表格怎么读？** 默认用 Xberg 提取正文。遇到纯图片幻灯片、跨页表格或双栏 PDF，可选用 [OCR 和版面解析](integrations/parsers/README.md)。对页眉、水印等重复内容，可以[按页和位置排除](docs/development/p2-acceptance.md)，保留正文里的同名文字。
+已有向量库？可以只用解析和分块。已有文本？可以直接用 `docindex-rag` 做检索。需要管理文档更新和审核时，再接入任务库。
 
-**搜到一句话，怎样保留上下文？** [父子分块](examples/consumer/RagConsumer.java)用小段匹配问题，再关联到更完整的段落。也可以按结构、递归或语义切分。产品编号适合 BM25，自然语言问题可以加入向量召回，用 [RRF 融合和重排](docs/development/rag.md)调整结果顺序。
+| 模块 | 能做什么 |
+| --- | --- |
+| [文档解析](integrations/parsers/README.md) | 默认使用 Xberg。按需启用扫描件 OCR、跨页表格提取、PDF 分栏和 PPTX 图表解析。 |
+| [清洗与导出](docs/development/p2-acceptance.md) | 按位置排除已复核的页眉、页脚、水印和目录，导出 Markdown、JSONL 和质量报告。 |
+| [分块与定位](examples/consumer/RagConsumer.java) | 支持结构化、递归、语义、父子和自定义分块。保留原文区间，用小段匹配问题，回查上层段落。 |
+| [混合检索](docs/development/rag.md) | 用 BM25 匹配编号，用向量召回相关表述，按权重融合多路排名，再按需重排。支持自定义存储和模型。 |
+| [索引加速](integrations/lucene/README.md) | 可选 Lucene HNSW，随已发布版本增量更新，保留精确检索路径。 |
+| [任务与发布](docs/jdbc-jobs.md) | H2 或 PostgreSQL 管理快照、增量扫描、重试、复核和发布。新版发布前，读者仍能搜索当前版本。 |
+| [权限与运维](docs/shared-authorization.md) | 集中管理访问凭据和来源权限，支持备份恢复、[Prometheus 指标和链路追踪](integrations/observability/README.md)。 |
 
-**手册更新，读者会搜到半份新版吗？** [任务链路](docs/jdbc-jobs.md)先冻结输入，记录缺页、截断和 OCR 失败。新版通过检查并发布前，读者仍然检索已生效的版本。
+<details>
+<summary><strong>开发者索引 · 13 个默认 Maven 模块，3 个可选模块</strong></summary>
+
+[查看架构图](docs/architecture.md) · [Maven 接入示例](examples/maven-host/pom.xml)
+
+| 源码模块 | 职责与构建选项 |
+| --- | --- |
+| [`docindex-api`](docindex-api) · [`docindex-core`](docindex-core) · [`docindex-parser-xberg`](docindex-parser-xberg) | 文档契约、清洗与 Xberg 解析 |
+| [`docindex-rag`](docindex-rag) | 独立分块、检索与存储 SPI，无第三方运行时依赖 |
+| [`docindex-embedding-ollama`](docindex-embedding-ollama) · [`docindex-rag-adapters`](docindex-rag-adapters) | Ollama、兼容嵌入接口、向量库与 HTTP 重排 |
+| [`docindex-task-api`](docindex-task-api) · [`docindex-task-jdbc`](docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |
+| [`docindex-task-sdk`](docindex-task-sdk) | Java SDK、CLI 与 HTTP 服务 |
+| [`docindex-store-postgres`](docindex-store-postgres) · [`docindex-job-dbscheduler`](docindex-job-dbscheduler) · [`docindex-app`](docindex-app) | PostgreSQL 存储、持久化调度与应用组装 |
+| [`docindex-bom`](docindex-bom) | 统一 Maven 依赖版本 |
+| [`docindex-parser-office`](docindex-parser-office) | Excel 单元格证据与公式缓存检查 · `-Poffice` |
+| [`docindex-pdf-evidence`](docindex-pdf-evidence) | PDF 空白页检查、分栏与高亮坐标 · `-Ppdf-evidence` |
+| [`docindex-lucene`](integrations/lucene) | 增量 HNSW 索引 · `-Plucene` |
+
+</details>
 
 ## 十万分块，检索快了多少？
 
