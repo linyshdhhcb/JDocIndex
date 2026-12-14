@@ -10,6 +10,13 @@ import java.util.Map;
 public interface PdfBlankPageVerifier {
     String version();
 
+    @FunctionalInterface
+    interface PageReader { void read(int page, Path raster) throws IOException; }
+
+    /** Return false without invoking the reader if rasterization is unavailable. */
+    default boolean renderPages(Path source, int count, List<Integer> pages, Path directory, PageReader reader)
+            throws IOException { return false; }
+
     /**
      * Page number to column hints. Positive entries give one UTF-16 space offset per nonblank line.
      * A negative first entry encodes [-columnCount, firstNonblankRow, rowCount, ...spaceOffsets].

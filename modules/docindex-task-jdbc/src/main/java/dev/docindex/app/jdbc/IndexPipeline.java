@@ -223,6 +223,6 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         if (excelProvider != null) {
             base += "-" + excelProvider;
         }
-        return ocr.enabled() ? base + "-pdf-text-first1-deskew1-tesseract-" + ocr.digest() : base;
+        return ocr.enabled() ? base + "-pdf-text-first2-deskew1-tesseract-" + ocr.digest() : base;
     }
 }

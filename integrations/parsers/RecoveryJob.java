@@ -23,9 +23,9 @@ public class RecoveryJob {
             db = local;
         }
         var parser = IndexPipeline.fromEnvironment();
-        if (parser.external() == null || !parser.external().backend().equals("pdf-recover"))
-            throw new IllegalArgumentException("Select pdf-recover");
-        var options = new JDocIndex.Options(256, parser.policy(), null, "eng", false, parser.external());
+        if (!parser.ocr().enabled() && (parser.external() == null || !parser.external().backend().equals("pdf-recover")))
+            throw new IllegalArgumentException("Configure Xberg OCR or select pdf-recover");
+        var options = new JDocIndex.Options(256, parser.policy(), parser.ocr().tessdata(), "eng", false, parser.external());
         var config = new JDocIndex.Config("test-" + java.util.UUID.randomUUID(), root, URI.create("http://localhost"), "local", options);
         var model = EmbeddingModel.characterNgrams(128);
         JDocIndex.migrate(db);

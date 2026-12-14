@@ -12,6 +12,30 @@ import java.util.Set;
 /** Positive blank-page evidence and optional two-column geometry in the parser JVM. */
 public final class PdfBoxBlankPageVerifier implements PdfBlankPageVerifier {
     @Override
+    public boolean renderPages(Path source, int count, java.util.List<Integer> pages, Path directory, PageReader reader)
+            throws IOException {
+        try (var pdf = Loader.loadPDF(source.toFile())) {
+            if (pdf.isEncrypted() || pdf.getNumberOfPages() != count) throw new IOException("PDF count mismatch");
+            var renderer = new org.apache.pdfbox.rendering.PDFRenderer(pdf);
+            renderer.setSubsamplingAllowed(true);
+            for (int number : pages) {
+                var box = pdf.getPage(number - 1).getCropBox();
+                float scale = Math.min(3f, 3200f / Math.max(box.getWidth(), box.getHeight()));
+                if (!(scale > 0 && box.getWidth() > 0 && box.getHeight() > 0)) throw new IOException("Invalid page");
+                var png = java.nio.file.Files.createTempFile(directory, "ocr-", ".png");
+                try {
+                    var image = renderer.renderImage(number - 1, scale, org.apache.pdfbox.rendering.ImageType.GRAY);
+                    if (!javax.imageio.ImageIO.write(image, "png", png.toFile())) throw new IOException("PNG unavailable");
+                    reader.read(number, png);
+                } finally {
+                    java.nio.file.Files.deleteIfExists(png);
+                }
+            }
+            return true;
+        }
+    }
+
+    @Override
     public String version() {
         return "pdfbox-3.0.5-empty1-columns2";
     }

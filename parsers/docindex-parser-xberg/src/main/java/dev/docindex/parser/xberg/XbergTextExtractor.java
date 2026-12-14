@@ -97,7 +97,18 @@ public final class XbergTextExtractor {
             // Empty scans and mixed pages still use the configured local OCR pipeline.
             try {
                 var candidate = extract(snapshot, markdownConfig(null, List.of(), false), true);
-                var pages = XbergPdfPages.map(candidate);
+                var pages = XbergPdfPages.map(snapshot, candidate);
+                if (attempt != null && pages != null) {
+                    var result = PdfRecovery.recover(snapshot, attempt, pages, candidate.content(),
+                            XbergDiagnostics.map(candidate, java.util.Optional.empty()), png -> {
+                                try {
+                                    return extract(png, markdownConfig(tessdata, languages, true), false).content();
+                                } catch (EmptyTextException empty) {
+                                    return "";
+                                }
+                            });
+                    if (result != null) return result;
+                }
                 if (pages != null && pages.expectedPages() > 0 && pages.pages().size() == pages.expectedPages()
                         && pages.pages().stream().allMatch(p -> p.state() == PdfPageCoverage.State.PROCESSED_NONEMPTY
                                 && p.markdownRange() != null)

@@ -41,6 +41,6 @@ if __name__ == "__main__":
                 if len(pages) != len(doc) or any(p["number"] != i for i, p in enumerate(pages, 1)):
                     raise ValueError("page provenance mismatch")
                 if all(page.get_text().strip() for page in doc) and any(
-                        w["source"] == "pdf-recover" for w in data["diagnostics"]["warnings"]):
+                        w["source"] in ("pdf-recover", "xberg-local") for w in data["diagnostics"]["warnings"]):
                     raise ValueError("unexpected OCR retry")
                 print(len(pages), "pages", data["conclusion"], flush=True)
