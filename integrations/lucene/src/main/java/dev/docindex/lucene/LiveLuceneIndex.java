@@ -130,12 +130,34 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
             }
             for (var entry : previous.entrySet()) {
                 var key = entry.getKey();
-                if (key.startsWith(PREFIX) && !entry.getValue().equals(next.get(key)))
+                if (key.startsWith(PREFIX) && !next.containsKey(key))
                     writer.deleteDocuments(new Term("source", key.substring(PREFIX.length())));
             }
-            for (var entry : next.entrySet()) {
-                if (!entry.getValue().equals(previous.get(entry.getKey())))
-                    added += append(writer, entry.getKey().substring(PREFIX.length()), entry.getValue());
+            try (var old = DirectoryReader.indexExists(fs) ? DirectoryReader.open(fs) : null) {
+                for (var entry : next.entrySet()) {
+                    if (entry.getValue().equals(previous.get(entry.getKey()))) continue;
+                    String source = entry.getKey().substring(PREFIX.length());
+                    Map<Integer,String> slots = new HashMap<>();
+                    if (old != null && previous.containsKey(entry.getKey())) {
+                        var term = new Term("source", source);
+                        var fields = old.storedFields();
+                        for (var leaf : old.leaves()) {
+                            var docs = leaf.reader().postings(term);
+                            if (docs == null) continue;
+                            var live = leaf.reader().getLiveDocs();
+                            for (int id = docs.nextDoc(); id != Integer.MAX_VALUE; id = docs.nextDoc()) {
+                                if (live != null && !live.get(id)) continue;
+                                var doc = fields.document(leaf.docBase + id);
+                                slots.put(doc.getField("ordinal").numericValue().intValue(), doc.get("digest"));
+                            }
+                        }
+                        if (slots.containsValue(null)) {
+                            writer.deleteDocuments(term);
+                            slots.clear();
+                        }
+                    }
+                    added += append(writer, source, entry.getValue(), slots);
+                }
             }
             if (!tag.equals(current())) throw new StaleBuild();
             next.put("jdi.scope", scope);
@@ -158,10 +180,11 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
         }
     }
 
-    private int append(IndexWriter writer, String source, String version) throws SQLException, IOException {
+    private int append(IndexWriter writer, String source, String version, Map<Integer,String> slots) throws SQLException, IOException {
         int cursor = -1;
         int count = 0;
         while (true) {
+            int fetched = 0;
             var page = new ArrayList<org.apache.lucene.document.Document>();
             try (var c = db.getConnection(); var s = c.prepareStatement(tasks ? """
                     SELECT seq,COALESCE(v.data,e.embedding) FROM jdi_entry_v1 e LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload WHERE job_id=? AND seq>? ORDER BY seq LIMIT 1024
@@ -181,13 +204,23 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
                 try (var rows = s.executeQuery()) {
                     while (rows.next()) {
                         cursor = rows.getInt(1);
-                        page.add(LuceneProjection.document(source, cursor, rows.getBytes(2)));
+                        fetched++;
+                        var bytes = rows.getBytes(2);
+                        var previous = slots.remove(cursor);
+                        if (previous != null) {
+                            if (previous.equals(LuceneProjection.fingerprint(bytes))) continue;
+                            writer.deleteDocuments(new Term("slot", source + ":" + cursor));
+                        }
+                        page.add(LuceneProjection.document(source, cursor, bytes));
                     }
                 }
             }
             for (var document : page) writer.addDocument(document);
             count += page.size();
-            if (page.size() < 1024) return count;
+            if (fetched < 1024) {
+                for (int id : slots.keySet()) writer.deleteDocuments(new Term("slot", source + ":" + id));
+                return count;
+            }
         }
     }
 

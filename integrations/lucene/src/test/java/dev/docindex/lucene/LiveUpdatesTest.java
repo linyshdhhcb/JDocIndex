@@ -14,6 +14,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LiveUpdatesTest {
+    @Test void delta(@TempDir Path root) throws Exception {
+        var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
+        try {
+            JdbcRagIndex.install(db);
+            var index = new JdbcRagIndex(db, "tenant", "docs", EmbeddingModel.characterNgrams(64), (t,c,s,a) -> true);
+            var split = Splitters.recursive(4);
+            try (var live = LiveLuceneIndex.rag(db, index, root)) {
+                int rev = 0;
+                for (var text : java.util.List.of("aaaabbbbcccc", "aaaaddddcccc", "aaaadddd", "ddddaaaa")) {
+                    index.put("pump", ++rev, text, split);
+                    live.refresh();
+                    assertEquals(new int[]{3,4,4,6}[rev-1], live.indexedChunks());
+                    assertEquals(text.length()/4, live.nearest(EmbeddingModel.characterNgrams(64).embed(java.util.List.of(text)).getFirst(), 8).size());
+                }
+            }
+        } finally { db.dispose(); }
+    }
+
     @Test void concurrentReplacements(@TempDir Path root) throws Exception {
         var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
         try {

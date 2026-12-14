@@ -105,6 +105,14 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         }
     }
 
+    static String fingerprint(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     static Document document(String source, int ordinal, byte[] bytes) throws IOException {
         if (bytes.length == 0 || bytes.length % 4 != 0 || bytes.length > 4096)
             throw new IOException("expected 1 to 1024 float dimensions");
@@ -113,6 +121,8 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         var doc = new Document();
         doc.add(new StringField("source", source, Field.Store.YES));
         doc.add(new StoredField("ordinal", ordinal));
+        doc.add(new StringField("slot", source + ":" + ordinal, Field.Store.NO));
+        doc.add(new StoredField("digest", fingerprint(bytes)));
         doc.add(new KnnFloatVectorField("v", vector, VectorSimilarityFunction.COSINE));
         return doc;
     }
