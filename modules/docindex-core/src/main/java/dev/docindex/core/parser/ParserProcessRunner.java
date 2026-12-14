@@ -97,7 +97,10 @@ public final class ParserProcessRunner {
                 Thread.startVirtualThread(err);
                 stdin.close();
                 awaitExit(process, descendants, deadline, timeout);
-                if (descendants.stream().anyMatch(ProcessHandle::isAlive)) {
+                // A native helper may exit just after the parent. Bound its grace
+                // period by the original deadline and still reject a leaked child.
+                if (!awaitStopped(() -> descendants.stream().anyMatch(ProcessHandle::isAlive),
+                        Math.min(deadline, System.nanoTime() + DESCENDANT_GRACE_NANOS))) {
                     throw new IOException("Parser process exited with a running descendant");
                 }
                 return new Result(process.exitValue(), log(out, deadline, timeout), log(err, deadline, timeout));
