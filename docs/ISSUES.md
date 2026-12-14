@@ -2,12 +2,12 @@
 
 [52 项工程审查及验收状态](acceptance.md)和本表使用独立编号。
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **46 项**，未完成 **4 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **47 项**，未完成 **3 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 17 | 2 |
-| 🟠 P1 | 28 | 26 | 2 |
+| 🟠 P1 | 28 | 27 | 1 |
 | 🟡 P2 | 3 | 3 | 0 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -42,8 +42,8 @@
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | [Linux 运行手册](development/p4-release.md)的内置 ONNX 发行包在 Linux x64、glibc 2.36、JDK 25 的断网 Docker 容器内通过 check-host 和实际文档处理。仅覆盖 WSL2 Linux x64，不包含 ARM64 或 musl。 | 🔴 P0 | 是 |
 | 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/release/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
-| 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
-| 10 | 内网环境如何一次性准备所有依赖和模型？ | [内网包](development/offline-kit.md)已在 Linux amd64 实测导出、删除临时镜像、导入、禁止拉取启动、提交、复核、发布及重建后检索。ARM64 另见 #09。 | 🟠 P1 | 是 |
+| 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。[GitHub 原生 ARM64 验收](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49321580151/job/151766050670)已通过打包、主机检查、CLI 和 SDK。部署前运行 `python3 check-host.py`，不承诺覆盖所有国产机型，暂不支持 LoongArch、SW64。 | 🟠 P1 | 是 |
+| 10 | 内网环境如何一次性准备所有依赖和模型？ | [内网包](development/offline-kit.md)已在 [Linux amd64 和 ARM64](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837872) 实测导出、删除临时镜像、导入、禁止拉取启动、提交、复核、发布及重建后检索。ARM64 另见 #09。 | 🟠 P1 | 是 |
 
 ## Java SDK 与开发者接入
 
