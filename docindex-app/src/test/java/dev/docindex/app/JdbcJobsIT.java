@@ -14,6 +14,22 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcJobsIT {
+    @Test void retryBudget(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
+        JDocIndex.migrateJobs(db);
+        var jobs = JDocIndex.jobs(db, root, "tenant", "docs", JDocIndex.Options.defaults(),
+                EmbeddingModel.characterNgrams(128));
+        var id = jobs.submit("manual", "first", Files.writeString(root.resolve("sample.txt"), "Pump"));
+        try (var c = db.getConnection(); var stmt = c.prepareStatement("UPDATE jdi_job_v1 SET stage='FAILED' WHERE id=?")) {
+            stmt.setObject(1, id);
+            for (int i = 0; i < 4; i++) {
+                assertEquals(1, stmt.executeUpdate());
+                assertEquals(i < 3, jobs.retry(id));
+            }
+        }
+    }
+
     @Test void reclaimExpiredWorkerAndFenceLateResult(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
@@ -85,6 +101,10 @@ class JdbcJobsIT {
         var status = first.status(id);
         assertEquals("REVIEW_REQUIRED", status.state());
         assertTrue(status.total() > 1);
+        assertEquals(id, first.submit("pump", "same", file));
+        assertThrows(IllegalArgumentException.class, () -> first.submit("different", "same", file));
+        assertFalse(first.review(id, status.qualityHash(), "operator", false));
+        assertFalse(first.review(id, status.qualityHash(), "operator", false, " "));
         assertFalse(first.review(id, "bad", "operator", true));
         assertTrue(client.review(id, status.qualityHash(), "operator", true));
         assertEquals(issued.id().toString(), client.status(id).reviewer());

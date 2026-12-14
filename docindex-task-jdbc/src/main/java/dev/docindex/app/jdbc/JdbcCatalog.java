@@ -219,9 +219,15 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     }
 
     public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
-        var jobs = job(id);
+        return review(job(id), id, hash, actor, request, approve, reason);
+    }
+
+    static Review review(JdbcJobs jobs, UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
         return jobs.checked(id, JOB_REVIEW, c -> {
             lock(c, id);
+            if (!approve && reason == null || reason != null &&
+                    (reason.isBlank() || reason.length() > 1024 || reason.indexOf(0) >= 0))
+                throw new IllegalArgumentException("invalid review reason");
             var old = decision(c, id);
             Objects.requireNonNull(request, "request");
             String principal = jobs.actor(actor);
@@ -254,7 +260,10 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     }
 
     public Recovery retry(UUID id, String request, String actor) throws SQLException {
-        var jobs = job(id);
+        return retry(job(id), id, request, actor);
+    }
+
+    static Recovery retry(JdbcJobs jobs, UUID id, String request, String actor) throws SQLException {
         return jobs.checked(id, JOB_RETRY, c -> {
             lock(c, id);
             String principal = jobs.actor(actor);

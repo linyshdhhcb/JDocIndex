@@ -161,6 +161,8 @@ final class IndexHttpServer implements AutoCloseable {
                             var body = json(x);
                             String decision = field(body,"decision");
                             if (!List.of("APPROVE","REJECT").contains(decision)) throw new IllegalArgumentException();
+                            if (body.hasNonNull("reason") && !body.path("reason").isTextual())
+                                throw new IllegalArgumentException("invalid review reason");
                             reply(x, 200, index.review(id, field(body,"reportHash"), field(body,"actor"),
                                     header(x,"Idempotency-Key"), decision.equals("APPROVE"), body.path("reason").asText(null)));
                         }

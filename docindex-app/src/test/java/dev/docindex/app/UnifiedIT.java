@@ -169,6 +169,8 @@ class UnifiedIT {
                     assertEquals(index.search("docs", "pressure", 1), reopened.search("docs", "pressure", 1));
                 }
             }
+            assertEquals("UNCHANGED", index.submit("docs", "pump", "repeat", input).status());
+            Files.writeString(input, "Rated pressure 2.00 bar.");
             var another = index.submit("docs", "pump", "next", input);
             assertEquals("CANCELLED", index.cancel(another.jobId()));
             assertTrue(index.getJob(id).active());

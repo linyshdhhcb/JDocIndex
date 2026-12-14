@@ -52,8 +52,11 @@ public final class JdbcScan implements ScanFiles.Session {
                  var r = s.executeQuery()) { return r.next() ? r.getLong(1) : 0L; }
         });
         long generation = previous;
+        boolean created = false;
         if (previous == 0) {
-            var job = jobs.accept(key, id + ":" + key, snapshot, pipeline, UUID.randomUUID());
+            UUID proposed = UUID.randomUUID();
+            var job = jobs.accept(key, id + ":" + key, snapshot, pipeline, proposed);
+            created = proposed.equals(job);
             generation = JdbcCatalog.generation(jobs, job);
         }
         long revision = generation;
@@ -61,7 +64,7 @@ public final class JdbcScan implements ScanFiles.Session {
             update(c, "DELETE FROM jdi_scan_v1 WHERE scan_scope=? AND src=?", scope, key);
             return update(c, "INSERT INTO jdi_scan_v1 VALUES(?,?,?,?)", scope, key, revision, id);
         });
-        return previous == 0;
+        return created;
     }
 
     public TaskBackend.Scan complete(int size) throws SQLException {

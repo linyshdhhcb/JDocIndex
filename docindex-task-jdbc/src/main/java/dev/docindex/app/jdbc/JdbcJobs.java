@@ -237,6 +237,11 @@ public final class JdbcJobs {
                 return tx(c -> {
                     require(c, source, input == null ? Action.JOB_DELETE : Action.JOB_SUBMIT);
                     profile(c, true);
+                    // Serialize request keys across the job and alias tables.
+                    try (var lock = sql(c, "SELECT scope_id FROM jdi_profile_v1 WHERE scope_id=? FOR UPDATE", scope);
+                         var row = lock.executeQuery()) {
+                        if (!row.next()) throw new SQLException("missing profile");
+                    }
                     try (var s = sql(c, """
                             SELECT j.* FROM jdi_alias_v1 a JOIN jdi_job_v1 j ON j.id=a.job_id
                             WHERE a.scope_id=? AND a.operation=? AND a.request_id=?
@@ -259,6 +264,22 @@ public final class JdbcJobs {
                         }
                     }
                     long generation = lockHead(c, source) + 1;
+                    if (input != null && generation > 1) {
+                        try (var stmt = sql(c, """
+                                SELECT j.id,j.stage FROM jdi_job_v1 j JOIN jdi_head_v1 h
+                                  ON j.scope_id=h.scope_id AND j.src=h.src AND j.generation=h.generation
+                                WHERE j.scope_id=? AND j.src=? AND j.input_hash=? AND j.input_name=? AND j.pipeline=?
+                                  AND (j.stage IN ('READY','RUNNING','REVIEW_REQUIRED')
+                                      OR (j.stage='PUBLISHED' AND h.active_id=j.id))
+                                """, scope, source, hash, name, pipeline); var row = stmt.executeQuery()) {
+                            if (row.next()) {
+                                UUID existing = row.getObject(1, UUID.class);
+                                update(c, "INSERT INTO jdi_alias_v1 VALUES(?,'INGEST',?,?,?)", scope, request, existing,
+                                        "PUBLISHED".equals(row.getString(2)) ? "UNCHANGED" : "ACCEPTED");
+                                return existing;
+                            }
+                        }
+                    }
                     if (generation == 1) {
                         update(c, "INSERT INTO jdi_head_v1 VALUES(?,?,?,NULL)", scope, source, generation);
                     } else {
@@ -312,9 +333,16 @@ public final class JdbcJobs {
     String actor(String supplied) { return session == null ? key(supplied) : session.principal().toString(); }
 
     public boolean review(UUID id, String quality, String actor, boolean approve) throws SQLException {
-        return checked(id, Action.JOB_REVIEW, c -> update(c, """
-            UPDATE jdi_job_v1 SET reviewer=?,stage=? WHERE scope_id=? AND id=? AND quality=? AND stage='REVIEW_REQUIRED'
-            """, actor(actor), approve ? "READY" : "REJECTED", scope, id, quality) == 1);
+        return review(id, quality, actor, approve, null);
+    }
+
+    public boolean review(UUID id, String quality, String actor, boolean approve, String reason) throws SQLException {
+        try {
+            JdbcCatalog.review(this, id, quality, actor, UUID.randomUUID().toString(), approve, reason);
+            return true;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     public boolean cancel(UUID id) throws SQLException {
@@ -325,8 +353,12 @@ public final class JdbcJobs {
     }
 
     public boolean retry(UUID id) throws SQLException {
-        return checked(id, Action.JOB_RETRY, c -> update(c, "UPDATE jdi_job_v1 SET stage='READY' WHERE scope_id=? AND id=? AND stage='FAILED'",
-                scope, id) == 1);
+        try {
+            JdbcCatalog.retry(this, id, UUID.randomUUID().toString(), "sdk");
+            return true;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     private static final String READY = "(stage='READY' OR (stage='RUNNING' AND lease_end<CURRENT_TIMESTAMP))";
