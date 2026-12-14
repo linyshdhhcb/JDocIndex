@@ -2,7 +2,7 @@ name: Vector service contracts
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'acceptance/**']
   pull_request:
     paths:
       - "pom.xml"
