@@ -29,7 +29,10 @@ class LiveClient {
             if (expected.status() != 401) throw expected;
         }
         client.createCollection();
-        if ("1".equals(System.getenv("JDI_BUNDLE_CHECK"))) {
+        if ("1".equals(System.getenv("JDI_WPS_CHECK"))) {
+            var file = java.nio.file.Path.of(System.getenv("JDI_WPS_DOCX"));
+            verify(client, "converted.docx", java.nio.file.Files.readAllBytes(file), "wps-docx");
+        } else if ("1".equals(System.getenv("JDI_BUNDLE_CHECK"))) {
             for (String ext : new String[]{"zip", "epub", "wps", "eml", "ofd"}) {
                 var file = java.nio.file.Path.of(System.getenv("JDI_SAMPLE_ROOT"), "sample." + ext);
                 verify(client, file.getFileName().toString(), java.nio.file.Files.readAllBytes(file), ext);
@@ -47,10 +50,11 @@ class LiveClient {
         var job = await(client, id, "REVIEW_REQUIRED");
         client.review(id, true, job.required("qualityReportSha256").asText(), "live-test", "known sample", "approve" + ext);
         await(client, id, "PUBLISHED");
-        var hits = client.search("pressure", 2);
-        if (!hits.get(0).required("content").asText().contains("002.75")) throw new AssertionError();
+        String query = ext.equals("wps-docx") ? System.getenv("JDI_WPS_TEXT") : "pressure";
+        var hits = client.search(query, 2);
+        if (!hits.get(0).required("content").asText().contains(ext.equals("wps-docx") ? query : "002.75")) throw new AssertionError();
         client.delete(key, "remove" + ext);
-        if (!client.search("pressure", 2).isEmpty()) throw new AssertionError("Deleted hit");
+        if (!client.search(query, 2).isEmpty()) throw new AssertionError("Deleted hit");
         System.out.println(ext + " published, retrieved and deleted");
     }
 }

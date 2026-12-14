@@ -31,3 +31,13 @@ python integrations/office/check_wps.py "lib/*" jdocindex-office:local ShortLast
 ```
 
 该检查只针对英文样本，要求至少一处连续 24 字符原文在原始文件和有来源的分块中一致。
+
+中文 WPS 验收使用[中山公开报名表](https://www.zs.gov.cn/chxq/gggs/content/post_2543070.html)和[湛江公开申报表](https://www.zhanjiang.gov.cn/zjj/gkmlpt/content/1/1974/post_1974709.html)。两份都是包含 WordDocument、WpsCustomData 与 WPS Office 标记的 OLE 文件。按以下方式验证这类中文样本。仅在可信测试环境使用，脚本会在临时 H2 实例上自动审核已匹配正文的派生文档。
+
+```sh
+export JDI_WPS_CHECK=1
+export JDI_CLIENT_CP="<Java HTTP client JAR and Jackson classpath>"
+python integrations/office/check_wps.py "<JDK 25 server classpath including H2>" jdocindex-office:local form7.wps form11.wps
+```
+
+通过条件包括原文件与分块至少六个连续汉字一致，使用原文查询派生文档命中并在删除后清空结果。HTTP 接收转换后的 DOCX，原件摘要关系保存在离线转换清单中。未覆盖加密文件和所有历史专有变体。

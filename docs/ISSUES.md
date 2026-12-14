@@ -1,12 +1,12 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **45 项**，未完成 **5 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **46 项**，未完成 **4 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 17 | 2 |
 | 🟠 P1 | 28 | 26 | 2 |
-| 🟡 P2 | 3 | 2 | 1 |
+| 🟡 P2 | 3 | 3 | 0 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
 
@@ -59,7 +59,7 @@
 | 27 | Excel 公式计算结果错误或为空 | [可选 POI 公式校验与重算](development/p2-acceptance.md)独立检查常用本地数值公式。过期或无法核验时阻止发布，可重算到新文件。不支持完整 Excel 函数集。 | 🟠 P1 | 是 |
 | 28 | PPT 中的 SmartArt、图表、备注如何处理？ | [PaddleOCR PPTX](../integrations/parsers/README.md)按页提取图表缓存、SmartArt 节点和父子关系，备注单列，纯图片页做 OCR。4 份实测 118/118 页分块可定位，须复核。 | 🟡 P2 | 是 |
 | 29 | 能否支持旧版 DOC、XLS、PPT？ | [离线转换](../integrations/office/README.md)支持 DOC、XLS、PPT 二进制输入。实测 LibreOffice 7.4.7.2 转 OOXML 后处理，PPT 使用 PaddleOCR，需对照原件复核。 | 🟠 P1 | 是 |
-| 30 | 能否支持 EPUB、WPS、OFD、EML、ZIP？ | [bundle](../integrations/parsers/README.md) 支持 EPUB、OFD 文本、EML 纯文本、ZIP 文本和 WPS 的 OOXML 子集。五类构造样例通过 HTTP 发布检索删除，另验 OFDRW 真实文件。[隔离转换](../integrations/office/README.md)另验两份 OLE .wps 原件，尚无可确认由金山原生格式生成的样本。 | 🟡 P2 | 否 |
+| 30 | 能否支持 EPUB、WPS、OFD、EML、ZIP？ | [bundle](../integrations/parsers/README.md)支持 EPUB、OFD、EML、ZIP 文本和 WPS OOXML 子集。[隔离转换](../integrations/office/README.md)实测两份中文 WPS Office 原件，派生 DOCX 通过审核、发布、检索和删除。 | 🟡 P2 | 是 |
 | 31 | 手机拍照、阴影、弯曲文档识别效果差 | [paddleocr-photo](../integrations/parsers/README.md)提供方向修正、光照归一化、文本基线曲率估算和双路 OCR 选择。两张真实 iPhone 书页和两张阴影文档经 CLI 复核门禁验证。 | 🟠 P1 | 是 |
 | 32 | 能否提取图片内容、图表含义和流程图语义？ | [paddleocr-diagram](../integrations/parsers/README.md) 提取横条数值、并行节点、纵向分组和泳道列头。ChartQA 4 题及中文流程图 3 题可由证据复核，非通用视觉问答。 | 🟠 P1 | 是 |
 | 33 | 能否接入 MinerU、PaddleOCR、Docling？ | [本地进程适配器](../integrations/parsers/README.md)支持 SDK 和任务入口。Docling 2.48.0、PaddleOCR 2.9.1、MinerU 2.5.4（公式开、关）通过真实 CLI 样例，输出须复核。 | 🟠 P1 | 是 |

@@ -556,3 +556,11 @@ pdf-tables 通过两页生成 PDF 共 56 行逐行比对、页码定位、正反
 ## #30 OLE .wps
 
 用 Apache POI、Tika 两个原始文件在断网 LibreOffice 容器内转换，CLI 处理后两个文件均命中原始二进制正文锚点并要求审核。保留金山原生格式验收缺口。
+
+## #30 中文 WPS 实件与本轮回归
+
+两份含 WPS Office、WpsCustomData 的中文 OLE .wps 经隔离转换、原始中文锚点比对和独立 H2 HTTP 提交、审核、检索、删除验证通过。见[实测步骤和样本来源](../../integrations/office/README.md)。
+
+JDK 25 office、pdf-evidence、lucene 全模块 verify 181 项中通过 147，跳过 34，零失败。另以临时 PostgreSQL 17 + pgvector、Qdrant 1.13.4、Ollama 0.5.7 all-minilm:22m 和本地 OCR 补跑相关测试类，60 项通过，零跳过，含重复用例。临时容器和卷已清理。
+
+TaskScaleTest 合成 100000 分块，构建 75.13 秒，30 次 Top 10 与精确检索重叠 297/300。精确查询 p95 136.72 ms，Lucene p95 16.18 ms，8 线程 869.5 QPS、p95 11.64 ms。单机本轮观测，不代表真实语料问答准确率或线上 SLA。
