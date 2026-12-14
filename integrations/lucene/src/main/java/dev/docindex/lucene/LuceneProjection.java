@@ -136,7 +136,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         var stored = searcher.storedFields();
         var keys = new ArrayList<ChunkKey>();
         for (var hit : hits.scoreDocs) {
-            var doc = stored.document(hit.doc);
+            var doc = stored.document(hit.doc, Set.of("source", "ordinal"));
             keys.add(new ChunkKey(doc.get("source"), doc.getField("ordinal").numericValue().intValue()));
         }
         return keys;
