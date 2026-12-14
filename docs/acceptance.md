@@ -1,17 +1,25 @@
 # 验收状态 · Verification status
 
-2026-12-14 · 本轮以 `1ef7d2f` 为基线。下表跟踪 52 个工程审查项，编号仅用于 B09–B16。[开源 Issue 清单](ISSUES.md) 的 50 项和 [B01–B08](development/roadmap/B01.md) 的历史记录各自独立。批次文档逐项记录了环境、证据和保留条件。
+2026-12-14 · 初审以 `1ef7d2f` 为基线，复查从 `55c2c21` 继续。下表跟踪 52 个工程审查项，编号仅用于 B09–B16。[开源 Issue 清单](ISSUES.md) 的 50 项和 [B01–B08](development/roadmap/B01.md) 的历史记录各自独立。批次文档逐项记录了环境、证据和保留条件。
 
 | 批次 | 范围 | 需要注意的条件 |
 |---|---|---|
-| [B09](development/roadmap/B09.md) | 数据恢复 | PostgreSQL → H2 只验证了离线迁移。Windows 不保证目录刷盘，集群真实断电未验 |
+| [B09](development/roadmap/B09.md) | 数据恢复 | PostgreSQL ↔ H2 停写切换，反向只同步活动修订和删除。Windows 目录同步实测通过，跨主机断电未验 |
 | [B10](development/roadmap/B10.md) | 限流与授权 | 在共享数据库中验证配额，外部模型已经消耗的调用无法撤销 |
-| [B11](development/roadmap/B11.md) | 模块与 SPI | 修订库支持非 JDBC，持久任务调度仍需 JDBC |
+| [B11](development/roadmap/B11.md) | 模块与 SPI | 非 JDBC 文件队列支持单写者和已发布文本。审批和事务任务使用 H2 或 PostgreSQL |
 | [B12](development/roadmap/B12.md) | 任务检索 | 自动 Lucene 投影适用于 H2。高级检索按授权过滤后精确计算 |
-| [B13](development/roadmap/B13.md) | 性能与增量 | H2 共享向量，PG 代际行保留。384 维测得召回改善，未见延迟收益 |
-| [B14](development/roadmap/B14.md) | 解析 | 仅 PDF 自动降级。真实跨页表缺标注，拍摄图参考词 7/8 |
-| [B15](development/roadmap/B15.md) | 持续集成 | 六模块覆盖率门槛。托管运行尚未核实 |
-| [B16](development/roadmap/B16.md) | 安装与示例 | Windows x64 本地验证。Linux ARM64 真机待验 |
+| [B13](development/roadmap/B13.md) | 性能与增量 | H2 共享向量，PG V11 起同来源跨代际共享载荷。384 维测得召回改善，未见延迟收益 |
+| [B14](development/roadmap/B14.md) | 解析 | PDF 局部恢复及小型 UTF-8 文本降级。真实报告 14 处续页，拍摄图纠正标注后 8/8 |
+| [B15](development/roadmap/B15.md) | 持续集成 | 17 个模块行与分支门槛，变更行另计。托管运行见下表 |
+| [B16](development/roadmap/B16.md) | 安装与示例 | Windows x64、Linux x64 和 Linux ARM64 已通过托管平台包验收 |
+
+## 复查进度
+
+52 项中 49 项通过。原来 13 个缺口中的 05、06、11、16、24、31、32、33、35、38 已有实测证据。08 需要独立故障域和真实断电设备。26 的历史性能门槛和 41 的完整托管结果仍须核对。
+
+- 独立目录 a649b21 执行 JDK 25 离线 clean verify，229 项通过，未跳过。后续 V13 双向迁移、配额回滚和备份使用定向回归。
+- da5d7e7 的 Windows 标准包和 H2 包在本地通过原生加载、SDK、CLI、授权、备份恢复和临时密钥验签。拍摄图从 7/8 到 8/8 源于修正一处错误标注，不代表模型升级。
+- 专用验收分支 da5d7e7 的 [平台包](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837860)、[离线套件](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837872)、[开发环境](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838066) 和[向量服务](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837896)通过。[检索与打包契约](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838524)通过覆盖率步骤。未执行正式发布。
 
 ## 如何解读测试
 
@@ -22,9 +30,9 @@
 
 ## Scope for English readers
 
-The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Hardware fault recovery, native Linux ARM64 and hosted workflow results remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
+The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Native Linux ARM64 ran on a hosted runner. Multi-host outages and physical power loss remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
 
-## 2026-12-14 本地验收
+## 初审记录（历史快照）
 
 52 项中，39 项通过。范围受限的 10 项为 05、06、11、24、26、31、32、33、35、38。外部条件缺失的 3 项为 08、16、41。合并用例总数与工程问题数不能互换。
 
