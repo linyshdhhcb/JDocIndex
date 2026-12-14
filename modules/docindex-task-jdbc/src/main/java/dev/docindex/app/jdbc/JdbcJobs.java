@@ -1,5 +1,6 @@
 package dev.docindex.app.jdbc;
 
+import dev.docindex.rag.jdbc.internal.ScanVector;
 import static dev.docindex.app.internal.MigrationSql.*;
 
 import dev.docindex.rag.jdbc.JdbcRagIndex;
@@ -682,34 +683,8 @@ public final class JdbcJobs {
             JOIN jdi_entry_v1 e ON e.job_id=h.active_id WHERE h.scope_id=?
             """;
 
-    private record Probe(float[] values, double normSquared) {
-        static Probe of(List<Float> vector) {
-            float[] values = new float[vector.size()];
-            double norm = 0;
-            for (int i = 0; i < values.length; i++) {
-                values[i] = vector.get(i);
-                norm += (double) values[i] * values[i];
-            }
-            return new Probe(values, norm);
-        }
-
-        double similarity(byte[] data) throws IOException {
-            if (data == null || data.length != values.length * Float.BYTES) throw new IOException("invalid vector size");
-            var buffer = ByteBuffer.wrap(data);
-            double dot = 0, norm = 0;
-            for (float component : values) {
-                double b = buffer.getFloat();
-                dot += component * b;
-                norm += b * b;
-            }
-            double score = dot / Math.sqrt(normSquared * norm);
-            if (!Double.isFinite(score)) throw new IOException("invalid cosine");
-            return Math.clamp(score, -1, 1);
-        }
-    }
-
     // One immutable snapshot per catalog. Never share principals, evidence or grants.
-    private record VectorRow(String source, int ordinal, byte[] vector) {}
+    private record VectorRow(String source, int ordinal, ScanVector vector) {}
     private record Scan(String scope, UUID generation, List<VectorRow> rows) {}
 
     static final class ScanCache {
@@ -719,7 +694,7 @@ public final class JdbcJobs {
 
     @FunctionalInterface
     private interface Visitor {
-        void accept(String source, int ordinal, byte[] vector) throws IOException;
+        void accept(String source, int ordinal, ScanVector vector) throws IOException;
     }
 
     private void scan(Connection c, Visitor visitor) throws IOException, SQLException {
@@ -743,11 +718,10 @@ public final class JdbcJobs {
                 while (result.next()) {
                     var source = result.getString(1);
                     int ordinal = result.getInt(2);
-                    var bytes = result.getBytes(3);
-                    if (bytes == null) throw new IOException("Missing task vector");
+                    var bytes = ScanVector.decode(result.getBytes(3));
                     visitor.accept(source, ordinal, bytes);
                     if (rows != null) {
-                        remaining -= 128L + 2L * source.length() + bytes.length;
+                        remaining -= 128L + 2L * source.length() + bytes.bytes();
                         if (remaining < 0) rows = null;
                         else rows.add(new VectorRow(source, ordinal, bytes));
                     }
@@ -764,7 +738,7 @@ public final class JdbcJobs {
     private void exact(Connection c, List<Float> vector, JdbcRagKeys.Policy policy,
                        PriorityQueue<Evidence> best, int limit) throws SQLException, IOException {
         record Candidate(String source, int ordinal, double score) {}
-        var probe = Probe.of(vector);
+        var probe = ScanVector.of(vector);
         var order = Comparator.comparingDouble(Candidate::score).reversed()
                 .thenComparing(Candidate::source).thenComparingInt(Candidate::ordinal);
         var selected = new PriorityQueue<>(order.reversed());
@@ -789,10 +763,10 @@ public final class JdbcJobs {
 
     private void rank(ResultSet r, List<Float> vector, JdbcRagKeys.Policy policy,
                       PriorityQueue<Evidence> best, int limit) throws IOException, SQLException {
-        var probe = Probe.of(vector);
+        var probe = ScanVector.of(vector);
         while (r.next()) {
             if (policy != null && !policy.permits(r.getString(1), Action.JOB_SEARCH)) continue;
-            double score = probe.similarity(r.getBytes(4));
+            double score = probe.similarity(ScanVector.decode(r.getBytes(4)));
             if (best.size() >= limit && score < best.element().hit.cosine) continue;
             best.add(evidenceRow(r, score));
             if (best.size() > limit) best.remove();

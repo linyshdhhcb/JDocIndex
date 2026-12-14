@@ -1,5 +1,6 @@
 package dev.docindex.rag.jdbc;
 
+import dev.docindex.rag.jdbc.internal.ScanVector;
 import dev.docindex.rag.*;
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -292,25 +293,10 @@ public final class JdbcRagIndex implements RevisionStore {
     private static final Comparator<Candidate> ORDER = Comparator.comparingDouble(Candidate::score).reversed()
             .thenComparing(Candidate::id).thenComparingInt(Candidate::ordinal);
 
-    private record Row(String id, String source, long revision, int ordinal, ChunkStrategy.Span span, byte[] data) {}
+    private record Row(String id, String source, long revision, int ordinal, ChunkStrategy.Span span, ScanVector data) {}
     private record Scan(UUID generation, List<Row> rows) {}
     private volatile Scan scan;
     private final java.util.concurrent.atomic.AtomicBoolean warming = new java.util.concurrent.atomic.AtomicBoolean();
-
-    private static double similarity(float[] query, byte[] data) throws IOException {
-        if (data.length != query.length * Float.BYTES) throw new IOException("invalid stored dimensions");
-        var bytes = ByteBuffer.wrap(data);
-        double dot = 0, x = 0, y = 0;
-        for (double a : query) {
-            double b = bytes.getFloat();
-            dot += a * b;
-            x += a * a;
-            y += b * b;
-        }
-        double cosine = dot / Math.sqrt(x * y);
-        if (!Double.isFinite(cosine)) throw new IOException("invalid stored vector");
-        return Math.clamp(cosine, -1, 1);
-    }
 
     /** QUERY is checked with the empty source before inference. SEARCH filters each actual source before ranking. */
     @Override public List<Retrieval.Hit> search(String query, int limit) throws IOException, InterruptedException {
@@ -371,8 +357,7 @@ public final class JdbcRagIndex implements RevisionStore {
             throw new IllegalArgumentException("invalid search");
         verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
-        float[] probe = new float[vector.size()];
-        for (int i = 0; i < probe.length; i++) probe[i] = vector.get(i);
+        var probe = ScanVector.of(vector);
         var selection = candidates(projection, vector, limit);
         var tag = selection.tag();
         var keys = selection.keys();
@@ -403,6 +388,7 @@ public final class JdbcRagIndex implements RevisionStore {
                         List<Row> buffer = warm ? new ArrayList<>() : null;
                         long budget = Math.clamp(Long.getLong("docindex.scan.mib", 64L), 0, 1024) << 20;
                         if (warm) scan = null;
+                        Row previous = null;
                         s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
                         try (var rows = s.executeQuery()) {
                             while (rows.next()) {
@@ -410,7 +396,14 @@ public final class JdbcRagIndex implements RevisionStore {
                                 boolean allowed = offer(row, probe, best, limit);
                                 if (!allowed && admission != null) continue;
                                 if (buffer != null) {
-                                    budget -= 256L + row.data.length + 2L * (row.id.length() + row.source.length());
+                                    // Reuse adjacent source identifiers without retaining an unbounded dictionary.
+                                    budget -= 192L + row.data.bytes();
+                                    if (previous != null && previous.id.equals(row.id) && previous.source.equals(row.source)) {
+                                        row = new Row(previous.id, previous.source, row.revision, row.ordinal, row.span, row.data);
+                                    } else {
+                                        budget -= 96L + 2L * (row.id.length() + row.source.length());
+                                    }
+                                    previous = row;
                                     if (budget < 0) buffer = null;
                                     else buffer.add(row);
                                 }
@@ -450,14 +443,14 @@ public final class JdbcRagIndex implements RevisionStore {
             WHERE v.scope_id=?
             """;
 
-    private static Row readRow(ResultSet rows) throws SQLException {
+    private static Row readRow(ResultSet rows) throws SQLException, IOException {
         return new Row(rows.getString(1), rows.getString(2), rows.getLong(3), rows.getInt(4),
-                new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8)), rows.getBytes(9));
+                new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8)), ScanVector.decode(rows.getBytes(9)));
     }
 
-    private boolean offer(Row row, float[] probe, Queue<Candidate> best, int limit) throws IOException {
+    private boolean offer(Row row, ScanVector probe, Queue<Candidate> best, int limit) throws IOException {
         if (!access.permits(tenant, collection, row.source, Action.SEARCH)) return false;
-        double score = similarity(probe, row.data);
+        double score = probe.similarity(row.data);
         if (best.size() == limit && score < best.element().score) return true;
         best.add(new Candidate(row.id, row.source, row.revision, row.ordinal, row.span, score));
         if (best.size() > limit) best.remove();
