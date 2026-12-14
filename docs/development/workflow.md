@@ -17,6 +17,7 @@
 
 | 工作 | 项目技能 | 可用角色 |
 | --- | --- | --- |
+| 项目审计、架构优化、技术债、代码评审与根因排查 | `$jdocindex-engineering` | 主会话按领域选择验证路径 |
 | 拆里程碑、定位改动边界 | `$jdocindex-plan` | `jdocindex-planner` |
 | 缺陷修复、SDK/API/CLI 改动 | `$jdocindex-tdd` | `jdocindex-java-reviewer` |
 | Xberg/OCR、IR、出处、分块和向量质量 | `$jdocindex-parser-quality` | `jdocindex-parser-reviewer` |

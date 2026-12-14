@@ -1,0 +1,4 @@
+interface:
+  display_name: "JDocIndex 工程审查与重构"
+  short_description: "审计模块边界和数据一致性，复现故障，按风险拆分重构并验证回归"
+  default_prompt: "使用 $jdocindex-engineering 审查当前变更，按风险列出可验证的问题和修复建议。"
