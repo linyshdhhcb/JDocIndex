@@ -617,9 +617,13 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         }
     }
 
-    /** The Windows JDK provider cannot open a directory as a FileChannel. */
     private void syncDirectory() throws IOException {
-        if (!root.getFileSystem().supportedFileAttributeViews().contains("posix")) return;
+        if (java.io.File.separatorChar == '\\' && root.getFileSystem() == java.nio.file.FileSystems.getDefault()) {
+            WindowsDirectory.flush(root);
+            return;
+        }
+        if (!root.getFileSystem().supportedFileAttributeViews().contains("posix"))
+            throw new IOException("Directory synchronization unavailable");
         try (var directory = FileChannel.open(root, READ)) {
             directory.force(true);
         }

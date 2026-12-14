@@ -56,6 +56,8 @@ GROUP BY j.stage
 
 启用 Xberg 本地 OCR 后，将 `DOCINDEX_PDF_CACHE_DIR` 指向预先建立、仅当前服务账户可写的私有目录。缓存包含明文，每个信任域单独部署，配置磁盘限额和保留期。停写后可清除缓存，后续请求会重做 OCR。变更 PDF、解析配置或图像都会导致对应条目失效。未识别页仍由质量门禁拦截。
 
+Windows 本地 RagIndex 通过 Win32 强制刷新目录元数据。模块启动时添加 `--enable-native-access=docindex.rag.adapters`，类路径使用 `--enable-native-access=ALL-UNNAMED`。目录无法刷新时写入报错，请先重新打开并核对状态。
+
 ## 向量核对和恢复
 
 在独占目录和专属向量集合上先调用 `RagIndex.verifyVectors(false)`，核对缺失、方向异常和孤立向量。该操作会重新计算嵌入，远程模型可能收费。备份后才使用 `verifyVectors(true)`，它会清理孤立点。修复后再次核对，并以实际查询验证来源与代际。
