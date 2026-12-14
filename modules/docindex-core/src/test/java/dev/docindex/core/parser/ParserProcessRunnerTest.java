@@ -46,7 +46,21 @@ class ParserProcessRunnerTest {
     @Test
     void passesArgumentsAndUsesTheAttemptDirectory() throws Exception {
         String argument = "中文 文档 & 文件.docx";
-        var result = runner.run(javaCommand("argument", argument), attempt, NORMAL_TIMEOUT, 1024);
+        // A legacy Windows java.exe launcher narrows argv to the active ANSI code page.
+        // Exercise CreateProcessW with a Unicode-aware child on those hosts.
+        var command = javaCommand("argument", argument);
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            Path fixture = Files.writeString(attempt.resolve("child.ps1"), """
+                    param([string]$value)
+                    $bytes = [Text.Encoding]::UTF8.GetBytes($value)
+                    [IO.File]::WriteAllBytes('argument.txt', $bytes)
+                    [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
+                    [Console]::Error.Write('diagnostic')
+                    """);
+            command = List.of("powershell.exe", "-NoProfile", "-NonInteractive", "-File",
+                    fixture.toString(), argument);
+        }
+        var result = runner.run(command, attempt, NORMAL_TIMEOUT, 1024);
 
         assertEquals(0, result.exitCode());
         assertEquals(argument, Files.readString(attempt.resolve("argument.txt")));
@@ -95,6 +109,18 @@ class ParserProcessRunnerTest {
 
         assertEquals("Parser process exited with a running descendant", failure.getMessage());
         assertStopped(readPid("child.pid"));
+        // Process termination may precede Windows releasing the current directory handle.
+        Files.delete(attempt.resolve("child.pid"));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (true) {
+            try {
+                Files.delete(attempt);
+                break;
+            } catch (java.nio.file.FileSystemException busy) {
+                if (System.nanoTime() >= deadline) throw busy;
+                Thread.sleep(25);
+            }
+        }
     }
 
     @Test
