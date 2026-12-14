@@ -19,6 +19,34 @@ class ScaleTest {
         return values;
     }
 
+    @FunctionalInterface
+    interface RunQuery {
+        int size(String query) throws Exception;
+    }
+
+    // Keep the cold path observable. Never reuse measured IDs or skip the exact reference.
+    static void prime(RunQuery exact, RunQuery ann) throws Exception {
+        if (!Boolean.getBoolean("rag.scale.steady")) return;
+        for (var query : List.of(exact, ann)) {
+            long first = System.nanoTime();
+            if (query.size("40000000") != 10) throw new AssertionError("cold lookup failed");
+            System.out.printf("first %s %.2f ms%n", query == exact ? "exact" : "graph",
+                    (System.nanoTime() - first) / 1e6);
+        }
+        for (int i = 1; i <= 64; i++) {
+            if (exact.size(Integer.toString(40000000 + i)) != 10) throw new AssertionError();
+        }
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var queries = new ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 1; i <= 512; i++) {
+                String id = Integer.toString(50000000 + i);
+                queries.add(pool.submit(() -> ann.size(id)));
+            }
+            for (var query : queries) if (query.get() != 10) throw new AssertionError();
+        }
+        System.out.println("steady mode: 64 exact and 512 graph warmup requests");
+    }
+
     @Test void comparesAgainstExactCatalog() throws Exception {
         Path root = Files.createTempDirectory("jdi-scale");
         var pool = JdbcConnectionPool.create("jdbc:h2:file:" + root.resolve("db"), "sa", "");
@@ -54,6 +82,7 @@ class ScaleTest {
                         Set.of(JdbcRagIndex.Action.SEARCH, JdbcRagIndex.Action.QUERY), Map.of()),
                         java.time.Instant.now().plusSeconds(3600));
                 var authorized = keys.authenticate(grant.token());
+                prime(q -> authorized.search(q, 10).size(), q -> fast.search(q, 10).size());
                 var exact = new long[30];
                 var approx = new long[30];
                 int hits = 0;

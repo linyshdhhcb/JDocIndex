@@ -106,6 +106,7 @@ class TaskScaleTest {
                         assertTrue(keys.revoke(denied.id()));
                         assertThrows(SecurityException.class, () -> limited.search("docs", "111", 10));
                     }
+                    ScaleTest.prime(q -> index.search("docs", q, 10).size(), q -> fast.search("docs", q, 10).size());
                     var exact = new long[30];
                     var approx = new long[30];
                     int hits = 0;
