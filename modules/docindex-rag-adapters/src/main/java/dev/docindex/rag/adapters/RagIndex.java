@@ -156,6 +156,7 @@ public final class RagIndex implements AutoCloseable {
         }
         Files.deleteIfExists(replay);
         Files.deleteIfExists(opening);
+        syncDirectory();
     }
 
     public String collection() { return physical; }
@@ -241,6 +242,7 @@ public final class RagIndex implements AutoCloseable {
             project(next, identities(old));
             if (old != null) remove(old, identities(next));
             Files.move(journal(), path(next.key), ATOMIC_MOVE, REPLACE_EXISTING);
+            syncDirectory();
             activate(next);
             pending = false;
             completedWrites++;
@@ -258,6 +260,7 @@ public final class RagIndex implements AutoCloseable {
             if (!owner.isOpen()) throw new IllegalStateException("closed");
             if (!pending) return;
             if (!Files.exists(undo())) Files.move(journal(), undo(), ATOMIC_MOVE);
+            syncDirectory();
             var rejected = read(undo(), Source.class);
             validate(rejected);
             var old = sources.get(rejected.key);
@@ -267,6 +270,7 @@ public final class RagIndex implements AutoCloseable {
             }
             remove(rejected, identities(old));
             Files.delete(undo());
+            syncDirectory();
             pending = false;
             rollbacks++;
         } finally {
@@ -533,6 +537,14 @@ public final class RagIndex implements AutoCloseable {
         }
     }
 
+    /** The Windows JDK provider cannot open a directory as a FileChannel. */
+    private void syncDirectory() throws IOException {
+        if (!root.getFileSystem().supportedFileAttributeViews().contains("posix")) return;
+        try (var directory = FileChannel.open(root, READ)) {
+            directory.force(true);
+        }
+    }
+
     private void write(Path file, Object value) throws IOException {
         // Never commit input that this version's JSON reader cannot replay.
         if (value instanceof Source source && source.text.length() > 16_000_000) {
@@ -545,6 +557,8 @@ public final class RagIndex implements AutoCloseable {
             channel.force(true);
         }
         Files.move(stage, file, ATOMIC_MOVE, REPLACE_EXISTING);
+        if (file.equals(journal())) pending = true;
+        syncDirectory();
     }
 
     @Override public void close() throws IOException {
