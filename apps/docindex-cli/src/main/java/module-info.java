@@ -1,6 +1,7 @@
 module docindex.cli {
     requires transitive docindex.task.sdk;
     requires docindex.embedding.ollama;
+    requires docindex.parser.xberg;
     requires docindex.server;
     requires docindex.worker;
     requires docindex.embedding.openai;

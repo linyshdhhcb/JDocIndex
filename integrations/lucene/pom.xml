@@ -10,6 +10,12 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-parser-xberg</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-rag-jdbc</artifactId>
             <version>${project.version}</version>
         </dependency>

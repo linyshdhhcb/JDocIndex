@@ -39,6 +39,7 @@
             <groupId>dev.docindex</groupId>
             <artifactId>docindex-parser-xberg</artifactId>
             <version>${project.version}</version>
+            <optional>true</optional>
         </dependency>
     </dependencies>
 </project>
