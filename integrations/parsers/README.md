@@ -41,3 +41,9 @@ Windows x64、JDK 25、CPU，使用本地模型。逐个设置上表中的解析
 Docling 通过一份 DOCX。PaddleOCR、MinerU 和 mineru-text 各通过一份中文扫描 PDF 和一份混合 PDF。校验文档摘要、人工复核状态及分块，PDF 还要求目标词同时出现在分块和对应页内的原文范围。启用公式模型不代表公式转写正确。
 
 补充测试使用 GDPval-CN-Seed-Set 本地附件。Docling 处理 12 份 DOCX，PaddleOCR 和 mineru-text 各处理 6 份 PDF（24 页），均产生分块并进入复核。此项仅检查处理链路，没有人工标注准确率。
+
+## PPTX
+
+在 paddleocr 环境中追加安装 `python-pptx==1.0.0 defusedxml==0.7.1`。使用同一环境运行 `python integrations/parsers/check_slides.py --classpath "<发行目录>/lib/*" --corpus <本地附件目录>`。更新 worker.py 后重新部署并同步所有工作进程的版本。
+
+以演示顺序定位，隐藏页保留 hidden 标记并参与索引。备注正文仅在 parsed.json 的 speakerNotes 保存。图表保留系列、类别与数据点索引，缓存可能过期。SmartArt 读取文字与明确的 parOf 关系，不推断颜色、布局或因果。没有正文时识别内嵌位图，包括图片占位符。不会按裁剪或遮盖效果重绘图片，可能读取屏幕外内容。共享前检查隐藏页、图片和备注。没有可识别文字的页仍阻止发布。默认 Xberg 行为不变。

@@ -34,6 +34,90 @@ def docling(source, count):
     return [doc.export_to_markdown()]
 
 
+def presentation(source, recognize):
+    from io import BytesIO
+    from zipfile import ZipFile
+    from defusedxml import ElementTree as xml
+    from PIL import Image
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    if version("python-pptx") != "1.0.0":
+        raise ValueError("Expected python-pptx 1.0.0")
+    with ZipFile(source) as archive:
+        entries = archive.infolist()
+        if (len(entries) > 10000 or len(set(archive.namelist())) != len(entries)
+                or sum(e.file_size for e in entries) > 256 << 20
+                or any(e.file_size > 32 << 20 for e in entries)):
+            raise ValueError("Oversized or ambiguous presentation")
+        for entry in entries:
+            if entry.filename.lower().endswith((".xml", ".rels")):
+                xml.fromstring(archive.read(entry), forbid_dtd=True)
+    deck = Presentation(source)
+    if not 1 <= len(deck.slides) <= 2000:
+        raise ValueError("Invalid slide count")
+    pages, slides, cache = [], [], {}
+    offset = 0
+    for number, slide in enumerate(deck.slides, 1):
+        def related(node, attr, kind):
+            rel = slide.part.rels[node.get(qn("r:" + attr))]
+            if rel.is_external or not rel.reltype.endswith("/" + kind):
+                raise ValueError("Unexpected presentation relationship")
+            return rel.target_part
+
+        root = slide._element
+        lines = ["".join(t.text or "" for t in p.iter(qn("a:t"))).strip()
+                 for p in root.iter(qn("a:p"))]
+        for chart in root.iter(qn("c:chart")):
+            data = xml.fromstring(related(chart, "id", "chart").blob, forbid_dtd=True)
+            lines.extend(t.text for t in data.iter(qn("a:t")) if t.text)
+            for index, series in enumerate(data.iter(qn("c:ser")), 1):
+                for field in ("tx", "cat", "val", "xVal", "yVal", "bubbleSize"):
+                    group = series.find(qn("c:" + field))
+                    if group is None:
+                        continue
+                    values = [v.text for v in group.findall(qn("c:v")) if v.text]
+                    for point in group.iter(qn("c:pt")):
+                        value = point.findtext(qn("c:v"))
+                        if value:
+                            values.append(f"{point.attrib['idx']}={value}")
+                    if values:
+                        lines.append(f"Series {index} {field}: " + " | ".join(values))
+        diagram = "{http://schemas.openxmlformats.org/drawingml/2006/diagram}"
+        for ref in root.iter(diagram + "relIds"):
+            data = xml.fromstring(related(ref, "dm", "diagramData").blob, forbid_dtd=True)
+            labels = {}
+            for point in data.iter(diagram + "pt"):
+                label = "".join(t.text or "" for t in point.iter(qn("a:t"))).strip()
+                if label:
+                    labels[point.attrib["modelId"]] = label
+                    lines.append(label)
+            for link in data.iter(diagram + "cxn"):
+                a, b = labels.get(link.get("srcId")), labels.get(link.get("destId"))
+                if a and b and link.get("type", "parOf") == "parOf":
+                    lines.append(f"{a} → {b}")
+        lines = [line for line in lines if line]
+        if not lines:
+            for image in root.iter(qn("a:blip")):
+                part = related(image, "embed", "image")
+                if part.partname not in cache:
+                    with Image.open(BytesIO(part.blob), formats=["PNG", "JPEG", "BMP", "GIF", "TIFF"]) as bitmap:
+                        cache[part.partname] = recognize(bitmap).strip()
+                if cache[part.partname]:
+                    lines.append(cache[part.partname])
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        text = "\n".join(lines).strip()
+        end = offset + len(text.encode("utf-16-le")) // 2
+        if end > 8_388_608:
+            raise ValueError("Oversized slide output")
+        slides.append(dict(number=number, hidden=root.get("show") in ("0", "false", "off"),
+                           speakerNotes=notes.text if notes else None, emptyBodyConfirmed=False,
+                           body=dict(start=offset, end=end) if text else None))
+        pages.append(text)
+        offset = end + 2
+    return "\n\n".join(pages), dict(expectedSlides=len(slides), sourceOrderVerified=True, slides=slides)
+
+
 def paddleocr(source, count):
     from paddleocr import PaddleOCR
     import numpy as np
@@ -58,6 +142,8 @@ def paddleocr(source, count):
         lines = engine.ocr(bgr, cls=True)[0] or []
         return "\n".join(line[1][0] for line in lines)
 
+    if source.suffix.lower() == ".pptx":
+        return presentation(source, recognize)
     if count:
         import pypdfium2 as pdfium
         pages = []
@@ -180,7 +266,16 @@ def main(name, digest, mode):
             count = len(pdf)
         if not 1 <= count <= 2000:
             raise ValueError("Invalid page count")
-    result = response(req, backend(source, count), count)
+    parsed = backend(source, count)
+    if name == "paddleocr" and source.suffix.lower() == ".pptx":
+        text, slides = parsed
+        result = response(req, [text], 0)
+        result.update(markdown=text, pptxSlideCoverage=slides)
+        result["diagnostics"].update(warningCount=1, warnings=[dict(
+            source="paddleocr", message="Review chart caches, diagram relationships and image-only slide OCR",
+            impact="REVIEW", shortened=False)])
+    else:
+        result = response(req, parsed, count)
     if recovered:
         result["diagnostics"].update(warningCount=len(recovered), warnings=[
             dict(source="mineru", message=f"Using PDF text layer for omitted page {page}",
