@@ -26,7 +26,7 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Test manifest and failure handling
@@ -55,7 +55,7 @@ jobs:
           PY
       - name: Import without pulling, index, review and search after re-creation
         run: python3 scripts/quickstart/check-quickstart.py --offline kit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' && inputs.save_kit
         with:
           name: jdocindex-offline-linux-${{ matrix.arch }}
