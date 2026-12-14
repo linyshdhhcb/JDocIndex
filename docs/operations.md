@@ -22,7 +22,7 @@
 | 500 RESPONSE_TOO_LARGE | 降低返回数量 |
 | 503 SERVICE_UNAVAILABLE | 核对存储与上游状态，先查任务再重试 |
 
-运行 python scripts/check/diagnostics.py 仅导出配置存在性。JdbcJobs 的 DEBUG 日志按 parse 和 index 输出纳秒耗时和异常标记。管理员在任务数据库中按命名空间绑定参数查询当前积压与失败数。历史失败重试后状态会变化。
+运行 `python scripts/check/diagnostics.py` 只输出配置存在性。指定 `--classpath "<解压目录>/lib/*"` 会实际运行 doctor，连接配置的数据库与模型，检查 JDK、目录、迁移、解析器与 OCR 语言。探测可能消耗模型额度。输出为固定布尔字段，失败时退出 1。JdbcJobs 的 DEBUG 日志按 parse 和 index 输出纳秒耗时和异常标记。管理员在任务数据库中按命名空间绑定参数查询当前积压与失败数。历史失败重试后状态会变化。
 
 ```sql
 SELECT j.stage, COUNT(*) AS jobs
