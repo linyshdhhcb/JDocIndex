@@ -30,7 +30,14 @@ class TaskProjectionTest {
             var path = root.resolve("snapshot");
             try (var snapshot = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
                 index.projection("docs", snapshot);
-                assertEquals(1, index.search("docs", "pressure", 1).getFirst().generation());
+                var token = index.jobKeys("docs").issue("site", "docs",
+                        new dev.docindex.rag.jdbc.JdbcRagKeys.Policy(java.util.Set.of(
+                                dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_QUERY,
+                                dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_SEARCH), java.util.Map.of()),
+                        java.time.Instant.now().plusSeconds(90));
+                try (var reader = index.authorized("docs", token.token())) {
+                    assertEquals(1, reader.search("docs", "pressure", 1).getFirst().generation());
+                }
                 awaitProjection(snapshot, 1);
                 var second = index.submit("docs", "pump", "second", Files.writeString(file, "Pressure 9 bar.")).jobId();
                 await(index, second, "REVIEW_REQUIRED");

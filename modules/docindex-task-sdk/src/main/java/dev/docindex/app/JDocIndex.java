@@ -188,6 +188,7 @@ public final class JDocIndex {
             this.binding = Objects.requireNonNull(binding);
         }
 
+        private DocumentIndexer host;
         private JdbcRagKeys.Session session;
         private String boundCollection;
         private final java.util.concurrent.ConcurrentMap<String, JdbcRagIndex.Projection>
@@ -215,6 +216,7 @@ public final class JDocIndex {
             var credential = jobKeys(name).session(token);
             try (var c = database().getConnection()) { credential.verify(c, config.namespace(), name); }
             var client = new DocumentIndexer(config, db, binding);
+            client.host = this;
             client.session = credential;
             client.boundCollection = name;
             client.store();
@@ -389,6 +391,7 @@ public final class JDocIndex {
             try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {
                 require(collection, "", Action.JOB_QUERY);
                 var snapshot = projections.get(collection);
+                if (snapshot == null && host != null) snapshot = host.projections.get(collection);
                 var hits = snapshot == null ? store().search(collection, query, limit)
                         : projected().search(collection, query, limit, snapshot);
                 return hits;
