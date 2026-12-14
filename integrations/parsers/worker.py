@@ -657,6 +657,33 @@ def pdf_tables(source, count):
     return output
 
 
+def document_text(root, word=False):
+    blocks = {"p"} if word else set("p div h1 h2 h3 h4 h5 h6 li tr td section blockquote article".split())
+    skip = {"del", "moveFrom"} if word else {"script", "style"}
+    parts = []
+    stack = [(root, False)]
+    while stack:
+        node, end = stack.pop()
+        tag = node.tag.split("}")[-1]
+        if end:
+            if tag in blocks:
+                parts.append("\n")
+            if not word and node.tail:
+                parts.append(node.tail)
+            continue
+        stack.append((node, True))
+        if tag in skip:
+            continue
+        if tag in blocks or tag == "br" or word and tag == "cr":
+            parts.append("\n")
+        if word and tag == "tab":
+            parts.append("\t")
+        if node.text and (not word or tag == "t"):
+            parts.append(node.text)
+        stack.extend((child, False) for child in reversed(node))
+    return "".join(parts)
+
+
 def bundle(source, count):
     """Read a bounded text-only subset without unpacking or fetching linked resources."""
     from defusedxml.ElementTree import fromstring
@@ -737,14 +764,9 @@ def bundle(source, count):
             for i, ref in enumerate(book.findall("./{*}spine/{*}itemref"), 1):
                 path = link(doc, items[ref.attrib["idref"]])
                 body, = xml(path).findall("./{*}body")
-                for node in body.iter():
-                    if node.tag.split("}")[-1] in ("script", "style"):
-                        node.clear()
-                add(f"EPUB chapter {i} {path}", " ".join(body.itertext()))
+                add(f"EPUB chapter {i} {path}", document_text(body))
         elif kind == ".wps":
-            paragraphs = xml("word/document.xml").findall(".//{*}p")
-            add("WPS word/document.xml", "\n".join(
-                "".join(t.text or "" for t in p.iterfind("./{*}r/{*}t")) for p in paragraphs))
+            add("WPS word/document.xml", document_text(xml("word/document.xml"), word=True))
         else:
             for entry in entries:
                 if not entry.is_dir():

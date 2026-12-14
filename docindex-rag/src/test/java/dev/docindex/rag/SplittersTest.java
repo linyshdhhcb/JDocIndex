@@ -7,6 +7,16 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SplittersTest {
+    @Test void decimalBoundaries() throws Exception {
+        String text = "压力值002.75巴。";
+        for (var strategy : List.of(Splitters.recursive(7),
+                Splitters.semantic(EmbeddingModel.characterNgrams(256), 7, .99))) {
+            var spans = ChunkStrategy.checked(strategy, text);
+            assertTrue(spans.stream().anyMatch(span -> span.text(text).contains("002.75")));
+            assertTrue(spans.stream().allMatch(span -> span.text(text).length() <= 7));
+        }
+    }
+
     @Test void nestedUnicodeAndMarkdown() throws Exception {
         String text = "# 标题\r\n正文😀😀\n~~~java\n# code\n~~~\n## 二\n42";
         var parents = Splitters.structured(100);

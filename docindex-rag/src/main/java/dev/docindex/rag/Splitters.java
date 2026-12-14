@@ -22,9 +22,23 @@ public final class Splitters {
         };
     }
 
+    private static boolean numericSeparator(String text, int i) {
+        return i > 0 && i + 1 < text.length() && ".,，．".indexOf(text.charAt(i)) >= 0
+                && Character.isDigit(text.charAt(i - 1)) && Character.isDigit(text.charAt(i + 1));
+    }
+
+    private static boolean numeric(String text, int i) {
+        return Character.isDigit(text.charAt(i)) || numericSeparator(text, i);
+    }
+
     private static int breakpoint(String text, int from, int until, int level) {
-        if (level == BREAKS.size()) return until;
+        if (level == BREAKS.size()) {
+            int p = until;
+            if (numeric(text, p)) while (p > from && numeric(text, p - 1)) p--;
+            return p == from ? until : p;
+        }
         for (int p = until; p > from; p--) {
+            if (numericSeparator(text, p - 1)) continue;
             if (level == 0 ? p - from >= 2 && text.startsWith("\n\n", p - 2)
                     : BREAKS.get(level).indexOf(text.charAt(p - 1)) >= 0) return p;
         }
@@ -90,7 +104,7 @@ public final class Splitters {
         var units = new ArrayList<Span>();
         int start = 0;
         for (int i = 0; i < text.length(); i++) {
-            if ("。！？.!?\n".indexOf(text.charAt(i)) >= 0) {
+            if (!numericSeparator(text, i) && "。！？.!?\n".indexOf(text.charAt(i)) >= 0) {
                 cut(text, start, i + 1, limit, units);
                 start = i + 1;
             }

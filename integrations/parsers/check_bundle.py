@@ -21,9 +21,9 @@ def fixtures(root):
         z.writestr("OPS/content.opf", '<package><manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest>'
                    '<spine><itemref idref="b"/><itemref idref="a"/></spine></package>')
         z.writestr("OPS/a.xhtml", "<html><body>Afterword</body></html>")
-        z.writestr("OPS/b.xhtml", "<html><body>Pump pressure 002.75 bar.</body></html>")
+        z.writestr("OPS/b.xhtml", "<html><body>Pump pressure 002.<em>75</em> bar.<script>hidden</script>tail1<style>hidden</style>tail2</body></html>")
     with ZipFile(root / "sample.wps", "w") as z:
-        z.writestr("word/document.xml", "<document><body><p><r><t>Pump pressure 002.75 bar.</t></r></p></body></document>")
+        z.writestr("word/document.xml", "<document><body><p><r><t>Pump pressure 002.</t></r><del><r><t>hidden</t></r></del><hyperlink><r><t>75</t></r></hyperlink><r><t> bar.</t></r></p></body></document>")
     with ZipFile(root / "sample.ofd", "w") as z:
         z.writestr("OFD.xml", "<OFD><DocBody><DocRoot>Doc/Document.xml</DocRoot></DocBody></OFD>")
         z.writestr("Doc/Document.xml", '<Document><Pages><Page BaseLoc="p.xml"/></Pages></Document>')
@@ -45,7 +45,10 @@ if __name__ == "__main__":
             value = "OFD Reader" if source.stem in ("hello", "helloworld") else "002.75"
             assert "omitted" not in text
             assert any(value in c["text"] and c["sourceRanges"] for c in chunks)
+            if source.suffix in (".epub", ".wps"):
+                assert "hidden" not in text
             if source.suffix == ".epub":
+                assert "tail1tail2" in text
                 assert text.index(value) < text.index("Afterword")
             print(source.name, "passed", flush=True)
         for entry in ("../invalid.txt", "/abs.txt", "nested.zip", "a\\b.txt"):
