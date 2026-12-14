@@ -5,6 +5,7 @@ import dev.docindex.app.jdbc.*;
 
 
 import dev.docindex.task.TaskStore.*;
+import dev.docindex.task.TaskDispatcher;
 
 import dev.docindex.api.DocumentChunk.Scope;
 import dev.docindex.api.ReviewPolicy;
@@ -484,12 +485,15 @@ public final class JDocIndex {
                 Objects.requireNonNull(executor, "executor"));
     }
 
+    /** The factory opens its consumer lazily when start is called. */
+    public static WorkerRuntime worker(TaskDispatcher.Factory factory) {
+        return new WorkerRuntime(Objects.requireNonNull(factory), null);
+    }
+
     public static final class WorkerRuntime implements AutoCloseable {
-        private final Config config;
-        private final DataSource db;
-        private final JobEmbeddings binding;
+        private final TaskDispatcher.Factory factory;
         private final Executor executor;
-        private TaskBackend.Dispatcher scheduler;
+        private TaskDispatcher scheduler;
         private final java.util.List<Thread> dispatchers = new java.util.ArrayList<>();
         private volatile boolean stopped;
         private volatile String error;
@@ -507,10 +511,31 @@ public final class JDocIndex {
                 new java.util.concurrent.ConcurrentHashMap<>();
 
         private WorkerRuntime(Config config, DataSource db, JobEmbeddings binding, Executor executor) {
+            Objects.requireNonNull(config);
+            Objects.requireNonNull(db);
+            Objects.requireNonNull(binding);
             this.executor = executor;
-            this.config = Objects.requireNonNull(config);
-            this.db = Objects.requireNonNull(db);
-            this.binding = Objects.requireNonNull(binding);
+            this.factory = lanes -> {
+                try {
+                    var delegate = TaskBackend.resolve(db).start(db, config, binding, executor, lanes);
+                    return new TaskDispatcher() {
+                        public int dispatchThreads() { return delegate.dispatchThreads(); }
+                        public boolean dispatch() throws IOException, InterruptedException {
+                            try { return delegate.dispatch(); }
+                            catch (SQLException e) { throw new IOException("Task dispatch failed", e); }
+                        }
+                        public void close() throws IOException {
+                            try { delegate.close(); }
+                            catch (SQLException e) { throw new IOException("Task cleanup failed", e); }
+                        }
+                    };
+                } catch (SQLException e) { throw new IOException("cannot start task backend", e); }
+            };
+        }
+
+        private WorkerRuntime(TaskDispatcher.Factory factory, Executor executor) {
+            this.factory = factory;
+            this.executor = executor;
         }
 
         public void start() throws IOException {
@@ -530,21 +555,19 @@ public final class JDocIndex {
             if (executor instanceof ExecutorService service && service.isShutdown()) {
                 throw new IllegalStateException("Host executor already shut down");
             }
+            scheduler = Objects.requireNonNull(factory.start(parallelism));
             try {
-                scheduler = TaskBackend.resolve(db).start(db, config, binding, executor, parallelism);
-                try {
-                    int lanes = scheduler.dispatchThreads();
-                    if (lanes < 1 || lanes > parallelism) throw new IllegalStateException("Invalid dispatch concurrency");
-                    for (int i = 0; i < lanes; i++) {
-                        var thread = Thread.ofVirtual().name("docindex-dispatch-" + i).unstarted(this::dispatch);
-                        dispatchers.add(thread);
-                        thread.start();
-                    }
-                } catch (RuntimeException | Error failure) {
-                    close();
-                    throw failure;
+                int lanes = scheduler.dispatchThreads();
+                if (lanes < 1 || lanes > parallelism) throw new IllegalStateException("Invalid dispatch concurrency");
+                for (int i = 0; i < lanes; i++) {
+                    var thread = Thread.ofVirtual().name("docindex-dispatch-" + i).unstarted(this::dispatch);
+                    dispatchers.add(thread);
+                    thread.start();
                 }
-            } catch (SQLException e) { throw new IOException("cannot start task backend", e); }
+            } catch (RuntimeException | Error failure) {
+                close();
+                throw failure;
+            }
         }
 
         private final java.util.concurrent.CountDownLatch terminated = new java.util.concurrent.CountDownLatch(1);
@@ -559,8 +582,8 @@ public final class JDocIndex {
                         boolean ran = scheduler.dispatch();
                         laneErrors.remove(Thread.currentThread());
                         if (!ran) Thread.sleep(250);
-                    } catch (SQLException | IOException | RuntimeException failure) {
-                        String state = failure instanceof SQLException sql ? sql.getSQLState() : null;
+                    } catch (IOException | RuntimeException failure) {
+                        String state = failure.getCause() instanceof SQLException sql ? sql.getSQLState() : null;
                         laneErrors.put(Thread.currentThread(), state == null ? "JOB_FAILURE" : state);
                         Thread.sleep(1000);
                     }
@@ -579,8 +602,9 @@ public final class JDocIndex {
                 dispatchers.forEach(Thread::interrupt);
                 if (scheduler != null) {
                     try { scheduler.close(); }
-                    catch (SQLException failure) {
-                        error = shutdownError = Objects.toString(failure.getSQLState(), "CLOSE_FAILED");
+                    catch (IOException failure) {
+                        error = shutdownError = failure.getCause() instanceof SQLException sql
+                                ? Objects.toString(sql.getSQLState(), "CLOSE_FAILED") : "CLOSE_FAILED";
                     } catch (RuntimeException failure) {
                         shutdownError = "CLOSE_FAILED";
                         throw failure;

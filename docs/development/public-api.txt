@@ -933,6 +933,17 @@ public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record
 public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public java.lang.String operation();
 public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public java.lang.String operation(); descriptor: ()Ljava/lang/String;
 public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record {
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public dev.docindex.app.FileRevisionQueue(java.nio.file.Path, dev.docindex.rag.RevisionStore, dev.docindex.rag.ChunkStrategy) throws java.io.IOException;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public dev.docindex.app.FileRevisionQueue(java.nio.file.Path, dev.docindex.rag.RevisionStore, dev.docindex.rag.ChunkStrategy) throws java.io.IOException; descriptor: (Ljava/nio/file/Path;Ldev/docindex/rag/RevisionStore;Ldev/docindex/rag/ChunkStrategy;)V
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public synchronized dev.docindex.task.TaskDispatcher start(int) throws java.io.IOException;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public synchronized dev.docindex.task.TaskDispatcher start(int) throws java.io.IOException; descriptor: (I)Ldev/docindex/task/TaskDispatcher;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public synchronized void close() throws java.io.IOException;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public synchronized void close() throws java.io.IOException; descriptor: ()V
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public void delete(java.lang.String, long) throws java.io.IOException;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public void delete(java.lang.String, long) throws java.io.IOException; descriptor: (Ljava/lang/String;J)V
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public void put(java.lang.String, long, java.lang.String) throws java.io.IOException;
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable :: public void put(java.lang.String, long, java.lang.String) throws java.io.IOException; descriptor: (Ljava/lang/String;JLjava/lang/String;)V
+public final class dev.docindex.app.FileRevisionQueue implements dev.docindex.task.TaskDispatcher$Factory,java.lang.AutoCloseable {
 public final class dev.docindex.app.H2Archive :: public dev.docindex.app.H2Archive();
 public final class dev.docindex.app.H2Archive :: public dev.docindex.app.H2Archive(); descriptor: ()V
 public final class dev.docindex.app.H2Archive :: public static dev.docindex.app.ArchiveFiles$Report backup(javax.sql.DataSource, java.nio.file.Path, java.nio.file.Path) throws java.sql.SQLException, java.io.IOException;
@@ -980,6 +991,8 @@ public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient); descriptor: (Ldev/docindex/app/JDocIndex$Config;Ljavax/sql/DataSource;Ljava/net/http/HttpClient;)Ldev/docindex/app/JDocIndex$WorkerRuntime;
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient, java.util.concurrent.Executor);
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient, java.util.concurrent.Executor); descriptor: (Ldev/docindex/app/JDocIndex$Config;Ljavax/sql/DataSource;Ljava/net/http/HttpClient;Ljava/util/concurrent/Executor;)Ldev/docindex/app/JDocIndex$WorkerRuntime;
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.task.TaskDispatcher$Factory);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.task.TaskDispatcher$Factory); descriptor: (Ldev/docindex/task/TaskDispatcher$Factory;)Ldev/docindex/app/JDocIndex$WorkerRuntime;
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime workerBound(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.app.jdbc.JobEmbeddings);
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime workerBound(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.app.jdbc.JobEmbeddings); descriptor: (Ldev/docindex/app/JDocIndex$Config;Ljavax/sql/DataSource;Ldev/docindex/app/jdbc/JobEmbeddings;)Ldev/docindex/app/JDocIndex$WorkerRuntime;
 public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime workerWithModel(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.rag.EmbeddingModel);
@@ -2870,6 +2883,16 @@ public interface dev.docindex.rag.jdbc.JdbcRagIndex$Refreshable extends dev.doci
 public interface dev.docindex.rag.jdbc.JdbcRagIndex$Refreshable extends dev.docindex.rag.jdbc.JdbcRagIndex$Projection :: public default void refreshForQuery() throws java.sql.SQLException, java.io.IOException;
 public interface dev.docindex.rag.jdbc.JdbcRagIndex$Refreshable extends dev.docindex.rag.jdbc.JdbcRagIndex$Projection :: public default void refreshForQuery() throws java.sql.SQLException, java.io.IOException; descriptor: ()V
 public interface dev.docindex.rag.jdbc.JdbcRagIndex$Refreshable extends dev.docindex.rag.jdbc.JdbcRagIndex$Projection {
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public abstract boolean dispatch() throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public abstract boolean dispatch() throws java.io.IOException, java.lang.InterruptedException; descriptor: ()Z
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public abstract void close() throws java.io.IOException;
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public abstract void close() throws java.io.IOException; descriptor: ()V
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public default int dispatchThreads();
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable :: public default int dispatchThreads(); descriptor: ()I
+public interface dev.docindex.task.TaskDispatcher extends java.lang.AutoCloseable {
+public interface dev.docindex.task.TaskDispatcher$Factory :: public abstract dev.docindex.task.TaskDispatcher start(int) throws java.io.IOException;
+public interface dev.docindex.task.TaskDispatcher$Factory :: public abstract dev.docindex.task.TaskDispatcher start(int) throws java.io.IOException; descriptor: (I)Ldev/docindex/task/TaskDispatcher;
+public interface dev.docindex.task.TaskDispatcher$Factory {
 public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract S open(javax.sql.DataSource, C);
 public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract S open(javax.sql.DataSource, C); descriptor: (Ljavax/sql/DataSource;Ljava/lang/Object;)Ldev/docindex/task/TaskStore;
 public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract boolean supports(java.lang.String);
