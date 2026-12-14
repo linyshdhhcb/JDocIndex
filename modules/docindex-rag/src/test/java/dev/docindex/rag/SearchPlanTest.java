@@ -5,10 +5,10 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SearchPlanTest {
-    @Test void filteredMultilingualFusion() throws Exception {
+    @org.junit.jupiter.api.RepeatedTest(12) void filteredMultilingualFusion() throws Exception {
         var doc = "X12 20kg 负载 X12 20kg 负载";
         var a = new Passage(UUID.randomUUID(), "cn", 2, new ChunkStrategy.Span(0, 11, 0, doc.length()), doc);
-        var b = new Passage(UUID.randomUUID(), "cn", 2, new ChunkStrategy.Span(12, doc.length()), doc);
+        var b = new Passage(UUID.randomUUID(), "cn", 2, new ChunkStrategy.Span(12, doc.length(), 0, doc.length()), doc);
         var c = new Passage(UUID.randomUUID(), "en", 3, new ChunkStrategy.Span(0, 7), "payload");
         var forbidden = new Passage(UUID.randomUUID(), "other", 1, b.span(), doc);
         for (double weight : List.of(0d, 1d)) {
