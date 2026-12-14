@@ -16,6 +16,26 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcRagIndexTest {
+    @Test void verifiedGrantOnlyCachesAuthorizedRowsAndRechecksRevocation(@TempDir Path dir) throws Exception {
+        var db = database(dir);
+        var owner = new JdbcRagIndex(db, "tenant", "docs", MODEL, OWNER);
+        owner.put("secret", 1, "hidden", SPLIT);
+        owner.put("public", 1, "visible", SPLIT);
+        dev.docindex.rag.jdbc.JdbcRagKeys.install(db);
+        var keys = new dev.docindex.rag.jdbc.JdbcRagKeys(db, MODEL);
+        var grant = keys.issue("tenant", "docs", new dev.docindex.rag.jdbc.JdbcRagKeys.Policy(
+                java.util.Set.of(JdbcRagIndex.Action.QUERY, JdbcRagIndex.Action.SEARCH),
+                java.util.Map.of("secret", java.util.Set.of())), java.time.Instant.now().plusSeconds(180));
+        var reader = keys.authenticate(grant.token());
+        for (int i = 0; i < 3; i++) {
+            var matches = reader.search("hidden", 10);
+            assertEquals(1, matches.size());
+            assertEquals("public", matches.getFirst().passage().source());
+        }
+        assertTrue(keys.revoke(grant.id()));
+        assertThrows(SecurityException.class, () -> reader.search("hidden", 10));
+    }
+
     @Test void deltaProtectsUnchangedDatabaseRows(@TempDir Path dir) throws Exception {
         var db = database(dir);
         var calls = new AtomicInteger();

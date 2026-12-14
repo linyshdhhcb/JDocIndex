@@ -294,7 +294,26 @@ public final class JdbcRagIndex implements RevisionStore {
             .thenComparing(Candidate::id).thenComparingInt(Candidate::ordinal);
 
     private record Row(String id, String source, long revision, int ordinal, ChunkStrategy.Span span, ScanVector data) {}
-    private record Scan(UUID generation, List<Row> rows) {}
+    private record Location(String id, String source, long revision, int ordinal, ChunkStrategy.Span span) {}
+
+    // The builder belongs to one transaction. Its blocks are read-only after volatile publication.
+    private static final class Block {
+        final Location[] rows;
+        final ScanVector.Block vectors;
+        int size;
+
+        Block(int dimensions, int count) {
+            rows = new Location[count];
+            vectors = new ScanVector.Block(dimensions, count);
+        }
+
+        void add(Row row) throws IOException {
+            vectors.set(size, row.data);
+            rows[size++] = new Location(row.id, row.source, row.revision, row.ordinal, row.span);
+        }
+    }
+
+    private record Scan(UUID generation, List<Block> blocks) {}
     private volatile Scan scan;
     private final java.util.concurrent.atomic.AtomicBoolean warming = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -381,12 +400,27 @@ public final class JdbcRagIndex implements RevisionStore {
                 UUID current = generation(c, scope);
                 var snapshot = scan;
                 if (current != null && snapshot != null && current.equals(snapshot.generation)) {
-                    for (var row : snapshot.rows) offer(row, probe, best, limit);
+                    // Authenticated snapshots contain only granted sources. The transaction has
+                    // already verified the original immutable grant. Custom ACLs remain dynamic.
+                    for (var block : snapshot.blocks) {
+                        for (int i = 0; i < block.size; i++) {
+                            if (admission == null && !access.permits(tenant, collection, block.rows[i].source, Action.SEARCH))
+                                continue;
+                            double score = block.vectors.score(i, probe);
+                            if (best.size() == limit && score < best.element().score) continue;
+                            var row = block.rows[i];
+                            best.add(new Candidate(row.id, row.source, row.revision, row.ordinal, row.span, score));
+                            if (best.size() > limit) best.remove();
+                        }
+                    }
                 } else {
                     boolean warm = current != null && warming.compareAndSet(false, true);
                     try (var s = sql(c, ROWS, scope)) {
-                        List<Row> buffer = warm ? new ArrayList<>() : null;
+                        List<Block> buffer = warm ? new ArrayList<>() : null;
+                        int capacity = Math.clamp(16384 / model.dimensions(), 1, 512);
                         long budget = Math.clamp(Long.getLong("docindex.scan.mib", 64L), 0, 1024) << 20;
+                        // Account for unused slots at the tail of the last block.
+                        budget -= (long) capacity * (4L * model.dimensions() + 16L);
                         if (warm) scan = null;
                         Row previous = null;
                         s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
@@ -405,7 +439,11 @@ public final class JdbcRagIndex implements RevisionStore {
                                     }
                                     previous = row;
                                     if (budget < 0) buffer = null;
-                                    else buffer.add(row);
+                                    else {
+                                        if (buffer.isEmpty() || buffer.getLast().size == capacity)
+                                            buffer.add(new Block(model.dimensions(), capacity));
+                                        buffer.getLast().add(row);
+                                    }
                                 }
                             }
                         }

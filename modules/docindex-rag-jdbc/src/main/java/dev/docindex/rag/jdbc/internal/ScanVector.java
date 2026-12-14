@@ -33,20 +33,48 @@ public final class ScanVector {
     public int bytes() { return Float.BYTES * values.length + 32; }
 
     public double similarity(ScanVector other) throws IOException {
-        var b = other.values;
-        if (values.length != b.length) throw new IOException("invalid stored dimensions");
+        if (values.length != other.values.length) throw new IOException("invalid stored dimensions");
+        return similarity(other.values, 0, other.squared);
+    }
+
+    /** A bounded, contiguous group of adjacent vectors from a single snapshot. */
+    public static final class Block {
+        private final int dimensions;
+        private final float[] data;
+        private final double[] norms;
+
+        public Block(int dimensions, int count) {
+            if (dimensions < 1 || count < 1) throw new IllegalArgumentException();
+            this.dimensions = dimensions;
+            data = new float[Math.multiplyExact(dimensions, count)];
+            norms = new double[count];
+        }
+
+        public void set(int index, ScanVector vector) throws IOException {
+            if (vector.values.length != dimensions) throw new IOException("invalid stored dimensions");
+            System.arraycopy(vector.values, 0, data, index * dimensions, dimensions);
+            norms[index] = vector.squared;
+        }
+
+        public double score(int index, ScanVector query) throws IOException {
+            if (query.values.length != dimensions) throw new IOException("invalid stored dimensions");
+            return query.similarity(data, index * dimensions, norms[index]);
+        }
+    }
+
+    private double similarity(float[] b, int base, double norm) throws IOException {
         // Independent accumulators avoid a long dependency chain on wide embeddings.
         double x = 0, y = 0, z = 0, w = 0;
         int i = 0;
-        for (; i <= b.length - 4; i += 4) {
-            x += (double) values[i] * b[i];
-            y += (double) values[i + 1] * b[i + 1];
-            z += (double) values[i + 2] * b[i + 2];
-            w += (double) values[i + 3] * b[i + 3];
+        for (; i <= values.length - 4; i += 4) {
+            x += (double) values[i] * b[base + i];
+            y += (double) values[i + 1] * b[base + i + 1];
+            z += (double) values[i + 2] * b[base + i + 2];
+            w += (double) values[i + 3] * b[base + i + 3];
         }
         double dot = (x + y) + (z + w);
-        for (; i < b.length; i++) dot += (double) values[i] * b[i];
-        double score = dot / Math.sqrt(squared * other.squared);
+        for (; i < values.length; i++) dot += (double) values[i] * b[base + i];
+        double score = dot / Math.sqrt(squared * norm);
         if (!Double.isFinite(score)) throw new IOException("invalid cosine");
         return Math.clamp(score, -1, 1);
     }

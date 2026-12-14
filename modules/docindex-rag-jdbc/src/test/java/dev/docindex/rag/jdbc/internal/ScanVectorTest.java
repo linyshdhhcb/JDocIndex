@@ -29,6 +29,18 @@ class ScanVectorTest {
         }
     }
 
+    @Test void contiguousStoragePreservesScoresAndRejectsDimensionChanges() throws IOException {
+        var a = ScanVector.of(List.of(1f, 2f, 3f, 4f, 5f));
+        var b = ScanVector.of(List.of(9f, -2f, 0f, 5f, -3f));
+        var block = new ScanVector.Block(5, 2);
+        block.set(0, a);
+        block.set(1, b);
+        assertEquals(a.similarity(a), block.score(0, a));
+        assertEquals(a.similarity(b), block.score(1, a));
+        assertThrows(IOException.class, () -> block.set(1, ScanVector.of(List.of(1f))));
+        assertThrows(IOException.class, () -> block.score(0, ScanVector.of(List.of(1f))));
+    }
+
     @Test void rejectsInvalidPayloadsAndUndefinedScores() {
         var vector = ScanVector.of(List.of(1f));
         assertThrows(IOException.class, () -> ScanVector.decode(null));
