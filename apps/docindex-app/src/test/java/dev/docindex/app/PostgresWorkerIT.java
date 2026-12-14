@@ -585,6 +585,21 @@ class PostgresWorkerIT {
                 assertEquals(3, rows.getInt(2));
             }
         }
+        requests.delete(collection, "manual", "remove");
+        requests.delete(collection, "manual", "remove");
+        try (var connection = db.getConnection(); var query = connection.prepareStatement("""
+                SELECT blocks_kept, blocks_added, blocks_removed FROM docindex.di_publication_delta d
+                JOIN docindex.di_source s ON s.id=d.source_id WHERE s.collection_id=? ORDER BY d.revision
+                """)) {
+            query.setObject(1, collection.id());
+            try (var rows = query.executeQuery()) {
+                for (var expected : List.of(List.of(0, 2, 0), List.of(1, 1, 1), List.of(0, 0, 2))) {
+                    assertTrue(rows.next());
+                    assertEquals(expected, List.of(rows.getInt(1), rows.getInt(2), rows.getInt(3)));
+                }
+                assertFalse(rows.next());
+            }
+        }
     }
 
     @Test
