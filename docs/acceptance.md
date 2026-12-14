@@ -22,4 +22,4 @@
 
 ## Scope for English readers
 
-The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Hardware fault recovery, native Linux ARM64 and hosted workflow results remain unverified. Read the deployment guide before enabling optional caches or moving a database.
+The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Hardware fault recovery, native Linux ARM64 and hosted workflow results remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
