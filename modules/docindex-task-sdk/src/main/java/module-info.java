@@ -7,4 +7,5 @@ module docindex.task.sdk {
     exports dev.docindex.app;
     opens dev.docindex.app to com.fasterxml.jackson.databind;
     uses dev.docindex.app.DatabaseExtension;
+    uses dev.docindex.app.jdbc.ProjectionProvider;
 }

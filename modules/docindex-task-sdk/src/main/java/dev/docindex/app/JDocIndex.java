@@ -188,6 +188,39 @@ public final class JDocIndex {
             this.binding = Objects.requireNonNull(binding);
         }
 
+        private final java.util.Map<String, ProjectionProvider.Managed> managed = new java.util.HashMap<>();
+        private Path projectionRoot = System.getenv("DOCINDEX_LUCENE_DIR") instanceof String dir && !dir.isBlank()
+                ? Path.of(dir) : null;
+
+        public synchronized void enableProjections(Path root) {
+            if (session != null) throw new SecurityException("host only");
+            if (closed || !managed.isEmpty()) throw new IllegalStateException("configure before searching");
+            projectionRoot = Objects.requireNonNull(root);
+        }
+
+        private synchronized JdbcRagIndex.Projection automatic(String collection) throws SQLException, IOException {
+            if (closed) throw new IllegalStateException("closed");
+            if (projectionRoot == null || !(store() instanceof TaskBackend.Projected)) return null;
+            var cached = managed.get(collection);
+            if (cached != null) return cached;
+            try (var c = db.getConnection()) {
+                if (TaskSnapshot.generation(c, TaskSnapshot.scope(config.namespace(), collection)) == null) return null;
+            }
+            var factory = java.util.ServiceLoader.load(ProjectionProvider.class).findFirst()
+                    .orElseThrow(() -> new IOException("Missing task projection provider"));
+            String scope = TaskSnapshot.scope(config.namespace(), collection);
+            String key = UUID.nameUUIDFromBytes(scope.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+            var projection = factory.open(db, config.namespace(), collection, projectionRoot.resolve(key));
+            try {
+                if (!scope.equals(projection.scopeId())) throw new IOException("projection scope mismatch");
+                projection.refresh();
+                managed.put(collection, projection);
+                return projection;
+            } finally {
+                if (!managed.containsKey(collection)) projection.close();
+            }
+        }
+
         private DocumentIndexer host;
         private JdbcRagKeys.Session session;
         private String boundCollection;
@@ -392,6 +425,7 @@ public final class JDocIndex {
                 require(collection, "", Action.JOB_QUERY);
                 var snapshot = projections.get(collection);
                 if (snapshot == null && host != null) snapshot = host.projections.get(collection);
+                if (snapshot == null) snapshot = (host == null ? this : host).automatic(collection);
                 var hits = snapshot == null ? store().search(collection, query, limit)
                         : projected().search(collection, query, limit, snapshot);
                 return hits;
@@ -403,6 +437,18 @@ public final class JDocIndex {
                 closed = true;
                 subscriptions.forEach(ProgressSubscription::close);
                 subscriptions.clear();
+            }
+            synchronized (this) {
+                IOException error = null;
+                for (var projection : managed.values()) {
+                    try { projection.close(); }
+                    catch (IOException failure) {
+                        if (error == null) error = failure;
+                        else error.addSuppressed(failure);
+                    }
+                }
+                managed.clear();
+                if (error != null) throw new java.io.UncheckedIOException(error);
             }
         }
     }

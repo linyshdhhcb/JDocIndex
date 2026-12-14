@@ -27,6 +27,14 @@ class TaskProjectionTest {
             var file = root.resolve("spec.txt");
             var first = index.submit("docs", "pump", "first", Files.writeString(file, "Pressure 5 bar.")).jobId();
             approve(index, first);
+            var auto = root.resolve("automatic");
+            try (var client = JDocIndex.openWithModel(config, db, model)) {
+                client.enableProjections(auto);
+                assertEquals(1, client.search("docs", "pressure", 1).size());
+                try (var files = Files.walk(auto)) {
+                    assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("segments_")));
+                }
+            }
             var path = root.resolve("snapshot");
             try (var snapshot = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
                 index.projection("docs", snapshot);

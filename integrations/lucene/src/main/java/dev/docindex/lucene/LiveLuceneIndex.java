@@ -16,7 +16,7 @@ import java.util.*;
  * Query-driven incremental projection. The source/job manifest is part of the same Lucene
  * commit as its vectors. A failed refresh leaves the previous commit readable.
  */
-public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoCloseable {
+public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionProvider.Managed {
     private static final String PREFIX = "job:";
     private final DataSource db;
     private final Path directory;
