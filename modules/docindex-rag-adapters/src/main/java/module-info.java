@@ -1,5 +1,4 @@
 module docindex.rag.adapters {
-    requires transitive docindex.http.json;
     requires transitive docindex.rag;
     requires transitive java.net.http;
     requires transitive java.sql;

@@ -1,5 +1,6 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.embedding.openai.OpenAiModels;
 import dev.docindex.vector.elasticsearch.ElasticVectors;
 import dev.docindex.vector.milvus.MilvusVectors;
 import dev.docindex.vector.qdrant.QdrantVectors;

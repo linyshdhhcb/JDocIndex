@@ -1,4 +1,5 @@
 module docindex.task.sdk {
+    requires docindex.embedding.openai;
     requires transitive docindex.task.jdbc;
     requires transitive java.net.http;
     requires jdk.httpserver;

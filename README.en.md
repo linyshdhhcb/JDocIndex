@@ -76,7 +76,7 @@ Already have a vector store? Use extraction and chunking on their own. Already h
 | --- | --- |
 | [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
 | [`docindex-rag`](modules/docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
-| [`docindex-embedding-ollama`](providers/docindex-embedding-ollama) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Ollama, compatible embedding endpoints, vector stores and HTTP reranking |
+| [Model providers](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Embeddings, HTTP reranking and standalone catalog |
 | [Vector adapters](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
 | [`docindex-task-sdk`](modules/docindex-task-sdk) | Java SDK, CLI and HTTP server |

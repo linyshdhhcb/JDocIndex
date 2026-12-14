@@ -16,6 +16,11 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-rerank-http</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-vector-pgvector</artifactId>
             <version>${project.version}</version>
         </dependency>

@@ -2,7 +2,7 @@
 
 ## 38–39 模型 / Models
 
-JDK 25，使用项目 BOM 的 dev.docindex:docindex-rag。内核无运行依赖。按需加入 docindex-rag-adapters（Jackson）或 docindex-embedding-ollama。版本与仓库一致。以下示例使用 java.util、java.net、java.net.http、java.time、dev.docindex.rag 及 dev.docindex.rag.adapters。
+JDK 25，使用项目 BOM 的 dev.docindex:docindex-rag。内核无运行依赖。按需加入 docindex-rag-adapters（Jackson）或 docindex-embedding-ollama。版本与仓库一致。向量存储、HTTP 传输与模型实现已拆分。请按[模块和导入路径](repository-restructure.md)添加实现依赖与 import。以下示例使用 java.util、java.net、java.net.http、java.time、dev.docindex.rag 及 dev.docindex.rag.adapters。
 
 Use the BOM with dev.docindex:docindex-rag on JDK 25. Add the Jackson adapters or native Ollama module only when needed. The host owns the HTTP client. Embeddings are ordered, finite, nonzero and dimension checked.
 

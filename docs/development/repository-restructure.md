@@ -30,6 +30,8 @@
 | docindex-vector-milvus | dev.docindex.vector.milvus.MilvusVectors |
 | docindex-vector-elasticsearch | dev.docindex.vector.elasticsearch.ElasticVectors |
 | docindex-vector-pgvector | dev.docindex.vector.pgvector.PgVectors |
+| docindex-embedding-openai | dev.docindex.embedding.openai.OpenAiModels |
+| docindex-rerank-http | dev.docindex.rerank.http.HttpReranker |
 
 ## 执行记录
 
@@ -38,6 +40,6 @@
 | 1 | 15 个顶层项目迁入 5 个目录。JDK 25 离线 Maven 三个可选 profile 联合 test-compile 和文档校验通过。 |
 | 2 | 脚本按 check、release、dev、benchmark、quickstart 分组，评测输入迁至 benchmarks/evaluation。新增文档和示例导航。17 个脚本测试、全部评测文件定位和链接校验通过。 |
 | 3 | 6 个新增模块编译通过，ProtocolTest、CatalogTest、JdbcRagIndexTest 共 8 项通过。向量驱动只被完整应用和相应用例选择，未加入任务 SDK。 |
-| 4 | 待执行 |
+| 4 | 独立 embedding-openai 和 rerank-http。嵌入、协议、检索与独立 SDK 共 5 项测试通过。未调用付费服务。 |
 | 5 | 待执行 |
 | 6 | 待执行 |

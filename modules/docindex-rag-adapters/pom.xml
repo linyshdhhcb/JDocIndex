@@ -15,6 +15,18 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-embedding-openai</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-rerank-http</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-vector-pgvector</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
@@ -41,6 +53,7 @@
             <groupId>dev.docindex</groupId>
             <artifactId>docindex-http-json</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>

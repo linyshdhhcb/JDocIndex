@@ -1,5 +1,6 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.embedding.openai.OpenAiModels;
 import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaModels;

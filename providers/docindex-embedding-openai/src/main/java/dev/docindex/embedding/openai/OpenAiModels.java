@@ -1,4 +1,4 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.embedding.openai;
 
 import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.EmbeddingModel;

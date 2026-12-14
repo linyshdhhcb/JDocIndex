@@ -1,3 +1,5 @@
+import dev.docindex.rerank.http.HttpReranker;
+import dev.docindex.embedding.openai.OpenAiModels;
 import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.*;
 import dev.docindex.rag.adapters.*;

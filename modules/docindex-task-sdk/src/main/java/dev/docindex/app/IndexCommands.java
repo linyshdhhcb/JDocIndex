@@ -13,7 +13,7 @@ import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.app.jdbc.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.http.json.JsonEndpoint;
-import dev.docindex.rag.adapters.OpenAiModels;
+import dev.docindex.embedding.openai.OpenAiModels;
 
 import java.io.IOException;
 import java.net.URI;
