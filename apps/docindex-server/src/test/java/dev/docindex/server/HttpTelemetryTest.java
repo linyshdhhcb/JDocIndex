@@ -5,6 +5,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HttpTelemetryTest {
+    @Test void expiryInterruptsRunningWorkAndClosesTransport() throws Exception {
+        var stopped = new java.util.concurrent.CountDownLatch(1);
+        var disconnected = new java.util.concurrent.atomic.AtomicBoolean();
+        var handler = Thread.startVirtualThread(() -> {
+            try { Thread.sleep(30000); }
+            catch (InterruptedException expected) { stopped.countDown(); }
+        });
+        try {
+            IndexHttpServer.expiry(handler, () -> disconnected.set(true)).run();
+            assertTrue(stopped.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(disconnected.get());
+        } finally { handler.interrupt(); }
+    }
+
     @Test void boundsLabelsAndSeparatesStatusClasses() {
         assertEquals("jobs", HttpTelemetry.operation("/v1/jobs/secret"));
         assertEquals("other", HttpTelemetry.operation("/private-token"));

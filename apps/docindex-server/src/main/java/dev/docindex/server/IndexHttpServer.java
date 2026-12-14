@@ -89,6 +89,13 @@ public final class IndexHttpServer implements AutoCloseable {
     public String host() { return server.getAddress().getHostString(); }
     public void start() { server.start(); }
 
+    static Runnable expiry(Thread handler, Runnable disconnect) {
+        return () -> {
+            handler.interrupt();
+            disconnect.run();
+        };
+    }
+
     private void handle(HttpExchange x) throws IOException {
         var observation = telemetry.begin(x);
         try (x) {
@@ -96,7 +103,7 @@ public final class IndexHttpServer implements AutoCloseable {
                 reply(x, 429, Map.of("errorCode","BUSY"));
                 return;
             }
-            var timeout = deadlines.schedule(x::close, seconds, TimeUnit.SECONDS);
+            var timeout = deadlines.schedule(expiry(Thread.currentThread(), x::close), seconds, TimeUnit.SECONDS);
             try {
                 if (telemetry.scrape(x)) return;
                 String route = x.getRequestMethod() + " " + x.getRequestURI().getRawPath();
