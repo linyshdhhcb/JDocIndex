@@ -77,6 +77,12 @@ public final class JdbcScan implements ScanFiles.Session {
                     String key = rows.getString(1);
                     long generation = rows.getLong(2);
                     if (jobs.lockHead(c, key) != generation) continue;
+                    var deletion = UUID.randomUUID();
+                    update(c, """
+                            INSERT INTO jdi_job_v1(id,scope_id,src,generation,request_id,stage)
+                            VALUES(?,?,?,?,?,'DELETED')
+                            """, deletion, jobs.scope, key, generation + 1, "prune-" + deletion);
+                    jobs.delta(c, key, deletion);
                     jobs.retire(c, key);
                     update(c, "UPDATE jdi_head_v1 SET generation=generation+1,active_id=NULL WHERE scope_id=? AND src=?",
                             jobs.scope, key);

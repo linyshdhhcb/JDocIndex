@@ -147,6 +147,13 @@ class UnifiedIT {
             assertEquals(1, index.gc("docs", 0, false).candidates());
             Files.delete(file);
             assertEquals(1, index.scan(scan, "docs", true).pruned());
+            try (var c = db.getConnection(); var s = c.createStatement();
+                 var rows = s.executeQuery("SELECT blocks_added,blocks_removed FROM jdi_job_v1 WHERE stage='DELETED'")) {
+                assertTrue(rows.next());
+                assertEquals(0, rows.getObject(1));
+                assertEquals(0, rows.getObject(2)); // neither scanned revision had been published
+                assertFalse(rows.next());
+            }
             assertEquals(2, index.gc("docs", 0, true).purged());
             assertEquals(0, index.gc("docs", 0, true).purged());
             assertEquals("ACCEPTED", index.getJob(manual.jobId()).status());

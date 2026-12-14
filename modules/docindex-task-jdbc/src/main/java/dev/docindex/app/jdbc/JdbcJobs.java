@@ -346,7 +346,7 @@ public final class JdbcJobs {
     }
 
     // Count embedding inputs as a multiset, including repeated blocks and moves.
-    private void delta(Connection c, String source, UUID next) throws SQLException {
+    void delta(Connection c, String source, UUID next) throws SQLException {
         int kept = 0, added = 0, removed = 0;
         try (var s = sql(c, """
                 SELECT payload, SUM(CASE WHEN job_id=? THEN 1 ELSE 0 END), COUNT(*)
