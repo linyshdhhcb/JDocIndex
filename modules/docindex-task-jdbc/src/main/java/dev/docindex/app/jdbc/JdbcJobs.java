@@ -65,11 +65,12 @@ public final class JdbcJobs {
         return value;
     }
 
-    private RequestLease admit() throws SQLException {
+    private RequestLease admit(String operation) throws SQLException {
+        int cost = JdbcRagKeys.operationCost(operation);
         int concurrent = Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_COLLECTION_CONCURRENCY", "0"));
         int rpm = Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_COLLECTION_RPM", "0"));
-        var permit = session == null ? JdbcRagKeys.reserveHost(db, ns, collection, concurrent, rpm)
-                : session.reserve(ns, collection, concurrent, rpm);
+        var permit = session == null ? JdbcRagKeys.reserveHost(db, ns, collection, concurrent, rpm, cost)
+                : session.reserve(ns, collection, concurrent, rpm, cost);
         if (permit == null) throw new SQLException("COLLECTION_LIMIT", "53000");
         return new RequestLease(permit);
     }
@@ -221,7 +222,7 @@ public final class JdbcJobs {
     }
 
     public UUID submit(String source, String request, Path file) throws IOException, SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("SUBMIT")) {
             return submit(source, request, file.getFileName().toString(), () -> Files.newInputStream(file));
         }
     }
@@ -253,7 +254,7 @@ public final class JdbcJobs {
     }
 
     public UUID delete(String source, String request) throws SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("DELETE")) {
             return deleteAdmitted(source, request);
         }
     }
@@ -368,7 +369,7 @@ public final class JdbcJobs {
     }
 
     public Status status(UUID id) throws SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("STATUS")) {
             return checked(id, Action.JOB_STATUS, c -> read(c, id).status);
         }
     }
@@ -380,7 +381,7 @@ public final class JdbcJobs {
     }
 
     public boolean review(UUID id, String quality, String actor, boolean approve, String reason) throws SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("REVIEW")) {
             try {
                 JdbcCatalog.review(this, id, quality, actor, UUID.randomUUID().toString(), approve, reason);
                 return true;
@@ -391,7 +392,7 @@ public final class JdbcJobs {
     }
 
     public boolean cancel(UUID id) throws SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("CANCEL")) {
             return cancelAdmitted(id);
         }
     }
@@ -404,7 +405,7 @@ public final class JdbcJobs {
     }
 
     public boolean retry(UUID id) throws SQLException {
-        try (var lease = admit()) {
+        try (var lease = admit("RETRY")) {
             try {
                 JdbcCatalog.retry(this, id, UUID.randomUUID().toString(), "sdk");
                 return true;
@@ -531,7 +532,7 @@ public final class JdbcJobs {
     record Evidence(Hit hit, long generation, String provenance) {}
 
     public List<Hit> search(String query, int limit) throws IOException, SQLException, InterruptedException {
-        try (var lease = admit()) {
+        try (var lease = admit("SEARCH")) {
             return evidence(query, limit).stream().map(Evidence::hit).toList();
         }
     }

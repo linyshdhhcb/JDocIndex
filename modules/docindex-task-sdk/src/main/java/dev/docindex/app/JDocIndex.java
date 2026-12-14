@@ -235,17 +235,18 @@ public final class JDocIndex {
             return value;
         }
 
-        private RequestLease admit(String name) throws SQLException {
+        private RequestLease admit(String name, String action) throws SQLException {
+            int cost = JdbcRagKeys.operationCost(action);
             if (session != null && !boundCollection.equals(name)) throw new SecurityException("collection denied");
             var permit = session == null
-                    ? JdbcRagKeys.reserveHost(database(), config.namespace(), name, concurrency, rpm)
-                    : reserveRequest(concurrency, rpm);
+                    ? JdbcRagKeys.reserveHost(database(), config.namespace(), name, concurrency, rpm, cost)
+                    : session.reserve(config.namespace(), name, concurrency, rpm, cost);
             if (permit == null) throw new CollectionLimit();
             return new RequestLease(permit);
         }
 
-        private RequestLease admitJob(UUID id) throws SQLException {
-            return admit(session == null ? store().collectionOf(id) : boundCollection);
+        private RequestLease admitJob(UUID id, String action) throws SQLException {
+            return admit(session == null ? store().collectionOf(id) : boundCollection, action);
         }
 
         private JdbcRagKeys.Policy require(String name, String source, Action action) throws SQLException {
@@ -290,14 +291,14 @@ public final class JDocIndex {
 
         public IngestResult submit(String collection, String key, String request,
                                                          String name, Source source) throws IOException, SQLException {
-            try (var lease = admit(collection)) {
+            try (var lease = admit(collection, "SUBMIT")) {
                 require(collection, key, Action.JOB_SUBMIT);
                 return store().submit(collection, key, request, name, source);
             }
         }
 
         public JobInfo getJob(UUID id) throws SQLException {
-            try (var lease = admitJob(id)) {
+            try (var lease = admitJob(id, "STATUS")) {
                 return store().info(id);
             }
         }
@@ -336,7 +337,7 @@ public final class JDocIndex {
 
         public ScanResult scan(Path root, String name, boolean prune) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
-            try (var lease = admit(name)) {
+            try (var lease = admit(name, "SCAN")) {
                 var result = store().scan(root, name, prune);
                 return new ScanResult(result.scanId(), result.files(), result.pruned());
             }
@@ -345,47 +346,47 @@ public final class JDocIndex {
         public GcResult gc(String name, int days, boolean apply) throws SQLException, IOException {
             if (session != null) throw new SecurityException("host only");
             if (days < 0) throw new IllegalArgumentException("invalid retention");
-            try (var lease = admit(name)) {
+            try (var lease = admit(name, "GC")) {
                 var result = store().gc(name, days, apply);
                 return new GcResult(result.applied(), result.candidates(), result.purged(), result.expiredCacheEntries());
             }
         }
 
         public String cancel(UUID id) throws SQLException {
-            try (var lease = admitJob(id)) {
+            try (var lease = admitJob(id, "CANCEL")) {
                 return store().cancel(id);
             }
         }
 
         public Recovery retry(UUID id, String request, String actor) throws SQLException {
-            try (var lease = admitJob(id)) {
+            try (var lease = admitJob(id, "RETRY")) {
                 return store().retry(id, request, actor);
             }
         }
 
         public Review review(UUID id, String hash, String actor, String request,
                                                boolean approve, String reason) throws SQLException {
-            try (var lease = admitJob(id)) {
+            try (var lease = admitJob(id, "REVIEW")) {
                 return store().review(id, hash, actor, Objects.requireNonNull(request), approve, reason);
             }
         }
 
         public Deletion delete(String collection, String key, String request) throws SQLException {
-            try (var lease = admit(collection)) {
+            try (var lease = admit(collection, "DELETE")) {
                 require(collection, key, Action.JOB_DELETE);
                 return store().delete(collection, key, request);
             }
         }
 
         public Review decision(UUID id) throws SQLException {
-            try (var lease = admitJob(id)) {
+            try (var lease = admitJob(id, "STATUS")) {
                 return store().decision(id).orElse(null);
             }
         }
 
         public List<SearchHit> search(String collection, String query, int limit)
                 throws IOException, SQLException, InterruptedException {
-            try (var lease = admit(collection)) {
+            try (var lease = admit(collection, "SEARCH")) {
                 require(collection, "", Action.JOB_QUERY);
                 var snapshot = projections.get(collection);
                 var hits = snapshot == null ? store().search(collection, query, limit)

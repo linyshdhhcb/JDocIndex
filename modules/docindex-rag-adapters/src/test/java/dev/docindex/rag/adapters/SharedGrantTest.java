@@ -26,6 +26,26 @@ public class SharedGrantTest {
         return db;
     }
 
+    @Test void hierarchicalBudget(@TempDir Path root) throws Exception {
+        var db = database("jdbc:h2:file:" + root.resolve("quota"));
+        JdbcRagKeys.install(db);
+        var issuer = new JdbcRagKeys(db, MODEL);
+        var key = issuer.issue("t", "books", new JdbcRagKeys.Policy(Set.of(QUERY), Map.of()),
+                Instant.now().plusSeconds(90));
+        var session = issuer.session(key.token());
+        issuer.configureTenant("t", 1, 4);
+        issuer.configureCredential("t", session.principal(), 1, 2);
+        try (var first = session.reserve("t", "books", 0, 0, 2)) {
+            assertTrue(first.renew());
+            assertNull(JdbcRagKeys.reserveHost(db, "t", "notes", 0, 0));
+        }
+        assertNull(session.reserve("t", "books", 0, 0));
+        try (var other = JdbcRagKeys.reserveHost(db, "t", "notes", 0, 0, 2)) {
+            assertNotNull(other);
+        }
+        assertNull(JdbcRagKeys.reserveHost(db, "t", "books", 0, 0));
+    }
+
     @Test void secondJvmObservesRevocation(@TempDir Path root) throws Exception {
         var local = database("jdbc:h2:file:" + root.resolve("catalog").toAbsolutePath());
         JdbcRagIndex.install(local);
