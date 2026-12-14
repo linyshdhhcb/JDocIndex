@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**/*.svg', 'docs/**/*.png', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**/*.svg', 'docs/**/*.png', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Check project layout and clients
+        run: |
+          python scripts/check/check-layout.py
+          python scripts/check/test-harness.py
+          python scripts/check/check-harness.py
+          python -m unittest discover -s clients/python -v
+          (cd clients/go && go test ./...)
+          mvn -B -ntp -f clients/java/pom.xml test
+      - name: Prepare Linux Xberg runtime
+        run: |
+          python distribution/prepare-onnx.py "$RUNNER_TEMP/onnx"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Start PostgreSQL and pgvector on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        run: ./scripts/dev/start-postgres.ps1
+      - name: Run unit tests and include integration tests on main
+        run: |
+          goals=(test)
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            export DOCINDEX_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:15432/docindex
+            export DOCINDEX_TEST_JDBC_USER=docindex
+            export DOCINDEX_TEST_JDBC_PASSWORD="$(cat .local/postgres-password)"
+            goals=(verify -Dfailsafe.failIfNoSpecifiedTests=false
+              '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution')
+          fi
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Dsurefire.failIfNoSpecifiedTests=false \
+            '-Dtest=*Test,!ScaleTest,!TaskScaleTest' "${goals[@]}"
+          python scripts/check/check-api.py

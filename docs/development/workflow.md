@@ -39,7 +39,17 @@ Context7 在项目配置中可选且默认关闭。需要文档检索时，可�
 | 改依赖、构建或分发 | 保存 `help:effective-pom`、完整 `dependency:tree`、无 Spring 检查与普通 Java consumer 输出 |
 | 改关键运行路径 | 运行蓝图 §21、§23 对应的真实组件验收，记录固定版本、平台、命令、退出码和证据 |
 
-GitHub Actions 在 Windows 和 Linux 上运行配置、Hook、Maven Wrapper 与原生样本验证。Linux 另用固定 Compose 镜像运行 PostgreSQL、pgvector 和 db-scheduler 的生命周期测试。真实 Ollama 索引验收需要配置本地模型，见 [P0 开工清单](p0-kickoff.md#运行索引集成验收)。大型可重放证据存本机忽略目录 `.build/evidence/`。评审摘要保留命令、样本哈希、环境、主要结论与未覆盖项。
+## GitHub Actions
+
+[CI](../../.github/workflows/ci.yml) 只自动检查目标为 `main` 的 PR 和 `main` 推送。仅修改文档、许可证或 Issue 模板时跳过。同一 PR 或主分支有新提交时取消旧运行。未开 PR 的分支可手动运行 CI。
+
+- PR 在 Linux 上检查仓库结构、客户端、JDK 25 编译、单元测试和公开 API。
+- `main` 在同一次 Maven 构建中加入 PostgreSQL 17 和 pgvector 集成测试。手动在 `main` 运行 CI 使用相同范围。
+- 在 Actions 中选择工作流并点击 Run workflow，按需运行 [Windows 和 Linux 全链路](../../.github/workflows/harness.yml)、[发行契约或十万分块性能测试](../../.github/workflows/contracts.yml)、[平台包](../../.github/workflows/platform-packages.yml)、[向量服务](../../.github/workflows/rag-services.yml) 和[离线套件](../../.github/workflows/offline-kit.yml)。平台包默认不包含 macOS。合并前涉及这些路径的高风险改动需要单独验证。
+
+[Dependabot](../../.github/dependabot.yml) 每月按 GitHub Actions、根 Maven 工程、Java 客户端和 Go 客户端分组检查。每组同时最多保留一个常规版本更新 PR。安全更新独立处理。
+
+真实 Ollama 索引验收需要配置本地模型，见 [P0 开工清单](p0-kickoff.md#运行索引集成验收)。大型可重放证据存本机忽略目录 `.build/evidence/`。评审摘要保留命令、样本哈希、环境、主要结论与未覆盖项。
 
 ## ECC 来源
 

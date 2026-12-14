@@ -1,16 +1,6 @@
 name: Offline kit
 
 on:
-  push:
-    paths:
-      - 'scripts/quickstart/prepare-offline.py'
-      - 'scripts/quickstart/install_offline.py'
-      - 'scripts/quickstart/test-offline.py'
-      - 'scripts/quickstart/check-quickstart.py'
-      - 'scripts/quickstart/demo.py'
-      - 'compose.quickstart.yaml'
-      - 'docker/**'
-      - '.github/workflows/offline-kit.yml'
   workflow_dispatch:
     inputs:
       save_kit:

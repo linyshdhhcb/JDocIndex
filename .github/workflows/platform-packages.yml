@@ -1,9 +1,12 @@
 name: Platform packages
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: Include the macOS ARM64 host
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +18,7 @@ jobs:
       matrix:
         # The acceptance branch is restricted to Windows and Linux hosts.
         target: >-
-          ${{ fromJSON(startsWith(github.ref, 'refs/heads/acceptance/') &&
+          ${{ fromJSON((!inputs.include_macos || startsWith(github.ref, 'refs/heads/acceptance/')) &&
               '["windows-x64","linux-x64","linux-arm64"]' ||
               '["windows-x64","linux-x64","linux-arm64","macos-arm64"]') }}
     name: Verify ${{ matrix.target }}
