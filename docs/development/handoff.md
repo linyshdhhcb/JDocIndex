@@ -518,3 +518,5 @@ Xberg 1.5.4 缺少边界时，按页还原全局图片编号并逐字符校验�
 第 45 项 · scripts/DocumentIngestBenchmark.java 用 H2 同步写入完成十万份文本及进程重放。详见[基准报告](document-benchmark.md)。
 
 第 45 项跟进 · H2 本地文件任务库默认同步提交，显式配置保持不变。H2DurabilityTest 与 JDK 17、21 真实服务端到端回归通过。
+
+第 29 项 · LibreOffice 7.4.7.2 生成真实二进制 DOC、XLS、PPT，逐个离线转换并进入 CLI，三份结果均含已知数字 7221 且进入复核。PPT 使用可选 PaddleOCR。无历史用户文件兼容性保证。
