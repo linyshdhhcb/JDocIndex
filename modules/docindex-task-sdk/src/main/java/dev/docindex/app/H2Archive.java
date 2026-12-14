@@ -22,7 +22,11 @@ public final class H2Archive {
 
     public static Report backup(DataSource db, Path data, Path destination) throws SQLException, IOException {
         Path root = Files.createDirectories(data).toRealPath();
-        Path archive = destination.toAbsolutePath().normalize();
+        Path requested = destination.toAbsolutePath().normalize();
+        if (requested.getParent() == null) throw new IOException("Expected a new backup directory");
+        // Windows may give the temporary parent an 8.3 alias. Canonicalize the
+        // existing parent before deriving any child paths or checking containment.
+        Path archive = requested.getParent().toRealPath().resolve(requested.getFileName());
         if (archive.startsWith(root) || archive.getParent().toRealPath().startsWith(root))
             throw new IOException("backup must be outside managed data");
         try (var guard = JdbcScan.lock(root.resolve("maintenance.lock")); var c = db.getConnection();

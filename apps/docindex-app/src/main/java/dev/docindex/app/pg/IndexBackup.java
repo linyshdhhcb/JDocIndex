@@ -83,7 +83,11 @@ public final class IndexBackup {
     public static Report backup(PGSimpleDataSource db, Path data, Path destination, Path bin)
             throws SQLException, IOException, InterruptedException {
         Path root = data.toRealPath();
-        Path archive = destination.toAbsolutePath().normalize();
+        Path requested = destination.toAbsolutePath().normalize();
+        if (requested.getParent() == null) throw new IOException("Expected a new backup directory");
+        // Windows may give the temporary parent an 8.3 alias. Canonicalize the
+        // existing parent before deriving any child paths or checking containment.
+        Path archive = requested.getParent().toRealPath().resolve(requested.getFileName());
         if (archive.startsWith(root)) throw new IOException("Backup must be outside managed data");
         try (var lease = PostgresMaintenance.lease(db, null, false)) {
             if (lease == null) throw new IOException("Maintenance already running");
