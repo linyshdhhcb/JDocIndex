@@ -78,3 +78,13 @@ $env:DOCINDEX_PDF_EXCLUSIONS = python scripts/pdf-exclusions.py ./parsed.json HE
 安装含 Office 模块的发行包并设置 `DOCINDEX_XLSX_CELLS=true`。Xberg 首先检查缺失和错误缓存，可能在构造工作表证据前停止。进入 POI 后，parsed.json 中的 cachedValue 保留文件值，calculatedValue 为独立计算值，calculationStatus 标记 VERIFIED、STALE、MISSING、ERROR 或 UNSUPPORTED。未通过时 XLSX_FORMULA_UNVERIFIED 阻止发布。未启用 Office 时没有独立重算保护。
 
 在受限环境运行 `java -Xmx512m -cp "lib/*" dev.docindex.parser.office.FormulaAudit input.xlsx derived.xlsx`，成功后单独处理新文件并核对结果。输入上限 50 MiB，输出必须不存在。此操作会重新序列化工作簿，保留原件作为权威来源。仅支持同表数值四则运算、引用、SUM、MIN、MAX、AVERAGE、ROUND、ABS、COUNT 等受限表达式，数值比较允许 2 ULP。最多一万条公式，每条至多 512 字符。遇到外部链接、宏、数组、易变函数或不支持的表达式，整本停止计算，避免间接引用未验证结果。
+
+## PDF 原文高亮
+
+使用 pdf-evidence 模块，传入解析时的 InputSnapshot、同一产物的完整 Markdown、命中块中的一个 SourceRange 以及该区间内的原文片段。
+
+```java
+var boxes = dev.docindex.pdf.PdfHighlights.locate(snapshot, markdown, sourceRange, phrase);
+```
+
+调用时读取最多 50 MiB，核验快照 SHA-256 后再解析指定页。建议在受限工作进程内运行。Box 的 page 从 1 开始，left、top 从 CropBox 左上角向右、向下计算。用 pageWidth、pageHeight 分别换算到显示宽高。多个矩形逐个绘制。坐标基于文字基线和字体高度估计，不代表逐像素轮廓。仅支持未旋转的横排文字层。片段必须在指定区间内，忽略空白后在 PDF 页内唯一。空结果时仅导航到原页，可改选更长的文字。此接口按需计算，不将坐标存入向量库。
