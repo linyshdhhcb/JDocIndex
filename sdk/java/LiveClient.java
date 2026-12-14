@@ -29,17 +29,28 @@ class LiveClient {
             if (expected.status() != 401) throw expected;
         }
         client.createCollection();
-        String key = "pump+local";
-        var bytes = "Pump pressure 002.75 bar.".getBytes(StandardCharsets.UTF_8);
-        var accepted = client.submit(key, "sample.txt", bytes, "sample");
+        if ("1".equals(System.getenv("JDI_BUNDLE_CHECK"))) {
+            for (String ext : new String[]{"zip", "epub", "wps", "eml", "ofd"}) {
+                var file = java.nio.file.Path.of(System.getenv("JDI_SAMPLE_ROOT"), "sample." + ext);
+                verify(client, file.getFileName().toString(), java.nio.file.Files.readAllBytes(file), ext);
+            }
+        } else {
+            verify(client, "sample.txt", "Pump pressure 002.75 bar.".getBytes(StandardCharsets.UTF_8), "txt");
+        }
+        System.out.println("JDK " + jdk + " live client passed");
+    }
+
+    static void verify(DocIndexClient client, String filename, byte[] bytes, String ext) throws Exception {
+        String key = "pump+local" + ext;
+        var accepted = client.submit(key, filename, bytes, "sample" + ext);
         UUID id = UUID.fromString(accepted.required("jobId").asText());
         var job = await(client, id, "REVIEW_REQUIRED");
-        client.review(id, true, job.required("qualityReportSha256").asText(), "live-test", "known sample", "approve");
+        client.review(id, true, job.required("qualityReportSha256").asText(), "live-test", "known sample", "approve" + ext);
         await(client, id, "PUBLISHED");
         var hits = client.search("pressure", 2);
         if (!hits.get(0).required("content").asText().contains("002.75")) throw new AssertionError();
-        client.delete(key, "remove");
+        client.delete(key, "remove" + ext);
         if (!client.search("pressure", 2).isEmpty()) throw new AssertionError("Deleted hit");
-        System.out.println("JDK " + jdk + " live client passed");
+        System.out.println(ext + " published, retrieved and deleted");
     }
 }

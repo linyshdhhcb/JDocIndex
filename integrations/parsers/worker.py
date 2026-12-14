@@ -7,7 +7,7 @@ import sys
 import tempfile
 from importlib.metadata import version
 
-VERSIONS = {"pymupdf": "2.0", "docling": "2.48.0", "paddleocr": "2.9.1", "mineru": "2.5.4"}
+VERSIONS = {"defusedxml": "0.7.1", "pymupdf": "2.0", "docling": "2.48.0", "paddleocr": "2.9.1", "mineru": "2.5.4"}
 
 
 def docling(source, count):
@@ -620,6 +620,105 @@ def pdf_tables(source, count):
     return output
 
 
+def bundle(source, count):
+    """Read a bounded text-only subset without unpacking or fetching linked resources."""
+    from defusedxml.ElementTree import fromstring
+    from email import policy
+    from email.parser import BytesParser
+    import posixpath
+    from urllib.parse import unquote
+    from zipfile import ZipFile
+
+    if source is None:
+        return
+    kind = source.suffix.lower()
+    if source.stat().st_size > 16 << 20:
+        raise ValueError("Container too large")
+    if kind == ".eml":
+        mail = BytesParser(policy=policy.strict).parsebytes(source.read_bytes())
+        part = mail.get_body(preferencelist=("plain",))
+        if part is None or part.is_attachment():
+            raise ValueError("Expected a plain mail body")
+        body = part.get_content(errors="strict").strip()
+        if not body:
+            raise ValueError("Empty message")
+        return [f"# EML body\n\n{body}"]
+    if kind not in (".epub", ".zip", ".ofd", ".wps"):
+        raise ValueError("Unsupported container")
+    sections = []
+    used = set()
+
+    def add(title, content):
+        if not content.strip():
+            raise ValueError("Missing text")
+        sections.append(f"# {title}\n\n{content.strip()}")
+
+    with ZipFile(source) as archive:
+        entries = archive.infolist()
+        if len(entries) > 512 or sum(x.file_size for x in entries) > 16 << 20:
+            raise ValueError("Archive budget exceeded")
+        names = set()
+        for entry in entries:
+            name = entry.filename
+            if (entry.flag_bits & 1 or name in names or entry.file_size > 4 << 20
+                    or entry.orig_filename != name or any(ord(c) < 32 for c in name)
+                    or name.startswith("/") or "\\" in name or ":" in name
+                    or posixpath.normpath(name) != name.removesuffix("/")
+                    or ".." in name.split("/")):
+                raise ValueError("Unsafe archive")
+            names.add(name)
+
+        def xml(name):
+            if name in used or name not in names:
+                raise ValueError("Repeated or unknown part")
+            used.add(name)
+            return fromstring(archive.read(name), forbid_dtd=True)
+
+        def link(base, href):
+            path = unquote(href)
+            if ":" in path or path.startswith("//"):
+                raise ValueError("Invalid part URI")
+            return posixpath.normpath(posixpath.join(posixpath.dirname(base), path)).removeprefix("/")
+
+        if kind == ".ofd":
+            root, = xml("OFD.xml").findall(".//{*}DocRoot")
+            doc = link("", root.text.strip())
+            for i, page in enumerate(xml(doc).findall("./{*}Pages/{*}Page"), 1):
+                path = link(doc, page.attrib["BaseLoc"])
+                add(f"OFD page {i} {path}", "\n".join(
+                    e.text or "" for e in xml(path).iterfind(".//{*}TextCode")))
+        elif kind == ".epub":
+            package, = xml("META-INF/container.xml").findall(".//{*}rootfile")
+            doc = package.attrib["full-path"]
+            book = xml(doc)
+            items = {}
+            for e in book.findall("./{*}manifest/{*}item"):
+                key = e.attrib["id"]
+                if key in items:
+                    raise ValueError("Duplicate manifest id")
+                items[key] = e.attrib["href"]
+            for i, ref in enumerate(book.findall("./{*}spine/{*}itemref"), 1):
+                path = link(doc, items[ref.attrib["idref"]])
+                body, = xml(path).findall("./{*}body")
+                for node in body.iter():
+                    if node.tag.split("}")[-1] in ("script", "style"):
+                        node.clear()
+                add(f"EPUB chapter {i} {path}", " ".join(body.itertext()))
+        elif kind == ".wps":
+            paragraphs = xml("word/document.xml").findall(".//{*}p")
+            add("WPS word/document.xml", "\n".join(
+                "".join(t.text or "" for t in p.iterfind("./{*}r/{*}t")) for p in paragraphs))
+        else:
+            for entry in entries:
+                if not entry.is_dir():
+                    if Path(entry.filename).suffix.lower() not in (".txt", ".md", ".csv"):
+                        raise ValueError("Expected a flat text archive")
+                    add("ZIP " + entry.filename, archive.read(entry).decode("utf-8-sig"))
+    if not sections:
+        raise ValueError("No readable sections")
+    return ["\n\n".join(sections)]
+
+
 def response(req, pages, count):
     if len(pages) != (count or 1):
         raise ValueError("Wrong page count")
@@ -642,14 +741,14 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    package = {"pdf-tables": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
+    package = {"bundle": "defusedxml", "pdf-tables": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
     reactions = set()
-    backend = {"pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
+    backend = {"defusedxml": bundle, "pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
     if mode == "probe":
         backend(None, 0)
@@ -678,6 +777,10 @@ def main(name, digest, mode):
             impact="REVIEW", shortened=False)])
     else:
         result = response(req, parsed, count)
+    if name == "bundle":
+        result["diagnostics"].update(warningCount=1, warnings=[dict(
+            source="bundle", message="Review extracted text, omitted attachments, media and layout",
+            impact="REVIEW", shortened=False)])
     if name == "pdf-tables":
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="pdf-tables", message="Compare column order, supplemental grid and continuation evidence to source pages",

@@ -81,3 +81,9 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 每页原文后附网格证据，可能重复原始文字。P1T1 表示第 1 页第 1 张表。R2C1:R13C1 表示单元格从第 2 行第 1 列跨到第 13 行第 1 列。仅当网格完整、不重叠时附加证据。前页末表靠近页底、后页首表靠近页顶，且列边界在 2 点误差内、表头完整相同时才标记续表。续表引用首表 ID，行号按物理页重新计数。保留各页原始表头和实际 pdfPage。无表头续页、扫描表格、无法还原的网格不自动连接。结果须复核。
 
 pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或宽标题分段，要求各栏有至少两条正文、明确间隔及垂直重叠。旋转、密集表格、复杂缩进或非居中标题可能维持原顺序或错序，必须人工确认。运行 python integrations/parsers/check_columns.py "$CLASSPATH"。
+
+## 文本容器
+
+沿用通用 worker 配置，选择 DOCINDEX_PARSER=bundle，Python 3.11+ 安装 defusedxml==0.7.1。仅在本地读取，结果须审核。支持 EPUB 的单 OPF、无 DTD 的 XHTML 按 spine 顺序，单文档 OFD 按页提取 TextCode，EML 仅取纯文本正文，ZIP 仅接受 UTF-8 TXT、MD、CSV，.wps 仅处理包含 word/document.xml 的 OOXML 普通段落。文件路径与章、页序号写入标题。忽略附件、模板、图片和脚本，不验证签章。禁止加密包、重复路径、嵌套压缩文件作为 ZIP 文本、危险路径。输入和解压总量各限 16 MiB，单项 4 MiB，最多 512 项。
+
+运行 python integrations/parsers/check_bundle.py "$CLASSPATH" [helloworld.ofd]，可选 [OFDRW 样本](https://github.com/ofdrw/ofdrw/blob/master/ofdrw-reader/src/test/resources/helloworld.ofd)。配置上述环境后以 JDI_BUNDLE_CHECK=1 运行 sdk/java/check.py 以验证五类受控样例的 HTTP 生命周期。
