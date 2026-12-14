@@ -353,8 +353,22 @@ class PostgresWorkerIT {
                 await(scheduler, requests, ns, pending, "REVIEW_REQUIRED");
                 awaitQueueRemoval(db, pending + ":1");
             }
+            var keys = new dev.docindex.rag.jdbc.JdbcRagKeys(db,
+                    dev.docindex.rag.EmbeddingModel.characterNgrams(128));
+            keys.configureQuota(ns, "docs", 1, 45);
+            keys.issue(ns, "docs", new dev.docindex.rag.jdbc.JdbcRagKeys.Policy(java.util.Set.of(
+                    dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_QUERY), java.util.Map.of()),
+                    java.time.Instant.now().plusSeconds(900));
+            var held = dev.docindex.rag.jdbc.JdbcRagKeys.reserveHost(db, ns, "docs", 0, 0);
+            assertTrue(held != null);
             var backup = IndexBackup.backup(db, data, archive, bin);
+            held.close();
             assertEquals(2, backup.generations());
+            var quotaFile = archive.resolve("jdi_budget_v1.jsonl");
+            var original = Files.readString(quotaFile);
+            Files.writeString(quotaFile, "");
+            assertThrows(IOException.class, () -> IndexBackup.restore(restored, destination, archive, bin));
+            Files.writeString(quotaFile, original);
             requests.delete(profile, "manual", "delete");
             assertEquals(2, GenerationGc.run(db, data, profile.id(), 0, true).purged());
             var dump = archive.resolve("index.dump");
@@ -365,6 +379,16 @@ class PostgresWorkerIT {
             Files.write(dump, bytes);
             assertEquals(backup.files(), IndexBackup.restore(restored, destination, archive, bin).files());
             assertEquals(0, IndexDatabase.migrate(restored));
+            try (var c = restored.getConnection(); var s = c.createStatement(); var row = s.executeQuery("""
+                    SELECT (SELECT count(*) FROM jdi_grant_v1 WHERE revoked_at IS NOT NULL),
+                           (SELECT count(*) FROM jdi_permit_v1),
+                           (SELECT count(*) FROM jdi_budget_v1 WHERE concurrency_limit=1 AND rpm_limit=45)
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(1, row.getInt(1));
+                assertEquals(0, row.getInt(2));
+                assertEquals(1, row.getInt(3));
+            }
             var jobs = new PostgresIngestRequests(restored);
             assertTrue(jobs.requireJob(ns, id).active());
             var restoredWork = new PostgresIndexWork(restored);
