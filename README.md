@@ -2,19 +2,25 @@
 
 <div align="center">
 
-**中文** · [English](README.en.md) · [快速入门](docs/quickstart.md) · [功能模块](#功能模块) · [实测报告](docs/benchmarks.md)
+**中文** · [English](README.en.md) · [快速入门](docs/quickstart.md) · [功能模块](#功能模块) · [实测报告](docs/benchmarks.md) · [文档导航](docs/README.md)
 
 </div>
 
-**给 Java 应用加上能回查原文的文档搜索。** JDocIndex 支持 PDF、Word、Excel 和 PowerPoint，可通过 Java SDK、CLI 或 HTTP API 接入。
+**JDocIndex 是一个用 Java 写的文档索引工具。** 支持 PDF、Word、Excel 和 PowerPoint，可通过 Java SDK、CLI 或 HTTP API 接入。
 
-在示例手册里搜索 `pressure`，你会看到来源键 `pump` 和手册原句。数值仍是 `001.50 bar`，前导零、小数位和单位都在。文件提供足够的定位信息时，还能查到页码、幻灯片或单元格。
+## 为什么把 RAG 的离线索引单独拿出来做？
 
-[文档导航](docs/README.md)
+你问泵的压力是多少，模型说手册里没写。可你翻开手册，明明就写着 `001.50 bar`。是检索没找到那段话，还是那一页压根就没读进来？
+
+这就是我们做 JDocIndex 的初衷。把**离线索引**从问答流程里拆出来，发布前就能看清哪些页读出来了，段落切得合不合理，每一段又出自哪里。
+
+[![RAG 流程图。JDocIndex 在离线阶段解析、清洗、分块、复核并发布索引。在线应用根据问题检索已发布的原文，再交给模型回答。](docs/assets/rag-zh.svg)](docs/architecture.md)
+
+核对新版手册时，读者仍能搜索当前版本。已有向量库和问答应用？也可以只导出分好的段落和出处。
 
 ## 先试试自己的文档
 
-如果你已经有向量库，或者只想把文件转成 Markdown，用 JDK 25 就能在本地处理。无需启动 Spring、数据库或模型服务。
+找一份手边的 PDF，用 JDK 25 就能在本地把它转成 Markdown。无需启动 Spring、数据库或模型服务。
 
 ```java
 import dev.docindex.app.JDocIndex;

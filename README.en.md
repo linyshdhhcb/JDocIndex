@@ -2,19 +2,25 @@
 
 <div align="center">
 
-[中文](README.md) · **English** · [Quickstart](docs/quickstart.md) · [Modules](#modules) · [Benchmarks](docs/benchmarks.md)
+[中文](README.md) · **English** · [Quickstart](docs/quickstart.md) · [Modules](#modules) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/README.md)
 
 </div>
 
-**JDocIndex gives Java applications document search with a path back to the source.** Index PDFs, Word files, spreadsheets and slide decks through the Java SDK, CLI or HTTP API.
+**JDocIndex is a Java library for indexing documents.** It handles PDFs, Word files, spreadsheets and slide decks through the Java SDK, CLI or HTTP API.
 
-Suppose a pump manual specifies `001.50 bar`. Search for `pressure` and get the original sentence, the source key `pump` and the measurement exactly as printed. When the file provides enough evidence, a hit can also point to a page, slide or cell.
+## Why build a separate tool for offline indexing in RAG?
 
-[Documentation index](docs/README.md)
+You ask for the pump pressure. The model says the manual never mentions it. You open the manual and see `001.50 bar` right there on the page. Did search miss the passage, or did the parser miss the page?
+
+That question led us to build JDocIndex as a standalone tool for **offline indexing**. Before you publish, you can see which pages came through, check the chunk boundaries and trace each passage back to the original.
+
+[![RAG workflow. JDocIndex parses, cleans, splits and indexes documents offline. At query time, the application retrieves passages from the published index and passes them to a model.](docs/assets/rag-en.svg)](docs/architecture.md)
+
+When the manual changes, you can review the new edition while readers keep searching the current one. Already have a vector store and a chat app? Just export the chunks and their source references.
 
 ## Try your own document
 
-Already have a vector store? Just need Markdown? Process a file locally on JDK 25 without starting Spring, a database or a model server.
+Pick a PDF and turn it into Markdown locally with JDK 25. You don’t need Spring, a database or a model server.
 
 ```java
 import dev.docindex.app.JDocIndex;

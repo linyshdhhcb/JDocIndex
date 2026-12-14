@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">RAG 中的离线索引与在线检索</title>
+  <desc id="desc">JDocIndex 解析手册、清洗分块，复核并向量化后发布索引。用户提问时，应用查询已发布的索引，把检索到的原文和问题交给模型生成回答。</desc>
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <path d="M0 0V8" stroke="#d7486c" stroke-width="2"/>
+    </pattern>
+    <g id="arrow" fill="none" stroke="#795c6a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-25 0h50m-8-8 8 8-8 8"/>
+    </g>
+  </defs>
+  <g font-family="Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" fill="#2d1928">
+    <rect x="1" y="1" width="958" height="398" rx="19" fill="#fffbf8" stroke="#ddcbd1" stroke-width="2"/>
+    <path d="M2 194V20Q2 2 20 2H940Q958 2 958 20V194Z" fill="#ffe5eb"/>
+    <path d="M2 194H958" stroke="#ddc0ca" stroke-width="2"/>
+    <g font-size="26" font-weight="700">
+      <text x="28" y="41">离线索引</text>
+      <rect x="150" y="14" width="125" height="34" rx="7" fill="#2d1928"/>
+      <text x="212" y="38" font-size="20" text-anchor="middle" fill="#fffaf8">JDoc<tspan fill="#ff9fb5">Index</tspan></text>
+      <text x="28" y="240">在线检索与生成</text>
+    </g>
+    <g stroke="#2d1928" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="#fffdf9">
+      <g transform="translate(118 98)">
+        <rect x="-44" y="-29" width="88" height="64" fill="#ff96ae" transform="rotate(9)"/>
+        <rect x="-44" y="-29" width="88" height="64" fill="url(#hatch)" transform="rotate(9)"/>
+        <g transform="rotate(-6)">
+          <path d="M-44-34H26L44-16V30H-44Z"/>
+          <path d="M26-34V-16H44" fill="#ffc6d4"/>
+          <text x="-35" y="-8" font-size="16" font-weight="bold" stroke="none" fill="#2d1928">pump.txt</text>
+          <path d="M-33 5H32M-33 16H12" stroke="#ab8995" stroke-width="4"/>
+        </g>
+      </g>
+      <g transform="translate(350 99)">
+        <rect x="-46" y="-36" width="92" height="19" rx="4"/>
+        <rect x="-37" y="-9" width="92" height="19" rx="4" fill="#ff8da7"/>
+        <rect x="-46" y="18" width="92" height="19" rx="4"/>
+        <path d="M-35-26H10M20-26H34M-26 1H3M13 1H42M-35 28H20" stroke-width="4"/>
+      </g>
+      <g transform="translate(590 99)">
+        <rect x="-52" y="-30" width="84" height="61" rx="6"/>
+        <path d="M-38 14V-13M-23 14V3M-8 14V-17M7 14V-4M22 14V-9" stroke="#c53056" stroke-width="7"/>
+        <circle cx="33" cy="15" r="21" fill="#2d1928"/>
+        <path d="M23 15l7 7 14-15" fill="none" stroke="#ffb4c4" stroke-width="4"/>
+      </g>
+      <g transform="translate(830 97)">
+        <path d="M-48-19V24C-48 45 48 45 48 24V-19" fill="#ff91ac"/>
+        <path d="M-48-5C-48 16 48 16 48-5M-48 10C-48 31 48 31 48 10" fill="none"/>
+        <ellipse cy="-19" rx="48" ry="16" fill="#fff7f5"/>
+        <path d="M-18-19H18" stroke="#cf486b" stroke-width="5"/>
+      </g>
+    </g>
+    <use href="#arrow" x="234" y="99"/><use href="#arrow" x="470" y="99"/><use href="#arrow" x="710" y="99"/>
+    <g font-size="22" font-weight="600" text-anchor="middle">
+      <text x="118" y="169">原始文档</text>
+      <text x="350" y="169">解析、清洗与分块</text>
+      <text x="590" y="169">复核与向量化</text>
+      <text x="830" y="169">发布索引</text>
+    </g>
+    <path d="M830 178V205Q830 218 817 218H363Q350 218 350 231V256m-8-9 8 9 8-9" fill="none" stroke="#b91e49" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="470" y="201" width="240" height="33" fill="#fffbf8"/>
+    <text x="590" y="225" font-size="20" fill="#a11d44" font-weight="600" text-anchor="middle">读取已发布的版本</text>
+    <g stroke="#2d1928" stroke-width="2.5" stroke-linejoin="round" fill="#fffdf9">
+      <path d="M48 278H188Q200 278 200 290V318Q200 330 188 330H82L64 343V330H48Q36 330 36 318V290Q36 278 48 278Z"/>
+      <g transform="translate(350 304)" stroke-linecap="round">
+        <rect x="-50" y="-29" width="82" height="58" rx="4"/>
+        <path d="M-37-15H16M-37-2H-5M-37 11H-15" stroke="#b1929e" stroke-width="4"/>
+        <path d="M30 11L53 34" stroke-width="9"/>
+        <circle cx="15" cy="-3" r="23" fill="#ffb6c5" stroke-width="4"/>
+        <path d="M3-8H26M3 2H19" stroke-width="4"/>
+      </g>
+      <g transform="translate(590 304)">
+        <rect x="-80" y="-29" width="165" height="65" fill="#ffc8d4" transform="rotate(3)"/>
+        <rect x="-85" y="-35" width="170" height="66"/>
+        <path d="M-71-21H69M-71 17H35" stroke="#b1929e" stroke-width="4"/>
+        <rect x="-62" y="-15" width="124" height="26" stroke="none" fill="#ffacc0"/>
+      </g>
+      <path d="M757 278H903Q915 278 915 290V318Q915 330 903 330H883V343L865 330H757Q745 330 745 318V290Q745 278 757 278Z" fill="#2d1928"/>
+    </g>
+    <g font-size="20" text-anchor="middle" font-weight="600">
+      <text x="118" y="311">泵压是多少？</text>
+      <text x="590" y="309">001.50 bar</text>
+      <text x="830" y="311" fill="#ffbfd0">001.50 bar</text>
+    </g>
+    <use href="#arrow" x="237" y="304"/><use href="#arrow" x="458" y="304"/><use href="#arrow" x="710" y="304"/>
+    <g font-size="22" font-weight="600" text-anchor="middle">
+      <text x="118" y="377">用户提问</text>
+      <text x="350" y="377">检索相关段落</text>
+      <text x="590" y="377">原文与出处</text>
+      <text x="830" y="377">模型生成回答</text>
+    </g>
+  </g>
+</svg>
