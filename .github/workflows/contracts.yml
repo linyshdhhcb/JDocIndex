@@ -23,6 +23,10 @@ jobs:
         run: |
           python -m pip install -r scripts/docs/requirements.txt
           python scripts/docs/build-site.py
+      - name: Prepare Linux Xberg runtime for forked parser tests
+        run: |
+          python distribution/prepare-onnx.py "$RUNNER_TEMP/onnx"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - name: Regression, coverage and inventory
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
