@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -23,12 +24,18 @@ jobs:
           python -m pip install -r scripts/docs/requirements.txt
           python scripts/docs/build-site.py
       - name: Regression, coverage and inventory
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -o pipefail
           mvn -B -ntp -Poffice,pdf-evidence,lucene org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent package org.jacoco:jacoco-maven-plugin:0.8.14:report org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true | tee scale.log
           python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
           java -cp modules/docindex-rag/target/classes examples/consumer/SourceSearch.java
-          test -s modules/docindex-rag/target/site/jacoco/jacoco.xml
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$BASE_SHA" =~ ^0+$ ]]; then
+            python scripts/check/coverage.py "$BASE_SHA"
+          else
+            python scripts/check/coverage.py
+          fi
           python scripts/check/check-api.py
           python scripts/check/regression.py --self-test
           python scripts/check/regression.py --lucene .build/evidence/lucene
