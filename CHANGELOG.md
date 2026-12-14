@@ -1,9 +1,10 @@
 # Changelog · 变更记录
 
-## Unreleased · 未发布
+## [0.1.0-preview.1](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0-preview.1) · 2026-12-15
 
-`0.1.0-SNAPSHOT` is a development build. The entries below describe the current source tree.
-当前为开发快照，以下内容尚未正式发布。
+First GitHub preview of `0.1.0-SNAPSHOT`. Windows x64 and glibc Linux x64 archives require JDK 25. Choose the standard package for PostgreSQL or the H2 package for local jobs. Each archive includes a CycloneDX inventory and has a separate SHA-256 checksum.
+
+首个 GitHub 预览版，构建版本为 `0.1.0-SNAPSHOT`。Windows x64 和 Linux x64（glibc）均需 JDK 25。使用 PostgreSQL 请选择标准包，单机任务可选 H2 包。每个压缩包内含 CycloneDX 组件清单，另附 SHA-256 校验文件。
 
 ### Added · 新增
 
