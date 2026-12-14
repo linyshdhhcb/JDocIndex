@@ -22,3 +22,9 @@
 - 生产运行配置、密钥、真实文档和大日志保留在版本库外。公开示例用合成资料或明确允许再分发的资料。
 
 开发命令、Agent 审查及 CI 范围见 [开发工作流](docs/development/workflow.md)。
+
+## Maintenance and support · 维护与支持
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Use issues for reproducible bugs and feature proposals, with synthetic input and exact build versions. Support is best effort on the current development branch. No response SLA or LTS branch is promised. Follow the [private reporting policy](SECURITY.md) for vulnerabilities.
+
+维护者先复现并标注影响模块。涉及数据格式、授权或公开接口时，记录迁移和回滚方式。合并前检查回归、双语入口和变更日志。发布前从干净检出重建，核对依赖、摘要、签名及[平台矩阵](docs/compatibility.md)。无法验证的环境保留缺口。

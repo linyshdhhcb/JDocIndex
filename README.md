@@ -111,3 +111,5 @@ python scripts/quickstart/demo.py
 当前为 `0.1.0-SNAPSHOT` 开发版，API 和存储结构仍可能调整。[变更记录](CHANGELOG.md) · [已知问题](docs/ISSUES.md) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
 
 自有代码采用 [MIT 许可证](LICENSE)。[第三方依赖](distribution/licenses.tsv)和模型遵循各自许可。
+
+[路线图](ROADMAP.md) · [兼容矩阵](docs/compatibility.md) · [运维手册](docs/operations.md)

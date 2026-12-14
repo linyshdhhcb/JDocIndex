@@ -111,3 +111,5 @@ We also checked real GDPval-CN files. All 118 slides in four presentations mappe
 `0.1.0-SNAPSHOT` is a development build. APIs and storage formats may change. [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 JDocIndex is [MIT licensed](LICENSE). [Dependencies](distribution/licenses.tsv) and models retain their own licenses.
+
+[Roadmap](ROADMAP.md) · [Compatibility](docs/compatibility.md) · [Operations (中文)](docs/operations.md)

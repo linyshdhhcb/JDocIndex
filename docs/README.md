@@ -11,3 +11,9 @@
 | 修改代码 | [贡献指南](../CONTRIBUTING.md) · [开发流程](development/workflow.md) · [重构执行单](development/repository-restructure.md) |
 
 历史设计和阶段验收保留在 development 下。使用当前版本时先看上表中的操作指南。
+
+[路线图](../ROADMAP.md) · [兼容矩阵](compatibility.md) · [运维手册](operations.md)
+
+## 本地文档站
+
+从仓库根目录运行 `python -m pip install -r scripts/docs/requirements.txt` 和 `python scripts/docs/build-site.py`，打开 `.build/site/index.html`。搜索索引在本地运行。中英文首页共用技术参考，部分章节仅提供中文。源代码链接指向 GitHub。

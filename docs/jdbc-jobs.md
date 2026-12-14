@@ -113,7 +113,7 @@ HNSW returns candidates for cosine rescoring. Every query verifies the active ge
 主构建、Office、PDF 和 Lucene 模块均提供显式 module-info.java。Java 包分别由各自模块拥有。使用 `requires docindex.task.sdk;`，直接使用任务契约时用 `requires docindex.task.api;`。JDBC 的公开类型位于 dev.docindex.app.jdbc，PostgreSQL 提供者位于 dev.docindex.app.pg。部分第三方依赖仍使用自动模块，如 Xberg 和 pgvector。发行打包会检查每个项目 JAR 的 module-info.class，并运行 java --validate-modules。独立 H2 包可运行
 
 ```sh
-java --enable-preview --module-path lib --add-modules ALL-MODULE-PATH -m docindex.cli/dev.docindex.cli.DocIndexMain migrate
+java --module-path lib --add-modules ALL-MODULE-PATH -m docindex.cli/dev.docindex.cli.DocIndexMain migrate
 ```
 
 `python scripts/release/check-h2-release.py PATH_TO_ZIP --module-path` 验证模块解析、SDK、CLI、HTTP、解析子进程、授权与备份恢复。

@@ -34,7 +34,7 @@ From the checkout root, compile the adapter tests with JDK 25. H2 is a test depe
 ```powershell
 mvn -pl modules/docindex-rag-adapters -am test-compile
 $cp = "modules/docindex-rag-adapters/target/test-classes;modules/docindex-rag-adapters/target/classes;modules/docindex-rag/target/classes;$env:RELEASE_HOME/lib/*;$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
-java -Xmx768m --enable-preview -cp $cp dev.docindex.rag.adapters.CorpusLoad 65536
+java -Xmx768m -cp $cp dev.docindex.rag.adapters.CorpusLoad 65536
 ```
 
 The benchmark reports source-and-span hit rate and reciprocal rank for 14 hand-labeled cases. It separately verifies authorized HTTP retrieval under concurrent publication. All corpus data stays local. Do not extrapolate these figures to cloud models, larger collections or a service-level objective.
