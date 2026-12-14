@@ -14,6 +14,11 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-embedding-ollama</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-task-sdk</artifactId>
             <version>${project.version}</version>
         </dependency>

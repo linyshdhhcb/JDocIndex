@@ -1,4 +1,5 @@
 module docindex.app {
+    requires docindex.embedding.ollama;
     requires docindex.cli;
     requires docindex.server;
     requires docindex.vector.pgvector;

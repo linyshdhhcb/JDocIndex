@@ -33,6 +33,7 @@
             <groupId>dev.docindex</groupId>
             <artifactId>docindex-embedding-ollama</artifactId>
             <version>${project.version}</version>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>dev.docindex</groupId>
