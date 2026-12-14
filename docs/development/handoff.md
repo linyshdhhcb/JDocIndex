@@ -564,3 +564,7 @@ pdf-tables 通过两页生成 PDF 共 56 行逐行比对、页码定位、正反
 JDK 25 office、pdf-evidence、lucene 全模块 verify 181 项中通过 147，跳过 34，零失败。另以临时 PostgreSQL 17 + pgvector、Qdrant 1.13.4、Ollama 0.5.7 all-minilm:22m 和本地 OCR 补跑相关测试类，60 项通过，零跳过，含重复用例。临时容器和卷已清理。
 
 TaskScaleTest 合成 100000 分块，构建 75.13 秒，30 次 Top 10 与精确检索重叠 297/300。精确查询 p95 136.72 ms，Lucene p95 16.18 ms，8 线程 869.5 QPS、p95 11.64 ms。单机本轮观测，不代表真实语料问答准确率或线上 SLA。
+
+## 96b34e6 工程审计
+
+[六批修复与验证记录](audit/01.md)使用本轮审计编号，与 docs/ISSUES.md 的产品条目分开。
