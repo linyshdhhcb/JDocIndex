@@ -65,7 +65,17 @@ public final class JdbcJobs {
         return value;
     }
 
+    private RequestLease admit() throws SQLException {
+        int concurrent = Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_COLLECTION_CONCURRENCY", "0"));
+        int rpm = Integer.parseInt(System.getenv().getOrDefault("DOCINDEX_COLLECTION_RPM", "0"));
+        var permit = session == null ? JdbcRagKeys.reserveHost(db, ns, collection, concurrent, rpm)
+                : session.reserve(ns, collection, concurrent, rpm);
+        if (permit == null) throw new SQLException("COLLECTION_LIMIT", "53000");
+        return new RequestLease(permit);
+    }
+
     public static void install(DataSource db) throws SQLException {
+        JdbcRagKeys.install(db);
         try (var c = db.getConnection(); var s = c.createStatement()) {
             s.setQueryTimeout(30);
             s.execute("CREATE TABLE IF NOT EXISTS jdi_request_lock_v1 (bucket INTEGER PRIMARY KEY)");
@@ -210,7 +220,9 @@ public final class JdbcJobs {
     }
 
     public UUID submit(String source, String request, Path file) throws IOException, SQLException {
-        return submit(source, request, file.getFileName().toString(), () -> Files.newInputStream(file));
+        try (var lease = admit()) {
+            return submit(source, request, file.getFileName().toString(), () -> Files.newInputStream(file));
+        }
     }
 
     UUID submit(String source, String request, String name, dev.docindex.task.TaskStore.Source stream) throws IOException, SQLException {
@@ -240,6 +252,12 @@ public final class JdbcJobs {
     }
 
     public UUID delete(String source, String request) throws SQLException {
+        try (var lease = admit()) {
+            return deleteAdmitted(source, request);
+        }
+    }
+
+    UUID deleteAdmitted(String source, String request) throws SQLException {
         return accept(key(source), key(request), null, null, UUID.randomUUID());
     }
 
@@ -348,7 +366,11 @@ public final class JdbcJobs {
         }
     }
 
-    public Status status(UUID id) throws SQLException { return checked(id, Action.JOB_STATUS, c -> read(c, id).status); }
+    public Status status(UUID id) throws SQLException {
+        try (var lease = admit()) {
+            return checked(id, Action.JOB_STATUS, c -> read(c, id).status);
+        }
+    }
 
     String actor(String supplied) { return session == null ? key(supplied) : session.principal().toString(); }
 
@@ -357,15 +379,23 @@ public final class JdbcJobs {
     }
 
     public boolean review(UUID id, String quality, String actor, boolean approve, String reason) throws SQLException {
-        try {
-            JdbcCatalog.review(this, id, quality, actor, UUID.randomUUID().toString(), approve, reason);
-            return true;
-        } catch (IllegalArgumentException invalid) {
-            return false;
+        try (var lease = admit()) {
+            try {
+                JdbcCatalog.review(this, id, quality, actor, UUID.randomUUID().toString(), approve, reason);
+                return true;
+            } catch (IllegalArgumentException invalid) {
+                return false;
+            }
         }
     }
 
     public boolean cancel(UUID id) throws SQLException {
+        try (var lease = admit()) {
+            return cancelAdmitted(id);
+        }
+    }
+
+    boolean cancelAdmitted(UUID id) throws SQLException {
         return checked(id, Action.JOB_CANCEL, c -> update(c, """
             UPDATE jdi_job_v1 SET stage='CANCELLED',claim=NULL WHERE scope_id=? AND id=?
             AND stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
@@ -373,11 +403,13 @@ public final class JdbcJobs {
     }
 
     public boolean retry(UUID id) throws SQLException {
-        try {
-            JdbcCatalog.retry(this, id, UUID.randomUUID().toString(), "sdk");
-            return true;
-        } catch (IllegalArgumentException invalid) {
-            return false;
+        try (var lease = admit()) {
+            try {
+                JdbcCatalog.retry(this, id, UUID.randomUUID().toString(), "sdk");
+                return true;
+            } catch (IllegalArgumentException invalid) {
+                return false;
+            }
         }
     }
 
@@ -498,7 +530,9 @@ public final class JdbcJobs {
     record Evidence(Hit hit, long generation, String provenance) {}
 
     public List<Hit> search(String query, int limit) throws IOException, SQLException, InterruptedException {
-        return evidence(query, limit).stream().map(Evidence::hit).toList();
+        try (var lease = admit()) {
+            return evidence(query, limit).stream().map(Evidence::hit).toList();
+        }
     }
 
     List<Evidence> evidence(String query, int limit) throws IOException, SQLException, InterruptedException {

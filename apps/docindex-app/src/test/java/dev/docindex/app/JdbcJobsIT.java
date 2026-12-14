@@ -143,6 +143,15 @@ class JdbcJobsIT {
                 Map.of("pump", Set.of(JOB_SEARCH, JOB_SUBMIT, JOB_STATUS, JOB_REVIEW))),
                 java.time.Instant.now().plusSeconds(300));
         var client = first.authorized(issued.token());
+        keys.configureQuota("tenant", "manual", 1, 0);
+        try (var held = JdbcRagKeys.reserveHost(db, "tenant", "manual", 0, 0)) {
+            assertNotNull(held);
+            assertEquals("53000", assertThrows(java.sql.SQLException.class,
+                    () -> client.submit("pump", "1", file)).getSQLState());
+            assertEquals("53000", assertThrows(java.sql.SQLException.class,
+                    () -> first.search("pump", 1)).getSQLState());
+        }
+        keys.configureQuota("tenant", "manual", 0, 0);
         assertThrows(SecurityException.class, () -> client.submit("other", "other", root.resolve("absent")));
         assertThrows(SecurityException.class, client::runNext);
         var id = client.submit("pump", "1", file);

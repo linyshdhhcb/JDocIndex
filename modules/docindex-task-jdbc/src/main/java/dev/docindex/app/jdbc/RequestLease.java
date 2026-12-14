@@ -1,16 +1,16 @@
-package dev.docindex.app;
+package dev.docindex.app.jdbc;
 
 import dev.docindex.rag.jdbc.JdbcRagKeys;
 import java.sql.SQLException;
 
 /** One shared collection reservation per public operation, including long uploads. */
-final class RequestLease implements AutoCloseable {
+public final class RequestLease implements AutoCloseable {
     private final JdbcRagKeys.Permit permit;
     private final Thread renewal;
     private boolean closed;
     private boolean lost;
 
-    RequestLease(JdbcRagKeys.Permit permit) {
+    public RequestLease(JdbcRagKeys.Permit permit) {
         this.permit = permit;
         var caller = Thread.currentThread();
         renewal = permit.leased() ? Thread.startVirtualThread(() -> renew(caller)) : null;

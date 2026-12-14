@@ -311,7 +311,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
     }
 
     @Override public String cancel(UUID id) throws SQLException {
-        return job(id).cancel(id) ? "CANCELLED" : "UNCHANGED";
+        return job(id).cancelAdmitted(id) ? "CANCELLED" : "UNCHANGED";
     }
 
     @Override public IngestResult submit(String collection, String key, String request, String name, Source source)
@@ -325,7 +325,7 @@ public final class JdbcCatalog implements TaskBackend.Projected {
 
     @Override public Deletion delete(String collection, String key, String request) throws SQLException {
         var jobs = collection(collection);
-        var id = jobs.delete(key, request);
+        var id = jobs.deleteAdmitted(key, request);
         return new Deletion("DELETED", sourceId(jobs, key), generation(jobs, id));
     }
 }
