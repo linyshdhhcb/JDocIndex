@@ -1,5 +1,7 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.vector.milvus;
 
+import dev.docindex.vector.http.RemoteVectors;
+import dev.docindex.http.json.JsonEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -57,5 +59,5 @@ public final class MilvusVectors extends RemoteVectors {
         return matches(rows, "id", "distance", score -> score);
     }
 
-    @Override void drop() throws IOException, InterruptedException { call("collections/drop", Map.of()); }
+    @Override public void drop() throws IOException, InterruptedException { call("collections/drop", Map.of()); }
 }

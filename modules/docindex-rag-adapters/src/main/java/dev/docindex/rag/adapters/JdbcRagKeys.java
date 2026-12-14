@@ -81,7 +81,7 @@ public final class JdbcRagKeys {
             s.setString(3, tenant);
             s.setString(4, collection);
             s.setString(5, profile());
-            s.setString(6, JsonEndpoint.JSON.writeValueAsString(policy));
+            s.setString(6, AdapterJson.JSON.writeValueAsString(policy));
             s.setObject(7, end);
             s.setObject(8, end);
             if (s.executeUpdate() != 1) throw new IllegalArgumentException("expired");
@@ -113,7 +113,7 @@ public final class JdbcRagKeys {
             s.setString(2, profile());
             try (var r = s.executeQuery()) {
                 if (!r.next()) throw new SecurityException("invalid or expired credential");
-                return new Grant(r.getString(1), r.getString(2), JsonEndpoint.JSON.readValue(r.getString(3), Policy.class));
+                return new Grant(r.getString(1), r.getString(2), AdapterJson.JSON.readValue(r.getString(3), Policy.class));
             }
         }
     }

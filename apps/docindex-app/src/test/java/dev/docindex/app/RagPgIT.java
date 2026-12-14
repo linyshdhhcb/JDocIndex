@@ -3,7 +3,7 @@ package dev.docindex.app;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Splitters;
 import dev.docindex.rag.VectorStore;
-import dev.docindex.rag.adapters.PgVectors;
+import dev.docindex.vector.pgvector.PgVectors;
 import dev.docindex.rag.adapters.RagIndex;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

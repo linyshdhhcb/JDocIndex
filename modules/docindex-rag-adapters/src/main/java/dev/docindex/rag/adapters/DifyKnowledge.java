@@ -73,7 +73,7 @@ public final class DifyKnowledge implements HttpHandler {
                     permits.release();
                 }
             }
-            var bytes = JsonEndpoint.JSON.writeValueAsBytes(response.body);
+            var bytes = AdapterJson.JSON.writeValueAsBytes(response.body);
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.sendResponseHeaders(response.status, bytes.length);
@@ -93,7 +93,7 @@ public final class DifyKnowledge implements HttpHandler {
         if (body.length == 0) return new Response(200, Map.of("records", List.of()));
         JsonNode input;
         try {
-            input = JsonEndpoint.JSON.readTree(body);
+            input = AdapterJson.JSON.readTree(body);
         } catch (IOException e) {
             return error(400, 3006, "Invalid JSON");
         }

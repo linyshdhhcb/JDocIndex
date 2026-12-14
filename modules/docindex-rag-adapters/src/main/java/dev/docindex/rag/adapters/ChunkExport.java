@@ -14,7 +14,7 @@ public final class ChunkExport {
             throws IOException, InterruptedException {
         int ordinal = 0;
         for (var span : ChunkStrategy.checked(strategy, text)) {
-            output.write(JsonEndpoint.JSON.writeValueAsString(Map.of("schema", "rag-span/v1", "source", source,
+            output.write(AdapterJson.JSON.writeValueAsString(Map.of("schema", "rag-span/v1", "source", source,
                     "ordinal", ordinal++, "span", span, "text", span.text(text))));
             output.write('\n');
         }

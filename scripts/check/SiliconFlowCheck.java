@@ -1,3 +1,4 @@
+import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.*;
 import dev.docindex.rag.adapters.*;
 import java.net.URI;

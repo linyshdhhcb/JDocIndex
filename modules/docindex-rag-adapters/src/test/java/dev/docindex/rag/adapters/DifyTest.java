@@ -1,5 +1,6 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.http.json.JsonEndpoint;
 import com.sun.net.httpserver.HttpServer;
 import dev.docindex.rag.*;
 import org.junit.jupiter.api.Test;
@@ -40,14 +41,14 @@ class DifyTest {
                     assertEquals(200, response.statusCode());
                     assertEquals("{\"records\":[]}", response.body());
                 }
-                var row = endpoint.call("POST", "retrieval", JsonEndpoint.JSON.readTree(VALID), "Bearer")
+                var row = endpoint.call("POST", "retrieval", AdapterJson.JSON.readTree(VALID), "Bearer")
                         .path("records").get(0);
                 assertEquals("建立索引", row.get("content").textValue());
                 assertTrue(row.path("metadata").has("chunk_id"));
                 for (var body : java.util.List.of(VALID.replace("books", "other"), VALID.replace(":2", ":999"),
                         VALID.replace("\"query\"", "\"metadata_condition\":{},\"query\""))) {
                     assertThrows(JsonEndpoint.Status.class, () -> endpoint.call("POST", "retrieval",
-                            JsonEndpoint.JSON.readTree(body), "Bearer"));
+                            AdapterJson.JSON.readTree(body), "Bearer"));
                 }
             } finally {
                 server.stop(0);

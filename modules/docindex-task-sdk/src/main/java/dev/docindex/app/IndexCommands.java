@@ -12,7 +12,7 @@ import dev.docindex.core.parser.ParserWorkerException;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.app.jdbc.JobEmbeddings.Profile;
 import dev.docindex.rag.EmbeddingModel;
-import dev.docindex.rag.adapters.JsonEndpoint;
+import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.adapters.OpenAiModels;
 
 import java.io.IOException;

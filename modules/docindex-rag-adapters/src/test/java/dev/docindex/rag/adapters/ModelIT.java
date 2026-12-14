@@ -1,5 +1,6 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
 import dev.docindex.embedding.ollama.OllamaModels;
 import dev.docindex.rag.EmbeddingModel;
@@ -33,7 +34,7 @@ class ModelIT {
             String document = "A red kite.冬季天气。";
             assertEquals(2, ChunkExport.jsonLines("doc", document, splitter, writer));
             var lines = writer.toString().lines().toList();
-            assertEquals("冬季天气。", JsonEndpoint.JSON.readTree(lines.getLast()).path("text").asText());
+            assertEquals("冬季天气。", AdapterJson.JSON.readTree(lines.getLast()).path("text").asText());
             assertTrue(EmbeddingModel.cosine(a.getFirst(), b.getLast()) < .99);
             assertThrows(java.io.IOException.class, () -> OpenAiModels.open(
                     new JsonEndpoint(url.resolve("/v1/"), http, null, timeout, 1), name, "test", 3, 1).embed(texts));

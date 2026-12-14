@@ -15,6 +15,35 @@
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
+            <artifactId>docindex-vector-pgvector</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-vector-qdrant</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-vector-milvus</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-vector-elasticsearch</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-http-json</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
             <artifactId>docindex-rag</artifactId>
             <version>${project.version}</version>
         </dependency>

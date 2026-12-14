@@ -1,5 +1,6 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.vector.http;
 
+import dev.docindex.http.json.JsonEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.docindex.rag.VectorStore;
 
@@ -9,23 +10,23 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
 
-abstract class RemoteVectors implements VectorStore {
-    boolean created;
+public abstract class RemoteVectors implements VectorStore {
+    protected boolean created;
     @Override public boolean createdOnOpen() { return created; }
 
-    final JsonEndpoint endpoint;
-    final String name;
+    protected final JsonEndpoint endpoint;
+    protected final String name;
 
-    RemoteVectors(JsonEndpoint endpoint, String collection) {
+    protected RemoteVectors(JsonEndpoint endpoint, String collection) {
         this.endpoint = endpoint;
         name = VectorStore.collectionName(collection);
     }
 
-    static void require(boolean condition) throws IOException {
+    protected static void require(boolean condition) throws IOException {
         if (!condition) throw new IOException("vector service returned an invalid or incomplete result");
     }
 
-    static List<Match> matches(JsonNode rows, String id, String score, DoubleUnaryOperator toCosine)
+    protected static List<Match> matches(JsonNode rows, String id, String score, DoubleUnaryOperator toCosine)
             throws IOException {
         require(rows.isArray());
         var results = new ArrayList<Match>();
@@ -41,5 +42,5 @@ abstract class RemoteVectors implements VectorStore {
         return List.copyOf(results);
     }
 
-    abstract void drop() throws IOException, InterruptedException;
+    public abstract void drop() throws IOException, InterruptedException;
 }

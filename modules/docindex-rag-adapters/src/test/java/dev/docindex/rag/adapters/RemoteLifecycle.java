@@ -1,5 +1,10 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.vector.elasticsearch.ElasticVectors;
+import dev.docindex.vector.milvus.MilvusVectors;
+import dev.docindex.vector.qdrant.QdrantVectors;
+import dev.docindex.vector.http.RemoteVectors;
+import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.rag.Splitters;
 import dev.docindex.rag.VectorStore;

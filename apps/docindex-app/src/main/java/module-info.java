@@ -1,4 +1,5 @@
 module docindex.app {
+    requires docindex.vector.pgvector;
     requires transitive docindex.task.sdk;
     requires docindex.store.postgres;
     requires docindex.job.dbscheduler;

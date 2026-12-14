@@ -74,7 +74,7 @@ class JdbcRagIndexTest {
                 }
                 assertEquals(200, response.statusCode());
                 boolean first = token.equals(a.token());
-                assertEquals(first ? "red" : "blue", JsonEndpoint.JSON.readTree(response.body())
+                assertEquals(first ? "red" : "blue", AdapterJson.JSON.readTree(response.body())
                         .path("records").get(0).path("content").asText());
                 if (first) keys.revoke(a.id());
             }

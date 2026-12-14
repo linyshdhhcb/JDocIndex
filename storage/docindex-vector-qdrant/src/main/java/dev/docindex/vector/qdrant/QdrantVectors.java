@@ -1,5 +1,7 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.vector.qdrant;
 
+import dev.docindex.vector.http.RemoteVectors;
+import dev.docindex.http.json.JsonEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -45,5 +47,5 @@ public final class QdrantVectors extends RemoteVectors {
         return matches(result.path("points"), "id", "score", score -> score);
     }
 
-    @Override void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
+    @Override public void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
 }

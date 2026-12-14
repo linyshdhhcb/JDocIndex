@@ -18,13 +18,26 @@
 - 核验根构建及 office、pdf-evidence、lucene 可选组合。用独立的发行输出目录检查新产物，不能以原有发行包代替。
 - 每批完成后在此记录验证结果。文档中的编号仅表示本轮重构。
 
+## 实现类导入迁移
+
+下列类原来位于 `dev.docindex.rag.adapters`。使用嵌入式 API 时按需添加对应 artifactId，版本由 docindex-bom 管理。任务后端仍通过 TaskBackend 加载，向量投影通过 VectorStore.Factory 创建。
+
+| Maven 构件 | 新类名 |
+| --- | --- |
+| docindex-http-json | dev.docindex.http.json.JsonEndpoint |
+| docindex-vector-http | dev.docindex.vector.http.RemoteVectors |
+| docindex-vector-qdrant | dev.docindex.vector.qdrant.QdrantVectors |
+| docindex-vector-milvus | dev.docindex.vector.milvus.MilvusVectors |
+| docindex-vector-elasticsearch | dev.docindex.vector.elasticsearch.ElasticVectors |
+| docindex-vector-pgvector | dev.docindex.vector.pgvector.PgVectors |
+
 ## 执行记录
 
 | 批次 | 验收记录 |
 | --- | --- |
 | 1 | 15 个顶层项目迁入 5 个目录。JDK 25 离线 Maven 三个可选 profile 联合 test-compile 和文档校验通过。 |
 | 2 | 脚本按 check、release、dev、benchmark、quickstart 分组，评测输入迁至 benchmarks/evaluation。新增文档和示例导航。17 个脚本测试、全部评测文件定位和链接校验通过。 |
-| 3 | 待执行 |
+| 3 | 6 个新增模块编译通过，ProtocolTest、CatalogTest、JdbcRagIndexTest 共 8 项通过。向量驱动只被完整应用和相应用例选择，未加入任务 SDK。 |
 | 4 | 待执行 |
 | 5 | 待执行 |
 | 6 | 待执行 |

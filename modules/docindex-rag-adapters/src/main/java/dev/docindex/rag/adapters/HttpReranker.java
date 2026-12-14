@@ -1,5 +1,6 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.http.json.JsonEndpoint;
 import dev.docindex.rag.Retrieval;
 
 import java.io.IOException;

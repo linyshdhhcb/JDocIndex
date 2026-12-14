@@ -90,7 +90,9 @@ def prepare_release(archive, directory, env):
         raise ValueError("Release checksum mismatch")
     # Extract only the projection modules and their Jackson runtime, never arbitrary archive paths.
     with ZipFile(archive) as package:
-        for prefix in ("docindex-rag", "docindex-rag-adapters", "jackson-core", "jackson-annotations",
+        for prefix in ("docindex-rag", "docindex-rag-adapters", "docindex-http-json",
+                       "docindex-vector-http", "docindex-vector-qdrant", "docindex-vector-milvus",
+                       "docindex-vector-elasticsearch", "jackson-core", "jackson-annotations",
                        "jackson-databind"):
             pattern = re.compile(re.escape(archive.stem + "/lib/" + prefix) + r"-[0-9][A-Za-z0-9._+-]*\.jar")
             member, = [entry for entry in package.namelist() if pattern.fullmatch(entry)]

@@ -284,7 +284,7 @@ public final class RagIndex implements AutoCloseable {
 
     private <T> T read(Path file, Class<T> type) throws IOException {
         try (var input = Files.newInputStream(file)) {
-            return JsonEndpoint.JSON.readValue(input, type);
+            return AdapterJson.JSON.readValue(input, type);
         }
     }
 
@@ -295,7 +295,7 @@ public final class RagIndex implements AutoCloseable {
         }
         var stage = root.resolve("stage.tmp");
         try (var channel = FileChannel.open(stage, CREATE, TRUNCATE_EXISTING, WRITE)) {
-            var body = ByteBuffer.wrap(JsonEndpoint.JSON.writeValueAsBytes(value));
+            var body = ByteBuffer.wrap(AdapterJson.JSON.writeValueAsBytes(value));
             while (body.hasRemaining()) channel.write(body);
             channel.force(true);
         }

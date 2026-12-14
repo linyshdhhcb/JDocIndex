@@ -1,4 +1,4 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.vector.pgvector;
 
 import dev.docindex.rag.VectorStore;
 

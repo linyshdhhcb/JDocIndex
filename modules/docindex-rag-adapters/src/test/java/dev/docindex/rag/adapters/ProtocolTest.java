@@ -1,5 +1,9 @@
 package dev.docindex.rag.adapters;
 
+import dev.docindex.vector.elasticsearch.ElasticVectors;
+import dev.docindex.vector.milvus.MilvusVectors;
+import dev.docindex.vector.qdrant.QdrantVectors;
+import dev.docindex.http.json.JsonEndpoint;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 

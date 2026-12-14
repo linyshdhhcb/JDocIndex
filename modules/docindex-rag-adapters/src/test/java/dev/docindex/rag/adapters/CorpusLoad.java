@@ -140,7 +140,7 @@ public final class CorpusLoad {
                         var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
                         times[n] = System.nanoTime() - before;
                         if (response.statusCode() != 200) throw new AssertionError(response.statusCode());
-                        var rows = JsonEndpoint.JSON.readTree(response.body()).path("records");
+                        var rows = AdapterJson.JSON.readTree(response.body()).path("records");
                         boolean seen = false;
                         for (var row : rows) {
                             String source = row.path("title").asText();

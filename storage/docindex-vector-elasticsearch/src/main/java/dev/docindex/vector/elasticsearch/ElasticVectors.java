@@ -1,5 +1,7 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.vector.elasticsearch;
 
+import dev.docindex.vector.http.RemoteVectors;
+import dev.docindex.http.json.JsonEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.ByteArrayOutputStream;
@@ -9,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class ElasticVectors extends RemoteVectors {
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
     public ElasticVectors(JsonEndpoint endpoint, String collection, int dimensions)
             throws IOException, InterruptedException {
         super(endpoint, collection);
@@ -44,7 +47,7 @@ public final class ElasticVectors extends RemoteVectors {
     }
 
     private static void line(ByteArrayOutputStream body, Object row) throws IOException {
-        body.writeBytes(JsonEndpoint.JSON.writeValueAsBytes(row));
+        body.writeBytes(JSON.writeValueAsBytes(row));
         body.write('\n');
     }
 
@@ -66,5 +69,5 @@ public final class ElasticVectors extends RemoteVectors {
         return matches(response.path("hits").path("hits"), "_id", "_score", score -> 2 * score - 1);
     }
 
-    @Override void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
+    @Override public void drop() throws IOException, InterruptedException { call("DELETE", "", null); }
 }

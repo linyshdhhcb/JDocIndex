@@ -1,4 +1,4 @@
-package dev.docindex.rag.adapters;
+package dev.docindex.http.json;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Fixed origin with bounded admission, request size, body and retries. Never include wire data in errors. */
 public final class JsonEndpoint {
-    static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final int LIMIT = 16 * 1024 * 1024;
     private final URI base;
     private final HttpClient client;
@@ -64,9 +64,9 @@ public final class JsonEndpoint {
         this.slots = new Semaphore(concurrency, true);
     }
 
-    String origin() { return base.toString(); }
+    public String origin() { return base.toString(); }
 
-    JsonNode call(String method, String path, Object payload, String auth) throws IOException, InterruptedException {
+    public JsonNode call(String method, String path, Object payload, String auth) throws IOException, InterruptedException {
         URI target = base.resolve(path);
         if (!target.toString().startsWith(base.toString())) throw new IllegalArgumentException("invalid endpoint path");
         long deadline = System.nanoTime() + timeout.toNanos();
@@ -152,8 +152,8 @@ public final class JsonEndpoint {
         }
     }
 
-    static final class Status extends IOException {
-        final int code;
+    public static final class Status extends IOException {
+        public final int code;
         Status(int code) {
             super("endpoint HTTP " + code);
             this.code = code;

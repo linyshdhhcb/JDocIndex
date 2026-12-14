@@ -25,6 +25,12 @@
         <module>parsers/docindex-parser-xberg</module>
         <module>modules/docindex-rag</module>
         <module>providers/docindex-embedding-ollama</module>
+        <module>modules/docindex-http-json</module>
+        <module>storage/docindex-vector-http</module>
+        <module>storage/docindex-vector-pgvector</module>
+        <module>storage/docindex-vector-qdrant</module>
+        <module>storage/docindex-vector-milvus</module>
+        <module>storage/docindex-vector-elasticsearch</module>
         <module>modules/docindex-rag-adapters</module>
         <module>storage/docindex-store-postgres</module>
         <module>apps/docindex-job-dbscheduler</module>
