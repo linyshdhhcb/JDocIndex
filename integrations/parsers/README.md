@@ -110,4 +110,4 @@ pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或
 
 此模式限 PDF。先提取各页文本和表格证据，只光栅化空文本页，在原页号回填 OCR 结果并重新计算 UTF-16 范围。非空页不重写，不推断部分缺字。恢复成功仍要复核。未恢复保留失败证据，禁止发布。进程失败时仍由任务重试，不跨进程持久化中间页。
 
-使用上述 Python 运行 `integrations/parsers/check_recovery.py "运行时类路径" [语料目录]`，类路径需包含 H2 和应用依赖。另用 `--blank` 替换目录验证失败路径。只有内置合成样例会自动复核，语料目录仅执行 process。
+使用上述 Python 运行 `integrations/parsers/check_recovery.py "运行时类路径" [语料目录]`，类路径需包含完整发行包依赖、PostgreSQL 驱动和 H2 2.4.240。默认使用临时 H2。另可在独立临时 PostgreSQL 库设置 JDI_PDF_POSTGRES=true 和 DOCINDEX_TEST_JDBC_URL、DOCINDEX_TEST_JDBC_USER、DOCINDEX_TEST_JDBC_PASSWORD。此验收将执行迁移并写入样例，禁止连接业务数据库。另用 `--blank` 替换目录验证失败路径。只有内置合成样例会自动复核，语料目录仅执行 process。

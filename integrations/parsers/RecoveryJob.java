@@ -10,13 +10,23 @@ import java.util.List;
 public class RecoveryJob {
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]);
-        var db = new JdbcDataSource();
-        db.setURL("jdbc:h2:file:" + root.resolve("store"));
+        javax.sql.DataSource db;
+        if ("true".equals(System.getenv("JDI_PDF_POSTGRES"))) {
+            var pg = new org.postgresql.ds.PGSimpleDataSource();
+            pg.setUrl(java.util.Objects.requireNonNull(System.getenv("DOCINDEX_TEST_JDBC_URL")));
+            pg.setUser(System.getenv("DOCINDEX_TEST_JDBC_USER"));
+            pg.setPassword(System.getenv("DOCINDEX_TEST_JDBC_PASSWORD"));
+            db = pg;
+        } else {
+            var local = new JdbcDataSource();
+            local.setURL("jdbc:h2:file:" + root.resolve("store"));
+            db = local;
+        }
         var parser = IndexPipeline.fromEnvironment();
         if (parser.external() == null || !parser.external().backend().equals("pdf-recover"))
             throw new IllegalArgumentException("Select pdf-recover");
         var options = new JDocIndex.Options(256, parser.policy(), null, "eng", false, parser.external());
-        var config = new JDocIndex.Config("test", root, URI.create("http://localhost"), "local", options);
+        var config = new JDocIndex.Config("test-" + java.util.UUID.randomUUID(), root, URI.create("http://localhost"), "local", options);
         var model = EmbeddingModel.characterNgrams(128);
         JDocIndex.migrate(db);
         try (var index = JDocIndex.openWithModel(config, db, model);
@@ -30,7 +40,7 @@ public class RecoveryJob {
                 if (args.length > 1 && args[1].equals("--blank")) {
                     if (state.active() || "REVIEW_REQUIRED".equals(state.status()))
                         throw new AssertionError("unresolved page passed quality gate");
-                    if ("FAILED".equals(state.status()) && "REJECTED".equals(state.errorCode())) {
+                    if ("FAILED".equals(state.status()) && List.of("REJECTED", "DOCUMENT_QUALITY_FAILED").contains(state.errorCode())) {
                         try (var files = Files.walk(root)) {
                             var report = files.filter(p -> p.endsWith("quality-report.json")).findFirst().orElseThrow();
                             if (!Files.readString(report).contains("Page 2 OCR unresolved"))
@@ -53,9 +63,15 @@ public class RecoveryJob {
                     index.review(job, state.qualityReportSha256(), "test", "approval", true, "verified fixture");
                 } else if (state.active()) {
                     var hits = index.search("docs", "8427", 10);
-                    if (hits.stream().noneMatch(hit -> hit.content().contains("8427")
-                            && hit.provenanceJson().contains("\"pdfPage\":2")))
-                        throw new AssertionError("missing source evidence");
+                    var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                    boolean matched = false;
+                    for (var hit : hits) {
+                        if (!hit.content().contains("8427")) continue;
+                        var evidence = mapper.readTree(hit.provenanceJson());
+                        for (var range : evidence.required("sourceRanges"))
+                            if (range.path("pdfPage").asInt() == 2) matched = true;
+                    }
+                    if (!matched) throw new AssertionError("missing source evidence");
                     System.out.println("PASS: submit, selective OCR, review, publish, search with page 2");
                     return;
                 } else if (List.of("FAILED", "REJECTED").contains(state.status()))
