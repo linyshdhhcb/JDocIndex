@@ -402,6 +402,18 @@ public final class RagIndex implements AutoCloseable {
         }
     }
 
+    public List<dev.docindex.rag.SearchPlan.Result> search(dev.docindex.rag.SearchPlan plan,
+            java.util.function.Predicate<Passage> filter, String query, List<String> expansions,
+            java.util.function.Function<List<Passage>, List<Retrieval.Lane>> lanes, Retrieval.Reranker reranker)
+            throws IOException, InterruptedException {
+        var lock = lifecycle.readLock();
+        lock.lockInterruptibly();
+        try {
+            ready();
+            return plan.search(active.values(), filter, query, expansions, lanes, reranker);
+        } finally { lock.unlock(); }
+    }
+
     private Path path(String key) { return root.resolve(digest(key) + ".source"); }
     private Path undo() { return root.resolve("rollback.json"); }
     private Path journal() { return root.resolve("pending.json"); }

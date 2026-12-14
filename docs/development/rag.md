@@ -277,3 +277,9 @@ Run only with billing authorization. Use the release library directory and JDK 2
 ```sh
 java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
 ```
+
+### 精确候选与诊断
+
+RagIndex.search(SearchPlan, ...) 的 filter 接收 Passage，可用 revision、source 或按 UUID 查询宿主元数据，组合范围和集合条件。传入的工厂必须只使用收到的分块。每条查询保留原词，可加最多 7 个扩展。trace 记录归一化 RRF，hit.score 为最终分。MMR 使用词项 Jaccard 相似度。过滤不能替代授权，父块和原文只适用于整篇可见的文档。每次构造候选需扫描快照，避免在大库高并发路径直接使用。
+
+每个租户和模型实例单独创建 EmbeddingCache 并传入 model()。它仅复用驻留向量，仍按原协议发布完整修订。缓存含原文，撤权后调用 invalidate 并释放实例。scripts/benchmark/ranking.py 接收 JSON 数组，每行提供 relevant、ranked、cited 三个出处 ID 列表，命令行传 k，未引用按零分。
