@@ -19,6 +19,7 @@ import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Advanced {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final DataSource db;
+    private final JdbcJobs.ScanCache scans = new JdbcJobs.ScanCache();
     private final TaskSettings config;
     private final JobEmbeddings binding;
     private final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
@@ -72,7 +73,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
             throw new IllegalArgumentException("collection profile mismatch");
         var profile = new JobEmbeddings.Profile(p.modelId(), p.modelDigest(), p.dimensions());
         return new JdbcJobs(db, config.directory(), p.namespace(), p.name(), config.options(),
-                binding.portable(profile), session, p.maxInputTokens());
+                binding.portable(profile), session, p.maxInputTokens(), scans);
     }
 
     public CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {

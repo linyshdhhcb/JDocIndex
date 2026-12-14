@@ -48,6 +48,14 @@ public final class JdbcJobs {
 
     public JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
                      EmbeddingModel model, JdbcRagKeys.Session session, Integer maxTokens) {
+        this(db, directory, namespace, collection, options, model, session, maxTokens, new ScanCache());
+    }
+
+    private final ScanCache scans;
+
+    JdbcJobs(DataSource db, Path directory, String namespace, String collection, TaskSettings.Options options,
+             EmbeddingModel model, JdbcRagKeys.Session session, Integer maxTokens, ScanCache scans) {
+        this.scans = scans;
         this.maxTokens = maxTokens;
         this.session = session;
         this.db = Objects.requireNonNull(db);
@@ -699,6 +707,57 @@ public final class JdbcJobs {
         }
     }
 
+    // One immutable snapshot per catalog. Never share principals, evidence or grants.
+    private record VectorRow(String source, int ordinal, byte[] vector) {}
+    private record Scan(String scope, UUID generation, List<VectorRow> rows) {}
+
+    static final class ScanCache {
+        private volatile Scan current;
+        private final java.util.concurrent.atomic.AtomicBoolean loading = new java.util.concurrent.atomic.AtomicBoolean();
+    }
+
+    @FunctionalInterface
+    private interface Visitor {
+        void accept(String source, int ordinal, byte[] vector) throws IOException;
+    }
+
+    private void scan(Connection c, Visitor visitor) throws IOException, SQLException {
+        var version = TaskSnapshot.generation(c, scope);
+        var cached = scans.current;
+        if (cached != null && cached.scope.equals(scope) && cached.generation.equals(version)) {
+            for (var row : cached.rows) visitor.accept(row.source, row.ordinal, row.vector);
+            return;
+        }
+        long remaining = Math.clamp(Long.getLong("docindex.task.scan.mib", 64L), 0L, 512L) << 20;
+        // Concurrent misses stream without waiting or allocating a second snapshot.
+        boolean owner = remaining > 0 && version != null && scans.loading.compareAndSet(false, true);
+        try (var s = sql(c, """
+                SELECT h.src,e.seq,COALESCE(v.data,e.embedding)
+                FROM jdi_head_v1 h JOIN jdi_entry_v1 e ON e.job_id=h.active_id
+                LEFT JOIN jdi_payload_v1 v ON v.hash=e.payload WHERE h.scope_id=?
+                """, scope)) {
+            ArrayList<VectorRow> rows = owner ? new ArrayList<>() : null;
+            s.setFetchSize(128);
+            try (var result = s.executeQuery()) {
+                while (result.next()) {
+                    var source = result.getString(1);
+                    int ordinal = result.getInt(2);
+                    var bytes = result.getBytes(3);
+                    if (bytes == null) throw new IOException("Missing task vector");
+                    visitor.accept(source, ordinal, bytes);
+                    if (rows != null) {
+                        remaining -= 128L + 2L * source.length() + bytes.length;
+                        if (remaining < 0) rows = null;
+                        else rows.add(new VectorRow(source, ordinal, bytes));
+                    }
+                }
+            }
+            if (owner) scans.current = rows == null ? null : new Scan(scope, version, List.copyOf(rows));
+        } finally {
+            if (owner) scans.loading.set(false);
+        }
+    }
+
     // Keep the large JSON fields out of the database's materialized scan. Both reads
     // use the caller's serializable snapshot. seq is the frozen chunk ordinal.
     private void exact(Connection c, List<Float> vector, JdbcRagKeys.Policy policy,
@@ -708,23 +767,13 @@ public final class JdbcJobs {
         var order = Comparator.comparingDouble(Candidate::score).reversed()
                 .thenComparing(Candidate::source).thenComparingInt(Candidate::ordinal);
         var selected = new PriorityQueue<>(order.reversed());
-        try (var s = sql(c, """
-                SELECT h.src,e.seq,CASE WHEN e.payload IS NULL THEN e.embedding
-                    ELSE (SELECT data FROM jdi_payload_v1 WHERE hash=e.payload) END
-                FROM jdi_head_v1 h JOIN jdi_entry_v1 e ON e.job_id=h.active_id WHERE h.scope_id=?
-                """, scope)) {
-            s.setFetchSize(128);
-            try (var rows = s.executeQuery()) {
-                while (rows.next()) {
-                    String source = rows.getString(1);
-                    if (policy != null && !policy.permits(source, Action.JOB_SEARCH)) continue;
-                    double score = probe.similarity(rows.getBytes(3));
-                    if (selected.size() == limit && score < selected.element().score()) continue;
-                    selected.add(new Candidate(source, rows.getInt(2), score));
-                    if (selected.size() > limit) selected.remove();
-                }
-            }
-        }
+        scan(c, (source, ordinal, bytes) -> {
+            if (policy != null && !policy.permits(source, Action.JOB_SEARCH)) return;
+            double score = probe.similarity(bytes);
+            if (selected.size() == limit && score < selected.element().score()) return;
+            selected.add(new Candidate(source, ordinal, score));
+            if (selected.size() > limit) selected.remove();
+        });
         try (var s = sql(c, EVIDENCE + " AND h.src=? AND e.seq=?", scope)) {
             for (var candidate : selected) {
                 s.setString(2, candidate.source());
