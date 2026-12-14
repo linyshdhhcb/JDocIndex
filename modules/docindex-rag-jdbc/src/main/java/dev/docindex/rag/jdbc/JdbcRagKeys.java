@@ -294,10 +294,23 @@ public final class JdbcRagKeys {
         try (var query = statement(source, "SELECT * FROM jdi_budget_v1 WHERE scope_id=?", scope);
              var row = query.executeQuery()) {
             if (!row.next()) return;
-            try (var insert = statement(target, "INSERT INTO jdi_budget_v1 VALUES (?,?,?,?,?)", scope,
-                    row.getLong("start_ms"), row.getInt("used_count"), row.getObject("concurrency_limit"),
-                    row.getObject("rpm_limit"))) {
-                insert.executeUpdate();
+            String queryText = "INSERT INTO jdi_budget_v1 VALUES (?,?,?,?,?)";
+            if ("PostgreSQL".equals(target.getMetaData().getDatabaseProductName())) {
+                queryText += """
+                         ON CONFLICT(scope_id) DO UPDATE SET
+                         start_ms=greatest(jdi_budget_v1.start_ms,excluded.start_ms),
+                         used_count=CASE WHEN jdi_budget_v1.start_ms=excluded.start_ms
+                              THEN greatest(jdi_budget_v1.used_count,excluded.used_count)
+                              WHEN jdi_budget_v1.start_ms>excluded.start_ms THEN jdi_budget_v1.used_count
+                              ELSE excluded.used_count END
+                         WHERE jdi_budget_v1.concurrency_limit IS NOT DISTINCT FROM excluded.concurrency_limit
+                           AND jdi_budget_v1.rpm_limit IS NOT DISTINCT FROM excluded.rpm_limit
+                        """;
+            }
+            try (var insert = statement(target, queryText, scope,
+                  row.getLong("start_ms"), row.getInt("used_count"), row.getObject("concurrency_limit"),
+                  row.getObject("rpm_limit"))) {
+              if (insert.executeUpdate() != 1) throw new SQLException("Conflicting replica quota");
             }
         }
     }

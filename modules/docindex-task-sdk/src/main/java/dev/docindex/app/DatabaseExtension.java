@@ -16,6 +16,10 @@ public interface DatabaseExtension {
     IndexDatabase.Health inspect() throws SQLException;
     int importData(DataSource source, Path root, DataSource target, JDocIndex.Config config,
                    JobEmbeddings embeddings, String name) throws IOException, SQLException;
+    default int syncH2(DataSource source, Path root, DataSource target, JDocIndex.Config config, String name)
+            throws IOException, SQLException {
+        throw new java.sql.SQLFeatureNotSupportedException("Active snapshot import unavailable");
+    }
     ArchiveFiles.Report archive(Path data, Path archive, boolean restore)
             throws SQLException, IOException, InterruptedException;
 

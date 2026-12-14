@@ -207,6 +207,14 @@ public final class IndexCommands {
         }
     }
 
+    static int importH2(String name) throws IOException, SQLException {
+        if (IndexDatabase.h2()) throw new IllegalArgumentException("PostgreSQL destination required");
+        var source = IndexDatabase.h2Source(required("DOCINDEX_SOURCE_JDBC_URL"),
+                required("DOCINDEX_SOURCE_JDBC_USER"), required("DOCINDEX_SOURCE_JDBC_PASSWORD"));
+        return JDocIndex.syncH2(source, Path.of(required("DOCINDEX_SOURCE_DATA_DIR")),
+                IndexDatabase.tasks(), config(), name);
+    }
+
     static int importPostgres(String name) throws IOException, SQLException {
         if (!IndexDatabase.h2()) throw new IllegalArgumentException("H2 destination required");
         var source = DatabaseExtension.installed().source(required("DOCINDEX_SOURCE_JDBC_URL"),

@@ -105,6 +105,68 @@ class RagPgIT {
         }
     }
 
+    @Test void syncCommittedH2Revisions(@TempDir Path root) throws Exception {
+        var pg = PostgresIngestIT.testDatabase();
+        JDocIndex.migrate(pg);
+        var h2 = new org.h2.jdbcx.JdbcDataSource();
+        h2.setURL("jdbc:h2:file:" + root.resolve("original"));
+        JDocIndex.migrate(h2);
+        var model = EmbeddingModel.characterNgrams(128);
+        var old = new JDocIndex.Config("returning", root.resolve("original-data"), java.net.URI.create("http://localhost"),
+                "offline", JDocIndex.Options.defaults());
+        var next = new JDocIndex.Config(old.namespace(), root.resolve("mirror"), old.ollama(), old.model(), old.options());
+        var file = root.resolve("pump.txt");
+        try (var source = JDocIndex.openWithModel(old, h2, model);
+             var target = JDocIndex.openWithModel(next, pg, model)) {
+            source.createCollection("docs");
+            target.createCollection("docs");
+            source.jobKeys("docs").configureQuota(old.namespace(), "docs", 4, 0);
+            for (int revision = 1; revision <= 2; revision++) {
+                java.nio.file.Files.writeString(file, "Pressure " + revision + " bar");
+                var accepted = source.submit("docs", "pump", "put-" + revision, file);
+                var id = accepted.jobId();
+                try (var worker = JDocIndex.workerWithModel(old, h2, model)) {
+                    worker.start();
+                    waitFor(source, id, "REVIEW_REQUIRED");
+                    assertThrows(java.io.IOException.class, () -> JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+                    if (revision == 2) assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains("1 bar"));
+                    source.review(id, source.getJob(id).qualityReportSha256(), "admin", "approve-" + revision, true, "ok");
+                    waitFor(source, id, "PUBLISHED");
+                }
+                if (revision == 2) {
+                    target.jobKeys("docs").configureQuota(old.namespace(), "docs", 3, 0);
+                    assertThrows(java.sql.SQLException.class, () -> JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+                    assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains("1 bar"));
+                    target.jobKeys("docs").configureQuota(old.namespace(), "docs", 4, 0);
+                }
+                assertEquals(1, JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+                assertEquals(0, JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+                assertTrue(target.getJob(id).active());
+                assertEquals(id, target.submit("docs", "pump", "put-" + revision, file).jobId());
+                assertTrue(target.search("docs", "pressure", 1).getFirst().content().contains(revision + " bar"));
+            }
+            var rollback = new org.h2.jdbcx.JdbcDataSource();
+            rollback.setURL("jdbc:h2:file:" + root.resolve("rollback"));
+            JDocIndex.migrate(rollback);
+            var restored = new JDocIndex.Config(old.namespace(), root.resolve("rollback-data"), old.ollama(),
+                    old.model(), old.options());
+            assertEquals(2, JDocIndex.importPostgres(pg, next.directory(), rollback, restored, model, "docs"));
+            try (var restoredIndex = JDocIndex.openWithModel(restored, rollback, model)) {
+                assertTrue(restoredIndex.search("docs", "pressure", 1).getFirst().content().contains("2 bar"));
+                assertEquals(source.submit("docs", "pump", "put-2", file).jobId(),
+                        restoredIndex.submit("docs", "pump", "put-2", file).jobId());
+            }
+            assertEquals(2, H2Archive.backup(rollback, restored.directory(), root.resolve("archive")).generations());
+            var removed = source.delete("docs", "pump", "delete-3");
+            assertEquals(1, JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+            assertTrue(target.search("docs", "pressure", 1).isEmpty());
+            assertEquals(removed, target.delete("docs", "pump", "delete-3"));
+            target.submit("docs", "pump", "diverge", file);
+            assertThrows(java.io.IOException.class, () -> JDocIndex.syncH2(h2, old.directory(), pg, next, "docs"));
+            assertTrue(source.search("docs", "pressure", 1).isEmpty());
+        }
+    }
+
     @Test void migrateFrozenReviewAndPublishedHead(@TempDir Path root) throws Exception {
         var pg = PostgresIngestIT.testDatabase();
         JDocIndex.migrate(pg);

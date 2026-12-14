@@ -122,6 +122,12 @@ public final class JDocIndex {
                 JobEmbeddings.fixed("custom", destination.model(), model), collection);
     }
 
+    /** Offline cutover of published H2 heads into a matching, provisioned PostgreSQL collection. */
+    public static int syncH2(DataSource source, Path sourceRoot, DataSource target, Config destination,
+                             String collection) throws IOException, SQLException {
+        return DatabaseExtension.installed().syncH2(source, sourceRoot, target, destination, collection);
+    }
+
     public static int migrate(DataSource db) {
         try {
             return TaskBackend.resolve(db).migrate(db);

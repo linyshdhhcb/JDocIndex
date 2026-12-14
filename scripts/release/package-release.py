@@ -179,7 +179,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
                         migrations.mkdir(exist_ok=True)
                         (migrations / Path(item).name).write_bytes(z.read(item))
     validate_modules(dest / "lib")
-    if not (dest / "migrations/V12__publication_delta.sql").exists():
+    if not (dest / "migrations/V13__replica_heads.sql").exists():
         raise ValueError("Incomplete migration resources")
     if not (dest / "licenses/xberg-1.5.4-THIRD_PARTY_LICENSES.md").exists():
         raise ValueError("Xberg third-party notices missing")

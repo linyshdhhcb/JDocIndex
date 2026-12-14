@@ -155,6 +155,7 @@ public final class JdbcJobs {
             for (String counter : List.of("blocks_kept", "blocks_added", "blocks_removed"))
                 s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS " + counter + " INTEGER");
             s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
+            s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS artifact_source TEXT");
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
             s.execute("CREATE TABLE IF NOT EXISTS jdi_payload_v1 (hash CHAR(64) PRIMARY KEY, data BYTEA NOT NULL)");
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS payload CHAR(64) REFERENCES jdi_payload_v1(hash)");

@@ -113,7 +113,7 @@ final class PostgresMigration {
         if (r.getTimestamp("purged_at") != null) return;
         if (r.getTimestamp("gc_started_at") != null) throw new IOException("finish pending GC");
         var ref = new ArchiveFiles.Ref(new DocumentChunk.Scope(profile.namespace(), profile.name(),
-                r.getString("source_id"), r.getLong("generation")), r.getString("snapshot_ref"),
+                r.getString("artifact_source"), r.getLong("generation")), r.getString("snapshot_ref"),
                 r.getString("input_name"), r.getLong("input_bytes"), r.getString("input_hash"),
                 r.getString("artifact_ref"), r.getString("manifest_hash"), r.getString("quality_hash"));
         ArchiveFiles.validate(from, ref);
@@ -205,6 +205,8 @@ final class PostgresMigration {
                         matches ? version : r.getString("pipeline_hash"), purged ? null : r.getString("artifact_ref"),
                         r.getString("manifest_hash"), r.getString("quality_hash"), r.getString("actor"),
                         r.getInt("completed_chunks"), r.getInt("chunk_count"), r.getTimestamp("created_at"));
+                update(out, "UPDATE jdi_job_v1 SET artifact_source=? WHERE id=?",
+                        r.getString("artifact_source"), r.getObject("job_id"));
                 count++;
             }
         }

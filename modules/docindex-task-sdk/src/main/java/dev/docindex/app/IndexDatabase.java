@@ -22,11 +22,17 @@ public final class IndexDatabase {
         if (!h2()) return DatabaseExtension.installed().configured();
         String password = System.getenv("DOCINDEX_JDBC_PASSWORD");
         if (password == null || password.isBlank()) throw new IllegalArgumentException("DOCINDEX_JDBC_PASSWORD required");
+        return h2Source(System.getenv("DOCINDEX_JDBC_URL"),
+                System.getenv().getOrDefault("DOCINDEX_JDBC_USER","docindex"), password);
+    }
+
+    public static DataSource h2Source(String url, String user, String password) {
+        if (!url.startsWith("jdbc:h2:")) throw new IllegalArgumentException("Expected H2 URL");
         try {
             var type = Class.forName("org.h2.jdbcx.JdbcDataSource");
             var source = type.getConstructor().newInstance();
-            type.getMethod("setURL", String.class).invoke(source, durableUrl(System.getenv("DOCINDEX_JDBC_URL")));
-            type.getMethod("setUser", String.class).invoke(source, System.getenv().getOrDefault("DOCINDEX_JDBC_USER","docindex"));
+            type.getMethod("setURL", String.class).invoke(source, durableUrl(url));
+            type.getMethod("setUser", String.class).invoke(source, user);
             type.getMethod("setPassword", String.class).invoke(source, password);
             return (DataSource) source;
         } catch (ReflectiveOperationException e) { throw new IllegalArgumentException("H2 JDBC driver required", e); }

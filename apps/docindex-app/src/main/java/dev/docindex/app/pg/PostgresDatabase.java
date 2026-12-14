@@ -34,6 +34,11 @@ public final class PostgresDatabase implements DatabaseExtension {
         return PostgresMigration.run(source, root, target, config, embeddings, name);
     }
 
+    @Override public int syncH2(DataSource source, Path root, DataSource target, JDocIndex.Config config, String name)
+            throws IOException, SQLException {
+        return H2Cutover.run(source, root, target, config, name);
+    }
+
     @Override public ArchiveFiles.Report archive(Path data, Path archive, boolean restore)
             throws SQLException, IOException, InterruptedException {
         var db = openDataSource();
@@ -85,6 +90,9 @@ public final class PostgresDatabase implements DatabaseExtension {
                               AND to_regclass('docindex.di_embedding_cache') IS NOT NULL
                               AND to_regclass('docindex.di_recovery') IS NOT NULL
                               AND to_regclass('docindex.di_chunk') IS NOT NULL
+                              AND to_regclass('docindex.di_chunk_payload') IS NOT NULL
+                              AND to_regclass('docindex.di_publication_delta') IS NOT NULL
+                              AND to_regclass('docindex.di_replica_head') IS NOT NULL
                               AND to_regclass('docindex_queue.scheduled_tasks') IS NOT NULL
                               AND has_table_privilege(to_regclass('jdi_grant_v1'), 'SELECT')
                               AND has_table_privilege(to_regclass('jdi_budget_v1'), 'SELECT')

@@ -957,6 +957,8 @@ public final class dev.docindex.app.IndexDatabase :: public static dev.docindex.
 public final class dev.docindex.app.IndexDatabase :: public static dev.docindex.app.IndexDatabase$Health inspect() throws java.sql.SQLException; descriptor: ()Ldev/docindex/app/IndexDatabase$Health;
 public final class dev.docindex.app.IndexDatabase :: public static int migrate();
 public final class dev.docindex.app.IndexDatabase :: public static int migrate(); descriptor: ()I
+public final class dev.docindex.app.IndexDatabase :: public static javax.sql.DataSource h2Source(java.lang.String, java.lang.String, java.lang.String);
+public final class dev.docindex.app.IndexDatabase :: public static javax.sql.DataSource h2Source(java.lang.String, java.lang.String, java.lang.String); descriptor: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljavax/sql/DataSource;
 public final class dev.docindex.app.IndexDatabase :: public static javax.sql.DataSource tasks();
 public final class dev.docindex.app.IndexDatabase :: public static javax.sql.DataSource tasks(); descriptor: ()Ljavax/sql/DataSource;
 public final class dev.docindex.app.IndexDatabase {
@@ -1003,6 +1005,8 @@ public final class dev.docindex.app.JDocIndex :: public static int importPostgre
 public final class dev.docindex.app.JDocIndex :: public static int importPostgres(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, dev.docindex.rag.EmbeddingModel, java.lang.String) throws java.io.IOException, java.sql.SQLException; descriptor: (Ljavax/sql/DataSource;Ljava/nio/file/Path;Ljavax/sql/DataSource;Ldev/docindex/app/JDocIndex$Config;Ldev/docindex/rag/EmbeddingModel;Ljava/lang/String;)I
 public final class dev.docindex.app.JDocIndex :: public static int migrate(javax.sql.DataSource);
 public final class dev.docindex.app.JDocIndex :: public static int migrate(javax.sql.DataSource); descriptor: (Ljavax/sql/DataSource;)I
+public final class dev.docindex.app.JDocIndex :: public static int syncH2(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, java.lang.String) throws java.io.IOException, java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex :: public static int syncH2(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, java.lang.String) throws java.io.IOException, java.sql.SQLException; descriptor: (Ljavax/sql/DataSource;Ljava/nio/file/Path;Ljavax/sql/DataSource;Ldev/docindex/app/JDocIndex$Config;Ljava/lang/String;)I
 public final class dev.docindex.app.JDocIndex :: public static void migrateJobs(javax.sql.DataSource) throws java.sql.SQLException;
 public final class dev.docindex.app.JDocIndex :: public static void migrateJobs(javax.sql.DataSource) throws java.sql.SQLException; descriptor: (Ljavax/sql/DataSource;)V
 public final class dev.docindex.app.JDocIndex {
@@ -2712,6 +2716,8 @@ public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql
 public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql.DataSource configured(); descriptor: ()Ljavax/sql/DataSource;
 public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql.DataSource source(java.lang.String, java.lang.String, java.lang.String);
 public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql.DataSource source(java.lang.String, java.lang.String, java.lang.String); descriptor: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljavax/sql/DataSource;
+public interface dev.docindex.app.DatabaseExtension :: public default int syncH2(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, java.lang.String) throws java.io.IOException, java.sql.SQLException;
+public interface dev.docindex.app.DatabaseExtension :: public default int syncH2(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, java.lang.String) throws java.io.IOException, java.sql.SQLException; descriptor: (Ljavax/sql/DataSource;Ljava/nio/file/Path;Ljavax/sql/DataSource;Ldev/docindex/app/JDocIndex$Config;Ljava/lang/String;)I
 public interface dev.docindex.app.DatabaseExtension :: public static dev.docindex.app.DatabaseExtension installed();
 public interface dev.docindex.app.DatabaseExtension :: public static dev.docindex.app.DatabaseExtension installed(); descriptor: ()Ldev/docindex/app/DatabaseExtension;
 public interface dev.docindex.app.DatabaseExtension {

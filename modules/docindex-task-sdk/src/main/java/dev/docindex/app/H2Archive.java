@@ -65,7 +65,8 @@ public final class H2Archive {
             while (r.next()) {
                 if (r.getString("ns") == null || Set.of("RUNNING","PURGING").contains(r.getString("stage")))
                     throw new IOException("register collections and drain workers or GC first");
-                var source = r.getString("source_id");
+                var source = r.getString("artifact_source");
+                if (source == null) source = r.getString("source_id");
                 var scope = new Scope(r.getString("ns"), r.getString("collection_name"),
                         source == null ? r.getString("src") : source, r.getLong("generation"));
                 refs.add(new Ref(scope, r.getString("input_ref"), r.getString("input_name"), r.getLong("input_size"),

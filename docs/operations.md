@@ -62,4 +62,6 @@ Windows 本地 RagIndex 通过 Win32 强制刷新目录元数据。模块启动�
 
 在独占目录和专属向量集合上先调用 `RagIndex.verifyVectors(false)`，核对缺失、方向异常和孤立向量。该操作会重新计算嵌入，远程模型可能收费。备份后才使用 `verifyVectors(true)`，它会清理孤立点。修复后再次核对，并以实际查询验证来源与代际。
 
-跨库迁移前停写，备份数据库、快照、产物和模型身份。在隔离目标恢复后核对任务状态、配额、撤销和查询结果。当前只验证离线 PostgreSQL 到 H2 迁移。目标库开放写入后，直接切回旧库会丢失新写入。
+跨库迁移前停写，备份数据库、快照、产物和模型身份。在隔离目标恢复后核对任务状态、配额、撤销和查询结果。先运行 migrate 升级两端结构。PostgreSQL → H2 使用 `migrate --from-postgres COLLECTION` 导入空目标，包含待复核任务。H2 → PostgreSQL 使用包含 H2 驱动和 PostgreSQL 扩展的 CLI 执行 `migrate --from-h2 COLLECTION`，或使用 `JDocIndex.syncH2`。源端使用 DOCINDEX_SOURCE_JDBC_URL、DOCINDEX_SOURCE_JDBC_USER、DOCINDEX_SOURCE_JDBC_PASSWORD、DOCINDEX_SOURCE_DATA_DIR，目标使用常规配置。使用不同数据目录。目标集合需提前创建并与源端模型指纹相同。
+
+反向同步只复制当前已发布修订、删除标记、关联审核和配额。先排空两端队列并停写，在同一专用目标可重复执行，仅传输变更修订。目标自行写入、待审或配额不一致时拒绝同步。失败时目标事务回滚，已复制但未引用的文件可供下次校验复用。校验通过前保留旧库只读。目标开放写入后，请先停写并导入新的空 H2 库，验证后切回。历史请求别名、全部审计历史及访问令牌不属于镜像范围，重新签发并验证权限。

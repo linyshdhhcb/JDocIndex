@@ -168,7 +168,7 @@ public final class IndexBackup {
     private static List<Ref> references(Connection connection) throws SQLException, IOException {
         var refs = new ArrayList<Ref>();
         try (var stmt = connection.prepareStatement("""
-                SELECT c.namespace,c.name,a.source_id,a.generation,a.snapshot_ref,a.input_name,a.input_bytes,
+                SELECT c.namespace,c.name,a.artifact_source,a.generation,a.snapshot_ref,a.input_name,a.input_bytes,
                     a.input_hash,a.artifact_ref,a.manifest_hash,a.quality_hash,a.gc_started_at
                 FROM docindex.di_artifact a JOIN docindex.di_collection c ON c.id=a.collection_id
                 WHERE a.purged_at IS NULL
