@@ -554,6 +554,22 @@ def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
     if len(occupied) != rows * cols or not any(v for _, _, v in cells.values()):
         return [], None
     headers = [cells.get((0, c), (0, 0, ""))[2] for c in range(cols)]
+    depth = 1
+    # Only promote a complete second tier beneath a merged spanning heading.
+    if rows >= 3 and any(r == 0 and end > c + 1 for (r, c), (_, end, _) in cells.items()):
+        labels = [""] * cols
+        for (r, c), (bottom, end, value) in cells.items():
+            if r != 0:
+                continue
+            for col in range(c, end):
+                if bottom == 2:
+                    labels[col] = value
+                elif bottom == 1 and (1, col) in cells:
+                    b, e, child = cells[1, col]
+                    if b == 2 and e == col + 1 and value and any(ch.isalpha() for ch in child):
+                        labels[col] = value + " / " + child
+        if all(labels):
+            headers, depth = labels, 2
     key = f"P{page_number}T{index}"
     continued = (previous and previous["bottom"] and ys[0] <= bounds.height * .2 and all(headers)
                  and previous["headers"] == headers and len(previous["xs"]) == len(xs)
@@ -564,7 +580,7 @@ def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
         span = f"R{r+1}C{c+1}"
         if end_row != r + 1 or end_col != c + 1:
             span += f":R{end_row}C{end_col}"
-        label = " / ".join(headers[c:end_col]) if r else ""
+        label = " / ".join(headers[c:end_col]) if r >= depth else ""
         evidence.append(f"{origin} {span}" + (f" [{label}]" if label else "") + " = " + value)
     return evidence, dict(origin=origin, bottom=ys[-1] >= bounds.height * .8, headers=headers, xs=xs)
 

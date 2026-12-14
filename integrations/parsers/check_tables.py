@@ -1,5 +1,6 @@
 """Real two-page geometry test with optional private corpus. No source content in logs."""
 from pathlib import Path
+import hashlib
 import json
 import os
 import re
@@ -41,6 +42,13 @@ def sample(path, changed):
 if __name__ == "__main__":
     if not __debug__ or os.environ["DOCINDEX_PARSER"] != "pdf-tables":
         raise ValueError("Select pdf-tables and enable assertions")
+    from worker import grid_evidence
+    from types import SimpleNamespace
+    layout = (3, 2, [(0, 0, (0, 0, 100, 10), "Amount"),
+                     (1, 0, (0, 10, 50, 20), "USD"), (1, 1, (50, 10, 100, 20), "CNY"),
+                     (2, 0, (0, 20, 50, 30), "20"), (2, 1, (50, 20, 100, 30), "120")])
+    rows, _ = grid_evidence(None, 1, 1, SimpleNamespace(height=30), None, layout)
+    assert rows[-1].endswith("[Amount / CNY] = 120")
     with tempfile.TemporaryDirectory() as tmp:
         for changed in (False, True):
             src = Path(tmp, str(changed) + ".pdf")
@@ -58,6 +66,13 @@ if __name__ == "__main__":
                 if not any(page.find_tables().tables for page in pdf):
                     continue
             report, chunks, text = extract(source)
+            if hashlib.sha256(source.read_bytes()).hexdigest() == "8e32c87a55c183266ccfa994b6f227158a1bee6407e9f9893bb38d8e54e4f3d1":
+                for row, pair in enumerate([(32000, 9900), (68000, 52000), (48000, 36000),
+                                            (90000, 66000), (180000, 148000)], 2):
+                    for col, label, amount in zip((5, 6), ("标准金额（元）", "活动金额（元）"), pair):
+                        expected = f"R{row}C{col} [{label}] = {amount}"
+                        assert expected in text, (row, col)
+                print("GDPval 10 amount and unit labels passed", flush=True)
             spans = re.findall(r"R\d+C\d+:R\d+C\d+", text)
             print(report["conclusion"], len(chunks), "chunks", len(spans), "spans",
                   text.count("continued from"), "continuations", flush=True)
