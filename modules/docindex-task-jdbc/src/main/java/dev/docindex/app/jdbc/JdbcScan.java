@@ -9,6 +9,7 @@ import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
 import static dev.docindex.app.jdbc.JdbcJobs.*;
+import static dev.docindex.app.internal.MigrationSql.*;
 
 /** One scan per managed root and rule. Never prune before a complete second inventory. */
 public final class JdbcScan implements ScanFiles.Session {

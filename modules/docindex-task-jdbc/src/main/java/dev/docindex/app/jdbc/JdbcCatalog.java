@@ -12,6 +12,7 @@ import java.sql.*;
 import java.util.*;
 
 import static dev.docindex.app.jdbc.JdbcJobs.*;
+import static dev.docindex.app.internal.MigrationSql.*;
 import static dev.docindex.rag.jdbc.JdbcRagIndex.Action.*;
 
 /** Maps the original SDK contracts to the portable transactional queue. */

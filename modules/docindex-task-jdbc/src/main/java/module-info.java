@@ -5,6 +5,7 @@ module docindex.task.jdbc {
     requires transitive docindex.core;
     requires com.fasterxml.jackson.databind;
     exports dev.docindex.app.jdbc;
+    exports dev.docindex.app.internal to docindex.app;
     opens dev.docindex.app.jdbc to com.fasterxml.jackson.databind;
     uses dev.docindex.api.WorkbookEvidenceReader;
     uses dev.docindex.api.PdfBlankPageVerifier;

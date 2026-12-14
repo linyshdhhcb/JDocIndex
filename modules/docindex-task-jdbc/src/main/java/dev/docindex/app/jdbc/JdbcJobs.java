@@ -1,5 +1,7 @@
 package dev.docindex.app.jdbc;
 
+import static dev.docindex.app.internal.MigrationSql.*;
+
 import dev.docindex.rag.jdbc.JdbcRagIndex;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocumentChunk;
@@ -146,19 +148,6 @@ public final class JdbcJobs {
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
             if (!c.getAutoCommit()) c.commit();
         }
-    }
-
-    public static PreparedStatement sql(Connection c, String statement, Object... args) throws SQLException {
-        var s = c.prepareStatement(statement);
-        try {
-            s.setQueryTimeout(30);
-            for (int i = 0; i < args.length; i++) s.setObject(i + 1, args[i]);
-            return s;
-        } catch (SQLException e) { s.close(); throw e; }
-    }
-
-    public static int update(Connection c, String query, Object... args) throws SQLException {
-        try (var s = sql(c, query, args)) { return s.executeUpdate(); }
     }
 
     @FunctionalInterface interface Tx<T> { T execute(Connection c) throws SQLException; }

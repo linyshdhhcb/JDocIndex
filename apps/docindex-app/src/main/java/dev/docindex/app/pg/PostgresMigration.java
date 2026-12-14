@@ -15,6 +15,7 @@ import java.nio.file.*;
 import java.sql.*;
 import java.util.*;
 import static dev.docindex.app.jdbc.JdbcJobs.*;
+import static dev.docindex.app.internal.MigrationSql.*;
 
 /** Offline copy. No source rows or files are modified. Only a fully validated collection becomes visible. */
 final class PostgresMigration {

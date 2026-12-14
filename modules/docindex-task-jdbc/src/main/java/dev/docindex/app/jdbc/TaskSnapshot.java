@@ -17,16 +17,16 @@ public final class TaskSnapshot {
     }
 
     public static void invalidate(Connection c, String scope) throws SQLException {
-        JdbcJobs.update(c, "MERGE INTO jdi_task_generation_v1 KEY(scope_id) VALUES(?,?)", scope, UUID.randomUUID());
+        dev.docindex.app.internal.MigrationSql.update(c, "MERGE INTO jdi_task_generation_v1 KEY(scope_id) VALUES(?,?)", scope, UUID.randomUUID());
     }
 
     public static UUID generation(Connection c, String scope) throws SQLException {
-        try (var s = JdbcJobs.sql(c, "SELECT tag FROM jdi_task_generation_v1 WHERE scope_id=?", scope);
+        try (var s = dev.docindex.app.internal.MigrationSql.sql(c, "SELECT tag FROM jdi_task_generation_v1 WHERE scope_id=?", scope);
              var rows = s.executeQuery()) {
             if (rows.next()) return rows.getObject(1, UUID.class);
         }
         // Legacy imports without a tag keep the content-derived identity until first publication.
-        try (var s = JdbcJobs.sql(c, """
+        try (var s = dev.docindex.app.internal.MigrationSql.sql(c, """
                 SELECT src,active_id FROM jdi_head_v1 WHERE scope_id=? AND active_id IS NOT NULL ORDER BY src
                 """, scope); var rows = s.executeQuery()) {
             var hash = MessageDigest.getInstance("SHA-256");
