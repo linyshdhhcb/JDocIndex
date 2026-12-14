@@ -19,19 +19,19 @@
     </licenses>
 
     <modules>
-        <module>docindex-bom</module>
-        <module>docindex-api</module>
-        <module>docindex-core</module>
-        <module>docindex-parser-xberg</module>
-        <module>docindex-rag</module>
-        <module>docindex-embedding-ollama</module>
-        <module>docindex-rag-adapters</module>
-        <module>docindex-store-postgres</module>
-        <module>docindex-job-dbscheduler</module>
-        <module>docindex-task-api</module>
-        <module>docindex-task-jdbc</module>
-        <module>docindex-task-sdk</module>
-        <module>docindex-app</module>
+        <module>modules/docindex-bom</module>
+        <module>modules/docindex-api</module>
+        <module>modules/docindex-core</module>
+        <module>parsers/docindex-parser-xberg</module>
+        <module>modules/docindex-rag</module>
+        <module>providers/docindex-embedding-ollama</module>
+        <module>modules/docindex-rag-adapters</module>
+        <module>storage/docindex-store-postgres</module>
+        <module>apps/docindex-job-dbscheduler</module>
+        <module>modules/docindex-task-api</module>
+        <module>modules/docindex-task-jdbc</module>
+        <module>modules/docindex-task-sdk</module>
+        <module>apps/docindex-app</module>
     </modules>
 
     <profiles>
@@ -58,13 +58,13 @@
                 </dependencies>
             </dependencyManagement>
             <modules>
-                <module>docindex-parser-office</module>
+                <module>parsers/docindex-parser-office</module>
             </modules>
         </profile>
         <profile>
             <id>pdf-evidence</id>
             <modules>
-                <module>docindex-pdf-evidence</module>
+                <module>parsers/docindex-pdf-evidence</module>
             </modules>
         </profile>
     </profiles>

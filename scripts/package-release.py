@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "docindex-app/target"
+TARGET = ROOT / "apps/docindex-app/target"
 DIST = ROOT / "distribution"
 OUT = ROOT / ".build/release"
 LOCK = DIST / "runtime.lock"
@@ -53,7 +53,7 @@ def slim_jar(source, target, platform):
 
 
 def copy_bom(dest, jars):
-    source = ROOT / "docindex-bom/pom.xml"
+    source = ROOT / "modules/docindex-bom/pom.xml"
     bom = ET.parse(source)
     version = bom.findtext("{*}version")
     managed = set()
@@ -112,7 +112,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             raise ValueError(f"Missing {jar}, run package and dependency:list together")
         jars[f"{group}:{name}:{version}"] = jar
     copy_bom(dest, jars)
-    contract = ROOT / "docindex-task-sdk/src/main/resources/http/openapi.json"
+    contract = ROOT / "modules/docindex-task-sdk/src/main/resources/http/openapi.json"
     sdk = next(path for coord, path in jars.items() if coord.startswith("dev.docindex:docindex-task-sdk:"))
     with ZipFile(sdk) as compiled:
         if compiled.read("http/openapi.json") != contract.read_bytes():
@@ -132,7 +132,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
             digest = sha(jar)
             if group == "dev.docindex":
                 license_id = "MIT"
-                module = ROOT / name
+                module, = (p.parent for p in ROOT.glob(f"*/{name}/pom.xml"))
                 shutil.copyfile(module / "pom.xml", dest / "sdk" / (name + ".pom"))
                 for src in sorted(module.glob("src/main/java/**/*.java")):
                     rel = src.relative_to(module / "src/main/java")

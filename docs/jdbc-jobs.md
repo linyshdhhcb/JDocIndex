@@ -81,7 +81,7 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 
 ## 独立源码构建 / Independent build
 
-`./mvnw -pl docindex-task-sdk -am verify` builds the SDK, CLI, HTTP server and H2 worker without the PostgreSQL store, driver, Flyway or db-scheduler. Add H2 2.4.240 to the runtime classpath. Recompile pre-release clients against dev.docindex.task.TaskStore records. The SQL schema and HTTP payloads are unchanged.
+`./mvnw -pl modules/docindex-task-sdk -am verify` builds the SDK, CLI, HTTP server and H2 worker without the PostgreSQL store, driver, Flyway or db-scheduler. Add H2 2.4.240 to the runtime classpath. Recompile pre-release clients against dev.docindex.task.TaskStore records. The SQL schema and HTTP payloads are unchanged.
 
 - 新调用方使用 `dev.docindex.task.TaskStore`。公共记录、任务操作和 `TaskProvider` 位于 docindex-task-api。
 - docindex-task-jdbc 提供 `TaskBackend`、H2 持久队列、文件扫描和维护。为 JDBC 产品实现 `TaskBackend` 后，在 META-INF/services/dev.docindex.app.jdbc.TaskBackend 注册提供者。产品名匹配必须唯一。启动调度器的调用方负责关闭它，连接池和外部线程池仍由宿主关闭。

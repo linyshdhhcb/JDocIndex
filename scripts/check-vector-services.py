@@ -24,7 +24,7 @@ SERVICES = {
     "milvus": (19531, "19091/healthz"),
     "elastic": (19200, "19200/_cluster/health"),
 }
-REPORT = ROOT / "docindex-rag-adapters/target/failsafe-reports/TEST-dev.docindex.rag.adapters.RemoteStoreIT.xml"
+REPORT = ROOT / "modules/docindex-rag-adapters/target/failsafe-reports/TEST-dev.docindex.rag.adapters.RemoteStoreIT.xml"
 
 
 def java_environment():
@@ -95,7 +95,7 @@ def prepare_release(archive, directory, env):
             pattern = re.compile(re.escape(archive.stem + "/lib/" + prefix) + r"-[0-9][A-Za-z0-9._+-]*\.jar")
             member, = [entry for entry in package.namelist() if pattern.fullmatch(entry)]
             (directory / Path(member).name).write_bytes(package.read(member))
-    source = ROOT / "docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java"
+    source = ROOT / "modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java"
     jdk = Path(env["JAVA_HOME"]) / "bin"
     classes = str(directory / "*")
     subprocess.run([jdk / "javac", "--release", "25", "--enable-preview", "-encoding", "UTF-8",
@@ -162,7 +162,7 @@ def check(store, compose, maven, base_env, release):
         else:
             # A missing or skipped report must never reuse a successful run from a different backend.
             REPORT.unlink(missing_ok=True)
-            subprocess.run([*maven, "-B", "-ntp", "-pl", "docindex-rag-adapters", "-am", "verify"],
+            subprocess.run([*maven, "-B", "-ntp", "-pl", "modules/docindex-rag-adapters", "-am", "verify"],
                            cwd=ROOT, env=env, check=True, timeout=900)
             verify_report(REPORT)
         record_stage(report, store, "remoteLifecycle passed")

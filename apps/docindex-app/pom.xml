@@ -8,6 +8,7 @@
         <groupId>dev.docindex</groupId>
         <artifactId>docindex-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
     <artifactId>docindex-app</artifactId>
     <name>JDocIndex standalone application</name>
@@ -118,7 +119,7 @@
     <build>
         <testResources>
             <testResource>
-                <directory>${project.basedir}/../docindex-parser-xberg/src/test/resources</directory>
+                <directory>${project.basedir}/../../parsers/docindex-parser-xberg/src/test/resources</directory>
                 <includes>
                     <include>fixtures/p0a-sample.docx</include>
                     <include>fixtures/p0b-digital.pdf</include>

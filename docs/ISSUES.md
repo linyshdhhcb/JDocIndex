@@ -53,9 +53,9 @@
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |
 | 15 | 如何只使用解析、清洗、分块中的某个模块？ | 可分别使用 `parse`、`clean`、`chunk`。[Java 示例](../examples/consumer/Stages.java)和[命令](development/p4-release.md#按需运行一个阶段)已通过 Windows 验证，后两项处理 Markdown 时无需 Xberg。 | 🟠 P1 | 是 |
 | 16 | 能否接入现有项目的 DataSource 和线程池？ | [Java SDK](development/p4-release.md#复用宿主连接池和线程池) 可借用 DataSource、HttpClient 和 Executor。已用真实 PostgreSQL 和 Ollama 验证宿主单线程池完成索引，关闭 worker 后三种资源均可继续使用。[接入示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
-| 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
+| 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../modules/docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
 | 18 | SDK 能否提供处理进度和事件回调？ | [SDK 进度订阅](development/p4-release.md#订阅索引进度)支持状态、阶段、分块进度和错误码回调。已验证跨 JVM 发布 65 个分块、复核、停止订阅和异常隔离。按间隔读取已提交快照，短暂变化可能合并。[示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
-| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
+| 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../modules/docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
 | 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。[容器端口转发验收](../scripts/check-quickstart.py)通过，宿主机经随机回环端口完成鉴权、提交、复核和重建后检索。 | 🔴 P0 | 是 |
 
 ## 文档解析与准确率

@@ -20,7 +20,7 @@
 
 ## 正常样本和边界
 
-仓库中的 Office、PDF、图片均为本项目的合成测试材料，见[固定样本目录](../../docindex-parser-xberg/src/test/resources/fixtures)。文本样本在测试内按 UTF-8 写入临时目录。
+仓库中的 Office、PDF、图片均为本项目的合成测试材料，见[固定样本目录](../../parsers/docindex-parser-xberg/src/test/resources/fixtures)。文本样本在测试内按 UTF-8 写入临时目录。
 
 | 输入 | 必过证据 | 出处和限制 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@
 | 扫描及混合 PDF | `p1-pdf-scan.pdf` 与 `p1-pdf-mixed.pdf` 的扫描页保留 `001.50 bar` | 本地 OCR。混合样本第 1 页保留 `003.50 bar`，扫描页为第 2 页 |
 | PNG、JPEG | `p0b-ocr-zh.png` 与 `p1-ocr-zh.jpg` 的 OCR 文本可检索 | 绑定原图，不填文档页码或推测文字框 |
 
-[原生测试](../../docindex-app/src/test/java/dev/docindex/app/DocIndexNativeIT.java)核对结构与出处。[数据库集成测试](../../docindex-app/src/test/java/dev/docindex/app/PostgresWorkerIT.java)核对复核、发布、检索与旧版可见性。
+[原生测试](../../apps/docindex-app/src/test/java/dev/docindex/app/DocIndexNativeIT.java)核对结构与出处。[数据库集成测试](../../apps/docindex-app/src/test/java/dev/docindex/app/PostgresWorkerIT.java)核对复核、发布、检索与旧版可见性。
 
 ## 失败处理
 

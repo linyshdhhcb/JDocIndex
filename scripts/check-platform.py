@@ -42,7 +42,7 @@ def inspect(home, target):
     for row in (home / "dependencies.tsv").read_text(encoding="utf8").splitlines()[1:]:
         _, digest, _, filename = row.split("\t")
         require(files["lib/" + filename] == digest, "Incorrect dependency hash: " + filename)
-    paths = (ROOT / "docindex-app/target/runtime.list").read_text(encoding="utf8")
+    paths = (ROOT / "apps/docindex-app/target/runtime.list").read_text(encoding="utf8")
     path, = re.findall(r"io\.xberg:xberg:jar:1\.5\.4:(?:compile|runtime):(.+?\.jar)", paths)
     lock = (ROOT / "distribution/runtime.lock").read_text(encoding="utf8")
     expected, = re.findall(r"^io\.xberg:xberg:1\.5\.4\t([a-f0-9]+)\t", lock, re.M)

@@ -14,7 +14,7 @@
 
 ### Breaking changes · 不兼容变更
 
-- The SDK now returns `dev.docindex.task.TaskStore` records. The pre-release `docindex-job-contracts` bridge was removed. Update imports and recompile against the [task API](docindex-task-api). 请替换旧类型并重新编译。
+- The SDK now returns `dev.docindex.task.TaskStore` records. The pre-release `docindex-job-contracts` bridge was removed. Update imports and recompile against the [task API](modules/docindex-task-api). 请替换旧类型并重新编译。
 - The [Dify integration](docs/development/rag.md) targets stock Dify 1.21.0. The 1.9.1 patch is no longer shipped. Dify 验收基线已升级，旧补丁已移除。
 
 ### Fixed · 修复

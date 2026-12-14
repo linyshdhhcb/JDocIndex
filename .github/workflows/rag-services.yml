@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "docindex-rag*/**"
+      - "modules/docindex-rag*/**"
+      - "storage/**"
+      - "providers/**"
       - "scripts/rag-services.yaml"
       - "scripts/check-vector-services.py"
       - ".github/workflows/rag-services.yml"

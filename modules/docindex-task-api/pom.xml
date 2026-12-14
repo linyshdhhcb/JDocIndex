@@ -8,7 +8,15 @@
         <groupId>dev.docindex</groupId>
         <artifactId>docindex-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
-    <artifactId>docindex-api</artifactId>
-    <name>JDocIndex API</name>
+    <artifactId>docindex-task-api</artifactId>
+    <name>docindex-task-api</name>
+    <dependencies>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
 </project>

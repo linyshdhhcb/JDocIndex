@@ -40,7 +40,7 @@ docker compose -f compose.quickstart.yaml up -d --build --wait
 curl http://127.0.0.1:8080/health
 ```
 
-健康检查应返回 `{"status":"UP"}`。按[常驻服务指南](development/compose-quickstart.md)获取令牌，使用 [OpenAPI](../docindex-task-sdk/src/main/resources/http/openapi.json) 提交文档。停止时执行以下命令，保留数据卷。
+健康检查应返回 `{"status":"UP"}`。按[常驻服务指南](development/compose-quickstart.md)获取令牌，使用 [OpenAPI](../modules/docindex-task-sdk/src/main/resources/http/openapi.json) 提交文档。停止时执行以下命令，保留数据卷。
 
 Expect `{"status":"UP"}`. Follow the [service guide](development/compose-quickstart.md) for the token and use the API to submit documents. Stop without removing the volumes.
 

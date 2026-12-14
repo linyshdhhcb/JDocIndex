@@ -72,15 +72,15 @@ python scripts/demo.py
 
 | 源码模块 | 职责与构建选项 |
 | --- | --- |
-| [`docindex-api`](docindex-api) · [`docindex-core`](docindex-core) · [`docindex-parser-xberg`](docindex-parser-xberg) | 文档契约、清洗与 Xberg 解析 |
-| [`docindex-rag`](docindex-rag) | 独立分块、检索与存储 SPI，无第三方运行时依赖 |
-| [`docindex-embedding-ollama`](docindex-embedding-ollama) · [`docindex-rag-adapters`](docindex-rag-adapters) | Ollama、兼容嵌入接口、向量库与 HTTP 重排 |
-| [`docindex-task-api`](docindex-task-api) · [`docindex-task-jdbc`](docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |
-| [`docindex-task-sdk`](docindex-task-sdk) | Java SDK、CLI 与 HTTP 服务 |
-| [`docindex-store-postgres`](docindex-store-postgres) · [`docindex-job-dbscheduler`](docindex-job-dbscheduler) · [`docindex-app`](docindex-app) | PostgreSQL 存储、持久化调度与应用组装 |
-| [`docindex-bom`](docindex-bom) | 统一 Maven 依赖版本 |
-| [`docindex-parser-office`](docindex-parser-office) | Excel 单元格证据与公式缓存检查 · `-Poffice` |
-| [`docindex-pdf-evidence`](docindex-pdf-evidence) | PDF 空白页检查、分栏与高亮坐标 · `-Ppdf-evidence` |
+| [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | 文档契约、清洗与 Xberg 解析 |
+| [`docindex-rag`](modules/docindex-rag) | 独立分块、检索与存储 SPI，无第三方运行时依赖 |
+| [`docindex-embedding-ollama`](providers/docindex-embedding-ollama) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Ollama、兼容嵌入接口、向量库与 HTTP 重排 |
+| [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |
+| [`docindex-task-sdk`](modules/docindex-task-sdk) | Java SDK、CLI 与 HTTP 服务 |
+| [`docindex-store-postgres`](storage/docindex-store-postgres) · [`docindex-job-dbscheduler`](apps/docindex-job-dbscheduler) · [`docindex-app`](apps/docindex-app) | PostgreSQL 存储、持久化调度与应用组装 |
+| [`docindex-bom`](modules/docindex-bom) | 统一 Maven 依赖版本 |
+| [`docindex-parser-office`](parsers/docindex-parser-office) | Excel 单元格证据与公式缓存检查 · `-Poffice` |
+| [`docindex-pdf-evidence`](parsers/docindex-pdf-evidence) | PDF 空白页检查、分栏与高亮坐标 · `-Ppdf-evidence` |
 | [`docindex-lucene`](integrations/lucene) | 增量 HNSW 索引 · `-Plucene` |
 
 </details>
@@ -99,8 +99,8 @@ python scripts/demo.py
 
 | 场景 | 可选组件与示例 |
 | --- | --- |
-| 应用开发 | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP 客户端](sdk/java/README.md) · [OpenAPI](docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
-| 模型与向量存储 | [本地字符向量、Ollama、OpenAI 兼容嵌入与 HTTP 重排](docs/development/rag.md) · [Qdrant、Milvus、Elasticsearch 适配器](docindex-rag-adapters) |
+| 应用开发 | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP 客户端](sdk/java/README.md) · [OpenAPI](modules/docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
+| 模型与向量存储 | [本地字符向量、Ollama、OpenAI 兼容嵌入与 HTTP 重排](docs/development/rag.md) · [Qdrant、Milvus、Elasticsearch 适配器](modules/docindex-rag-adapters) |
 | AI 框架 | [LangChain4j 与 Spring AI](integrations/ai-retrievers) · [Spring Boot Starter](integrations/spring-boot-starter/README.md) · [Dify 外部知识库](integrations/dify) |
 | 部署与运维 | [H2 与 PostgreSQL 任务库及迁移](docs/jdbc-jobs.md) · [集中授权](docs/shared-authorization.md) · [监控与追踪](integrations/observability/README.md) · [离线部署](docs/development/offline-kit.md) |
 

@@ -2,7 +2,7 @@
 
 ## 数据与方法
 
-[CorpusLoad](../docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/CorpusLoad.java) 读取 docs/development 下除 handoff.md 之外的 Markdown。本次实测用 63c0528 的 12 篇项目文档，按结构切分为 293 段，每段最多 384 个代码点。14 个中文问题各有一个预期源文件和证据字符串。前十条中，来源和证据均符合才算命中。MRR@10 是首个命中排名倒数的均值，未命中记 0。
+[CorpusLoad](../modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/CorpusLoad.java) 读取 docs/development 下除 handoff.md 之外的 Markdown。本次实测用 63c0528 的 12 篇项目文档，按结构切分为 293 段，每段最多 384 个代码点。14 个中文问题各有一个预期源文件和证据字符串。前十条中，来源和证据均符合才算命中。MRR@10 是首个命中排名倒数的均值，未命中记 0。
 
 | 检索方式 | Hit@10 | MRR@10 |
 | --- | ---: | ---: |
@@ -32,8 +32,8 @@ Windows x64、JDK 25、768 MiB Java 堆上限、H2 2.4.240 文件库、连接池
 From the checkout root, compile the adapter tests with JDK 25. H2 is a test dependency. Use the test runtime classpath including docindex-rag, docindex-rag-adapters, Jackson and H2. The example assumes a local Maven repository at the standard location and the release extracted in RELEASE_HOME.
 
 ```powershell
-mvn -pl docindex-rag-adapters -am test-compile
-$cp = "docindex-rag-adapters/target/test-classes;docindex-rag-adapters/target/classes;docindex-rag/target/classes;$env:RELEASE_HOME/lib/*;$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
+mvn -pl modules/docindex-rag-adapters -am test-compile
+$cp = "modules/docindex-rag-adapters/target/test-classes;modules/docindex-rag-adapters/target/classes;modules/docindex-rag/target/classes;$env:RELEASE_HOME/lib/*;$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
 java -Xmx768m --enable-preview -cp $cp dev.docindex.rag.adapters.CorpusLoad 65536
 ```
 

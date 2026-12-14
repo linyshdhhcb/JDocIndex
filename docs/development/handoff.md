@@ -148,11 +148,11 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 2026-12-13 · 18 [订阅索引进度](p4-release.md#订阅索引进度)。`DocumentIndexer.subscribe` 按命名空间读取已提交的快照，同一订阅串行通知，快照不变时跳过。复核期间保持订阅，终态、关闭或异常时结束。不需要迁移数据库。短暂状态可能合并，重试后需重新订阅。
 
-- Windows x64、JDK 25、PostgreSQL 17、pgvector、Ollama all-minilm:22m 和本地 Maven 3.9.6。离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=ProgressSubscriptionTest,HostJobExecutorTest,IndexPipelineTest -Dit.test=ProgressIT,SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，13 个单测和 8 个集成测试通过，无跳过。覆盖独立客户端复核及发布、命名空间、取消、替代、回调异常、快照去重和关闭期间的查询。证据见 `.build/evidence/system-maven/progress-verify.log`。
+- Windows x64、JDK 25、PostgreSQL 17、pgvector、Ollama all-minilm:22m 和本地 Maven 3.9.6。离线运行 `mvn -o -Poffice,pdf-evidence -pl apps/docindex-app -am -Dtest=ProgressSubscriptionTest,HostJobExecutorTest,IndexPipelineTest -Dit.test=ProgressIT,SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，13 个单测和 8 个集成测试通过，无跳过。覆盖独立客户端复核及发布、命名空间、取消、替代、回调异常、快照去重和关闭期间的查询。证据见 `.build/evidence/system-maven/progress-verify.log`。
 - Windows x64 解压发行包，用独立 JVM 分别运行 SDK 订阅和 CLI worker。临时库、65 段合成文本、分块上限 128、ALLOW_UNPAGED，订阅间隔 50 毫秒。实测依次收到 16、32、48、64、65 个分块完成，随后收到 PUBLISHED。证据见 `.build/evidence/system-maven/progress-cross.log`。
 - `python scripts/package-release.py --platform all` 重建五个 ZIP 并核对新接口、源码、示例与手册。Windows x64 的 CLI、SDK 和三项原生加载异常检查通过。Linux x64、Linux ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查，详见 `.build/evidence/system-maven/progress-packages.log`。
 
-2026-12-13 · 17 [宿主依赖冲突](p4-release.md#排查-jackson-与-poi-冲突)。新增独立 [docindex-bom](../../docindex-bom/pom.xml)、[宿主 POM](../../examples/maven-host/pom.xml) 和 [依赖检查](../../distribution/check-dependencies.py)。升级版本时同步核对 BOM、发行依赖锁和宿主测试。打包会核对版本和 JAR 摘要。
+2026-12-13 · 17 [宿主依赖冲突](p4-release.md#排查-jackson-与-poi-冲突)。新增独立 [docindex-bom](../../modules/docindex-bom/pom.xml)、[宿主 POM](../../examples/maven-host/pom.xml) 和 [依赖检查](../../distribution/check-dependencies.py)。升级版本时同步核对 BOM、发行依赖锁和宿主测试。打包会核对版本和 JAR 摘要。
 
 - Windows x64、JDK 25、Maven 3.9.6 离线运行双 profile 的 `install -DskipTests`、宿主 `compile` 和 `dependency:build-classpath`，再运行 `python scripts/check-maven-host.py`。Jackson 配置往返、POI 工作簿 A1 证据和四个负向检查通过。移除 Excel 依赖后确认 BOM 不引入 POI。
 - 在同一已编译宿主的运行类路径中，每次仅将一个 JAR 替换为 jackson-core 2.13.5、poi 4.1.2 或 commons-io 2.8.0，三组分别复现方法或类缺失。检查脚本均给出对应坐标和文件。恢复 BOM 组合通过。三个旧 JAR 同时置于环境变量 CLASSPATH 时，Windows 发行包的独立 CLI 仍可正确提取样例。原始证据见 `.build/evidence/system-maven/deps-*.log`。
@@ -160,7 +160,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 2026-12-13 · 16 [复用宿主连接池和线程池](p4-release.md#复用宿主连接池和线程池)。新增 `JDocIndex.worker(config, db, http, executor)`，原三参数入口保持不变。宿主线程池执行索引作业，调度器等待执行结果再确认任务归属。拒绝或排队超过 30 秒交给调度器重试，调度中断只取消本次作业。
 
-- Windows x64、JDK 25、Maven 3.9.6 离线运行 `mvn -o -Poffice,pdf-evidence -pl docindex-app -am -Dtest=HostJobExecutorTest,IndexPipelineTest -Dit.test=SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，9 个单元测试和 6 个集成测试通过，无跳过。真实 PostgreSQL 17、pgvector 和本地 Ollama all-minilm:22m 验证单线程池准备、发布、检索、删除，以及关闭后复用宿主资源。验收库已清理。
+- Windows x64、JDK 25、Maven 3.9.6 离线运行 `mvn -o -Poffice,pdf-evidence -pl apps/docindex-app -am -Dtest=HostJobExecutorTest,IndexPipelineTest -Dit.test=SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，9 个单元测试和 6 个集成测试通过，无跳过。真实 PostgreSQL 17、pgvector 和本地 Ollama all-minilm:22m 验证单线程池准备、发布、检索、删除，以及关闭后复用宿主资源。验收库已清理。
 - `python scripts/package-release.py --platform all` 重建五个 ZIP，均核对了 SDK、源码、示例及手册。`python scripts/check-platform.py windows-x64` 通过 CLI、SDK 与异常验证。其余三个目标以 `--inspect-only` 核对包和原生文件。证据见 `.build/evidence/system-maven/host-pool-verify.log` 和 `host-pool-packages.log`。
 
 2026-12-13 · 13 [五分钟索引 Demo](demo.md)。Windows x64 使用 JDK 25、PostgreSQL 17、pgvector 0.8.7 和已准备的 Ollama all-minilm:22m。两次从全新解压运行 `python scripts/demo.py --local <发行包目录>`，分别用时 14.92 秒和 11.61 秒，均完成临时建库、迁移、提交、复核、发布和检索。清理后临时库均为 0。最近一次证据见 `.build/evidence/system-maven/demo-local.log`。
@@ -248,7 +248,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 - `parse`、`process` 和入库 worker 对照原始 OOXML 的播放顺序、slide relationship 及 Xberg 的逐页 Markdown。可核实的区段在 IR、冻结分块和检索出处中保留从 1 开始的 `pptxSlide`。每张幻灯片使用自己的标题和分块边界。
 - 当前正文索引包含隐藏页，以原始 slide XML 的 `show` 属性确定隐藏状态。独立的演讲者备注来自 Xberg 的 `speakerNotes`，保存在解析结果和 IR。质量报告仅记录是否有备注。
 - 固定版 Xberg 按编号部件顺序返回文本。worker 对照 OOXML 播放列表，父进程按已核实的页正文区间重排，重新计算导出与冻结分块的 UTF-16 区间。原始传输结果保留原生 Markdown 与该文本中的区间，便于复查。重复引用、部件缺失或重排时发现未归属正文，则报告 `PPTX_SOURCE_ORDER_UNVERIFIED`，保留 Markdown 供检查并阻止批准。正文为空且来源未确认或区间无法核对时报告 `PPTX_SLIDE_COVERAGE_INCOMPLETE`。有正文范围但没有形成任何索引段落的幻灯片也会拦截发布。
-- 三份合成演示分别验证正常三页、空白中间页和调整播放顺序，SHA-256 前 12 位依次为 `42621e24b0e5`、`f47222de9493`、`6a778999e5c4`。正常样本覆盖中文、补充平面字符、前导零和百分号。文件位于 `docindex-parser-xberg/src/test/resources/fixtures/p1-slides-*.pptx`。真实数据库验收查询三段 384 维向量，逐段出处为 1、2、3。SQL 摘要见 `.build/evidence/system-maven/inspect-p1-pptx.log`。
+- 三份合成演示分别验证正常三页、空白中间页和调整播放顺序，SHA-256 前 12 位依次为 `42621e24b0e5`、`f47222de9493`、`6a778999e5c4`。正常样本覆盖中文、补充平面字符、前导零和百分号。文件位于 `parsers/docindex-parser-xberg/src/test/resources/fixtures/p1-slides-*.pptx`。真实数据库验收查询三段 384 维向量，逐段出处为 1、2、3。SQL 摘要见 `.build/evidence/system-maven/inspect-p1-pptx.log`。
 - 重排样本的部件顺序为 3、1、2（按播放列表读取部件号）。播放第 1 张保留演讲者备注，隐藏页位于播放第 3 张。真实数据库测试将同一份文档从普通版更新为重排版。待批准时命中旧版第 2 张，发布后同一查询命中新版第 3 张。重复目标样本 `p1-slides-ambiguous-target.pptx`（SHA-256 前 12 位 `c0f84b3b72e7`）覆盖阻止批准的路径。
 - 子进程协议 v6 允许原始结果的幻灯片编号按原生文本出现顺序排列，并更新流水线指纹。已冻结的分块仍使用原有出处字段。当前重排支持从 1 连续编号且一一对应的标准 slide 部件；纯图形页已验证会阻止批准，非常规部件布局保持复核。
 

@@ -69,7 +69,7 @@ Supply a root URL and a service-specific key. Payloads contain IDs and vectors. 
 ```sh
 docker compose -p jdi-rag-tests -f scripts/rag-services.yaml up -d qdrant
 export DOCINDEX_TEST_STORE=qdrant DOCINDEX_TEST_STORE_URL=http://127.0.0.1:16333
-./mvnw -pl docindex-rag-adapters -am verify
+./mvnw -pl modules/docindex-rag-adapters -am verify
 docker compose -p jdi-rag-tests -f scripts/rag-services.yaml down -v
 ```
 
@@ -88,7 +88,7 @@ var matches = bm25.retrieve("索引", 20);
 
 Set vector weight to zero for model-free queries. Bm25 can also run independently on passages with a custom analyzer. The lazy lexical index rebuilds after mutations. Add ranked ID lanes via Retrieval.Lane. Each lane contributes weight × 61 / (60 + rank) once per active ID, divided by total weight. RRF is relative rank, not confidence. Slots are limited to 16 lanes and 1,000 candidates per lane. Rerankers must return one bounded score per authorized candidate. HttpReranker sends text to POST rerank and requires indexed relevance_score values. A live SiliconFlow test verified the ranking of two synthetic candidates. Send only text approved for the external service.
 
-单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java --enable-preview -cp "docindex-rag/target/classes;docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
+单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java --enable-preview -cp "modules/docindex-rag/target/classes;modules/docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
 
 ## 42 应用接入 / Application integration
 
@@ -99,7 +99,7 @@ var spring = new SpringRetriever(port, 5);
 server.createContext("/retrieval", new DifyKnowledge("manual", System.getenv("DIFY_KEY"), port, 4));
 ```
 
-[宿主模块](../../integrations/ai-retrievers/pom.xml)独立构建。先在仓库根目录运行 `./mvnw -pl docindex-rag-adapters -am install`，再运行 `./mvnw -f integrations/ai-retrievers/pom.xml install`。按需提供对应框架。检索适配器位于 dev.docindex.integration 包，分别实现 ContentRetriever 和 DocumentRetriever。每个 SearchPort 绑定已授权租户。参考[运行验证](../../integrations/ai-retrievers/src/test/java/dev/docindex/integration/FrameworkIT.java)。
+[宿主模块](../../integrations/ai-retrievers/pom.xml)独立构建。先在仓库根目录运行 `./mvnw -pl modules/docindex-rag-adapters -am install`，再运行 `./mvnw -f integrations/ai-retrievers/pom.xml install`。按需提供对应框架。检索适配器位于 dev.docindex.integration 包，分别实现 ContentRetriever 和 DocumentRetriever。每个 SearchPort 绑定已授权租户。参考[运行验证](../../integrations/ai-retrievers/src/test/java/dev/docindex/integration/FrameworkIT.java)。
 
 The optional host artifact has provided framework dependencies. Supply the framework you use. The core, parent and BOM remain Spring-free. Real LangChain4j 1.0.1 and Spring AI 1.0.0 JVM checks compared returned text, ID and score. Build commands are above. Wire the port to one authorized collection.
 
@@ -206,7 +206,7 @@ The service runner selects JDK 25 for child processes without changing system se
 python scripts/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
 ```
 
-此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
+此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
 
 Use a trusted local archive and its adjacent SHA-256 sidecar. This mode compiles the shared service contract against the packaged libraries without invoking Maven. It still needs Docker images for live checks. Add --validate to check the Compose file, archive and compilation without starting services.
 

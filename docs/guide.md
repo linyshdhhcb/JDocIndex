@@ -6,7 +6,7 @@
 
 ## 任务后端 / Task backends
 
-使用 `./mvnw -pl docindex-task-sdk -am verify` 可独立构建Java SDK、CLI、HTTP 和 H2 任务调度，无需 PostgreSQL 模块。SDK 直接返回 docindex-task-api 中的 TaskStore 记录。项目提供 JPMS 模块描述符。任务检索支持可选的 Lucene HNSW 自动增量索引和静态快照，[构建、兼容性和检索示例](jdbc-jobs.md)列出启用方式与回退条件。
+使用 `./mvnw -pl modules/docindex-task-sdk -am verify` 可独立构建Java SDK、CLI、HTTP 和 H2 任务调度，无需 PostgreSQL 模块。SDK 直接返回 docindex-task-api 中的 TaskStore 记录。项目提供 JPMS 模块描述符。任务检索支持可选的 Lucene HNSW 自动增量索引和静态快照，[构建、兼容性和检索示例](jdbc-jobs.md)列出启用方式与回退条件。
 
 Java SDK、CLI、HTTP 和 worker 现在可以共用 H2 文件库或 PostgreSQL 17。单机可直接使用带 `-h2.zip` 后缀的发行包，使用本地特征模型时不需要外部数据库或模型服务。两个发行包请分别解压，避免混用 JAR。
 
@@ -109,7 +109,7 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 
 程序打印本次处理的产物目录。打开其中的 `document.md` 查看正文，逐行读取 `chunks.jsonl` 查看分块。Linux 下将类路径改为 `".:lib/*"`，并先按[运行手册](development/p4-release.md)准备原生库。
 
-已有 Jackson 或 POI 的项目可导入 [docindex-bom](../docindex-bom/pom.xml) 统一版本。参见[独立 Maven 示例](../examples/maven-host/pom.xml)与[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。发行包附带 `check-dependencies.py`，可检查宿主运行类路径中的版本差异和重复 JAR。
+已有 Jackson 或 POI 的项目可导入 [docindex-bom](../modules/docindex-bom/pom.xml) 统一版本。参见[独立 Maven 示例](../examples/maven-host/pom.xml)与[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。发行包附带 `check-dependencies.py`，可检查宿主运行类路径中的版本差异和重复 JAR。
 
 使用 `JDocIndex.open(config, dataSource, httpClient)` 提交和查询。后台索引可通过 `JDocIndex.worker(config, dataSource, httpClient, executor)` 复用宿主线程池。SDK 关闭时保留宿主资源。见[生命周期与线程池配置](development/p4-release.md#复用宿主连接池和线程池)和 [Consumer.java](../examples/consumer/Consumer.java)。
 
@@ -123,7 +123,7 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 docker compose -f compose.quickstart.yaml up -d --build --wait
 ```
 
-成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](../docindex-task-sdk/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](development/compose-quickstart.md)。
+成功后访问 [健康检查](http://127.0.0.1:8080/health)，预期返回 `{"status":"UP"}`。[Swagger UI](http://127.0.0.1:8080/swagger-ui/) 可直接调试 9 个接口，[OpenAPI 契约](../modules/docindex-task-sdk/src/main/resources/http/openapi.json)可用于生成客户端。首次构建和模型下载需要联网。数据库、模型和文档使用独立卷，不会占用开发库的 15432 端口。详见[获取令牌、提交文档和重启](development/compose-quickstart.md)。
 
 ## 使用 Python 或 Go 调用 HTTP 服务
 
@@ -150,7 +150,7 @@ mvn -B -ntp "-Poffice,pdf-evidence" -DskipTests package org.apache.maven.plugins
 python scripts/package-release.py --platform windows-x64
 ```
 
-Linux x64 改为 `--platform linux-x64 --bundle-onnx`。产物在 `.build/release/`。上述命令跳过测试，单独运行 `mvn -pl docindex-task-sdk -am verify` 验证独立 SDK。缓存完整时在 `mvn` 后加 `-o`。如果提示离线缺少插件或依赖，先在联网环境用相同的 settings 和仓库标识完成一次在线构建。指定镜像用 `-s /path/to/settings.xml`，不要把凭据提交到仓库。Linux ONNX 下载不受 Maven 离线选项控制。
+Linux x64 改为 `--platform linux-x64 --bundle-onnx`。产物在 `.build/release/`。上述命令跳过测试，单独运行 `mvn -pl modules/docindex-task-sdk -am verify` 验证独立 SDK。缓存完整时在 `mvn` 后加 `-o`。如果提示离线缺少插件或依赖，先在联网环境用相同的 settings 和仓库标识完成一次在线构建。指定镜像用 `-s /path/to/settings.xml`，不要把凭据提交到仓库。Linux ONNX 下载不受 Maven 离线选项控制。
 
 ## 构建独立发行包
 

@@ -72,15 +72,15 @@ Already have a vector store? Use extraction and chunking on their own. Already h
 
 | Source modules | Responsibility and build options |
 | --- | --- |
-| [`docindex-api`](docindex-api) · [`docindex-core`](docindex-core) · [`docindex-parser-xberg`](docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
-| [`docindex-rag`](docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
-| [`docindex-embedding-ollama`](docindex-embedding-ollama) · [`docindex-rag-adapters`](docindex-rag-adapters) | Ollama, compatible embedding endpoints, vector stores and HTTP reranking |
-| [`docindex-task-api`](docindex-task-api) · [`docindex-task-jdbc`](docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
-| [`docindex-task-sdk`](docindex-task-sdk) | Java SDK, CLI and HTTP server |
-| [`docindex-store-postgres`](docindex-store-postgres) · [`docindex-job-dbscheduler`](docindex-job-dbscheduler) · [`docindex-app`](docindex-app) | PostgreSQL store, persistent scheduling and application wiring |
-| [`docindex-bom`](docindex-bom) | Maven dependency version management |
-| [`docindex-parser-office`](docindex-parser-office) | Excel cell evidence and formula cache checks · `-Poffice` |
-| [`docindex-pdf-evidence`](docindex-pdf-evidence) | PDF blank pages, columns and highlight coordinates · `-Ppdf-evidence` |
+| [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | Document contracts, cleaning and Xberg parsing |
+| [`docindex-rag`](modules/docindex-rag) | Standalone splitting, retrieval and storage SPI with no third-party runtime dependencies |
+| [`docindex-embedding-ollama`](providers/docindex-embedding-ollama) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | Ollama, compatible embedding endpoints, vector stores and HTTP reranking |
+| [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | Job contracts, JDBC pipeline and H2 backend |
+| [`docindex-task-sdk`](modules/docindex-task-sdk) | Java SDK, CLI and HTTP server |
+| [`docindex-store-postgres`](storage/docindex-store-postgres) · [`docindex-job-dbscheduler`](apps/docindex-job-dbscheduler) · [`docindex-app`](apps/docindex-app) | PostgreSQL store, persistent scheduling and application wiring |
+| [`docindex-bom`](modules/docindex-bom) | Maven dependency version management |
+| [`docindex-parser-office`](parsers/docindex-parser-office) | Excel cell evidence and formula cache checks · `-Poffice` |
+| [`docindex-pdf-evidence`](parsers/docindex-pdf-evidence) | PDF blank pages, columns and highlight coordinates · `-Ppdf-evidence` |
 | [`docindex-lucene`](integrations/lucene) | Incremental HNSW indexing · `-Plucene` |
 
 </details>
@@ -99,8 +99,8 @@ We also checked real GDPval-CN files. All 118 slides in four presentations mappe
 
 | Use case | Components and examples |
 | --- | --- |
-| Applications | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP client](sdk/java/README.md) · [OpenAPI](docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
-| Models and vector stores | [Local character vectors, Ollama, OpenAI-compatible embeddings and HTTP reranking](docs/development/rag.md) · [Qdrant, Milvus and Elasticsearch adapters](docindex-rag-adapters) |
+| Applications | [Java SDK](examples/consumer/Consumer.java) · [Java 17+ HTTP client](sdk/java/README.md) · [OpenAPI](modules/docindex-task-sdk/src/main/resources/http/openapi.json) · [Python](sdk/python/jdocindex.py) · [Go](sdk/go/client.go) |
+| Models and vector stores | [Local character vectors, Ollama, OpenAI-compatible embeddings and HTTP reranking](docs/development/rag.md) · [Qdrant, Milvus and Elasticsearch adapters](modules/docindex-rag-adapters) |
 | AI frameworks | [LangChain4j and Spring AI](integrations/ai-retrievers) · [Spring Boot Starter](integrations/spring-boot-starter/README.md) · [Dify external knowledge](integrations/dify) |
 | Operations | [H2 and PostgreSQL job stores and migration](docs/jdbc-jobs.md) · [Authorization](docs/shared-authorization.md) · [Metrics and traces](integrations/observability/README.md) · [Offline deployment](docs/development/offline-kit.md) |
 

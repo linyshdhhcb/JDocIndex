@@ -1,9 +1,13 @@
 **
 !LICENSE
 !pom.xml
-!docindex-*/
-docindex-*/target/
-docindex-*/src/test/
+!modules/**
+!parsers/**
+!storage/**
+!providers/**
+!apps/**
+**/target/
+**/src/test/
 !distribution/**
 !sdk/python/*.py
 !sdk/go/*.go

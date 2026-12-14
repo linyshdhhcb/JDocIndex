@@ -35,10 +35,10 @@ flowchart TB
 
 | Layer | Entry point | Responsibility · 职责 |
 | --- | --- | --- |
-| Processing | [API](../docindex-api) · [Core](../docindex-core) · [Xberg](../docindex-parser-xberg) | Parse, clean and chunk without a task database · 独立处理文档 |
-| Tasks | [Task API](../docindex-task-api) · [SDK](../docindex-task-sdk) | TaskStore contracts and Java, CLI, HTTP entry points · 任务契约与调用入口 |
-| Persistence | [JDBC](../docindex-task-jdbc) · [App](../docindex-app) | H2 provider and optional PostgreSQL assembly · 存储实现与装配 |
-| Retrieval | [RAG](../docindex-rag) · [Adapters](../docindex-rag-adapters) | Chunking, embedding, retrieval and ranking · 召回与排序 |
+| Processing | [API](../modules/docindex-api) · [Core](../modules/docindex-core) · [Xberg](../parsers/docindex-parser-xberg) | Parse, clean and chunk without a task database · 独立处理文档 |
+| Tasks | [Task API](../modules/docindex-task-api) · [SDK](../modules/docindex-task-sdk) | TaskStore contracts and Java, CLI, HTTP entry points · 任务契约与调用入口 |
+| Persistence | [JDBC](../modules/docindex-task-jdbc) · [App](../apps/docindex-app) | H2 provider and optional PostgreSQL assembly · 存储实现与装配 |
+| Retrieval | [RAG](../modules/docindex-rag) · [Adapters](../modules/docindex-rag-adapters) | Chunking, embedding, retrieval and ranking · 召回与排序 |
 
 ## 组合检索 · Composable retrieval
 

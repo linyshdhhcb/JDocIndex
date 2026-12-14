@@ -7,18 +7,23 @@
         <groupId>dev.docindex</groupId>
         <artifactId>docindex-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
-    <artifactId>docindex-job-dbscheduler</artifactId>
-    <name>JDocIndex db-scheduler adapter</name>
+    <artifactId>docindex-store-postgres</artifactId>
+    <name>JDocIndex PostgreSQL store</name>
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
-            <artifactId>docindex-store-postgres</artifactId>
+            <artifactId>docindex-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.github.kagkarlsson</groupId>
-            <artifactId>db-scheduler</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.pgvector</groupId>
+            <artifactId>pgvector</artifactId>
         </dependency>
     </dependencies>
 </project>

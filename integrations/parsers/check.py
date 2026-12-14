@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "docindex-parser-xberg/src/test/resources/fixtures"
+FIXTURES = ROOT / "parsers/docindex-parser-xberg/src/test/resources/fixtures"
 
 
 def check(command, backend, sample, expected):

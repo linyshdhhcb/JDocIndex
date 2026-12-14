@@ -15,7 +15,7 @@
 Windows 在仓库根目录使用 JDK 25。Linux 将 .\mvnw.cmd 换成 ./mvnw。按实际类名选择，例如：
 
 ```powershell
-.\mvnw.cmd -pl docindex-core -am "-Dtest=PdfColumnOrderTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
+.\mvnw.cmd -pl modules/docindex-core -am "-Dtest=PdfColumnOrderTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
 .\mvnw.cmd -Plucene -pl integrations/lucene -am "-Dtest=TaskProjectionTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
 .\mvnw.cmd "-Poffice,pdf-evidence,lucene" verify
 python scripts/check-harness.py
