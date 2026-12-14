@@ -11,9 +11,35 @@ import java.util.*;
 public final class TaskSearch {
     private TaskSearch() {}
 
-    public record Options(SearchPlan plan, double lexical, double vector, List<String> expansions) {
+    public record Filter(List<String> sources, long minimumGeneration, long maximumGeneration) {
+        public Filter {
+            sources = List.copyOf(sources);
+            if (sources.size() > 100 || sources.stream().anyMatch(s -> s.isBlank() || s.length() > 512)
+                    || minimumGeneration < 0 || maximumGeneration < minimumGeneration)
+                throw new IllegalArgumentException("invalid task filter");
+        }
+        public static Filter all() { return new Filter(List.of(), 0, Long.MAX_VALUE); }
+
+        public String condition(boolean postgres) {
+            String source = postgres ? "s.source_key" : "h.src";
+            String generation = postgres ? "k.generation" : "j.generation";
+            return " AND " + generation + " BETWEEN ? AND ?" + (sources.isEmpty() ? ""
+                    : " AND " + source + " IN (" + String.join(",", Collections.nCopies(sources.size(), "?")) + ")");
+        }
+        public void bind(java.sql.PreparedStatement s, int parameter) throws java.sql.SQLException {
+            s.setLong(parameter++, minimumGeneration);
+            s.setLong(parameter++, maximumGeneration);
+            for (var source : sources) s.setString(parameter++, source);
+        }
+    }
+
+    public record Options(SearchPlan plan, double lexical, double vector, List<String> expansions, Filter filter) {
+        public Options(SearchPlan plan, double lexical, double vector, List<String> expansions) {
+            this(plan, lexical, vector, expansions, Filter.all());
+        }
         public Options {
             Objects.requireNonNull(plan);
+            Objects.requireNonNull(filter);
             expansions = List.copyOf(expansions);
             if (!(lexical >= 0 && lexical <= 1000 && vector >= 0 && vector <= 1000 && lexical + vector > 0)
                     || plan.limit() > 100 || expansions.size() > 7) throw new IllegalArgumentException("search options");

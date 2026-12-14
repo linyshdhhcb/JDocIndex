@@ -215,8 +215,8 @@ public final class PostgresTasks implements TaskBackend {
                         FROM docindex.di_chunk k JOIN docindex.di_source s ON s.id=k.source_id
                         AND s.collection_id=k.collection_id WHERE k.collection_id=? AND k.profile_hash=?
                         AND k.dimensions=? AND s.deleted_at IS NULL AND s.active_generation=k.generation
-                        ORDER BY s.source_key,k.ordinal
-                        """)) {
+                        """ + options.filter().condition(true) + " ORDER BY s.source_key,k.ordinal")) {
+                    options.filter().bind(s, 4);
                     s.setQueryTimeout(30);
                     s.setFetchSize(64);
                     s.setObject(1, p.id());

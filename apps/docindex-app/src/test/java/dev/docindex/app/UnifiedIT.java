@@ -113,6 +113,9 @@ class UnifiedIT {
             var advanced = reader.advanced("docs", source.equals("manual") ? "storage" : "pressure", hybrid, dev.docindex.rag.Retrieval.phraseBoost(0.2));
             assertEquals(source, advanced.getFirst().hit().sourceKey());
             assertTrue(advanced.getFirst().trace().size() >= 2);
+            var onlyOther = new dev.docindex.app.jdbc.TaskSearch.Options(hybrid.plan(), 1, 1, java.util.List.of(),
+                    new dev.docindex.app.jdbc.TaskSearch.Filter(java.util.List.of("other"), 1, 20));
+            assertTrue(reader.advanced("docs", "pressure", onlyOther, null).isEmpty());
             assertTrue(limited.search("docs", "pressure", 1).isEmpty());
             assertEquals(source, reader.search("docs", "pressure", 1).getFirst().sourceKey());
             assertThrows(SecurityException.class, () -> reader.delete("docs", source, "denied"));

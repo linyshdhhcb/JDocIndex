@@ -590,15 +590,19 @@ public final class JdbcJobs {
         try (var c = db.getConnection()) {
             c.setAutoCommit(false);
             snapshot = new TaskSearch.Snapshot(require(c, "", Action.JOB_QUERY));
-            try (var s = sql(c, EVIDENCE + " ORDER BY h.src,e.seq", scope); var rows = s.executeQuery()) {
-                while (rows.next()) {
-                    if (!snapshot.allows(rows.getString(1))) continue;
-                    var chunk = JSON.readValue(rows.getString(3), DocumentChunk.class);
-                    var data = ByteBuffer.wrap(rows.getBytes(4));
-                    var values = new ArrayList<Float>();
-                    if (options.vector() > 0) while (data.hasRemaining()) values.add(data.getFloat());
-                    snapshot.add(new TaskSearch.Chunk(chunk.id(), rows.getString(1),
-                            rows.getLong(5), chunk.ordinal(), chunk.text(), Objects.toString(rows.getString(6), "{}")), values);
+            try (var s = sql(c, EVIDENCE + options.filter().condition(false) + " ORDER BY h.src,e.seq", scope)) {
+                options.filter().bind(s, 2);
+                s.setFetchSize(64);
+                try (var rows = s.executeQuery()) {
+                    while (rows.next()) {
+                        if (!snapshot.allows(rows.getString(1))) continue;
+                        var chunk = JSON.readValue(rows.getString(3), DocumentChunk.class);
+                        var data = ByteBuffer.wrap(rows.getBytes(4));
+                        var values = new ArrayList<Float>();
+                        if (options.vector() > 0) while (data.hasRemaining()) values.add(data.getFloat());
+                        snapshot.add(new TaskSearch.Chunk(chunk.id(), rows.getString(1),
+                                rows.getLong(5), chunk.ordinal(), chunk.text(), Objects.toString(rows.getString(6), "{}")), values);
+                    }
                 }
             }
             c.commit();
