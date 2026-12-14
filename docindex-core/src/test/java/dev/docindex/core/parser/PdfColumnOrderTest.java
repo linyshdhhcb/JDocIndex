@@ -25,6 +25,16 @@ class PdfColumnOrderTest {
         assertEquals("末页", result.substring(13));
     }
 
+    @Test void retainsSpanningTitlesAndFootersAroundThreeColumns() throws IOException {
+        String text = "# Title\n\nA1 B1 C1\n\nA2 B2 C2\nFooter";
+        var coverage = new PdfPageCoverage(1, List.of(
+                new Page(1, PROCESSED_NONEMPTY, new MarkdownRange(0, text.length()))));
+        assertEquals("# Title\n\nA1\nA2\n\nB1\nB2\nC1\nC2\nFooter",
+                PdfColumnOrder.apply(text, coverage, Map.of(1, List.of(-3, 1, 2, 2, 5, 2, 5))));
+        assertThrows(IOException.class, () -> PdfColumnOrder.apply(text, coverage,
+                Map.of(1, List.of(-3, 1, 2, 2, 5, 2, 3))));
+    }
+
     @Test void rejectsOffsetsThatWouldRemoveTextOrReferToMissingPages() {
         for (var hints : List.of(Map.of(1, List.of(1, 2)), Map.of(1, List.of(2)),
                 Map.of(3, List.of(2, 2)), Map.of(1, List.of(2, 999)))) {

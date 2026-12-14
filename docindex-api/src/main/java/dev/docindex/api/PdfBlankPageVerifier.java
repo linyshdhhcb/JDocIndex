@@ -10,7 +10,11 @@ import java.util.Map;
 public interface PdfBlankPageVerifier {
     String version();
 
-    /** Page number to zero-based separating space in each nonblank Markdown line. */
+    /**
+     * Page number to column hints. Positive entries give one UTF-16 space offset per nonblank line.
+     * A negative first entry encodes [-columnCount, firstNonblankRow, rowCount, ...spaceOffsets].
+     * Row indices are zero-based. The band has two or three columns, with offsets in row-major order.
+     */
     default Map<Integer, List<Integer>> columnBreaks(Path snapshot, String markdown, PdfPageCoverage pages)
             throws IOException {
         return Map.of();

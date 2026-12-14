@@ -29,7 +29,7 @@ final class PdfColumns extends PDFTextStripper {
             var range = page.markdownRange();
             if (range == null || range.end() > markdown.length() || range.end() - range.start() > 32000) continue;
             String text = markdown.substring(range.start(), range.end());
-            if (text.contains("|") || text.contains("![") || text.contains("#") || text.contains("\r")) continue;
+            if (text.contains("|") || text.contains("![") || text.contains("\r")) continue;
             var rows = text.lines().filter(line -> !line.isBlank()).toArray(String[]::new);
             if (rows.length >= 2 && rows.length <= 200) reader.candidates.put(page.number(), rows);
         }
@@ -70,39 +70,58 @@ final class PdfColumns extends PDFTextStripper {
     }
 
     private List<Integer> alignedRows(String[] rows, float width) {
-        List<Integer> offsets = new ArrayList<>();
-        float firstLeft = -1, firstRight = -1;
+        var offsets = new ArrayList<Integer>();
+        List<Float> anchors = null;
+        int start = -1, row = 0, count = 0;
         for (var positions : lines.values()) {
             positions.sort(Comparator.comparingDouble(TextPosition::getXDirAdj));
-            String line = rows[offsets.size()];
-            int cursor = 0, split = -1;
+            String line = rows[row++];
+            if (line.matches("^#{1,6} +.*")) continue;
+            var cuts = new ArrayList<Integer>();
+            var starts = new ArrayList<Float>();
+            starts.add(positions.getFirst().getXDirAdj());
+            int cursor = 0;
             float edge = -1;
             for (var glyph : positions) {
                 float x = glyph.getXDirAdj();
-                if (edge >= 0 && x - edge > width * .16f) {
-                    if (split >= 0 || x < width * .4f || x > width * .7f || edge > width * .55f) return List.of();
-                    float left = positions.getFirst().getXDirAdj();
-                    if (offsets.isEmpty()) {
-                        firstLeft = left;
-                        firstRight = x;
-                    }
-                    if (Math.abs(firstLeft - left) > width * .03f || Math.abs(firstRight - x) > width * .03f) return List.of();
-                    split = cursor;
+                if (!Float.isFinite(x)) return List.of();
+                if (edge >= 0 && x - edge > width * .12f) {
+                    if (cuts.size() == 2 || cursor >= line.length() || line.charAt(cursor) != ' ') return List.of();
+                    cuts.add(cursor);
+                    starts.add(x);
                 }
                 while (cursor < line.length() && line.charAt(cursor) == ' ') cursor++;
                 if (!line.startsWith(glyph.getUnicode(), cursor)) return List.of();
                 cursor += glyph.getUnicode().length();
                 edge = x + glyph.getWidthDirAdj();
             }
-            if (cursor != line.length() || split <= 0 || split >= cursor - 1 || line.charAt(split) != ' ') return List.of();
-            // Avoid turning short key/value pairs or numeric tables into paragraphs.
-            if (!phrase(line.substring(0, split)) || !phrase(line.substring(split + 1))) return List.of();
-            offsets.add(split);
+            if (cursor != line.length()) return List.of();
+            if (cuts.isEmpty()) continue;
+            if (starts.size() == 2 && (starts.get(1) < width * .4f || starts.get(1) > width * .7f)) return List.of();
+            if (starts.size() == 3 && (starts.get(1) < width * .25f || starts.get(1) > width * .48f
+                    || starts.get(2) < width * .57f || starts.get(2) > width * .85f)) return List.of();
+            if (anchors == null) {
+                start = row - 1;
+                anchors = starts;
+            }
+            if (row - 1 != start + count || starts.size() != anchors.size()) return List.of();
+            for (int i = 0; i < starts.size(); i++) {
+                if (Math.abs(starts.get(i) - anchors.get(i)) > width * .03f) return List.of();
+                int from = i == 0 ? 0 : cuts.get(i - 1) + 1;
+                int to = i == cuts.size() ? line.length() : cuts.get(i);
+                if (!phrase(line.substring(from, to))) return List.of();
+            }
+            offsets.addAll(cuts);
+            count++;
         }
-        return List.copyOf(offsets);
+        if (count < 2) return List.of();
+        var hints = new ArrayList<>(List.of(-anchors.size(), start, count));
+        hints.addAll(offsets);
+        return List.copyOf(hints);
     }
 
     private static boolean phrase(String value) {
-        return value.indexOf(' ') > 0 && value.chars().filter(Character::isLetter).count() >= 4;
+        return value.indexOf(' ') > 0 && value.chars().filter(Character::isLetter).count() >= 4
+                || value.codePoints().filter(Character::isIdeographic).count() >= 6;
     }
 }

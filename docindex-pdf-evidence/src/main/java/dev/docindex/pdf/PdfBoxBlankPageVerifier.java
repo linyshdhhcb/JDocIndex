@@ -13,7 +13,7 @@ import java.util.Set;
 public final class PdfBoxBlankPageVerifier implements PdfBlankPageVerifier {
     @Override
     public String version() {
-        return "pdfbox-3.0.5-empty1-columns1";
+        return "pdfbox-3.0.5-empty1-columns2";
     }
 
     @Override
