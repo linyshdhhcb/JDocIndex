@@ -55,7 +55,7 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 本地测试文件映射如下，图片未随仓库发布。
 
 - [page_dewarp](https://github.com/mzucker/page_dewarp/tree/d3257d7b564bff994187a872d00537bc2fda7d3d/example_input) 的 boston_cooking_a.jpg、boston_cooking_b.jpg 对应 demo0.jpg、demo1.jpg。
-- [Water-Filling](https://github.com/seungjun45/Water-Filling/tree/9e1fee10ccc78aa44111ad0b29191629278f5833/Original) 的 rect_1.jpg.bmp、rect_10.jpg.bmp 对应 shadow0.bmp、shadow1.bmp。对应的 GroundTruth 图只用于对照。
+- [Water-Filling](https://github.com/seungjun45/Water-Filling/tree/9e1fee10ccc78aa44111ad0b29191629278f5833/Original) 的 rect_1.jpg.bmp、rect_10.jpg.bmp 对应 shadow0.bmp、shadow1.bmp。对应的 GroundTruth 图只用于对照。将 rect_1 的 GroundTruth 保存为 truth0.bmp，脚本验证输入与对照图摘要。第 3.3 节原文使用 retexturing，四图共 8 个关键词必须全部命中。
 
 运行 `python integrations/parsers/check_photos.py <样本目录> --classpath "<classpath>"`。脚本验证非空分块、复核及书页关键词。
 
