@@ -34,7 +34,7 @@ public final class IndexJobProcessor {
 
     public IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, OllamaEmbeddingClient embedding,
                       Path dataRoot, String pipelineVersion) {
-        this(work, processor, JobEmbeddings.nativeClient(embedding), dataRoot, pipelineVersion);
+        this(work, processor, dev.docindex.app.OllamaJobs.nativeClient(embedding), dataRoot, pipelineVersion);
     }
 
     public IndexJobProcessor(PostgresIndexWork work, LocalDocumentProcessor processor, JobEmbeddings embedding,

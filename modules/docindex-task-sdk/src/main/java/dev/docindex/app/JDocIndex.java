@@ -127,7 +127,7 @@ public final class JDocIndex {
     }
 
     public static DocumentIndexer open(Config config, DataSource db, HttpClient http) {
-        return openBound(config, db, JobEmbeddings.nativeClient(client(config, http)));
+        return openBound(config, db, dev.docindex.app.OllamaJobs.nativeClient(client(config, http)));
     }
 
     public static DocumentIndexer openWithModel(Config config, DataSource db, EmbeddingModel model) {
@@ -352,7 +352,7 @@ public final class JDocIndex {
     }
 
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http) {
-        return workerBound(config, db, JobEmbeddings.nativeClient(client(config, http)));
+        return workerBound(config, db, dev.docindex.app.OllamaJobs.nativeClient(client(config, http)));
     }
 
     public static WorkerRuntime workerWithModel(Config config, DataSource db, EmbeddingModel model) {
@@ -369,7 +369,7 @@ public final class JDocIndex {
      * The executor must run accepted tasks or throw on rejection.
      */
     public static WorkerRuntime worker(Config config, DataSource db, HttpClient http, Executor executor) {
-        return new WorkerRuntime(config, db, JobEmbeddings.nativeClient(client(config, http)),
+        return new WorkerRuntime(config, db, dev.docindex.app.OllamaJobs.nativeClient(client(config, http)),
                 Objects.requireNonNull(executor, "executor"));
     }
 

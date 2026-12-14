@@ -29,5 +29,15 @@
             <version>2.4.240</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-embedding-ollama</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.docindex</groupId>
+            <artifactId>docindex-parser-xberg</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

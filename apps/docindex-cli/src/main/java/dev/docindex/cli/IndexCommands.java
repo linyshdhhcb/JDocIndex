@@ -320,7 +320,7 @@ public final class IndexCommands {
         String provider = env.getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama");
         String model = configuredModel(env);
         return switch (provider) {
-            case "ollama" -> JobEmbeddings.nativeClient(new OllamaEmbeddingClient(
+            case "ollama" -> dev.docindex.app.OllamaJobs.nativeClient(new OllamaEmbeddingClient(
                     URI.create(env.getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
                     transport, Duration.ofSeconds(30), 4 * 1024 * 1024, 16, 1));
             case "local" -> JobEmbeddings.fixed(provider, model, EmbeddingModel.characterNgrams(512));

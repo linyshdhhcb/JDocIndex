@@ -1,4 +1,5 @@
-package dev.docindex.app.jdbc;
+package dev.docindex.app;
+import dev.docindex.app.jdbc.OcrProfile;
 
 import dev.docindex.api.ParserInputException;
 import dev.docindex.core.parser.TextParserWorker;
@@ -28,7 +29,7 @@ public final class XbergWorkerMain {
         var extractor = new XbergTextExtractor();
         var profile = ocrProfile(args);
         String requested = System.getProperty("docindex.xlsx.provider");
-        var excel = requested == null ? null : IndexPipeline.excelReader();
+        var excel = requested == null ? null : dev.docindex.app.jdbc.IndexPipeline.excelReader();
         if (excel != null && !requested.equals(excel.version())) {
             throw new IOException("Excel evidence provider changed after configuring the parser");
         }

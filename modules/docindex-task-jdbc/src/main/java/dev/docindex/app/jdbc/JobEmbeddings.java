@@ -1,7 +1,5 @@
 package dev.docindex.app.jdbc;
 
-import dev.docindex.embedding.ollama.OllamaEmbeddingClient;
-import dev.docindex.embedding.ollama.OllamaHttpException;
 import dev.docindex.rag.EmbeddingModel;
 import dev.docindex.task.TaskStore.CollectionProfile;
 
@@ -37,35 +35,6 @@ public interface JobEmbeddings {
                     verifyProfile(profile);
                     return embedMeasured(profile, texts).vectors();
                 });
-    }
-
-    static JobEmbeddings nativeClient(OllamaEmbeddingClient client) {
-        Objects.requireNonNull(client);
-        return new JobEmbeddings() {
-            public String provider() { return "ollama"; }
-            public Profile probe(String name) throws IOException, InterruptedException {
-                var p = client.probe(name);
-                return new Profile(p.modelId(), p.digest(), p.dimensions());
-            }
-            private OllamaEmbeddingClient.Profile nativeProfile(Profile p) {
-                return new OllamaEmbeddingClient.Profile(p.modelId, p.digest, p.dimensions);
-            }
-            public void verifyProfile(Profile p) throws IOException, InterruptedException {
-                client.verifyProfile(nativeProfile(p));
-            }
-            public Integer contextLength(Profile p) throws IOException, InterruptedException {
-                return client.contextLength(nativeProfile(p));
-            }
-            public Batch embedMeasured(Profile p, List<String> input) throws IOException, InterruptedException {
-                try {
-                    var result = client.embedMeasured(nativeProfile(p), input);
-                    return new Batch(result.vectors(), result.actualTokens());
-                } catch (OllamaHttpException e) {
-                    if (e.inputTooLong()) throw new TooLong();
-                    throw e;
-                }
-            }
-        };
     }
 
     static JobEmbeddings fixed(String provider, String name, EmbeddingModel model) {

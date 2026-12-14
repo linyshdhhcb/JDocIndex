@@ -132,7 +132,7 @@ public final class JobArtifacts {
         String override = System.getProperty("xberg_ffi.library.path");
         if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
         command.add("-Ddocindex.parser.probe=" + probe);
-        command.add(XbergWorkerMain.class.getName());
+        command.add("dev.docindex.app.XbergWorkerMain");
         if (ocr.enabled()) {
             command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
         }
