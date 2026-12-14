@@ -35,8 +35,17 @@ public final class ScanVector {
     public double similarity(ScanVector other) throws IOException {
         var b = other.values;
         if (values.length != b.length) throw new IOException("invalid stored dimensions");
-        double dot = 0;
-        for (int i = 0; i < b.length; i++) dot += (double) values[i] * b[i];
+        // Independent accumulators avoid a long dependency chain on wide embeddings.
+        double x = 0, y = 0, z = 0, w = 0;
+        int i = 0;
+        for (; i <= b.length - 4; i += 4) {
+            x += (double) values[i] * b[i];
+            y += (double) values[i + 1] * b[i + 1];
+            z += (double) values[i + 2] * b[i + 2];
+            w += (double) values[i + 3] * b[i + 3];
+        }
+        double dot = (x + y) + (z + w);
+        for (; i < b.length; i++) dot += (double) values[i] * b[i];
         double score = dot / Math.sqrt(squared * other.squared);
         if (!Double.isFinite(score)) throw new IOException("invalid cosine");
         return Math.clamp(score, -1, 1);
