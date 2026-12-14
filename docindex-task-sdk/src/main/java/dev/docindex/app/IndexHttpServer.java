@@ -140,7 +140,7 @@ final class IndexHttpServer implements AutoCloseable {
             case "POST /v1/search" -> {
                 var body = json(x);
                 reply(x, 200, IndexCommands.hits(index.search(field(body,"collection"), field(body,"query"),
-                        body.path("limit").asInt(5))));
+                        searchLimit(body))));
             }
             default -> {
                 var path = x.getRequestURI().getRawPath().split("/", -1);
@@ -175,6 +175,14 @@ final class IndexHttpServer implements AutoCloseable {
         String value = x.getRequestHeaders().getFirst(name);
         if (value == null || value.isBlank() || value.length() > 256) throw new IllegalArgumentException();
         return value;
+    }
+
+    static int searchLimit(JsonNode body) {
+        var value = body.get("limit");
+        if (value == null) return 5;
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 1 || value.intValue() > 100)
+            throw new IllegalArgumentException("limit must be an integer between 1 and 100");
+        return value.intValue();
     }
 
     private static String field(JsonNode body, String name) {

@@ -174,13 +174,23 @@ public final class JdbcCatalog implements TaskBackend.Projected {
                 String status = switch (state) {
                     case "READY" -> "ACCEPTED";
                     case "REJECTED" -> "FAILED";
+                    case "PURGING", "PURGED", "DELETED" -> "SUPERSEDED";
                     default -> state;
                 };
                 String key = r.getString("src");
                 return new JobInfo(id, sourceId(c, jobs, key), key, jobs.collection, r.getLong("generation"),
                         1 + r.getLong("actions"), status, status.equals("FAILED") ? state : null,
-                        state, id.equals(r.getObject("active_id", UUID.class)), 0, null, r.getString("artifact"),
-                        r.getString("quality"), r.getInt("completed"), r.getInt("total"), state, state, r.getInt("retries"));
+                        switch (state) {
+                            case "READY" -> "PENDING";
+                            case "RUNNING" -> "DELIVERED";
+                            default -> "CLOSED";
+                        }, id.equals(r.getObject("active_id", UUID.class)), 0, null, r.getString("artifact"),
+                        r.getString("quality"), r.getInt("completed"), r.getInt("total"), state,
+                        switch (state) {
+                            case "READY" -> "WAITING";
+                            case "RUNNING" -> "PICKED";
+                            default -> "ABSENT";
+                        }, r.getInt("retries"));
             }
         });
     }

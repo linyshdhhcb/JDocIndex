@@ -27,7 +27,7 @@ def _job(job_id: str) -> str:
 class Client:
     """Use a trusted origin. Credentials are never forwarded to redirects or environment proxies."""
 
-    def __init__(self, base_url: str, token: str, timeout: float = 65):
+    def __init__(self, base_url: str, token: str, timeout: float = 65, *, collection=None):
         url = urlsplit(base_url)
         if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
                 or url.query or url.fragment or url.path not in ("", "/")):
@@ -37,10 +37,15 @@ class Client:
         self._port = url.port
         self._token = _header(token)
         self._timeout = timeout
+        self._collection = _header(collection) if collection is not None else None
 
     def _request(self, method, path, body=None, headers=None):
         fields = {name: _header(value) for name, value in (headers or {}).items()}
         if path != "/health":
+            if self._collection:
+                if fields.get("X-Collection", self._collection) != self._collection:
+                    raise ValueError("collection mismatch")
+                fields["X-Collection"] = self._collection
             fields["Authorization"] = "Bearer " + self._token
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -94,7 +99,8 @@ class Client:
         return self._request("POST", _job(job_id) + "/retry", headers={"Idempotency-Key": request_id})
 
     def search(self, collection: str, query: str, limit: int = 5) -> list[dict]:
-        return self._request("POST", "/v1/search", {"collection": collection, "query": query, "limit": limit})
+        return self._request("POST", "/v1/search", {"collection": collection, "query": query, "limit": limit},
+                             {"X-Collection": collection})
 
     def delete_source(self, collection: str, source_key: str, request_id: str) -> dict:
         return self._request("DELETE", "/v1/sources/" + quote(source_key, safe=""),

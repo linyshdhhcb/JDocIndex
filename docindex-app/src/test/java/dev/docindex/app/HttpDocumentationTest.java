@@ -21,6 +21,15 @@ class HttpDocumentationTest {
     private static final String TOKEN = "documentation-test-credential";
     private final ObjectMapper json = new ObjectMapper();
 
+    @Test void validatesSearchLimitBeforeCoercion() throws Exception {
+        assertEquals(5, IndexHttpServer.searchLimit(json.readTree("{}")));
+        for (String value : java.util.List.of("null", "true", "1.5", "0", "101", "4294967297", "\"5\"")) {
+            var body = json.createObjectNode();
+            body.set("limit", json.readTree(value));
+            assertThrows(IllegalArgumentException.class, () -> IndexHttpServer.searchLimit(body));
+        }
+    }
+
     private String read(HttpClient client, int port, String path, int status, String type) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofSeconds(10)).GET().build();

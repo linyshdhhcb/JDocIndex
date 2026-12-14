@@ -15,9 +15,10 @@ import (
 )
 
 type Client struct {
-	origin string
-	token  string
-	http   *http.Client
+	collection string
+	origin     string
+	token      string
+	http       *http.Client
 }
 
 type APIError struct {
@@ -57,6 +58,16 @@ func New(origin, token string) (*Client, error) {
 	}}, nil
 }
 
+// WithCollection binds job requests to a collection for JDBC authentication.
+func (c *Client) WithCollection(name string) (*Client, error) {
+	if !validHeader(name) {
+		return nil, errors.New("invalid collection")
+	}
+	bound := *c
+	bound.collection = name
+	return &bound, nil
+}
+
 func request[T any](ctx context.Context, c *Client, method, path string, data any, headers map[string]string) (T, error) {
 	var value T
 	var body io.Reader
@@ -79,6 +90,12 @@ func request[T any](ctx context.Context, c *Client, method, path string, data an
 		return value, err
 	}
 	if path != "/health" {
+		if c.collection != "" {
+			if other, ok := headers["X-Collection"]; ok && other != c.collection {
+				return value, errors.New("collection mismatch")
+			}
+			req.Header.Set("X-Collection", c.collection)
+		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	if contentType != "" {
@@ -140,7 +157,7 @@ func (c *Client) Review(ctx context.Context, id string, review ReviewRequest, re
 }
 
 func (c *Client) Search(ctx context.Context, collection, query string, limit int) ([]Hit, error) {
-	return request[[]Hit](ctx, c, "POST", "/v1/search", map[string]any{"collection": collection, "query": query, "limit": limit}, nil)
+	return request[[]Hit](ctx, c, "POST", "/v1/search", map[string]any{"collection": collection, "query": query, "limit": limit}, map[string]string{"X-Collection": collection})
 }
 
 func (c *Client) DeleteSource(ctx context.Context, collection, sourceKey, requestID string) (Deletion, error) {

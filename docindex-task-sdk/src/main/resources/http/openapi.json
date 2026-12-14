@@ -93,7 +93,7 @@
         "tags": ["任务"],
         "summary": "查询任务进度",
         "operationId": "getJob",
-        "parameters": [{"$ref":"#/components/parameters/JobId"}],
+        "parameters": [{"$ref":"#/components/parameters/BoundCollection"},{"$ref":"#/components/parameters/JobId"}],
         "responses": {
           "200": {
             "description": "任务状态和分块进度。",
@@ -113,7 +113,7 @@
         "summary": "提交复核决定",
         "operationId": "review",
         "description": "先核对文档和质量报告，再用任务返回的 qualityReportSha256 作为 reportHash。拒绝时填写 reason。",
-        "parameters": [{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
+        "parameters": [{"$ref":"#/components/parameters/BoundCollection"},{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewRequest"}}}},
         "responses": {
           "200": {
@@ -134,7 +134,7 @@
         "tags": ["任务"],
         "summary": "取消未完成的任务",
         "operationId": "cancel",
-        "parameters": [{"$ref":"#/components/parameters/JobId"}],
+        "parameters": [{"$ref":"#/components/parameters/BoundCollection"},{"$ref":"#/components/parameters/JobId"}],
         "responses": {
           "200": {
             "description": "返回当前状态。",
@@ -153,7 +153,7 @@
         "tags": ["任务"],
         "summary": "重新派发可恢复的任务",
         "operationId": "retry",
-        "parameters": [{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
+        "parameters": [{"$ref":"#/components/parameters/BoundCollection"},{"$ref":"#/components/parameters/JobId"},{"$ref":"#/components/parameters/Key"}],
         "responses": {
           "202": {
             "description": "已重新派发。",
@@ -172,6 +172,7 @@
         "tags": ["检索"],
         "summary": "检索已发布的分块",
         "operationId": "search",
+        "parameters": [{"$ref":"#/components/parameters/BoundCollection"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SearchRequest"}}}},
         "responses": {
           "200": {
@@ -216,6 +217,11 @@
     "securitySchemes": {
       "metricsAuth":{"type":"http","scheme":"bearer"},"bearerAuth":{"type":"http","scheme":"bearer"}},
     "parameters": {
+      "BoundCollection": {
+        "name": "X-Collection", "in": "header", "required": false,
+        "description": "Required for JDBC authentication. Must match the request collection.",
+        "schema": {"type":"string","minLength":1,"maxLength":256}
+      },
       "Collection": {
         "name": "X-Collection",
         "in": "header",
