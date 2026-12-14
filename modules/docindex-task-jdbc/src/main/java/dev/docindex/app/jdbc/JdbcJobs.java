@@ -67,6 +67,7 @@ public final class JdbcJobs {
     public static void install(DataSource db) throws SQLException {
         try (var c = db.getConnection(); var s = c.createStatement()) {
             s.setQueryTimeout(30);
+            s.execute("CREATE TABLE IF NOT EXISTS jdi_request_lock_v1 (bucket INTEGER PRIMARY KEY)");
             s.execute("""
                 CREATE TABLE IF NOT EXISTS jdi_profile_v1 (
                   scope_id VARCHAR(530) PRIMARY KEY, model_id TEXT NOT NULL, dimensions INTEGER NOT NULL)
@@ -255,11 +256,9 @@ public final class JdbcJobs {
                 return tx(c -> {
                     require(c, source, input == null ? Action.JOB_DELETE : Action.JOB_SUBMIT);
                     profile(c, true);
-                    // Serialize request keys across the job and alias tables.
-                    try (var lock = sql(c, "SELECT scope_id FROM jdi_profile_v1 WHERE scope_id=? FOR UPDATE", scope);
-                         var row = lock.executeQuery()) {
-                        if (!row.next()) throw new SQLException("missing profile");
-                    }
+                    // Bounded database lock stripes coordinate both request tables across processes.
+                    int bucket = Objects.hash(scope, request) & 4095;
+                    update(c, "MERGE INTO jdi_request_lock_v1 KEY(bucket) VALUES(?)", bucket);
                     try (var s = sql(c, """
                             SELECT j.* FROM jdi_alias_v1 a JOIN jdi_job_v1 j ON j.id=a.job_id
                             WHERE a.scope_id=? AND a.operation=? AND a.request_id=?

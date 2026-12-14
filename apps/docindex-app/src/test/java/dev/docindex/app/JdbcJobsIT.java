@@ -14,6 +14,29 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcJobsIT {
+    @Test void requestStripes(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
+        JDocIndex.migrateJobs(db);
+        var jobs = JDocIndex.jobs(db, root, "tenant", "docs", JDocIndex.Options.defaults(),
+                EmbeddingModel.characterNgrams(128));
+        var file = Files.writeString(root.resolve("a.txt"), "Pump");
+        var id = jobs.submit("a", "init", file);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+             var c = db.getConnection()) {
+            c.setAutoCommit(false);
+            try (var lock = c.createStatement(); var rows = lock.executeQuery("SELECT * FROM jdi_profile_v1 FOR UPDATE")) {
+                assertTrue(rows.next());
+                var other = pool.submit(() -> jobs.submit("other", "parallel", file));
+                assertNotEquals(id, other.get(5, java.util.concurrent.TimeUnit.SECONDS));
+            } finally { c.rollback(); }
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<java.util.UUID>>();
+            for (int i = 0; i < 12; i++) futures.add(pool.submit(() -> jobs.submit("a", "shared", file)));
+            for (var future : futures) assertEquals(id, future.get());
+            assertThrows(IllegalArgumentException.class, () -> jobs.submit("other", "shared", file));
+        }
+    }
+
     @Test void rollbackCleansOnlyRejectedSnapshot(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
