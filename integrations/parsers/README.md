@@ -89,3 +89,15 @@ pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或
 运行 python integrations/parsers/check_bundle.py "$CLASSPATH" [helloworld.ofd]，可选 [OFDRW 样本](https://github.com/ofdrw/ofdrw/blob/master/ofdrw-reader/src/test/resources/helloworld.ofd)。配置上述环境后以 JDI_BUNDLE_CHECK=1 运行 clients/java/check.py 以验证五类受控样例的 HTTP 生命周期。
 
 大图流程图模式使用最长边 3000 的检测输入。Vertical group 用同宽对齐框和间隙笔迹关联纵向内容，Column header 采用上方最窄包含列头推断泳道。两者仅表示版面关联，不证明箭头方向或业务职责，须人工复核。
+
+### 格式验收与局部恢复
+
+| 状态 | 示例 | 验收边界 |
+|---|---|---|
+| 支持 | TXT、Markdown | 原文与分块定位 |
+| 部分支持 | PDF、DOCX、XLSX、PPTX | 复杂版面、页提示、单元格与幻灯片逐项复核 |
+| 扩展 | OFD、扫描件 | 显式配置 bundle 或 OCR |
+| 未知 | 无可识别格式 | 先识别，不能承诺保真 |
+| 不支持 | 加密且未解锁的 PDF | 拒绝处理 |
+
+运行 python integrations/parsers/evidence.py 导出目录，检查 schema 1/2、块顺序、UTF-16 范围、页号与 embedding 摘要。recover_pdf 只处理空页，依次尝试原生文本层和调用方提供的识别器，返回路由原因。仅用于同一输入摘要下的离线复核，不会覆盖已发布任务。measure 是字符多重集召回、单元格字符串命中、顺序锚点和缺页数，不能代替层级语义标注。
