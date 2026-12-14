@@ -266,6 +266,26 @@ public final class JdbcRagIndex implements SearchPort {
     /** Refresh only after authorization and outside the SQL retrieval transaction. */
     public interface Refreshable extends Projection {
         void refresh() throws SQLException, IOException;
+        default void refreshForQuery() throws SQLException, IOException { refresh(); }
+    }
+
+    private record Candidates(UUID tag, Set<ChunkKey> keys) {}
+
+    private static Candidates candidates(Projection projection, List<Float> vector, int limit) {
+        if (projection != null) {
+            try {
+                if (projection instanceof Refreshable live) live.refreshForQuery();
+                UUID tag = projection.generation();
+                if (tag != null) {
+                    var keys = Set.copyOf(projection.nearest(vector, Math.min(2048, limit * 2)));
+                    if (tag.equals(projection.generation())) return new Candidates(tag, keys);
+                }
+            } catch (IOException | SQLException failure) {
+                System.getLogger(JdbcRagIndex.class.getName()).log(System.Logger.Level.WARNING,
+                        "Projection unavailable, using exact search ({0})", failure.getClass().getSimpleName());
+            }
+        }
+        return new Candidates(null, Set.of());
     }
 
     public interface Projection {
@@ -296,18 +316,9 @@ public final class JdbcRagIndex implements SearchPort {
             throw new IllegalArgumentException("invalid search");
         verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
-        if (projection instanceof Refreshable live) {
-            try {
-                live.refresh();
-            } catch (IOException | SQLException failure) {
-                System.getLogger(JdbcRagIndex.class.getName()).log(System.Logger.Level.WARNING,
-                        "Projection refresh failed, using exact search ({0})", failure.getClass().getSimpleName());
-                projection = null;
-            }
-        }
-        UUID tag = projection == null ? null : projection.generation();
-        var keys = tag == null ? Set.<ChunkKey>of()
-                : Set.copyOf(projection.nearest(vector, Math.min(2048, limit * 2)));
+        var selection = candidates(projection, vector, limit);
+        var tag = selection.tag();
+        var keys = selection.keys();
         return transaction(Connection.TRANSACTION_SERIALIZABLE, c -> {
             var best = new PriorityQueue<>(ORDER.reversed());
             if (keys.size() >= limit && tag.equals(generation(c, scope))) {

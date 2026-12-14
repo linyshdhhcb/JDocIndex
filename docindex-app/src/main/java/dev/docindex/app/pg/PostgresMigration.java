@@ -167,6 +167,7 @@ final class PostgresMigration {
     private static int publish(Connection in, Connection out, JdbcJobs jobs, CollectionProfile profile, String version)
             throws SQLException, IOException {
         String scope = jobs.scope;
+        dev.docindex.app.jdbc.TaskSnapshot.invalidate(out, scope);
         try (var s = sql(in, """
                 SELECT s.*,j.id active FROM docindex.di_source s LEFT JOIN docindex.di_job j
                 ON s.id=j.source_id AND s.active_generation=j.generation AND s.deleted_at IS NULL

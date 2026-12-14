@@ -31,7 +31,7 @@ class TaskProjectionTest {
             try (var snapshot = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
                 index.projection("docs", snapshot);
                 assertEquals(1, index.search("docs", "pressure", 1).getFirst().generation());
-                assertEquals(1, snapshot.indexedChunks());
+                awaitProjection(snapshot, 1);
                 var second = index.submit("docs", "pump", "second", Files.writeString(file, "Pressure 9 bar.")).jobId();
                 await(index, second, "REVIEW_REQUIRED");
                 assertTrue(index.search("docs", "pressure", 1).getFirst().content().contains("5 bar"));
@@ -40,11 +40,11 @@ class TaskProjectionTest {
                 var updated = index.search("docs", "pressure", 1).getFirst();
                 assertEquals(2, updated.generation());
                 assertTrue(updated.content().contains("9 bar"));
-                assertEquals(2, snapshot.indexedChunks());
+                awaitProjection(snapshot, 2);
                 var extra = index.submit("docs", "fan", "extra", Files.writeString(file, "Airflow velocity.")).jobId();
                 approve(index, extra);
                 assertEquals("fan", index.search("docs", "Airflow velocity.", 1).getFirst().sourceKey());
-                assertEquals(3, snapshot.indexedChunks());
+                awaitProjection(snapshot, 3);
                 try (var reopened = LiveLuceneIndex.tasks(db, "site", "docs", path)) {
                     reopened.refresh();
                     assertEquals(0, reopened.indexedChunks());
@@ -58,6 +58,12 @@ class TaskProjectionTest {
         } finally {
             db.dispose();
         }
+    }
+
+    private static void awaitProjection(LiveLuceneIndex index, long count) throws Exception {
+        long deadline = System.nanoTime() + 20_000_000_000L;
+        while (index.indexedChunks() != count && System.nanoTime() < deadline) Thread.sleep(10);
+        assertEquals(count, index.indexedChunks());
     }
 
     private static void approve(JDocIndex.DocumentIndexer index, UUID id) throws Exception {

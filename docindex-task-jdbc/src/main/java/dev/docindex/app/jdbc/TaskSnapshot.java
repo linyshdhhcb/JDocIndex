@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.nio.charset.StandardCharsets;
 
-/** Active jobs are immutable. Hash their ordered identities, including the source binding. */
+/** Active bindings and their scope tag change in one transaction. */
 public final class TaskSnapshot {
     private TaskSnapshot() {}
 
@@ -16,7 +16,16 @@ public final class TaskSnapshot {
         return namespace.length() + ":" + namespace + collection.length() + ":" + collection;
     }
 
+    public static void invalidate(Connection c, String scope) throws SQLException {
+        JdbcJobs.update(c, "MERGE INTO jdi_task_generation_v1 KEY(scope_id) VALUES(?,?)", scope, UUID.randomUUID());
+    }
+
     public static UUID generation(Connection c, String scope) throws SQLException {
+        try (var s = JdbcJobs.sql(c, "SELECT tag FROM jdi_task_generation_v1 WHERE scope_id=?", scope);
+             var rows = s.executeQuery()) {
+            if (rows.next()) return rows.getObject(1, UUID.class);
+        }
+        // Legacy imports without a tag keep the content-derived identity until first publication.
         try (var s = JdbcJobs.sql(c, """
                 SELECT src,active_id FROM jdi_head_v1 WHERE scope_id=? AND active_id IS NOT NULL ORDER BY src
                 """, scope); var rows = s.executeQuery()) {

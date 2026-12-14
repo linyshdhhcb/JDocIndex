@@ -27,6 +27,22 @@ public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoClos
     private volatile LuceneProjection reader;
     private volatile boolean closed;
     private long indexed;
+    private final java.util.concurrent.atomic.AtomicBoolean pending = new java.util.concurrent.atomic.AtomicBoolean();
+
+    @Override public void refreshForQuery() throws SQLException, IOException {
+        if (closed) throw new IOException("index closed");
+        if (pending.get() || current().equals(generation()) || !pending.compareAndSet(false, true)) return;
+        Thread.ofVirtual().name("docindex-lucene-refresh").start(() -> {
+            try {
+                refresh();
+            } catch (SQLException | IOException failure) {
+                if (!closed) System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                        "Background refresh failed ({0})", failure.getClass().getSimpleName());
+            } finally {
+                pending.set(false);
+            }
+        });
+    }
 
     public static LiveLuceneIndex tasks(DataSource db, String namespace, String collection, Path directory) {
         return new LiveLuceneIndex(db, TaskSnapshot.scope(namespace, collection), directory, true);
@@ -58,8 +74,8 @@ public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoClos
         try (var c = db.getConnection()) { return current(c); }
     }
 
-    @Override public void refresh() throws SQLException, IOException {
-        if (closed) throw new IllegalStateException("index closed");
+    @Override public synchronized void refresh() throws SQLException, IOException {
+        if (closed) throw new IOException("index closed");
         UUID tag = generation();
         if (tag == null || !tag.equals(current())) rebuild();
     }
@@ -165,7 +181,7 @@ public final class LiveLuceneIndex implements JdbcRagIndex.Refreshable, AutoClos
     @Override public List<ChunkKey> nearest(List<Float> vector, int count) throws IOException {
         lifecycle.readLock().lock();
         try {
-            if (reader == null || closed) throw new IllegalStateException("live index unavailable");
+            if (reader == null || closed) throw new IOException("live index unavailable");
             return reader.nearest(vector, count);
         } finally {
             lifecycle.readLock().unlock();

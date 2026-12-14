@@ -25,6 +25,24 @@ class JdbcRagIndexTest {
         return db;
     }
 
+    @Test void projectionFailureFallsBack(@TempDir Path dir) throws Exception {
+        var index = new JdbcRagIndex(database(dir), "a", "docs", MODEL, OWNER);
+        index.put("pump", 1, "pressure", SPLIT);
+        var expected = index.search("pressure", 1);
+        for (boolean failRefresh : new boolean[]{true, false}) {
+            var broken = new JdbcRagIndex.Refreshable() {
+                public String scopeId() { return index.scopeId(); }
+                public java.util.UUID generation() { return new java.util.UUID(0, 1); }
+                public void refresh() throws java.sql.SQLException {
+                    if (failRefresh) throw new java.sql.SQLException("refresh");
+                }
+                public java.util.List<JdbcRagIndex.ChunkKey> nearest(java.util.List<Float> vector, int count)
+                        throws java.io.IOException { throw new java.io.IOException("reader"); }
+            };
+            assertEquals(expected, index.accelerated(broken).search("pressure", 1));
+        }
+    }
+
     @Test void authenticatedHttpTenantIsolation(@TempDir Path dir) throws Exception {
         var db = database(dir);
         var keys = new RagApiKeys(db, MODEL, java.time.Clock.systemUTC());

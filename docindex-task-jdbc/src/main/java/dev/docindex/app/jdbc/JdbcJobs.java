@@ -121,6 +121,14 @@ public final class JdbcJobs {
                   scan_scope CHAR(64) NOT NULL, src VARCHAR(256) NOT NULL, generation BIGINT NOT NULL,
                   scan_id UUID NOT NULL, PRIMARY KEY(scan_scope,src))
                 """);
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS jdi_task_generation_v1 (
+                  scope_id VARCHAR(530) PRIMARY KEY, tag UUID NOT NULL)
+                """);
+            s.execute("""
+                MERGE INTO jdi_task_generation_v1 g USING jdi_profile_v1 p ON g.scope_id=p.scope_id
+                WHEN NOT MATCHED THEN INSERT (scope_id,tag) VALUES (p.scope_id,RANDOM_UUID())
+                """);
             s.execute("ALTER TABLE jdi_job_v1 ADD COLUMN IF NOT EXISTS retired_at TIMESTAMP WITH TIME ZONE");
             s.execute("ALTER TABLE jdi_entry_v1 ADD COLUMN IF NOT EXISTS provenance TEXT");
             if (!c.getAutoCommit()) c.commit();
@@ -168,6 +176,7 @@ public final class JdbcJobs {
         }
         if (!create) throw new IllegalStateException("unknown collection");
         update(c, "INSERT INTO jdi_profile_v1 VALUES(?,?,?)", scope, model.identity(), model.dimensions());
+        TaskSnapshot.invalidate(c, scope);
     }
 
     /** Bind an untrusted client to this scope. Only the host can dispatch work. */
@@ -310,6 +319,7 @@ public final class JdbcJobs {
     }
 
     void retire(Connection c, String source) throws SQLException {
+        TaskSnapshot.invalidate(c, scope);
         update(c, """
                 UPDATE jdi_job_v1 SET retired_at=CURRENT_TIMESTAMP WHERE id=(
                  SELECT active_id FROM jdi_head_v1 WHERE scope_id=? AND src=?)
@@ -488,10 +498,11 @@ public final class JdbcJobs {
         if (projection != null) {
             if (!scope.equals(projection.scopeId())) throw new IllegalArgumentException("projection scope mismatch");
             try {
-                if (projection instanceof dev.docindex.rag.adapters.JdbcRagIndex.Refreshable live) live.refresh();
+                if (projection instanceof dev.docindex.rag.adapters.JdbcRagIndex.Refreshable live) live.refreshForQuery();
                 expected = projection.generation();
-                candidates = List.copyOf(projection.nearest(vector, 2 * limit));
-            } catch (IOException failure) {
+                if (expected != null) candidates = List.copyOf(projection.nearest(vector, 2 * limit));
+                if (!Objects.equals(expected, projection.generation())) expected = null;
+            } catch (IOException | SQLException failure) {
                 expected = null;
                 System.getLogger(JdbcJobs.class.getName()).log(System.Logger.Level.WARNING,
                         "Projection unavailable, using exact task search ({0})", failure.getClass().getSimpleName());
