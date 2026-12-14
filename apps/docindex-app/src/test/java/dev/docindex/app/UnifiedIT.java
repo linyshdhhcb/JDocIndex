@@ -56,6 +56,10 @@ class UnifiedIT {
                 Thread.sleep(50);
             }
             assertEquals(2, peak);
+            assertFalse(worker.shutdownStatus().closeFinished());
+            worker.close();
+            worker.awaitTermination();
+            assertTrue(worker.shutdownStatus().clean(), worker.shutdownStatus().toString());
         }
     }
 

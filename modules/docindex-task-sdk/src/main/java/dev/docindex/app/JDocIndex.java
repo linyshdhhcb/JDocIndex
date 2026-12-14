@@ -435,6 +435,16 @@ public final class JDocIndex {
         private final java.util.List<Thread> dispatchers = new java.util.ArrayList<>();
         private volatile boolean stopped;
         private volatile String error;
+        private volatile String shutdownError;
+
+        public record Shutdown(boolean closeFinished, int liveDispatchers, String failure) {
+            public boolean clean() { return closeFinished && liveDispatchers == 0 && failure == null; }
+        }
+
+        public synchronized Shutdown shutdownStatus() {
+            return new Shutdown(terminated.getCount() == 0,
+                    (int) dispatchers.stream().filter(Thread::isAlive).count(), shutdownError);
+        }
         private final java.util.concurrent.ConcurrentMap<Thread, String> laneErrors =
                 new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -510,7 +520,13 @@ public final class JDocIndex {
             try {
                 dispatchers.forEach(Thread::interrupt);
                 if (scheduler != null) {
-                    try { scheduler.close(); } catch (SQLException failure) { error = failure.getSQLState(); }
+                    try { scheduler.close(); }
+                    catch (SQLException failure) {
+                        error = shutdownError = Objects.toString(failure.getSQLState(), "CLOSE_FAILED");
+                    } catch (RuntimeException failure) {
+                        shutdownError = "CLOSE_FAILED";
+                        throw failure;
+                    }
                 }
                 long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
                 for (var thread : dispatchers) {
@@ -518,7 +534,11 @@ public final class JDocIndex {
                     long remaining = deadline - System.nanoTime();
                     if (remaining <= 0) break;
                     try { thread.join(Duration.ofNanos(remaining)); }
-                    catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    catch (InterruptedException e) {
+                        shutdownError = "CLOSE_INTERRUPTED";
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
                 }
             } finally { terminated.countDown(); }
         }
