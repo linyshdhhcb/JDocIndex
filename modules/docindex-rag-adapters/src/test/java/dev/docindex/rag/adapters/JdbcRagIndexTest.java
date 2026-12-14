@@ -16,6 +16,29 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcRagIndexTest {
+    @Test void deltaProtectsUnchangedDatabaseRows(@TempDir Path dir) throws Exception {
+        var db = database(dir);
+        var calls = new AtomicInteger();
+        var model = new EmbeddingModel("delta", 64, 2, texts -> {
+            calls.addAndGet(texts.size());
+            return MODEL.embed(texts);
+        });
+        var idx = new JdbcRagIndex(db, "t", "docs", model, OWNER);
+        var split = Splitters.recursive(4);
+        idx.put("x", 1, "aaaabbbbcccc", split);
+        // A full delete/reinsert would violate this foreign key even inside a transaction.
+        try (var c = db.getConnection(); var s = c.createStatement()) {
+            s.execute("CREATE TABLE pin(scope_id CHAR(64), source_id CHAR(64), ordinal_no INT, "
+                    + "FOREIGN KEY(scope_id,source_id,ordinal_no) REFERENCES jdi_chunk_v1(scope_id,source_id,ordinal_no))");
+            s.execute("INSERT INTO pin SELECT scope_id,source_id,ordinal_no FROM jdi_chunk_v1 WHERE ordinal_no=0");
+        }
+        idx.put("x", 2, "aaaaddddcccc", split);
+        assertEquals(4, calls.get());
+        idx.put("x", 3, "aaaacccc", split);
+        assertEquals(4, calls.get());
+        assertEquals(2, idx.search("cccc", 3).size());
+    }
+
     @Test void cachedScanRechecksPermissionAndGeneration(@TempDir Path dir) throws Exception {
         var db = database(dir);
         var grant = new AtomicBoolean(true);

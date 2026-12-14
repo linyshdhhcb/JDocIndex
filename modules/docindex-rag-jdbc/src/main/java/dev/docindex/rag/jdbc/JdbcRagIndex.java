@@ -138,15 +138,37 @@ public final class JdbcRagIndex implements SearchPort {
             }
         });
         if (identical) return false;
+        // Snapshot only matching content before inference. Never hold a connection across model calls.
+        var reusable = transaction(Connection.TRANSACTION_REPEATABLE_READ, c -> {
+            var previous = new HashMap<String, byte[]>();
+            String body;
+            try (var s = sql(c, "SELECT body FROM jdi_source_v1 WHERE scope_id=? AND source_id=?", scope, id);
+                    var rows = s.executeQuery()) {
+                if (!rows.next()) return previous;
+                body = rows.getString(1);
+            }
+            try (var s = sql(c, "SELECT start_pos,end_pos,embedding FROM jdi_chunk_v1 WHERE scope_id=? AND source_id=?",
+                    scope, id); var rows = s.executeQuery()) {
+                while (rows.next()) {
+                    String key = body.substring(rows.getInt(1), rows.getInt(2));
+                    var data = rows.getBytes(3);
+                    if (data.length == model.dimensions() * Float.BYTES) previous.putIfAbsent(key, data);
+                }
+            }
+            return previous;
+        });
         var vectors = new ArrayList<byte[]>();
         for (int i = 0; i < spans.size();) {
             int end = Math.min(i + Math.min(model.batchSize(), 64), spans.size());
             var input = spans.subList(i, end).stream().map(span -> span.text(text)).toList();
-            for (var vector : model.embed(input)) {
+            var missing = input.stream().filter(k -> !reusable.containsKey(k)).distinct().toList();
+            int offset = 0;
+            for (var vector : model.embed(missing)) {
                 var bytes = ByteBuffer.allocate(vector.size() * Float.BYTES);
                 vector.forEach(bytes::putFloat);
-                vectors.add(bytes.array());
+                reusable.put(missing.get(offset++), bytes.array());
             }
+            for (var key : input) vectors.add(reusable.get(key));
             i = end;
         }
         return change(source, revision, text, spans, vectors, fingerprint);
@@ -197,9 +219,34 @@ public final class JdbcRagIndex implements SearchPort {
                             throw new IllegalArgumentException("conflicting revision");
                         }
                     }
+                    var unchanged = new BitSet();
                     if (exists) {
-                        try (var s = sql(c, "DELETE FROM jdi_chunk_v1 WHERE scope_id=? AND source_id=?", scope, id)) {
+                        // Compare against the actual locked revision, including concurrent publications.
+                        try (var s = sql(c, """
+                                SELECT ordinal_no,start_pos,end_pos,parent_start,parent_end,embedding
+                                FROM jdi_chunk_v1 WHERE scope_id=? AND source_id=? AND ordinal_no<?
+                                """, scope, id, spans.size()); var rows = s.executeQuery()) {
+                            while (rows.next()) {
+                                int i = rows.getInt(1);
+                                var span = spans.get(i);
+                                if (span.start() == rows.getInt(2) && span.end() == rows.getInt(3)
+                                        && span.parentStart() == rows.getInt(4) && span.parentEnd() == rows.getInt(5)
+                                        && Arrays.equals(vectors.get(i), rows.getBytes(6))) unchanged.set(i);
+                            }
+                        }
+                        try (var s = sql(c, "DELETE FROM jdi_chunk_v1 WHERE scope_id=? AND source_id=? AND ordinal_no>=?",
+                                scope, id, spans.size())) {
                             s.executeUpdate();
+                        }
+                        try (var s = sql(c, "DELETE FROM jdi_chunk_v1 WHERE scope_id=? AND source_id=? AND ordinal_no=?",
+                                scope, id)) {
+                            int count = 0;
+                            for (int i = unchanged.nextClearBit(0); i < spans.size(); i = unchanged.nextClearBit(i + 1)) {
+                                s.setInt(3, i);
+                                s.addBatch();
+                                if (++count % 64 == 0) s.executeBatch();
+                            }
+                            if (count % 64 != 0) s.executeBatch();
                         }
                         try (var s = sql(c, "UPDATE jdi_source_v1 SET rev=?,fingerprint=?,body=? WHERE scope_id=? AND source_id=?",
                                 revision, fingerprint, text, scope, id)) { s.executeUpdate(); }
@@ -208,7 +255,9 @@ public final class JdbcRagIndex implements SearchPort {
                                 scope, id, source, revision, fingerprint, text)) { s.executeUpdate(); }
                     }
                     try (var s = sql(c, "INSERT INTO jdi_chunk_v1 VALUES (?,?,?,?,?,?,?,?)", scope, id)) {
+                        int count = 0;
                         for (int i = 0; i < spans.size(); i++) {
+                            if (unchanged.get(i)) continue;
                             var span = spans.get(i);
                             s.setInt(3, i);
                             s.setInt(4, span.start());
@@ -217,8 +266,9 @@ public final class JdbcRagIndex implements SearchPort {
                             s.setInt(7, span.parentEnd());
                             s.setBytes(8, vectors.get(i));
                             s.addBatch();
-                            if ((i + 1) % 64 == 0 || i + 1 == spans.size()) s.executeBatch();
+                            if (++count % 64 == 0) s.executeBatch();
                         }
+                        if (count % 64 != 0) s.executeBatch();
                     }
                     try (var update = sql(c, "UPDATE jdi_generation_v1 SET tag=? WHERE scope_id=?",
                             UUID.randomUUID(), scope)) {
