@@ -30,6 +30,14 @@ public final class IndexHttpServer implements AutoCloseable {
     }
 
     public static List<Hit> hits(List<SearchHit> results) throws IOException {
+        return hits(results, Long.MAX_VALUE);
+    }
+
+    static List<Hit> hits(List<SearchHit> results, long budget) throws IOException {
+        for (var hit : results) {
+            budget -= (long) hit.content().length() + hit.provenanceJson().length() + hit.sourceKey().length();
+            if (budget < 0) return null;
+        }
         var hits = new ArrayList<Hit>();
         for (var hit : results) {
             hits.add(new Hit(hit.chunkId(), hit.sourceKey(), hit.generation(), hit.ordinal(), hit.content(),
@@ -174,8 +182,10 @@ public final class IndexHttpServer implements AutoCloseable {
             case "POST /v1/search/advanced" -> reply(x, 200, advanced(index, json(x)));
             case "POST /v1/search" -> {
                 var body = json(x);
-                reply(x, 200, hits(index.search(field(body,"collection"), field(body,"query"),
-                        searchLimit(body))));
+                var result = hits(index.search(field(body,"collection"), field(body,"query"),
+                        searchLimit(body)), responseBytes);
+                if (result == null) reply(x, 500, Map.of("errorCode", "RESPONSE_TOO_LARGE"));
+                else reply(x, 200, result);
             }
             default -> {
                 var path = x.getRequestURI().getRawPath().split("/", -1);
