@@ -12,6 +12,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void workingBudget(@TempDir Path root) throws Exception {
+        try (var store = RagIndex.open(root, "budget", EmbeddingModel.characterNgrams(64), MemoryVectors::new,
+                RagIndex.Recovery.REPLAY, new RagIndex.Limits(20, 1000, 1100), true)) {
+            store.put("a", 1, "test ".repeat(8), Splitters.recursive(100));
+            assertThrows(IOException.class, () -> store.put("b", 2, "test", Splitters.recursive(100)));
+            assertThrows(IOException.class, () -> store.search("test", 1, 2, 1, 1, java.util.List.of(), null));
+            assertEquals(1, store.nearest("test", 1).size());
+        }
+    }
+
     @Test void diskBackedCatalog(@TempDir Path root) throws Exception {
         for (int i = 0; i < 2; i++) {
             try (var store = RagIndex.open(root, "disk", EmbeddingModel.characterNgrams(64), MemoryVectors::new,

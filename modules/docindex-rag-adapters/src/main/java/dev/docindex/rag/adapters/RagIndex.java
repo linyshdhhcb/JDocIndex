@@ -34,9 +34,12 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         }
     }
     public record Result(Passage passage, double score) {}
-    public record Limits(long maxPassages, long maxTextBytes) {
+    public record Limits(long maxPassages, long maxTextBytes, long maxWorkingBytes) {
+        public Limits(long maxPassages, long maxTextBytes) {
+            this(maxPassages, maxTextBytes, Long.MAX_VALUE);
+        }
         public Limits {
-            if (maxPassages < 1 || maxTextBytes < 1) throw new IllegalArgumentException("positive catalog limits required");
+            if (maxPassages < 1 || maxTextBytes < 1 || maxWorkingBytes < 1) throw new IllegalArgumentException("positive catalog limits required");
         }
         public static Limits unlimited() { return new Limits(Long.MAX_VALUE, Long.MAX_VALUE); }
     }
@@ -60,6 +63,11 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         if (!lazy) return p;
         String body = bodies.get(p.source());
         if (body == null) {
+            if (limits.maxWorkingBytes != Long.MAX_VALUE) {
+                long bytes = lengths.get(p.source());
+                for (String key : bodies.keySet()) bytes += lengths.get(key);
+                checkWorking(active.size(), sources.size(), bytes, 4);
+            }
             body = load(sources.get(p.source())).text;
             bodies.put(p.source(), body);
         }
@@ -74,6 +82,7 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
     }
 
     private Map<UUID, Passage> snapshot() throws IOException {
+        checkWorking(active.size(), sources.size(), textBytes, 16);
         if (!lazy) return active;
         var result = new HashMap<UUID, Passage>();
         var bodies = new HashMap<String,String>();
@@ -477,9 +486,18 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         return textBytes + source.text.getBytes(UTF_8).length - (old == null ? 0 : lengths.get(old.key));
     }
 
+    /** Planning bound including retained metadata, temporary text and candidate bookkeeping. */
+    private void checkWorking(long count, long documents, long bytes, long multiplier) throws IOException {
+        if (limits.maxWorkingBytes == Long.MAX_VALUE) return;
+        long available = limits.maxWorkingBytes - count * 512 - documents * 384;
+        if (available < 0 || bytes > available / multiplier) throw new IOException("catalog working budget exceeded");
+    }
+
     private void checkCapacity(Source source) throws IOException {
         var old = sources.get(source.key);
         long count = (long) active.size() + source.spans.size() - (old == null ? 0 : old.spans.size());
+        checkWorking(count, sources.size() + (old == null ? 1L : 0L),
+                lazy ? source.text.getBytes(UTF_8).length : updatedBytes(source, old), 4);
         if (count > limits.maxPassages || updatedBytes(source, old) > limits.maxTextBytes)
             throw new IOException("catalog capacity exceeded");
     }
@@ -614,8 +632,10 @@ public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionS
         }
         var stage = root.resolve("stage.tmp");
         try (var channel = FileChannel.open(stage, CREATE, TRUNCATE_EXISTING, WRITE)) {
-            var body = ByteBuffer.wrap(AdapterJson.JSON.writeValueAsBytes(value));
-            while (body.hasRemaining()) channel.write(body);
+            try (var json = AdapterJson.JSON.createGenerator(java.nio.channels.Channels.newOutputStream(channel))) {
+                json.disable(com.fasterxml.jackson.core.JsonGenerator.Feature.AUTO_CLOSE_TARGET);
+                AdapterJson.JSON.writeValue(json, value);
+            }
             channel.force(true);
         }
         Files.move(stage, file, ATOMIC_MOVE, REPLACE_EXISTING);
