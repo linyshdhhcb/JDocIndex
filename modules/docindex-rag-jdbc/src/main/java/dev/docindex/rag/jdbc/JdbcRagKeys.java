@@ -32,6 +32,16 @@ public final class JdbcRagKeys {
                       issued_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
                       expires_at TIMESTAMP WITH TIME ZONE NOT NULL, revoked_at TIMESTAMP WITH TIME ZONE)
                     """);
+            s.execute("""
+                    CREATE TABLE IF NOT EXISTS jdi_budget_v1 (
+                      scope_id CHAR(64) PRIMARY KEY, start_ms BIGINT NOT NULL, used_count INTEGER NOT NULL,
+                      concurrency_limit INTEGER, rpm_limit INTEGER)
+                    """);
+            s.execute("""
+                    CREATE TABLE IF NOT EXISTS jdi_permit_v1 (
+                      scope_id CHAR(64) NOT NULL, permit_id UUID NOT NULL, expires_ms BIGINT NOT NULL,
+                      PRIMARY KEY(scope_id,permit_id))
+                    """);
             if (!c.getAutoCommit()) c.commit();
         }
     }
@@ -120,6 +130,10 @@ public final class JdbcRagKeys {
 
     /** Revalidate on the caller's own database transaction, retaining only the token digest. */
     public final class Session {
+        public Permit reserve(String tenant, String collection, int concurrent, int rpm) throws SQLException {
+            return budget(this, tenant, collection, concurrent, rpm);
+        }
+
         private final String hash;
         private final UUID principal;
         private Session(String token) {
@@ -141,6 +155,128 @@ public final class JdbcRagKeys {
                 throw new SQLException("invalid stored grant", "28000");
             }
         }
+    }
+
+    /** Override replica defaults consistently. Zero means unlimited. */
+    public void configureQuota(String tenant, String collection, int concurrent, int rpm) throws SQLException {
+        budget(null, tenant, collection, concurrent, rpm);
+    }
+
+    private static PreparedStatement statement(Connection c, String sql, Object... args) throws SQLException {
+        var s = c.prepareStatement(sql);
+        try {
+            s.setQueryTimeout(10);
+            for (int i = 0; i < args.length; i++) s.setObject(i + 1, args[i]);
+            return s;
+        } catch (SQLException failure) { s.close(); throw failure; }
+    }
+
+    private static long now(Connection c) throws SQLException {
+        try (var s = statement(c, "SELECT CURRENT_TIMESTAMP"); var r = s.executeQuery()) {
+            r.next();
+            return r.getTimestamp(1).getTime();
+        }
+    }
+
+    public final class Permit implements AutoCloseable {
+        private final String scope;
+        private final UUID id;
+        private Permit(String scope, UUID id) { this.scope = scope; this.id = id; }
+        public boolean leased() { return id != null; }
+        public boolean renew() throws SQLException {
+            if (!leased()) return true;
+            try (var c = db.getConnection()) {
+                long time = now(c);
+                try (var s = statement(c, """
+                        UPDATE jdi_permit_v1 SET expires_ms=? WHERE scope_id=? AND permit_id=? AND expires_ms>?
+                        """, time + 90000, scope, id, time)) {
+                    boolean active = s.executeUpdate() == 1;
+                    if (!c.getAutoCommit()) c.commit();
+                    return active;
+                }
+            }
+        }
+        @Override public void close() throws SQLException {
+            if (!leased()) return;
+            try (var c = db.getConnection();
+                 var s = statement(c, "DELETE FROM jdi_permit_v1 WHERE scope_id=? AND permit_id=?", scope, id)) {
+                s.executeUpdate();
+                if (!c.getAutoCommit()) c.commit();
+            }
+        }
+    }
+
+    private Permit budget(Session session, String tenant, String collection, int concurrent, int rpm) throws SQLException {
+        if (concurrent < 0 || concurrent > 1024 || rpm < 0 || rpm > 1000000)
+            throw new IllegalArgumentException("collection quota");
+        String scope = digest(tenant.length() + ":" + tenant + collection);
+        for (int attempt = 0; ; attempt++) {
+            try (var c = db.getConnection()) {
+                c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                c.setAutoCommit(false);
+                try {
+                    if (session != null) session.verify(c, tenant, collection);
+                    Permit permit = lockedBudget(c, scope, session == null, concurrent, rpm);
+                    c.commit();
+                    return permit;
+                } catch (SQLException | RuntimeException failure) {
+                    c.rollback();
+                    throw failure;
+                }
+            } catch (SQLException conflict) {
+                if (attempt >= 3 || !"23505".equals(conflict.getSQLState())) throw conflict;
+            }
+        }
+    }
+
+    private Permit lockedBudget(Connection c, String scope, boolean configure, int concurrent, int rpm)
+            throws SQLException {
+        long start = 0;
+        int used = 0;
+        try (var s = statement(c, "SELECT * FROM jdi_budget_v1 WHERE scope_id=? FOR UPDATE", scope);
+             var rows = s.executeQuery()) {
+            if (rows.next()) {
+                start = rows.getLong("start_ms");
+                used = rows.getInt("used_count");
+                if (rows.getObject("rpm_limit") != null && !configure) {
+                    concurrent = rows.getInt("concurrency_limit");
+                    rpm = rows.getInt("rpm_limit");
+                }
+            } else {
+                try (var insert = statement(c, "INSERT INTO jdi_budget_v1 VALUES (?,0,0,NULL,NULL)", scope)) {
+                    insert.executeUpdate();
+                }
+            }
+        }
+        if (configure) {
+            try (var s = statement(c, "UPDATE jdi_budget_v1 SET concurrency_limit=?,rpm_limit=? WHERE scope_id=?",
+                    concurrent, rpm, scope)) { s.executeUpdate(); }
+            return null;
+        }
+        if (rpm == 0 && concurrent == 0) return new Permit(scope, null);
+        long time = now(c);
+        if (time - start >= 60000) { start = time; used = 0; }
+        if (rpm > 0 && used >= rpm) return null;
+        UUID id = null;
+        if (concurrent > 0) {
+            try (var s = statement(c, "DELETE FROM jdi_permit_v1 WHERE scope_id=? AND expires_ms<=?", scope, time)) {
+                s.executeUpdate();
+            }
+            try (var s = statement(c, "SELECT COUNT(*) FROM jdi_permit_v1 WHERE scope_id=?", scope);
+                 var rows = s.executeQuery()) {
+                rows.next();
+                if (rows.getInt(1) >= concurrent) return null;
+            }
+            id = UUID.randomUUID();
+            try (var s = statement(c, "INSERT INTO jdi_permit_v1 VALUES (?,?,?)", scope, id, time + 90000)) {
+                s.executeUpdate();
+            }
+        }
+        if (rpm > 0) {
+            try (var s = statement(c, "UPDATE jdi_budget_v1 SET start_ms=?,used_count=? WHERE scope_id=?",
+                    start, used + 1, scope)) { s.executeUpdate(); }
+        }
+        return new Permit(scope, id);
     }
 
     public Session session(String token) { return new Session(token); }

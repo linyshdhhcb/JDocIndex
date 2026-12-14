@@ -72,6 +72,21 @@ class UnifiedIT {
             var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/v1/jobs/" + id))
                     .header("X-Collection", "docs").header("Authorization", "Bearer " + token.token()).build();
             assertEquals(200, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+            keys.configureQuota(ns, "docs", 1, 3);
+            try (var replica = new IndexHttpServer(index, 0, null, null, true)) {
+                replica.start();
+                var second = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + replica.port() + "/v1/jobs/" + id))
+                        .header("X-Collection", "docs").header("Authorization", "Bearer " + token.token()).build();
+                try (var held = reader.reserveRequest(0, 0)) {
+                    assertNotNull(held);
+                    assertTrue(held.renew());
+                    assertEquals(429, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
+                assertEquals(200, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
+                assertEquals(200, http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+                assertEquals(429, http.send(second, HttpResponse.BodyHandlers.discarding()).statusCode());
+            }
+            keys.configureQuota(ns, "docs", 0, 0);
             assertTrue(limited.search("docs", "pressure", 1).isEmpty());
             assertEquals(source, reader.search("docs", "pressure", 1).getFirst().sourceKey());
             assertThrows(SecurityException.class, () -> reader.delete("docs", source, "denied"));

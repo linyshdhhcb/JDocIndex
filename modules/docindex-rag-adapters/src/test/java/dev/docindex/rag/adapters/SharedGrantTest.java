@@ -41,6 +41,14 @@ public class SharedGrantTest {
             index.put("visible", 1, "sample", Splitters.recursive(32));
             assertThrows(SecurityException.class, () -> index.delete("visible", 2));
             assertThrows(SecurityException.class, () -> index.put("other", 1, "secret", Splitters.recursive(32)));
+            issuer.configureQuota("tenant", "books", 1, 0);
+            var session = issuer.session(key.token());
+            var held = session.reserve("tenant", "books", 0, 0);
+            assertNotNull(held);
+            var other = issuer.issue("other", "books", grant, Instant.now().plusSeconds(120));
+            try (var independent = issuer.session(other.token()).reserve("other", "books", 1, 1)) {
+                assertNotNull(independent);
+            }
             var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                     "-cp", System.getProperty("java.class.path") + java.io.File.pathSeparator
                     + System.getProperty("jdk.module.path", ""), SharedGrantTest.class.getName(), url)
@@ -54,6 +62,15 @@ public class SharedGrantTest {
                     catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
                 });
                 assertEquals("ready", ready.get(30, TimeUnit.SECONDS));
+                try (var c = database(url).getConnection(); var s = c.createStatement()) {
+                    assertEquals(1, s.executeUpdate("UPDATE jdi_permit_v1 SET expires_ms=0"));
+                }
+                assertFalse(held.renew());
+                try (var next = session.reserve("tenant", "books", 0, 0)) {
+                    assertNotNull(next);
+                    held.close();
+                    assertNull(session.reserve("tenant", "books", 0, 0));
+                }
                 assertTrue(issuer.revoke(key.id()));
                 assertFalse(issuer.revoke(key.id()));
                 out.write("next\n");
@@ -70,6 +87,7 @@ public class SharedGrantTest {
         var token = input.readLine();
         var bound = replica.authenticate(token);
         assertEquals("sample", bound.search("sample", 1).getFirst().passage().text());
+        assertNull(replica.session(token).reserve("tenant", "books", 0, 0));
         System.out.println("ready");
         assertEquals("next", input.readLine());
         assertThrows(SecurityException.class, () -> bound.search("sample", 1));

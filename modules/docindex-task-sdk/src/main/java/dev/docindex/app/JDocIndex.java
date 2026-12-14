@@ -217,6 +217,11 @@ public final class JDocIndex {
             return client;
         }
 
+        public JdbcRagKeys.Permit reserveRequest(int concurrent, int rpm) throws SQLException {
+            if (session == null) throw new SecurityException("shared credential required");
+            return session.reserve(config.namespace(), boundCollection, concurrent, rpm);
+        }
+
         private JdbcRagKeys.Policy require(String name, String source, Action action) throws SQLException {
             if (session == null) return null;
             if (!boundCollection.equals(name)) throw new SecurityException("collection denied");
