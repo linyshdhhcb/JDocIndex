@@ -26,9 +26,16 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if os.environ["DOCINDEX_PARSER"] != "paddleocr-photo":
         parser.error("Select paddleocr-photo")
-    for name, words in [("shadow0.bmp", ()), ("shadow1.bmp", ()),
+    hits = 0
+    for name, words in [("shadow0.bmp", ("texture", "rendering")), ("shadow1.bmp", ("reconstruction", "views")),
                         ("demo0.jpg", ("248", "gravy")), ("demo1.jpg", ("249", "friedchicken"))]:
         text = "".join(process(args.classpath, args.samples / name).lower().split())
-        if not all(word in text for word in words):
-            raise ValueError("Missing expected page or heading")
-        print(name, len(text), "non-space characters in chunks")
+        matched = sum(word in text for word in words)
+        hits += matched
+        print(name, matched, "/", len(words), "reference tokens", flush=True)
+        if not matched or (name.startswith("demo") and matched != len(words)):
+            raise ValueError((name, [w for w in words if w not in text]))
+        print(name, len(text), "non-space characters in chunks", flush=True)
+    print("Reference tokens", hits, "/ 8")
+    if hits < 7:
+        raise ValueError("Photo reference recall regressed")

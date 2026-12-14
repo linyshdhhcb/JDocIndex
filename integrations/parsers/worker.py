@@ -317,12 +317,14 @@ def paddleocr(source, count, *, photo=False, diagram=False, selected=None):
             if ratio < 1:
                 small = cv2.resize(bgr, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
             original = engine.ocr(small, cls=True)[0] or []
-            corrected = engine.ocr(photo_view(bgr), cls=True)[0] or []
+            view = photo_view(bgr)
+            corrected = engine.ocr(view, cls=True)[0] or []
+            inverted = engine.ocr(cv2.rotate(view, cv2.ROTATE_180), cls=True)[0] or []
 
             def score(rows):
                 return sum(len(text.strip()) * confidence for _, (text, confidence) in rows if confidence >= .6)
 
-            lines = max((original, corrected), key=score)
+            lines = max((original, corrected, inverted), key=score)
         else:
             lines = engine.ocr(bgr, cls=True)[0] or []
         text = "\n".join(line[1][0] for line in lines)
