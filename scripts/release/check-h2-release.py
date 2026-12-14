@@ -30,11 +30,11 @@ def check(archive, root):
                DOCINDEX_JDBC_URL=f"jdbc:h2:file:{root / 'tasks'};AUTO_SERVER=TRUE",
                DOCINDEX_DATA_DIR=str(root / "data"), DOCINDEX_EMBEDDING_PROVIDER="local",
                DOCINDEX_HTTP_AUTH="jdbc")
-    java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+    java = ["java", "--enable-native-access=ALL-UNNAMED",
             "-cp", os.pathsep.join(["lib/*", "classes"])]
     cli = java + ["dev.docindex.cli.DocIndexMain"]
     if "--module-path" in sys.argv:
-        java = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED,xberg",
+        java = ["java", "--enable-native-access=ALL-UNNAMED,xberg",
                 "--module-path", "lib", "--add-modules", "ALL-MODULE-PATH", "-cp", "classes"]
         cli = java + ["-m", "docindex.cli/dev.docindex.cli.DocIndexMain"]
         subprocess.run(java + ["--validate-modules"], cwd=home, env=env, check=True, timeout=60)
@@ -43,7 +43,7 @@ def check(archive, root):
         return subprocess.run(args, cwd=home, env=env, stdout=subprocess.PIPE, text=True,
                               encoding="utf8", check=True, timeout=90).stdout.strip()
 
-    run("javac", "--enable-preview", "--release", "25", "-encoding", "UTF-8", "-cp", "lib/*",
+    run("javac", "--release", "25", "-encoding", "UTF-8", "-cp", "lib/*",
         "-d", "classes", str(Path(__file__).resolve().with_name("UnifiedConsumer.java")),
         "examples/consumer/Consumer.java")
     run(*cli, "migrate")

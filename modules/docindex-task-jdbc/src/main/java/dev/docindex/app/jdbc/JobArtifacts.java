@@ -124,7 +124,7 @@ public final class JobArtifacts {
                 .forEach(paths::add);
         String classPath = String.join(File.pathSeparator, paths);
         var command = new ArrayList<>(List.of(java.toString(), ParserProcessRunner.PRIVATE_JAVA_TMP,
-                "-Xmx" + bounded("DOCINDEX_PARSER_HEAP_MIB", 512, 128, 4096) + "m", "--enable-preview",
+                "-Xmx" + bounded("DOCINDEX_PARSER_HEAP_MIB", 512, 128, 4096) + "m",
                 "--enable-native-access=ALL-UNNAMED", "-cp", classPath));
         if (pipeline.excelProvider() != null) {
             command.add("-Ddocindex.xlsx.provider=" + pipeline.excelProvider());

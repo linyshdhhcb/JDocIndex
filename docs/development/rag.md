@@ -88,7 +88,7 @@ var matches = bm25.retrieve("索引", 20);
 
 Set vector weight to zero for model-free queries. Bm25 can also run independently on passages with a custom analyzer. The lazy lexical index rebuilds after mutations. Add ranked ID lanes via Retrieval.Lane. Each lane contributes weight × 61 / (60 + rank) once per active ID, divided by total weight. RRF is relative rank, not confidence. Slots are limited to 16 lanes and 1,000 candidates per lane. Rerankers must return one bounded score per authorized candidate. HttpReranker sends text to POST rerank and requires indexed relevance_score values. A live SiliconFlow test verified the ranking of two synthetic candidates. Send only text approved for the external service.
 
-单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java --enable-preview -cp "modules/docindex-rag/target/classes;modules/docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
+单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java -cp "modules/docindex-rag/target/classes;modules/docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
 
 ## 42 应用接入 / Application integration
 
@@ -275,5 +275,5 @@ The public knowledge ID is a route alias. Only the bearer credential selects the
 Run only with billing authorization. Use the release library directory and JDK 25. The live gate checks vector shape, candidate order and relevance, with no local business documents. This is an interoperability check, not a corpus quality benchmark.
 
 ```sh
-java --enable-preview --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
+java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
 ```

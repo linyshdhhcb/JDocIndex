@@ -87,7 +87,7 @@ def inspect(home, target):
 
 def check_rag_provider(home, env, sample, dify_instance):
     key = secrets.token_hex(32)
-    args = ["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+    args = ["java", "--enable-native-access=ALL-UNNAMED",
             "-cp", "classes" + os.pathsep + "lib/*", "RagConsumer", sample, "rag-work", "1", "bar", "0"]
     log = home / "rag-consumer.log"
     with log.open("wb") as out:
@@ -144,15 +144,15 @@ def smoke(home, target, dify_instance):
     run(str(launcher), "process", sample, "--out", "cli")
     if system == "Linux" and (home / "onnx").exists():
         env["LD_LIBRARY_PATH"] = str(home / "onnx")
-    run("javac", "--enable-preview", "--release", "25", "-encoding", "UTF-8",
+    run("javac", "--release", "25", "-encoding", "UTF-8",
         "-cp", "lib/*", "-d", "classes", "examples/consumer/Consumer.java", "examples/consumer/Stages.java",
         "examples/consumer/RagConsumer.java")
     for stage in ("parse", "clean", "chunk"):
-        result = subprocess.run(["java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+        result = subprocess.run(["java", "--enable-native-access=ALL-UNNAMED",
                                  "-cp", "classes" + os.pathsep + "lib/*", "Stages", stage, sample, "stage-work"],
                                 cwd=home, env=env, capture_output=True, check=True, timeout=120)
         require(b"001.50 bar" in result.stdout, "Incorrect SDK output for " + stage)
-    run("java", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+    run("java", "--enable-native-access=ALL-UNNAMED",
         "-cp", "classes" + os.pathsep + "lib/*", "Consumer", sample, "sdk-test")
     check_rag_provider(home, env, sample, dify_instance)
     for folder in ["cli", "sdk-test"]:

@@ -24,7 +24,7 @@ def main():
     file = HOST / "host.cp"
     verify(file)
     cp = file.read_text(encoding="utf-8-sig").strip()
-    subprocess.run(["java", "--enable-preview", "-cp", str(HOST / "classes") + os.pathsep + cp, "MavenHost"],
+    subprocess.run(["java", "-cp", str(HOST / "classes") + os.pathsep + cp, "MavenHost"],
                    check=True, timeout=60)
     paths = cp.split(os.pathsep)
     with tempfile.TemporaryDirectory(dir=HOST) as tmp:

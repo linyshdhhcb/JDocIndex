@@ -45,6 +45,7 @@ services:
       - ollama show all-minilm:22m >/dev/null 2>&1 || exec ollama pull all-minilm:22m
 
   app:
+    image: ${DOCINDEX_APP_IMAGE:-jdocindex:local}
     build:
       context: .
       dockerfile: docker/quickstart/Dockerfile

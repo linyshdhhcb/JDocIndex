@@ -10,3 +10,6 @@ __pycache__/
 !.env.example
 /.local/
 *.log
+
+/clients/python/build/
+/clients/python/*.egg-info/

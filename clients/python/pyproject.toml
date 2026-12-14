@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jdocindex"
+version = "0.1.0.dev0"
+requires-python = ">=3.9"
+description = "Standard library HTTP client for JDocIndex"
+license = {text = "MIT"}
+
+[tool.setuptools]
+py-modules = ["jdocindex"]

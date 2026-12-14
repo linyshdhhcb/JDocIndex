@@ -74,6 +74,21 @@ def copy_bom(dest, jars):
     shutil.copyfile(source, dest / "sdk/docindex-bom.pom")
 
 
+def sbom(dest):
+    components = []
+    for row in (dest / "dependencies.tsv").read_text("utf8").splitlines()[1:]:
+        coord, digest, license_id, filename = row.split("\t")
+        group, name, version, *classifier = coord.split(":")
+        if sha(dest / "lib" / filename) != digest:
+            raise ValueError("inventory mismatch: " + filename)
+        components.append({"type": "library", "group": group, "name": name, "version": version,
+                           "purl": f"pkg:maven/{group}/{name}@{version}" + (f"?classifier={classifier[0]}" if classifier else ""),
+                           "hashes": [{"alg": "SHA-256", "content": digest}],
+                           "licenses": [{"license": {"name": license_id}}]})
+    document = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "components": components}
+    (dest / "bom.cdx.json").write_text(json.dumps(document, indent=2), encoding="utf8")
+
+
 def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     for name in ("bin", "lib", "licenses", "sdk"):
         (dest / name).mkdir()
@@ -181,13 +196,14 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
     (dest / "dependencies.tsv").write_text("\n".join(inventory) + "\n", encoding="utf8")
     subprocess.run([sys.executable, str(dest / "check-dependencies.py"), "--lib", str(dest / "lib"), "--office"],
                    check=True)
+    sbom(dest)
     (dest / "SHA256SUMS").write_text("".join(
         f"{sha(p)}  {p.relative_to(dest).as_posix()}\n" for p in sorted(dest.rglob("*")) if p.is_file()
     ), encoding="utf8", newline="\n")
 
 
 def validate_modules(lib):
-    subprocess.run(["java", "--enable-preview", "--module-path", str(lib),
+    subprocess.run(["java", "--module-path", str(lib),
                     "--add-modules", "ALL-MODULE-PATH", "--validate-modules"], check=True, timeout=90)
 
 
@@ -224,6 +240,7 @@ def portable_runtime(dest, driver, version):
     shutil.copyfile(ROOT / "docs/jdbc-jobs.md", dest / "README.md")
     shutil.copyfile(ROOT / "docs/shared-authorization.md", dest / "shared-authorization.md")
     subprocess.run([sys.executable, str(dest / "check-dependencies.py"), "--lib", str(lib), "--office"], check=True)
+    sbom(dest)
     (dest / "SHA256SUMS").write_text("".join(
         f"{sha(p)}  {p.relative_to(dest).as_posix()}\n" for p in sorted(dest.rglob("*"))
         if p.is_file() and p.name != "SHA256SUMS"), encoding="utf8", newline="\n")

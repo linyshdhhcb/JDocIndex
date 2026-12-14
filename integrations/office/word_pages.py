@@ -74,7 +74,7 @@ def process(source, out, cp):
             if len(document) != evidence["pages"]:
                 raise ValueError("Word and exported page counts differ")
         evidence.update(inputSha256=original, renderedSha256=digest(pdf))
-        subprocess.run(["java", "--enable-preview", "-cp", cp, "dev.docindex.cli.DocIndexMain",
+        subprocess.run(["java", "-cp", cp, "dev.docindex.cli.DocIndexMain",
                         "process", str(pdf), "--out", str(dest)], check=True, timeout=310, capture_output=True)
         folder, = dest.glob("document-*")
         report = folder / "quality-report.json"

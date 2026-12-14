@@ -725,7 +725,7 @@ class PostgresWorkerIT {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path executable = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         var classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        var command = List.of(executable.toString(), "--enable-preview", "-cp", classpath, CrashingWorker.class.getName());
+        var command = List.of(executable.toString(), "-cp", classpath, CrashingWorker.class.getName());
         var forked = new dev.docindex.core.parser.ForkedTextParser(command, data.resolve("crashing"),
                 Duration.ofSeconds(20), 4096, 16384);
         return new dev.docindex.core.parser.LocalDocumentProcessor(

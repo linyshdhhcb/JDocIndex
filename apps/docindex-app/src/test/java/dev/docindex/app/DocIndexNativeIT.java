@@ -545,7 +545,7 @@ class DocIndexNativeIT {
         String classPath = Arrays.stream(System.getProperty("surefire.test.class.path",
                         System.getProperty("java.class.path")).split(Pattern.quote(File.pathSeparator)))
                 .map(path -> Path.of(path).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
-        var execution = new ParserProcessRunner().run(List.of(java.toString(), "--enable-preview", "-cp", classPath,
+        var execution = new ParserProcessRunner().run(List.of(java.toString(), "-cp", classPath,
                         DocIndexMain.class.getName(), "process", input.toString(), "--out", root.resolve("out").toString()),
                 root, Duration.ofMinutes(3), 8192);
         assertEquals(0, execution.exitCode(), execution.stderr().text());

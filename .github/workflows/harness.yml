@@ -64,7 +64,7 @@ jobs:
           ./mvnw -B -ntp -f integrations/ai-retrievers/pom.xml test-compile \
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
             -Dmdep.outputFile=target/host.cp -DincludeScope=test
-          (cd integrations/ai-retrievers && java --enable-preview \
+          (cd integrations/ai-retrievers && java \
             -cp "target/classes:target/test-classes:$(cat target/host.cp)" dev.docindex.integration.FrameworkIT)
           python scripts/release/package-release.py
           cd .build/release
@@ -72,8 +72,8 @@ jobs:
           cd JDocIndex-*/
           python ../../../scripts/release/check-native.py .
           sha256sum -c SHA256SUMS
-          javac --enable-preview --release 25 -encoding UTF-8 -cp 'lib/*' -d classes examples/consumer/Consumer.java
-          java --enable-preview --enable-native-access=ALL-UNNAMED -cp 'classes:lib/*' Consumer examples/consumer/example.txt sdk
+          javac --release 25 -encoding UTF-8 -cp 'lib/*' -d classes examples/consumer/Consumer.java
+          java --enable-native-access=ALL-UNNAMED -cp 'classes:lib/*' Consumer examples/consumer/example.txt sdk
           grep -r -F '001.50 bar' sdk --include=document.md
           docker build -t jdocindex:smoke .
           docker run --rm --network none -v "$PWD/examples:/samples:ro" \

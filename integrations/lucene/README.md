@@ -52,7 +52,7 @@ These measurements include local encoding and catalog access. They exclude remot
 
 ## PostgreSQL 17
 
-PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/target/classes and lucene-core 9.12.3. Set DOCINDEX_TEST_JDBC_URL, DOCINDEX_TEST_JDBC_USER and DOCINDEX_TEST_JDBC_PASSWORD for a disposable test database with CREATE SCHEMA permission. Run `java --enable-preview --enable-native-access=ALL-UNNAMED --source 25 -cp "$cp" integrations/lucene/PostgresCheck.java` from the project root. The check creates a random schema, submits a real Xberg job through a scoped grant, approves and publishes it, builds a separate multi-page vector snapshot, replaces its source, checks revocation on both handles and drops the schema. This verifies interoperability, not PostgreSQL throughput.
+PostgresCheck.java uses the SDK runtime classpath plus integrations/lucene/target/classes and lucene-core 9.12.3. Set DOCINDEX_TEST_JDBC_URL, DOCINDEX_TEST_JDBC_USER and DOCINDEX_TEST_JDBC_PASSWORD for a disposable test database with CREATE SCHEMA permission. Run `java --enable-native-access=ALL-UNNAMED --source 25 -cp "$cp" integrations/lucene/PostgresCheck.java` from the project root. The check creates a random schema, submits a real Xberg job through a scoped grant, approves and publishes it, builds a separate multi-page vector snapshot, replaces its source, checks revocation on both handles and drops the schema. This verifies interoperability, not PostgreSQL throughput.
 
 ## 原任务文件库实测 / File-backed task benchmark
 

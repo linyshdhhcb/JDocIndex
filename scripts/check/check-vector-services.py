@@ -100,9 +100,9 @@ def prepare_release(archive, directory, env):
     source = ROOT / "modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java"
     jdk = Path(env["JAVA_HOME"]) / "bin"
     classes = str(directory / "*")
-    subprocess.run([jdk / "javac", "--release", "25", "--enable-preview", "-encoding", "UTF-8",
+    subprocess.run([jdk / "javac", "--release", "25", "-encoding", "UTF-8",
                     "-proc:none", "-cp", classes, "-d", directory, source], check=True, timeout=90, env=env)
-    return [jdk / "java", "--enable-preview", "-cp", str(directory) + os.pathsep + classes,
+    return [jdk / "java", "-cp", str(directory) + os.pathsep + classes,
             "dev.docindex.rag.adapters.RemoteLifecycle"]
 
 

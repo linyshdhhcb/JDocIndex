@@ -9,6 +9,14 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>JDocIndex</name>
+    <description>Document indexing and retrieval infrastructure for Java</description>
+    <url>https://github.com/linyshdhhcb/JDocIndex</url>
+    <developers><developer><id>linyshdhhcb</id><name>JDocIndex maintainers</name></developer></developers>
+    <scm>
+        <connection>scm:git:https://github.com/linyshdhhcb/JDocIndex.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/linyshdhhcb/JDocIndex.git</developerConnection>
+        <url>https://github.com/linyshdhhcb/JDocIndex</url>
+    </scm>
 
     <licenses>
         <license>
@@ -160,7 +168,6 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.15.0</version>
                     <configuration>
-                        <enablePreview>true</enablePreview>
                     </configuration>
                 </plugin>
                 <plugin>
