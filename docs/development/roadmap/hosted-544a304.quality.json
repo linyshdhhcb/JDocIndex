@@ -1,0 +1,12 @@
+{
+  "ScaleTest": {
+    "hits": 288,
+    "requested": 300,
+    "qps": 486.6
+  },
+  "TaskScaleTest": {
+    "hits": 290,
+    "requested": 300,
+    "qps": 637.2
+  }
+}

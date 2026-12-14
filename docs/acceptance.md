@@ -1,6 +1,6 @@
 # 验收状态 · Verification status
 
-2026-12-14 · 初审以 `1ef7d2f` 为基线，复查从 `55c2c21` 继续。下表跟踪 52 个工程审查项，编号仅用于 B09–B16。[开源 Issue 清单](ISSUES.md) 的 50 项和 [B01–B08](development/roadmap/B01.md) 的历史记录各自独立。批次文档逐项记录了环境、证据和保留条件。
+2026-12-15 · 初审以 `1ef7d2f` 为基线，复查从 `55c2c21` 继续。下表跟踪 52 个工程审查项，编号仅用于 B09–B16。[开源 Issue 清单](ISSUES.md) 的 50 项和 [B01–B08](development/roadmap/B01.md) 的历史记录各自独立。批次文档逐项记录了环境、证据和保留条件。
 
 | 批次 | 范围 | 需要注意的条件 |
 |---|---|---|
@@ -20,6 +20,17 @@
 - 独立目录 a649b21 执行 JDK 25 离线 clean verify，229 项通过，未跳过。后续 V13 双向迁移、配额回滚和备份使用定向回归。
 - da5d7e7 的 Windows 标准包和 H2 包在本地通过原生加载、SDK、CLI、授权、备份恢复和临时密钥验签。拍摄图从 7/8 到 8/8 源于修正一处错误标注，不代表模型升级。
 - 专用验收分支 da5d7e7 的 [平台包](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837860)、[离线套件](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837872)、[开发环境](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838066) 和[向量服务](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317837896)通过。[检索与打包契约](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49317838524)通过覆盖率步骤。未执行正式发布。
+
+## 十万分块检索
+
+[544a304 的 Linux 托管结果](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49333054656/job/151807220016)使用 JDK 25、H2、Lucene、可选 JDK 向量模块和 64 维合成向量。每条链路测 30 个 Top 10 查询，另测 8 线程共 240 次图查询。首次请求单列。预热使用不同查询编号，含 64 次精确、512 次图检索。
+
+| 链路 | 首次精确 / 图（ms） | 预热后精确 / 图 P95（ms） | 8 线程图 P95（ms） | QPS | 与精确结果重叠 |
+|---|---:|---:|---:|---:|---:|
+| 独立 | 572.53 / 8.95 | 9.56 / 6.30 | 23.01 | 486.6 | 288/300 |
+| 任务 | 180.64 / 15.02 | 14.52 / 5.26 | 20.88 | 637.2 | 290/300 |
+
+任务图在该次运行建图耗时 62.25 秒。Windows 上同版本一次预热后任务并发 P95 达 33.70 ms，超过 24.68 ms 的历史门槛。首次访问、建图和并发尾延迟均应在部署机器上复测。可从 [B13](development/roadmap/B13.md) 下载指标并重放判定。
 
 ## 如何解读测试
 

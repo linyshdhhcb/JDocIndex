@@ -1,0 +1,12 @@
+{
+  "ScaleTest.exact_p50_ms": 7.26,
+  "ScaleTest.exact_p95_ms": 9.56,
+  "ScaleTest.ann_p50_ms": 4.71,
+  "ScaleTest.ann_p95_ms": 6.3,
+  "ScaleTest.concurrent_p95_ms": 23.01,
+  "TaskScaleTest.exact_p50_ms": 13.22,
+  "TaskScaleTest.exact_p95_ms": 14.52,
+  "TaskScaleTest.ann_p50_ms": 3.61,
+  "TaskScaleTest.ann_p95_ms": 5.26,
+  "TaskScaleTest.concurrent_p95_ms": 20.88
+}
