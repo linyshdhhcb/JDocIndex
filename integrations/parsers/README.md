@@ -101,3 +101,5 @@ pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或
 | 不支持 | 加密且未解锁的 PDF | 拒绝处理 |
 
 运行 python integrations/parsers/evidence.py 导出目录，检查 schema 1/2、块顺序、UTF-16 范围、页号与 embedding 摘要。recover_pdf 只处理空页，依次尝试原生文本层和调用方提供的识别器，返回路由原因。仅用于同一输入摘要下的离线复核，不会覆盖已发布任务。measure 是字符多重集召回、单元格字符串命中、顺序锚点和缺页数，不能代替层级语义标注。
+
+通过 openpyxl 交叉核对合并范围与单位时，设置 DOCINDEX_XLSX_CELLS=true。运行 `python integrations/parsers/check_workbook.py "发行目录/lib/*" 本地语料目录`，按大小选取前三份含合并区域与单位标签的工作簿。每次使用临时目录，仅输出计数。
