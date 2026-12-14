@@ -35,7 +35,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 11 | Maven Central 搜不到 JDocIndex，如何引入？ | 当前通过普通 JAR 和本地发行包接入，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
+| 11 | Maven Central 搜不到 JDocIndex，如何引入？ | [Java HTTP 客户端](../sdk/java/README.md)本地可构建二进制、源码和 Javadoc 三个包，尚无已验证的 Maven Central 正式版坐标。 | 🔴 P0 | 否 |
 | 12 | 有没有 Spring Boot Starter？ | [独立 Spring Boot Starter](../integrations/spring-boot-starter/README.md)提供 Java HTTP 客户端自动配置，Boot 3.5.14 和 JDK 17 真实服务验证通过。核心无 Spring 依赖。 | 🟠 P1 | 是 |
 | 13 | 能否提供一个 5 分钟运行的完整 Demo？ | [完整 Demo](development/demo.md)支持 Compose、内网包或本机发行包。Windows 在数据库和模型就绪后，从解压到建库、索引、复核、检索及清理实测 11.61 秒。首次联网构建与下载耗时另计。 | 🔴 P0 | 是 |
 | 14 | 只想提取 Markdown，为什么要配置数据库？ | 使用 `docindex parse FILE --out preview`，在返回目录读取 `document.md`。已验证不连接数据库或模型，也不生成清洗和分块产物。[SDK 示例](../examples/consumer/Stages.java) | 🔴 P0 | 是 |

@@ -4,6 +4,28 @@
     <groupId>dev.docindex</groupId>
     <artifactId>docindex-http-client</artifactId>
     <version>0.1.0-SNAPSHOT</version>
+    <name>JDocIndex HTTP client</name>
+    <description>Java 17 client for the JDocIndex document indexing and retrieval HTTP API.</description>
+    <url>https://github.com/linyshdhhcb/JDocIndex</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/license/mit/</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>jdocindex</id>
+            <name>JDocIndex contributors</name>
+            <url>https://github.com/linyshdhhcb/JDocIndex/graphs/contributors</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/linyshdhhcb/JDocIndex.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/linyshdhhcb/JDocIndex.git</developerConnection>
+        <url>https://github.com/linyshdhhcb/JDocIndex</url>
+    </scm>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
@@ -16,6 +38,13 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <resource>
+                <directory>../..</directory>
+                <includes><include>LICENSE</include></includes>
+                <targetPath>META-INF</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -24,4 +53,39 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>publication</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>sources</id>
+                                <goals><goal>jar-no-fork</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.11.3</version>
+                        <configuration>
+                            <detectJavaApiLink>false</detectJavaApiLink>
+                            <failOnWarnings>true</failOnWarnings>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>api-docs</id>
+                                <goals><goal>jar</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

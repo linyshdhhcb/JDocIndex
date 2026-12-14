@@ -22,6 +22,12 @@ public final class DocIndexClient {
     private final String token;
     private final String collection;
 
+    /**
+     * Creates a client scoped to one collection.
+     * @param endpoint HTTPS origin or loopback HTTP origin without a path
+     * @param token bearer credential
+     * @param collection collection name
+     */
     public DocIndexClient(URI endpoint, String token, String collection) {
         if (endpoint.getHost() == null || endpoint.getRawUserInfo() != null || endpoint.getQuery() != null
                 || endpoint.getFragment() != null || !endpoint.getPath().matches("/?")
@@ -43,38 +49,112 @@ public final class DocIndexClient {
         return value;
     }
 
+    /**
+     * Creates the configured collection.
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode createCollection() throws IOException, InterruptedException {
         return send("POST", "collections", Map.of("name", collection), Map.of());
     }
 
+    /**
+     * Queues a document for indexing.
+     * @param source stable source identity
+     * @param filename original file name including extension
+     * @param document raw document bytes
+     * @param key idempotency key reused only for the same operation and payload
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode submit(String source, String filename, byte[] document, String key)
             throws IOException, InterruptedException {
         return send("POST", "index-jobs", document, Map.of("X-Source-Key", source, "X-Filename", filename,
                 "Idempotency-Key", key));
     }
 
+    /**
+     * Reads the latest job state.
+     * @param id job identifier
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode job(UUID id) throws IOException, InterruptedException {
         return send("GET", "jobs/" + id, null, Map.of());
     }
 
+    /**
+     * Records a decision against a specific report.
+     * @param id job identifier
+     * @param approve true to approve publication, false to reject
+     * @param hash SHA-256 of the reviewed quality report
+     * @param actor reviewer identity
+     * @param reason recorded justification
+     * @param key idempotency key reused only for the same operation and payload
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode review(UUID id, boolean approve, String hash, String actor, String reason, String key)
             throws IOException, InterruptedException {
         return send("POST", "jobs/" + id + "/review", Map.of("decision", approve ? "APPROVE" : "REJECT",
                 "reportHash", hash, "actor", actor, "reason", reason), Map.of("Idempotency-Key", key));
     }
 
+    /**
+     * Requests a retry of a failed job.
+     * @param id job identifier
+     * @param key idempotency key reused only for the same operation and payload
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode retry(UUID id, String key) throws IOException, InterruptedException {
         return send("POST", "jobs/" + id + "/retry", null, Map.of("Idempotency-Key", key));
     }
 
+    /**
+     * Requests job cancellation.
+     * @param id job identifier
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode cancel(UUID id) throws IOException, InterruptedException {
         return send("POST", "jobs/" + id + "/cancel", null, Map.of());
     }
 
+    /**
+     * Searches published content.
+     * @param query retrieval text
+     * @param limit maximum result count
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode search(String query, int limit) throws IOException, InterruptedException {
         return send("POST", "search", Map.of("collection", collection, "query", query, "limit", limit), Map.of());
     }
 
+    /**
+     * Removes a source from the collection.
+     * @param source stable source identity
+     * @param key idempotency key reused only for the same operation and payload
+     * @return JSON response body
+     * @throws Failure on a non-success HTTP status
+     * @throws IOException on transport or decoding errors
+     * @throws InterruptedException if the calling thread is interrupted
+     */
     public JsonNode delete(String source, String key) throws IOException, InterruptedException {
         String path = URLEncoder.encode(source, StandardCharsets.UTF_8).replace("+", "%20");
         if (source.isBlank() || path.equals(".") || path.equals("..")) throw new IllegalArgumentException("Invalid source");
@@ -96,12 +176,17 @@ public final class DocIndexClient {
         return JSON.readTree(result.body());
     }
 
+    /** HTTP failure that omits credentials and response contents. */
     public static final class Failure extends IOException {
+        /** Response code. */
         private final int status;
         private Failure(int status) {
             super("JDocIndex HTTP " + status);
             this.status = status;
         }
+        /** Returns the HTTP failure status.
+         * @return HTTP response status code
+         */
         public int status() { return status; }
     }
 }

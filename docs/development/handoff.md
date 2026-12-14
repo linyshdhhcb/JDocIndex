@@ -548,3 +548,7 @@ pdf-tables 通过两页生成 PDF 共 56 行逐行比对、页码定位、正反
 ## #04 发行包复核
 
 新建 Windows x64 ZIP 通过独立摘要正反例、平台文件检查、JDK 25 CLI、SDK、Provider 和三项原生加载负例。未发布 GitHub Release。
+
+## #11 客户端发布准备
+
+完成 MIT、SCM、维护者元数据与公开 API 文档。publication 配置离线 verify 通过，逐包校验内容后 JDK 17/21 真实客户端回归成功。命名空间、正式版签名与 Central 发布未验证。

@@ -11,3 +11,9 @@ var hits = client.search("泵的额定压力", 5);
 ```
 
 [LiveClient.java](LiveClient.java) exercises a known synthetic sample only. Run `python sdk/java/check.py "<server classpath including H2>" "<client jar and Jackson classpath>" <java17> <java21>` with JDK 25 on PATH. Each run creates a temporary database and random credentials.
+
+## Local publication check
+
+Run `mvn -f sdk/java/pom.xml -Ppublication verify` from the repository root to build the binary, sources and Javadoc JARs in `sdk/java/target`. This profile does not sign or upload artifacts. Before publishing, verify namespace ownership, select a release version, and follow the [Central requirements](https://central.sonatype.org/publish/requirements/).
+
+该配置仅做本地构建，不会签名或上传。当前 SNAPSHOT 坐标请先本地安装。
