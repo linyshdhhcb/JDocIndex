@@ -1,0 +1,106 @@
+{
+  "historical": {
+    "latency": {
+      "ScaleTest.exact_p50_ms": 142.32,
+      "ScaleTest.exact_p95_ms": 317.93,
+      "ScaleTest.ann_p50_ms": 10.06,
+      "ScaleTest.ann_p95_ms": 11.86,
+      "ScaleTest.concurrent_p95_ms": 15.92,
+      "TaskScaleTest.exact_p50_ms": 68.05,
+      "TaskScaleTest.exact_p95_ms": 79.07,
+      "TaskScaleTest.ann_p50_ms": 7.58,
+      "TaskScaleTest.ann_p95_ms": 9.26,
+      "TaskScaleTest.concurrent_p95_ms": 11.2
+    },
+    "quality": {
+      "ScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 651.5
+      },
+      "TaskScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 975.8
+      }
+    }
+  },
+  "full": {
+    "latency": {
+      "ScaleTest.exact_p50_ms": 220.53,
+      "ScaleTest.exact_p95_ms": 586.39,
+      "ScaleTest.ann_p50_ms": 12.73,
+      "ScaleTest.ann_p95_ms": 20.58,
+      "ScaleTest.concurrent_p95_ms": 14.63,
+      "TaskScaleTest.exact_p50_ms": 67.78,
+      "TaskScaleTest.exact_p95_ms": 120.17,
+      "TaskScaleTest.ann_p50_ms": 8.01,
+      "TaskScaleTest.ann_p95_ms": 12.97,
+      "TaskScaleTest.concurrent_p95_ms": 10.68
+    },
+    "quality": {
+      "ScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 658.5
+      },
+      "TaskScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 951.6
+      }
+    }
+  },
+  "current": {
+    "latency": {
+      "ScaleTest.exact_p50_ms": 155.06,
+      "ScaleTest.exact_p95_ms": 464.94,
+      "ScaleTest.ann_p50_ms": 11.61,
+      "ScaleTest.ann_p95_ms": 21.31,
+      "ScaleTest.concurrent_p95_ms": 18.82,
+      "TaskScaleTest.exact_p50_ms": 81.49,
+      "TaskScaleTest.exact_p95_ms": 118.13,
+      "TaskScaleTest.ann_p50_ms": 9.2,
+      "TaskScaleTest.ann_p95_ms": 12.2,
+      "TaskScaleTest.concurrent_p95_ms": 12.03
+    },
+    "quality": {
+      "ScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 563.5
+      },
+      "TaskScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 873.0
+      }
+    }
+  },
+  "control": {
+    "latency": {
+      "ScaleTest.exact_p50_ms": 142.4,
+      "ScaleTest.exact_p95_ms": 341.57,
+      "ScaleTest.ann_p50_ms": 11.01,
+      "ScaleTest.ann_p95_ms": 14.75,
+      "ScaleTest.concurrent_p95_ms": 18.42,
+      "TaskScaleTest.exact_p50_ms": 79.36,
+      "TaskScaleTest.exact_p95_ms": 119.59,
+      "TaskScaleTest.ann_p50_ms": 8.56,
+      "TaskScaleTest.ann_p95_ms": 13.82,
+      "TaskScaleTest.concurrent_p95_ms": 11.76
+    },
+    "quality": {
+      "ScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 594.6
+      },
+      "TaskScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 847.8
+      }
+    }
+  }
+}

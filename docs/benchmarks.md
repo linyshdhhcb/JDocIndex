@@ -57,3 +57,15 @@ The glossary helped match Chinese questions to English identifiers. All three mi
 2026-12-14 的 Maven 全模块回归启用了 `office,pdf-evidence,lucene`。181 项中 147 项通过，34 项跳过。另启 PostgreSQL 17 + pgvector、Qdrant 1.13.4、Ollama 0.5.7 和本地 OCR 补测，60 项通过，其中有重复用例。两次均无失败。详见[交接记录](development/handoff.md)。
 
 The two suites overlap. Do not add their counts. See the [test workflow](development/workflow.md) for prerequisites. Charts are versioned snapshots. Regenerate them with `python scripts/benchmark/benchmark-charts.py` and check for drift with `python scripts/benchmark/benchmark-charts.py --check`.
+
+### 对比两次 Lucene 验收
+
+使用相同主机、JDK、内存限制和工作负载。分别保留两次包含 ScaleTest 和 TaskScaleTest 的完整 Maven 日志。以下示例允许各延迟指标比基线高 20%，该阈值由维护者按环境选择。
+
+```sh
+python scripts/benchmark/lucene-report.py before.log .build/before
+python scripts/benchmark/lucene-report.py after.log .build/after
+python scripts/check/regression.py .build/before.latency.json .build/after.latency.json 0.20
+```
+
+另看两个 quality.json 的命中数和并发 QPS。命中数表示与精确检索的重合程度，不能推断真实问答准确率。不同机器的 CI 报告只用于留证。
