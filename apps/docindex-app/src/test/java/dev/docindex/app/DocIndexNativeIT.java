@@ -180,6 +180,10 @@ class DocIndexNativeIT {
         assertEquals(2, unextractedPage.path("number").asInt());
         assertTrue(List.of("EMPTY_OR_UNEXTRACTED", "OCR_FAILED").contains(unextractedPage.path("state").asText()));
         assertTrue(unextractedPage.path("markdownRange").isNull());
+        if (System.getenv("DOCINDEX_OCR_TESSDATA_DIR") != null
+                && java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class).findFirst().isPresent()) {
+            assertTrue(report.path("diagnostics").toString().contains("Page 2 OCR unresolved"));
+        }
         assertTrue(report.path("warnings").toString().contains("PDF_PAGE_COVERAGE_INCOMPLETE"));
         var frozen = reopen(output);
         assertFalse(frozen.reviewable());

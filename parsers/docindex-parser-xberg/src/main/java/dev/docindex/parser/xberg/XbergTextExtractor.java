@@ -103,7 +103,9 @@ public final class XbergTextExtractor {
                             XbergDiagnostics.map(candidate, java.util.Optional.empty()), png -> {
                                 try {
                                     return extract(png, markdownConfig(tessdata, languages, true), false).content();
-                                } catch (EmptyTextException empty) {
+                                } catch (IOException failedPage) {
+                                    // Keep the original gap and fail the quality gate, even if the
+                                    // raster backend signalled an error instead of empty text.
                                     return "";
                                 }
                             });
