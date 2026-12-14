@@ -14,6 +14,42 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LiveUpdatesTest {
+    @Test void residentAndDiskGraphsAgreeAcrossThreads(@TempDir Path root) throws Exception {
+        var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
+        String property = "docindex.lucene.resident.mib";
+        String original = System.getProperty(property);
+        try {
+            JdbcRagIndex.install(db);
+            var model = new EmbeddingModel("random64", 64, 64,
+                    inputs -> inputs.stream().map(value -> ScaleTest.vector(value, 64)).toList());
+            var index = new JdbcRagIndex(db, "tenant", "docs", model, (t,c,s,a) -> true);
+            var text = new StringBuilder();
+            for (int i = 0; i < 1200; i++) text.append(10000000 + i);
+            index.put("source", 1, text.toString(), Splitters.recursive(8));
+            LuceneProjection.build(db, index.scopeId(), root.resolve("ann"));
+            System.setProperty(property, "0");
+            try (var disk = new LuceneProjection(root.resolve("ann"))) {
+                System.setProperty(property, "1");
+                try (var resident = new LuceneProjection(root.resolve("ann"));
+                     var workers = Executors.newFixedThreadPool(4)) {
+                    var futures = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+                    for (int i = 0; i < 24; i++) {
+                        var vector = ScaleTest.vector(Integer.toString(i), 64);
+                        futures.add(workers.submit(() -> {
+                            assertEquals(disk.nearest(vector, 10), resident.nearest(vector, 10));
+                            return null;
+                        }));
+                    }
+                    for (var future : futures) future.get();
+                }
+            }
+        } finally {
+            if (original == null) System.clearProperty(property);
+            else System.setProperty(property, original);
+            db.dispose();
+        }
+    }
+
     @Test void delta(@TempDir Path root) throws Exception {
         var db = JdbcConnectionPool.create("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "");
         try {

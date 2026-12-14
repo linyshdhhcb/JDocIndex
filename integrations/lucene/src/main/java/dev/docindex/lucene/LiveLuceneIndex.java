@@ -99,7 +99,7 @@ public final class LiveLuceneIndex implements dev.docindex.app.jdbc.ProjectionPr
         Files.createDirectories(directory);
         long added = 0;
         try (var fs = FSDirectory.open(directory);
-             var writer = new IndexWriter(fs, new IndexWriterConfig().setCommitOnClose(false))) {
+             var writer = new IndexWriter(fs, new IndexWriterConfig().setRAMBufferSizeMB(96).setCommitOnClose(false))) {
             var previous = new HashMap<String,String>();
             writer.getLiveCommitData().forEach(e -> previous.put(e.getKey(), e.getValue()));
             if (DirectoryReader.indexExists(fs) && (!scope.equals(previous.get("jdi.scope"))

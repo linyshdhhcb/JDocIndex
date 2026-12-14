@@ -22,6 +22,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
     private final String scope;
     private final UUID tag;
     private final boolean normalized;
+    private final ResidentGraph resident;
 
     public LuceneProjection(Path path) throws IOException {
         directory = FSDirectory.open(path);
@@ -33,6 +34,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
                 normalized = "dot".equals(metadata.get("jdi.metric"));
                 tag = UUID.fromString(metadata.get("jdi.tag"));
                 searcher = new IndexSearcher(reader);
+                resident = normalized ? ResidentGraph.open(reader) : null;
             } catch (IOException | RuntimeException error) {
                 reader.close();
                 throw error;
@@ -66,7 +68,7 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
             if (tag == null) throw new IOException("no versioned writes for scope");
         }
         Files.createDirectory(target);
-        var config = new IndexWriterConfig().setCommitOnClose(false);
+        var config = new IndexWriterConfig().setRAMBufferSizeMB(96).setCommitOnClose(false);
         try (var directory = FSDirectory.open(target); var writer = new IndexWriter(directory, config)) {
             String source = "";
             int ordinal = -1;
@@ -136,8 +138,10 @@ public final class LuceneProjection implements JdbcRagIndex.Projection, AutoClos
         for (int i = 0; i < vector.length; i++) vector[i] = query.get(i);
         // Widen graph traversal independently of the number of catalog lookups.
         if (normalized) org.apache.lucene.util.VectorUtil.l2normalize(vector);
-        int breadth = Math.max(vector.length >= 256 ? 2048 : 256, count);
-        var hits = searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count);
+        int breadth = Math.max(vector.length >= 256 ? 2048 : 448, count);
+        var hits = resident == null || breadth >= reader.maxDoc()
+                ? searcher.search(new KnnFloatVectorQuery("v", vector, breadth), count)
+                : resident.search(vector, breadth, count);
         var stored = searcher.storedFields();
         var keys = new ArrayList<ChunkKey>();
         for (var hit : hits.scoreDocs) {

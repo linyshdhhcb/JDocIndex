@@ -52,6 +52,8 @@ GROUP BY j.stage
 
 检查结果中的 `hit.sourceKey`、`hit.generation`、`trace` 和 `context`。空结果先检查文档是否已发布、来源授权与代际过滤。高级检索会在授权快照上计算各路得分。若只需向量检索，H2 宿主可加载 `docindex-lucene`、`lucene-core` 后设置 `DOCINDEX_LUCENE_DIR`，也可调用 `enableProjections(path)`。每个进程使用独立目录。首次查询需要建图，刷新期间可能回到精确查询。参考[双租户示例](../examples/README.md)。
 
+独立目录和任务目录的精确扫描缓存分别使用 `-Ddocindex.scan.mib`、`-Ddocindex.task.scan.mib`，每个实例默认估算 64 MiB。Lucene 单段、无删除、归一化投影可在每个读取器上另存向量，`-Ddocindex.lucene.resident.mib` 默认 32 MiB，超限回到普通 Lucene 查询。三者分别设置为 0 可禁用对应缓存。建图时写入缓冲刷新阈值 96 MiB。按并行建图数和刷新时新旧读取器共存预留堆内存，这些阈值不限制进程总内存。授权与代际仍逐次校验。
+
 ## PDF 页缓存与数据边界
 
 启用 Xberg 本地 OCR 后，将 `DOCINDEX_PDF_CACHE_DIR` 指向预先建立、仅当前服务账户可写的私有目录。缓存包含明文，每个信任域单独部署，配置磁盘限额和保留期。停写后可清除缓存，后续请求会重做 OCR。变更 PDF、解析配置或图像都会导致对应条目失效。未识别页仍由质量门禁拦截。
