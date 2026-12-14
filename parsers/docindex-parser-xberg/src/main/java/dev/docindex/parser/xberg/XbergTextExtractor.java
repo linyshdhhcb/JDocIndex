@@ -155,6 +155,8 @@ public final class XbergTextExtractor {
                 throw new IOException("PDF Markdown exceeds the 8 MiB content limit");
             }
         }
+        var text = recoverPlainText(snapshot, document.content());
+        if (text != null) return text;
         var result = mapDocument(snapshot, attempt, document);
         if (fallback == null) return result;
         var diagnostics = result.diagnostics();
@@ -166,6 +168,42 @@ public final class XbergTextExtractor {
                 new ParserDiagnostics(diagnostics.warningCount() + 1, warnings,
                         diagnostics.ocrFailureCount(), diagnostics.ocrFailures()),
                 result.docxPageHints(), result.pptxSlideCoverage(), result.xlsxSheets(), result.structure());
+    }
+
+    // A successful native parse can still drop an identifier or replace non-ASCII text.
+    static MarkdownExtraction recoverPlainText(Path snapshot, String markdown) throws IOException {
+        String name = snapshot.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (!(name.endsWith(".txt") || name.endsWith(".md") || name.endsWith(".csv") || name.endsWith(".tsv")))
+            return null;
+        final int limit = 1 << 20;
+        if (Files.size(snapshot) > limit) return null;
+        String original;
+        try (var in = Files.newInputStream(snapshot, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(limit + 1);
+            if (bytes.length > limit) return null;
+            original = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        } catch (java.nio.charset.CharacterCodingException invalid) {
+            return null;
+        }
+        if (original.startsWith("\uFEFF")) original = original.substring(1);
+        if (original.isBlank() || original.equals(markdown) || original.chars().anyMatch(ch ->
+                Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t')) return null;
+        String reason;
+        if (markdown.indexOf('\uFFFD') >= 0 && original.indexOf('\uFFFD') < 0) {
+            reason = "unexpected replacement character";
+        } else if (markdown.codePoints().filter(Character::isLetterOrDigit).count() * 4
+                < original.codePoints().filter(Character::isLetterOrDigit).count() * 3) {
+            reason = "substantial text loss";
+        } else {
+            // Comparing digit sequences is linear even for a large table of repeated values.
+            String digits = original.replaceAll("[^0-9]+", "");
+            if (digits.isEmpty() || digits.equals(markdown.replaceAll("[^0-9]+", ""))) return null;
+            reason = "numeric content changed";
+        }
+        var warning = new ParserDiagnostics.Warning("xberg-fallback", reason + ": strict UTF-8 snapshot",
+                ParserDiagnostics.Impact.REVIEW, false);
+        return new MarkdownExtraction(original, null, new ParserDiagnostics(1, List.of(warning), 0, List.of()));
     }
 
     private static ExtractionConfig markdownConfig(Path tessdata, List<String> languages, boolean scan) {
