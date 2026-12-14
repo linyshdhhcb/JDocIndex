@@ -39,7 +39,7 @@ jobs:
           export DOCINDEX_TEST_JDBC_USER=docindex
           export DOCINDEX_TEST_JDBC_PASSWORD="$(cat .local/postgres-password)"
           coverage="$RUNNER_TEMP/contracts.exec"
-          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent verify -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=!ScaleTest,!TaskScaleTest' '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution' -Dfailsafe.failIfNoSpecifiedTests=false org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" '-Djacoco.excludes=io.xberg.NativeLib' org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent verify -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=!ScaleTest,!TaskScaleTest' '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution' -Dfailsafe.failIfNoSpecifiedTests=false org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
           mvn -B -ntp -Poffice,pdf-evidence,lucene -pl integrations/lucene -am -Dtest=ScaleTest,TaskScaleTest -Dsurefire.failIfNoSpecifiedTests=false test | tee scale.log
           mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.dataFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:report
           python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
@@ -72,7 +72,11 @@ jobs:
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
       - name: PDF recovery and table provenance against the H2 archive
         run: |
+          # The subprocess uses Python -I and cannot see a per-user pip installation.
+          python -m venv "$RUNNER_TEMP/pdf-env"
+          source "$RUNNER_TEMP/pdf-env/bin/activate"
           python -m pip install pymupdf==2.0 pypdfium2
+          python -I -c "import pymupdf, pypdfium2"
           sudo apt-get update -qq
           sudo apt-get install -y tesseract-ocr-eng
           lib=$(find "$PWD/.build/client-test" -name lib -type d | head -1)
