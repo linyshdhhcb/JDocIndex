@@ -12,6 +12,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogTest {
+    @Test void portableRevisions(@TempDir Path root) throws Exception {
+        try (var directory = RagIndex.open(root, "docs", EmbeddingModel.characterNgrams(128), MemoryVectors::new)) {
+            dev.docindex.rag.RevisionStore store = directory;
+            assertTrue(store.put("source", 1, "pressure", Splitters.recursive(32)));
+            assertEquals("pressure", store.search("pressure", 1).getFirst().passage().text());
+            assertTrue(store.delete("source", 2));
+            assertTrue(store.search("pressure", 1).isEmpty());
+        }
+    }
+
     @Test void rollbackKeepsMovedAndDuplicateIds(@TempDir Path root) throws Exception {
         var base = EmbeddingModel.characterNgrams(64);
         var model = new EmbeddingModel(base.identity(), 64, 1, texts -> {

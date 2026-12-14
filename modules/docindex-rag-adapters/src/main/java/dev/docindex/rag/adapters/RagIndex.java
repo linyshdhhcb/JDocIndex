@@ -26,7 +26,7 @@ import static java.nio.file.StandardOpenOption.*;
  * Encoders, vector searches and ranking callbacks must support concurrent reads.
  * Do not mutate this catalog from a query callback.
  */
-public final class RagIndex implements AutoCloseable {
+public final class RagIndex implements AutoCloseable, dev.docindex.rag.RevisionStore {
     private record Header(int version, String scopeHash, String physical) {}
     private record Source(String key, long revision, String text, List<ChunkStrategy.Span> spans, List<UUID> ids) {
         Source(String key, long revision, String text, List<ChunkStrategy.Span> spans) {
@@ -458,6 +458,11 @@ public final class RagIndex implements AutoCloseable {
                 Integer.toString(ordinal)));
         var buffer = ByteBuffer.wrap(bytes);
         return new UUID(buffer.getLong(), buffer.getLong());
+    }
+
+    @Override public List<Retrieval.Hit> search(String query, int limit) throws IOException, InterruptedException {
+        return nearest(query, limit).stream()
+                .map(hit -> new Retrieval.Hit(hit.passage(), Math.clamp((hit.score() + 1) / 2, 0, 1))).toList();
     }
 
     public List<Result> nearest(String query, int limit) throws IOException, InterruptedException {
