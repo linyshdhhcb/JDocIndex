@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 334" role="img">
+<title>Search latency   /   100,000 chunks</title>
+<desc>30 queries   ·   64-dimensional synthetic vectors   ·   Lower is better</desc>
+<rect x="0" y="0" width="840.00" height="334" rx="16" fill="#f2f6fa"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="30" y="42" font-size="26" fill="#102b3d" font-weight="700" text-anchor="start">Search latency   /   100,000 chunks</text>
+<text x="30" y="71" font-size="17" fill="#465e70" font-weight="500" text-anchor="start">30 queries   ·   64-dimensional synthetic vectors   ·   Lower is better</text>
+<text x="30" y="134" font-size="22" fill="#102b3d" font-weight="700" text-anchor="start">P50</text>
+<text x="105" y="117" font-size="18" fill="#4267ac" font-weight="600" text-anchor="start">Exact</text>
+<rect x="190" y="101" width="382.54" height="20" rx="5" fill="#4267ac"/>
+<text x="584.5364285714286" y="117" font-size="18" fill="#102b3d" font-weight="600" text-anchor="start">105.01 ms</text>
+<text x="105" y="152" font-size="18" fill="#007c68" font-weight="600" text-anchor="start">Lucene</text>
+<rect x="190" y="136" width="41.78" height="20" rx="5" fill="#007c68"/>
+<text x="243.78357142857143" y="152" font-size="18" fill="#102b3d" font-weight="600" text-anchor="start">11.47 ms</text>
+<text x="30" y="231" font-size="22" fill="#102b3d" font-weight="700" text-anchor="start">P95</text>
+<text x="105" y="214" font-size="18" fill="#4267ac" font-weight="600" text-anchor="start">Exact</text>
+<rect x="190" y="198" width="498.05" height="20" rx="5" fill="#4267ac"/>
+<text x="700.0514285714286" y="214" font-size="18" fill="#102b3d" font-weight="600" text-anchor="start">136.72 ms</text>
+<text x="105" y="249" font-size="18" fill="#007c68" font-weight="600" text-anchor="start">Lucene</text>
+<rect x="190" y="233" width="58.94" height="20" rx="5" fill="#007c68"/>
+<text x="260.94142857142856" y="249" font-size="18" fill="#102b3d" font-weight="600" text-anchor="start">16.18 ms</text>
+<rect x="30" y="278" width="780.00" height="1" rx="0" fill="#cad7e0"/>
+<text x="30" y="310" font-size="18" fill="#465e70" font-weight="500" text-anchor="start">Top 10 overlap with exact search</text>
+<text x="810" y="310" font-size="20" fill="#007c68" font-weight="700" text-anchor="end">297 / 300   ·   99.0%</text>
+</g>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 385" role="img">
+<title>Evidence retrieval   /   14 Chinese questions</title>
+<desc>12 project documents   ·   293 chunks   ·   Correct source and passage required</desc>
+<rect x="0" y="0" width="840.00" height="385" rx="16" fill="#f2f6fa"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="30" y="42" font-size="26" fill="#102b3d" font-weight="700" text-anchor="start">Evidence retrieval   /   14 Chinese questions</text>
+<text x="30" y="71" font-size="17" fill="#465e70" font-weight="500" text-anchor="start">12 project documents   ·   293 chunks   ·   Correct source and passage required</text>
+<text x="260" y="112" font-size="17" fill="#465e70" font-weight="600" text-anchor="start">Hit@10</text>
+<text x="805" y="112" font-size="17" fill="#465e70" font-weight="600" text-anchor="end">MRR@10</text>
+<text x="30" y="149" font-size="19" fill="#102b3d" font-weight="600" text-anchor="start">BM25</text>
+<rect x="260" y="133" width="338.00" height="20" rx="5" fill="#dce5ef"/>
+<rect x="260" y="133" width="265.57" height="20" rx="5" fill="#4267ac"/>
+<text x="613" y="149" font-size="18" fill="#4267ac" font-weight="700" text-anchor="start">11 / 14</text>
+<text x="805" y="149" font-size="19" fill="#102b3d" font-weight="600" text-anchor="end">0.589</text>
+<text x="30" y="191" font-size="19" fill="#102b3d" font-weight="600" text-anchor="start">Character bigrams</text>
+<rect x="260" y="175" width="338.00" height="20" rx="5" fill="#dce5ef"/>
+<rect x="260" y="175" width="96.57" height="20" rx="5" fill="#4267ac"/>
+<text x="613" y="191" font-size="18" fill="#4267ac" font-weight="700" text-anchor="start">4 / 14</text>
+<text x="805" y="191" font-size="19" fill="#102b3d" font-weight="600" text-anchor="end">0.187</text>
+<text x="30" y="233" font-size="19" fill="#102b3d" font-weight="600" text-anchor="start">RRF  1:1</text>
+<rect x="260" y="217" width="338.00" height="20" rx="5" fill="#dce5ef"/>
+<rect x="260" y="217" width="265.57" height="20" rx="5" fill="#4267ac"/>
+<text x="613" y="233" font-size="18" fill="#4267ac" font-weight="700" text-anchor="start">11 / 14</text>
+<text x="805" y="233" font-size="19" fill="#102b3d" font-weight="600" text-anchor="end">0.392</text>
+<text x="30" y="275" font-size="19" fill="#102b3d" font-weight="600" text-anchor="start">RRF  10:1</text>
+<rect x="260" y="259" width="338.00" height="20" rx="5" fill="#dce5ef"/>
+<rect x="260" y="259" width="265.57" height="20" rx="5" fill="#4267ac"/>
+<text x="613" y="275" font-size="18" fill="#4267ac" font-weight="700" text-anchor="start">11 / 14</text>
+<text x="805" y="275" font-size="19" fill="#102b3d" font-weight="600" text-anchor="end">0.595</text>
+<text x="30" y="317" font-size="19" fill="#102b3d" font-weight="600" text-anchor="start">BM25 + glossary</text>
+<rect x="260" y="301" width="338.00" height="20" rx="5" fill="#dce5ef"/>
+<rect x="260" y="301" width="338.00" height="20" rx="5" fill="#007c68"/>
+<text x="613" y="317" font-size="18" fill="#007c68" font-weight="700" text-anchor="start">14 / 14</text>
+<text x="805" y="317" font-size="19" fill="#102b3d" font-weight="600" text-anchor="end">0.740</text>
+<text x="30" y="361" font-size="17" fill="#465e70" font-weight="500" text-anchor="start">The glossary was tuned on these questions. No held-out set.</text>
+</g>
+</svg>
