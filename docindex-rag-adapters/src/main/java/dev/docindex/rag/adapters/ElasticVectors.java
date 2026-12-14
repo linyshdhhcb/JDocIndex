@@ -17,6 +17,7 @@ public final class ElasticVectors extends RemoteVectors {
             require(field.path("dims").asInt() == dimensions && "cosine".equals(field.path("similarity").asText()));
         } catch (JsonEndpoint.Status e) {
             if (e.code != 404) throw e;
+            created = true;
             var field = Map.of("type", "dense_vector", "dims", dimensions, "index", true, "similarity", "cosine");
             var created = call("PUT", "", Map.of("mappings", Map.of("properties", Map.of("vector", field))));
             require(created.path("acknowledged").asBoolean());

@@ -30,6 +30,9 @@ public interface VectorStore {
     /** Ephemeral adapters need a replay of the local snapshot on every open. */
     default boolean persistent() { return true; }
 
+    /** True when opening provisioned a new physical collection. */
+    default boolean createdOnOpen() { return false; }
+
     static String collectionName(String name) {
         if (!name.matches("di_[a-f0-9]{32}")) throw new IllegalArgumentException("invalid physical collection");
         return name;

@@ -9,6 +9,20 @@ import (
 	"testing"
 )
 
+func TestOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(make([]byte, (16<<20)+1))
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Health(context.Background()); err == nil || err.Error() != "response too large" {
+		t.Fatal(err)
+	}
+}
+
 func TestClient(t *testing.T) {
 	const id = "160420e5-dd1c-4eaf-8eb6-069b459062d7"
 	const path = "/v1/jobs/" + id

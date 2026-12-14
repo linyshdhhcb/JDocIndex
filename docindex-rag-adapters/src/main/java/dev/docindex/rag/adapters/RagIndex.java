@@ -90,6 +90,10 @@ public final class RagIndex implements AutoCloseable {
         var profile = read(header, Header.class);
         if (profile.version != 1 || !hash.equals(profile.scopeHash)) throw new IOException("incompatible catalog");
         physical = VectorStore.collectionName(profile.physical);
+        // Mark before provisioning so a crash after remote creation cannot hide an empty replacement.
+        var opening = root.resolve("opening.json");
+        boolean interruptedOpen = Files.exists(opening);
+        write(opening, profile);
         store = Objects.requireNonNull(factory.open(physical, model.dimensions()));
         try (var files = Files.newDirectoryStream(root, "*.source")) {
             for (var file : files) {
@@ -104,6 +108,12 @@ public final class RagIndex implements AutoCloseable {
         if (Files.exists(journal()) && Files.exists(undo())) throw new IOException("ambiguous journal");
         if (pending && recovery == Recovery.ROLLBACK) rollbackPending();
         else recover();
+        if (store.persistent() && (interruptedOpen || store.createdOnOpen()) && !sources.isEmpty()) {
+            System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                    "Replaying local catalog after interrupted open or vector collection creation");
+            rebuild();
+        }
+        Files.delete(opening);
     }
 
     public String collection() { return physical; }

@@ -19,6 +19,7 @@ public final class QdrantVectors extends RemoteVectors {
             require(config.path("size").asInt() == dimensions && "Cosine".equals(config.path("distance").asText()));
         } catch (JsonEndpoint.Status e) {
             if (e.code != 404) throw e;
+            created = true;
             require(call("PUT", "", Map.of("vectors", Map.of("size", dimensions, "distance", "Cosine"))).asBoolean());
         }
     }

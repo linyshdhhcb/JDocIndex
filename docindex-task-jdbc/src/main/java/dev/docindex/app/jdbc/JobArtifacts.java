@@ -45,10 +45,14 @@ public final class JobArtifacts {
 
     public static Path parse(LocalDocumentProcessor processor, InputSnapshot snapshot, Path artifactRoot, Scope scope,
                       Integer maxTokens, Current current) throws IOException, InterruptedException, SQLException {
+        return leased(() -> processor.processSnapshot(snapshot, artifactRoot, scope, maxTokens), current);
+    }
+
+    static <T> T leased(java.util.concurrent.Callable<T> work, Current current)
+            throws IOException, InterruptedException, SQLException {
         // Interrupting this task also stops the supervised native child and its descendants.
         try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
-            var parse = executor.submit(() ->
-                    processor.processSnapshot(snapshot, artifactRoot, scope, maxTokens));
+            var parse = executor.submit(work);
             try {
                 while (true) {
                     try {
@@ -62,7 +66,7 @@ public final class JobArtifacts {
                 if (failure.getCause() instanceof InterruptedException stop) throw stop;
                 if (failure.getCause() instanceof RuntimeException problem) throw problem;
                 if (failure.getCause() instanceof Error error) throw error;
-                throw new IOException("Parser execution failed", failure.getCause());
+                throw new IOException("Leased operation failed", failure.getCause());
             } finally {
                 parse.cancel(true);
             }

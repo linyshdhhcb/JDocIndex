@@ -63,7 +63,11 @@ class Client:
                 except ValueError:
                     code = None
                 raise APIError(response.status, code or "HTTP_ERROR")
-            return json.load(response)
+            limit = 16 * 1024 * 1024
+            data = response.read(limit + 1)
+            if len(data) > limit:
+                raise OSError("response too large")
+            return json.loads(data)
         finally:
             connection.close()
 

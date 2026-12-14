@@ -16,6 +16,7 @@ public final class MilvusVectors extends RemoteVectors {
         var exists = call("collections/has", Map.of()).path("has");
         require(exists.isBoolean());
         if (!exists.booleanValue()) {
+            created = true;
             call("collections/create", Map.of("dimension", dimensions, "metricType", "COSINE",
                     "idType", "VarChar", "primaryFieldName", "id", "vectorFieldName", "vector",
                     "autoID", false, "params", Map.of("max_length", 36, "consistencyLevel", "Strong")));

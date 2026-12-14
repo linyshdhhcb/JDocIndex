@@ -19,6 +19,23 @@ class LiveClient {
 
     public static void main(String[] args) throws Exception {
         int jdk = Runtime.version().feature();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 1);
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(200, 0);
+                exchange.getResponseBody().write(new byte[16 * 1024 * 1024 + 1]);
+            }
+        });
+        server.start();
+        try {
+            var local = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            new DocIndexClient(local, "dummy", "docs").search("pressure", 1);
+            throw new AssertionError("oversized response accepted");
+        } catch (java.io.IOException expected) {
+            if (!expected.toString().contains("response too large")) throw expected;
+        } finally {
+            server.stop(0);
+        }
         var endpoint = URI.create(args[0]);
         String collection = "client" + jdk;
         var client = new DocIndexClient(endpoint, System.getenv("DOCINDEX_HTTP_TOKEN"), collection);

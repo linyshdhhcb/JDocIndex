@@ -10,6 +10,9 @@ import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
 
 abstract class RemoteVectors implements VectorStore {
+    boolean created;
+    @Override public boolean createdOnOpen() { return created; }
+
     final JsonEndpoint endpoint;
     final String name;
 

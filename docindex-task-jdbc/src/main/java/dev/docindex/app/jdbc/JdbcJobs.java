@@ -217,11 +217,15 @@ public final class JdbcJobs {
         if (session != null) tx(c -> require(c, source, Action.JOB_SUBMIT));
         var input = JobArtifacts.capture(snapshots, name, stream);
         var proposed = UUID.randomUUID();
+        var committing = new java.util.concurrent.atomic.AtomicBoolean();
         UUID result;
         try {
-            result = accept(source, request, input, TaskSettings.pipeline(options).version(), proposed);
-        } catch (IllegalArgumentException | SecurityException conflict) {
-            discard(input);
+            result = accept(source, request, input, TaskSettings.pipeline(options).version(), proposed, committing);
+        } catch (SQLException | RuntimeException conflict) {
+            // After commit begins even a driver error can mean the job was durably accepted.
+            if (!committing.get()) {
+                try { discard(input); } catch (IOException cleanup) { conflict.addSuppressed(cleanup); }
+            }
             throw conflict;
         }
         if (!proposed.equals(result)) discard(input);
@@ -238,6 +242,11 @@ public final class JdbcJobs {
     }
 
     UUID accept(String source, String request, InputSnapshot input, String pipeline, UUID id) throws SQLException {
+        return accept(source, request, input, pipeline, id, new java.util.concurrent.atomic.AtomicBoolean());
+    }
+
+    private UUID accept(String source, String request, InputSnapshot input, String pipeline, UUID id,
+                        java.util.concurrent.atomic.AtomicBoolean committing) throws SQLException {
         String hash = input == null ? null : input.sha256();
         String name = input == null ? null : input.originalFileName();
         String ref = input == null ? null : snapshots.relativize(input.path()).toString().replace('\\', '/');
@@ -305,10 +314,11 @@ public final class JdbcJobs {
                         VALUES(?,?,?,?,?,?,?,?,?,?,?)
                         """, id, scope, source, generation, request, input == null ? "DELETED" : "READY",
                             ref, name, input == null ? 0 : input.sizeBytes(), hash, pipeline);
+                    committing.set(true);
                     return id;
                 });
             } catch (SQLException e) {
-                if (attempt >= 2 || !"23505".equals(e.getSQLState())) throw e;
+                if (committing.get() || attempt >= 2 || !"23505".equals(e.getSQLState())) throw e;
             }
         }
     }
@@ -442,7 +452,10 @@ public final class JdbcJobs {
             if (!tx(c -> current(c, t))) return;
             int offset = start;
             var chunks = prepared.chunks().subList(start, Math.min(start + batch, job.total));
-            var vectors = model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList());
+            var vectors = JobArtifacts.leased(
+                    () -> model.embed(chunks.stream().map(DocumentChunk::embeddingInput).toList()),
+                    () -> tx(c -> current(c, t)));
+            if (vectors == null) return;
             var data = new ArrayList<String>();
             var evidence = new ArrayList<String>();
             for (var chunk : chunks) {

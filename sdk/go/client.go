@@ -119,7 +119,15 @@ func request[T any](ctx context.Context, c *Client, method, path string, data an
 		}
 		return value, &APIError{Status: res.StatusCode, Code: failure.ErrorCode}
 	}
-	err = json.NewDecoder(res.Body).Decode(&value)
+	const limit = 16 << 20
+	payloadBytes, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil {
+		return value, err
+	}
+	if len(payloadBytes) > limit {
+		return value, errors.New("response too large")
+	}
+	err = json.Unmarshal(payloadBytes, &value)
 	return value, err
 }
 

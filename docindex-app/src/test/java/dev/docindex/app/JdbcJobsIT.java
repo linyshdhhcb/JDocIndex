@@ -14,6 +14,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcJobsIT {
+    @Test void rollbackCleansOnlyRejectedSnapshot(@TempDir Path root) throws Exception {
+        var db = new JdbcDataSource();
+        db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
+        JDocIndex.migrateJobs(db);
+        var jobs = JDocIndex.jobs(db, root, "tenant", "docs", JDocIndex.Options.defaults(),
+                EmbeddingModel.characterNgrams(128));
+        var file = Files.writeString(root.resolve("sample.txt"), "Pump");
+        var accepted = jobs.submit("first", "one", file);
+        try (var c = db.getConnection(); var stmt = c.createStatement()) {
+            stmt.execute("ALTER TABLE jdi_job_v1 ADD CONSTRAINT fail_second CHECK (src <> 'second')");
+        }
+        assertThrows(java.sql.SQLException.class, () -> jobs.submit("second", "two", file));
+        assertEquals(accepted, jobs.submit("first", "one", file));
+        try (var files = Files.walk(root)) {
+            assertEquals(1, files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().contains("snapshots")).count());
+        }
+    }
+
     @Test void retryBudget(@TempDir Path root) throws Exception {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:file:" + root.resolve("tasks").toAbsolutePath());
@@ -53,6 +72,17 @@ class JdbcJobsIT {
             try {
                 assertTrue(entered.await(20, java.util.concurrent.TimeUnit.SECONDS));
                 assertFalse(second.runNext());
+                try (var c = db.getConnection(); var stmt = c.createStatement()) {
+                    stmt.executeUpdate("UPDATE jdi_job_v1 SET lease_end=CURRENT_TIMESTAMP + INTERVAL '30' SECOND");
+                    long deadline = System.nanoTime() + 10_000_000_000L;
+                    while (true) {
+                        try (var row = stmt.executeQuery("SELECT lease_end > CURRENT_TIMESTAMP + INTERVAL '4' MINUTE FROM jdi_job_v1")) {
+                            if (row.next() && row.getBoolean(1)) break;
+                        }
+                        assertTrue(System.nanoTime() < deadline, "embedding lease was not renewed");
+                        Thread.sleep(100);
+                    }
+                }
                 try (var c = db.getConnection(); var s = c.prepareStatement(
                         "UPDATE jdi_job_v1 SET lease_end=CURRENT_TIMESTAMP - INTERVAL '1' MINUTE WHERE id=?")) {
                     s.setObject(1, id);

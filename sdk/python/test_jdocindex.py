@@ -19,6 +19,9 @@ class ClientTest(unittest.TestCase):
                 self.send_response(400 if error else 200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
+                if self.path == "/health" and len(calls) == 2 and calls[0][1] == "/health":
+                    self.wfile.write(b" " * (16 * 1024 * 1024 + 1))
+                    return
                 self.wfile.write(b'{"errorCode":"INVALID_REQUEST"}' if error else b'{}')
 
             do_POST = do_GET
@@ -32,6 +35,11 @@ class ClientTest(unittest.TestCase):
         Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
         self.client = Client(f"http://127.0.0.1:{server.server_port}", "test")
+
+    def test_budget(self):
+        self.client.health()
+        with self.assertRaisesRegex(OSError, "response too large"):
+            self.client.health()
 
     def test_routes(self):
         c = self.client

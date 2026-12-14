@@ -53,6 +53,11 @@ public final class RemoteLifecycle {
                 }
                 try (var index = RagIndex.open(dir, backend, model, factory)) {
                     require(index.nearest("apple orchard", 5).size() == 2, "reopen");
+                }
+                remote.get().drop();
+                try (var index = RagIndex.open(dir, backend, model, factory)) {
+                    require(remote.get().createdOnOpen(), "replacement collection");
+                    require(index.nearest("apple orchard", 5).size() == 2, "automatic replay");
                     index.put("a", 2, "new content", split);
                     index.delete("b", 2);
                     var hits = remote.get().search(model.embed(List.of("new content")).getFirst(), 5);

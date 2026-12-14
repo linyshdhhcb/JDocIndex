@@ -12,6 +12,9 @@ import java.util.UUID;
 
 /** Dedicated pgvector projection. The host owns the DataSource and provisions the vector extension. */
 public final class PgVectors implements VectorStore {
+    boolean created;
+    @Override public boolean createdOnOpen() { return created; }
+
     private final DataSource db;
     private final String table;
 
@@ -22,6 +25,10 @@ public final class PgVectors implements VectorStore {
         execute(c -> {
             try (var s = c.createStatement()) {
                 s.setQueryTimeout(30);
+                try (var rows = s.executeQuery("SELECT to_regclass('" + table + "') IS NULL")) {
+                    rows.next();
+                    created = rows.getBoolean(1);
+                }
                 s.execute("CREATE TABLE IF NOT EXISTS " + table
                         + " (id uuid PRIMARY KEY, embedding public.vector(" + dimensions + ") NOT NULL)");
             }

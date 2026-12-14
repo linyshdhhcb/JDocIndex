@@ -12,6 +12,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.concurrent.Flow;
 import java.util.UUID;
 
 /** Java 17+ collection-scoped HTTP client. No native parser, database or JVM preview features. */
@@ -171,9 +174,35 @@ public final class DocIndexClient {
             request.header("Content-Type", body instanceof byte[] ? "application/octet-stream" : "application/json");
             payload = HttpRequest.BodyPublishers.ofByteArray(body instanceof byte[] data ? data : JSON.writeValueAsBytes(body));
         }
-        var result = transport.send(request.method(method, payload).build(), HttpResponse.BodyHandlers.ofByteArray());
+        var result = transport.send(request.method(method, payload).build(), info -> bounded());
         if (result.statusCode() / 100 != 2) throw new Failure(result.statusCode());
         return JSON.readTree(result.body());
+    }
+
+    private static HttpResponse.BodySubscriber<byte[]> bounded() {
+        var delegate = HttpResponse.BodySubscribers.ofByteArray();
+        return new HttpResponse.BodySubscriber<>() {
+            private Flow.Subscription subscription;
+            private int remaining = 16 * 1024 * 1024;
+            public java.util.concurrent.CompletionStage<byte[]> getBody() { return delegate.getBody(); }
+            public void onSubscribe(Flow.Subscription s) {
+                subscription = s;
+                delegate.onSubscribe(s);
+            }
+            public void onNext(List<ByteBuffer> data) {
+                for (var part : data) {
+                    if (part.remaining() > remaining) {
+                        subscription.cancel();
+                        delegate.onError(new IOException("response too large"));
+                        return;
+                    }
+                    remaining -= part.remaining();
+                }
+                delegate.onNext(data);
+            }
+            public void onError(Throwable t) { delegate.onError(t); }
+            public void onComplete() { delegate.onComplete(); }
+        };
     }
 
     /** HTTP failure that omits credentials and response contents. */
