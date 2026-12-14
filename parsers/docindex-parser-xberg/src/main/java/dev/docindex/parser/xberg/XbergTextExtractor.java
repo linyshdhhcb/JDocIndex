@@ -92,12 +92,15 @@ public final class XbergTextExtractor {
     public MarkdownExtraction extractWithPageCoverage(Path snapshot, Path tessdata, List<String> languages,
                                                        Path attempt) throws IOException {
         ExtractedDocument document = null;
+        String fallback = null;
         if (tessdata != null && snapshot.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
             // Preserve the text layer when every page is accounted for and no image needs OCR.
             // Empty scans and mixed pages still use the configured local OCR pipeline.
             try {
                 var candidate = extract(snapshot, markdownConfig(null, List.of(), false), true);
                 var pages = XbergPdfPages.map(snapshot, candidate);
+                fallback = pages == null || pages.pages().stream().anyMatch(p -> p.markdownRange() == null)
+                        ? "Missing PDF text coverage" : "Mixed PDF image content";
                 if (attempt != null && pages != null) {
                     var result = PdfRecovery.recover(snapshot, attempt, pages, candidate.content(),
                             XbergDiagnostics.map(candidate, java.util.Optional.empty()), png -> {
@@ -141,9 +144,10 @@ public final class XbergTextExtractor {
                                 && p.markdownRange() != null)
                         && (candidate.images() == null || candidate.images().isEmpty())) {
                     document = candidate;
+                    fallback = null;
                 }
             } catch (EmptyTextException scan) {
-                // A scan without a text layer needs OCR.
+                fallback = "Empty PDF text layer";
             }
         }
         if (document == null) {
@@ -153,7 +157,17 @@ public final class XbergTextExtractor {
                 throw new IOException("PDF Markdown exceeds the 8 MiB content limit");
             }
         }
-        return mapDocument(snapshot, attempt, document);
+        var result = mapDocument(snapshot, attempt, document);
+        if (fallback == null) return result;
+        var diagnostics = result.diagnostics();
+        var warnings = new java.util.ArrayList<>(diagnostics.warnings());
+        if (warnings.size() < ParserDiagnostics.MAX_ENTRIES)
+            warnings.add(new ParserDiagnostics.Warning("xberg-fallback", fallback + ": full PDF OCR",
+                    ParserDiagnostics.Impact.REVIEW, false));
+        return new MarkdownExtraction(result.markdown(), result.pdfPageCoverage(),
+                new ParserDiagnostics(diagnostics.warningCount() + 1, warnings,
+                        diagnostics.ocrFailureCount(), diagnostics.ocrFailures()),
+                result.docxPageHints(), result.pptxSlideCoverage(), result.xlsxSheets(), result.structure());
     }
 
     private static ExtractionConfig markdownConfig(Path tessdata, List<String> languages, boolean scan) {
