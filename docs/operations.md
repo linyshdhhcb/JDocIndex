@@ -30,3 +30,34 @@ FROM jdi_job_v1 j JOIN jdi_catalog_v1 c ON c.scope_id = j.scope_id
 WHERE c.ns = ? AND j.stage IN ('READY','RUNNING','REVIEW_REQUIRED','FAILED')
 GROUP BY j.stage
 ```
+
+## 从已发布文档检索
+
+将下面的 UTF-8 JSON 保存为 `plan.json`，运行 `docindex search --plan plan.json`。CLI 限制为 64 KiB。HTTP 客户端使用相同 JSON 请求 `POST /v1/search/advanced`，同时发送部署要求的授权头。示例只查询来源键为 `pump` 的文档，使用自己的来源键或去掉 `sources` 才能扩大范围。
+
+```json
+{
+  "collection": "docs",
+  "query": "压力",
+  "expansions": ["pressure"],
+  "sources": ["pump"],
+  "minimumGeneration": 1,
+  "limit": 5,
+  "window": 50,
+  "lexical": 1,
+  "vector": 1,
+  "neighbors": 1
+}
+```
+
+检查结果中的 `hit.sourceKey`、`hit.generation`、`trace` 和 `context`。空结果先检查文档是否已发布、来源授权与代际过滤。高级检索会在授权快照上计算各路得分。若只需向量检索，H2 宿主可加载 `docindex-lucene`、`lucene-core` 后设置 `DOCINDEX_LUCENE_DIR`，也可调用 `enableProjections(path)`。每个进程使用独立目录。首次查询需要建图，刷新期间可能回到精确查询。参考[双租户示例](../examples/README.md)。
+
+## PDF 页缓存与数据边界
+
+启用 Xberg 本地 OCR 后，将 `DOCINDEX_PDF_CACHE_DIR` 指向预先建立、仅当前服务账户可写的私有目录。缓存包含明文，每个信任域单独部署，配置磁盘限额和保留期。停写后可清除缓存，后续请求会重做 OCR。变更 PDF、解析配置或图像都会导致对应条目失效。未识别页仍由质量门禁拦截。
+
+## 向量核对和恢复
+
+在独占目录和专属向量集合上先调用 `RagIndex.verifyVectors(false)`，核对缺失、方向异常和孤立向量。该操作会重新计算嵌入，远程模型可能收费。备份后才使用 `verifyVectors(true)`，它会清理孤立点。修复后再次核对，并以实际查询验证来源与代际。
+
+跨库迁移前停写，备份数据库、快照、产物和模型身份。在隔离目标恢复后核对任务状态、配额、撤销和查询结果。当前只验证离线 PostgreSQL 到 H2 迁移。目标库开放写入后，直接切回旧库会丢失新写入。

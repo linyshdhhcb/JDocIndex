@@ -23,3 +23,22 @@
 ## Scope for English readers
 
 The eight linked logs track 52 engineering findings separately from the original issue inventory. Treat the Windows archive as a local development build. Hardware fault recovery, native Linux ARM64 and hosted workflow results remain unverified. Read the [deployment guide](operations.en.md) before enabling optional caches or moving a database.
+
+## 2026-12-14 本地验收
+
+52 项中，39 项通过。范围受限的 10 项为 05、06、11、24、26、31、32、33、35、38。外部条件缺失的 3 项为 08、16、41。合并用例总数与工程问题数不能互换。
+
+- 以 3a639cd 为快照，JDK 25 和 Maven 离线 clean verify 运行 225 项，无失败、错误或跳过。耗时 17 分 09 秒。后续回滚故障、扫描清理和错误查询计划使用定向回归。测试日志有 Log4j 和 SLF4J 缺失日志实现的提示。
+- Windows x64 在 6bccfb7 重新打包，标准包 CLI、SDK 和原生加载负例通过。H2 包验证 JPMS、HTTP、授权撤销、恢复和两次跨进程 OCR。使用一次性测试密钥。未进行正式签名。
+- 以下为 64 维、10 万块、8 线程结果。毫秒列为单客户端 30 次检索的 p95。并发吞吐使用单独的 240 次查询。并行负载下两条链路均未达到历史性能门槛，不能将该结果用作空载基准。
+
+| 运行 | 链路 | 精确 ms | Lucene ms | Lucene QPS | 重叠 |
+|---|---|---:|---:|---:|---:|
+| 与 OCR 等任务并发 | 独立 | 63.71 | 54.92 | 137.5 | 297/300 |
+| 与 OCR 等任务并发 | 任务 | 322.01 | 30.42 | 255.0 | 299/300 |
+| 单独复测 | 独立 | 44.82 | 60.37 | 131.2 | 297/300 |
+| 单独复测 | 任务 | 359.54 | 29.38 | 234.8 | 299/300 |
+| 基线 1ef7d2f 同机复测 | 独立 | 42.47 | 45.03 | 134.4 | 297/300 |
+| 基线 1ef7d2f 同机复测 | 任务 | 267.92 | 28.75 | 216.0 | 297/300 |
+
+基线的独立检索使用宿主权限，新版精确查询使用授权凭据，不能把时间差完全归因于算法。单独复测的独立 Lucene 和任务精确查询 p95 分别比同机旧版高 34.1% 和 34.2%，超出 25% 的对照阈值。两版均慢于早先存档，未降低门槛。
