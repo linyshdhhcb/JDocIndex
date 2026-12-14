@@ -50,7 +50,12 @@ public record XlsxSheet(Reference source, boolean empty, Range body, Table table
 
     /** Raw values are from the stored XML. Formula results are cached by the source workbook. */
     public record Cell(String address, String type, String raw, String display, String format, String formula,
-                       String cachedType, String cachedValue) {
+                       String cachedType, String cachedValue, String calculationStatus, String calculatedValue) {
+        public Cell(String address, String type, String raw, String display, String format, String formula,
+                    String cachedType, String cachedValue) {
+            this(address, type, raw, display, format, formula, cachedType, cachedValue, null, null);
+        }
+
         public Cell {
             Objects.requireNonNull(address);
             Objects.requireNonNull(type);

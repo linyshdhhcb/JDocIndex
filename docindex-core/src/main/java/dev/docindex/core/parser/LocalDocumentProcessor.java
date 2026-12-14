@@ -247,6 +247,11 @@ public final class LocalDocumentProcessor {
         var slides = document.pptxSlideCoverage();
         var sheets = document.xlsxSheets();
         if (!sheets.isEmpty()) {
+            if (sheets.stream().map(XlsxSheet::evidence).filter(Objects::nonNull)
+                    .flatMap(e -> e.cells().stream())
+                    .anyMatch(cell -> cell.formula() != null && !"VERIFIED".equals(cell.calculationStatus()))) {
+                warnings.add("XLSX_FORMULA_UNVERIFIED");
+            }
             if (document.blocks().stream().anyMatch(block -> block.xlsxSheet() == null)) {
                 warnings.add("XLSX_SHEET_RANGES_INCOMPLETE");
             } else if (scope != null) {

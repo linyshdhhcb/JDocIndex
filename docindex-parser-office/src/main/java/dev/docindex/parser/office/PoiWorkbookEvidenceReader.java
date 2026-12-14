@@ -19,11 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Reads source cells in the parser JVM. No formula evaluator or external workbook resolver is installed. */
+/** Reads source cells in the parser JVM. Preserves raw caches alongside independent local arithmetic checks. */
 public final class PoiWorkbookEvidenceReader implements WorkbookEvidenceReader {
     @Override
     public String version() {
-        return "poi-5.4.1-us-cached-v1";
+        return "poi-5.4.1-us-audit-v2";
     }
 
     @Override
@@ -38,6 +38,7 @@ public final class PoiWorkbookEvidenceReader implements WorkbookEvidenceReader {
             if (workbook.getNumberOfSheets() != sheets.size()) {
                 throw new IOException("Excel worksheet inventories differ");
             }
+            var audit = new FormulaAudit(workbook);
             var result = new ArrayList<XlsxSheet>();
             for (int i = 0; i < sheets.size(); i++) {
                 var sheet = sheets.get(i);
@@ -45,7 +46,7 @@ public final class PoiWorkbookEvidenceReader implements WorkbookEvidenceReader {
                 if (sheet.source().position() != i + 1 || !source.getSheetName().equals(sheet.source().name())) {
                     throw new IOException("Excel worksheet order or names differ");
                 }
-                var cells = readCells(source, formatter);
+                var cells = readCells(source, formatter, audit);
                 var merged = source.getMergedRegions().stream().map(CellRangeAddress::formatAsString).toList();
                 boolean aligned = merged.isEmpty() && matches(source, cells, sheet.table(), markdown);
                 var evidence = new XlsxSheet.Evidence(version(), aligned, cells, merged);
@@ -57,7 +58,7 @@ public final class PoiWorkbookEvidenceReader implements WorkbookEvidenceReader {
         }
     }
 
-    private static List<Cell> readCells(XSSFSheet source, DataFormatter formatter) throws IOException {
+    private static List<Cell> readCells(XSSFSheet source, DataFormatter formatter, FormulaAudit audit) throws IOException {
         var cells = new ArrayList<Cell>();
         for (var row : source) {
             for (var value : row) {
@@ -70,10 +71,12 @@ public final class PoiWorkbookEvidenceReader implements WorkbookEvidenceReader {
                 if (raw == null && cell.getCellType() == CellType.STRING) {
                     raw = cell.getStringCellValue();
                 }
+                var check = formula ? audit.check(cell) : null;
                 cells.add(new Cell(cell.getReference(), cell.getCellType().name(), raw,
                         formatter.formatCellValue(cell), cell.getCellStyle().getDataFormatString(),
                         formula ? cell.getCellFormula() : null,
-                        formula ? cell.getCachedFormulaResultType().name() : null, formula ? raw : null));
+                        formula ? cell.getCachedFormulaResultType().name() : null, formula ? raw : null,
+                        formula ? check.status() : null, formula ? check.calculated() : null));
             }
         }
         return cells;

@@ -72,3 +72,9 @@ $env:DOCINDEX_PDF_EXCLUSIONS = python scripts/pdf-exclusions.py ./parsed.json HE
 提交端与 worker 使用相同配置重启后发起新任务，CLI 也可以直接重新 process。标识绑定输入摘要、页码、块编号、UTF-16 区间与原文，改变文件后旧标识不再匹配。清单影响任务版本。标题被排除时同步移除继承的标题路径。原始内容仍在产物中，不能用作脱敏。cleaned.json 中 EXCLUDE 记录和质量报告 REVIEW_PDF_EXCLUSIONS 用于检查实际命中，需要人工批准。整篇没有可索引内容仍失败。
 
 使用装有 PyMuPDF 的 Python 运行 `python scripts/check-pdf-exclusions.py "<classpath>" "<本地语料目录>"`。该测试比较无匹配清单前后的块与出处，并在临时副本添加已知目标。
+
+## Excel 公式核验
+
+安装含 Office 模块的发行包并设置 `DOCINDEX_XLSX_CELLS=true`。Xberg 首先检查缺失和错误缓存，可能在构造工作表证据前停止。进入 POI 后，parsed.json 中的 cachedValue 保留文件值，calculatedValue 为独立计算值，calculationStatus 标记 VERIFIED、STALE、MISSING、ERROR 或 UNSUPPORTED。未通过时 XLSX_FORMULA_UNVERIFIED 阻止发布。未启用 Office 时没有独立重算保护。
+
+在受限环境运行 `java -Xmx512m -cp "lib/*" dev.docindex.parser.office.FormulaAudit input.xlsx derived.xlsx`，成功后单独处理新文件并核对结果。输入上限 50 MiB，输出必须不存在。此操作会重新序列化工作簿，保留原件作为权威来源。仅支持同表数值四则运算、引用、SUM、MIN、MAX、AVERAGE、ROUND、ABS、COUNT 等受限表达式，数值比较允许 2 ULP。最多一万条公式，每条至多 512 字符。遇到外部链接、宏、数组、易变函数或不支持的表达式，整本停止计算，避免间接引用未验证结果。
