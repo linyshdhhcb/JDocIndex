@@ -102,5 +102,31 @@
         "qps": 847.8
       }
     }
+  },
+  "postfix": {
+    "latency": {
+      "ScaleTest.exact_p50_ms": 9.06,
+      "ScaleTest.exact_p95_ms": 16.2,
+      "ScaleTest.ann_p50_ms": 10.04,
+      "ScaleTest.ann_p95_ms": 15.12,
+      "ScaleTest.concurrent_p95_ms": 18.76,
+      "TaskScaleTest.exact_p50_ms": 65.06,
+      "TaskScaleTest.exact_p95_ms": 81.76,
+      "TaskScaleTest.ann_p50_ms": 7.68,
+      "TaskScaleTest.ann_p95_ms": 9.7,
+      "TaskScaleTest.concurrent_p95_ms": 12.34
+    },
+    "quality": {
+      "ScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 615.2
+      },
+      "TaskScaleTest": {
+        "hits": 297,
+        "requested": 300,
+        "qps": 965.7
+      }
+    }
   }
 }
