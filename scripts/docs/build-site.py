@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 import markdown
+import re
 
 root = Path(__file__).resolve().parents[2]
 os.chdir(root)
@@ -45,6 +46,11 @@ field.addEventListener('input',()=>{
 """
 
 
+def slugify_unicode(value, separator):
+    # Keep Unicode letters and repeated spaces left after punctuation removal.
+    return re.sub(r"[^\w -]", "", value.lower()).replace(" ", separator)
+
+
 def target(name):
     return "index.html" if name == "README.md" else name[:-3] + ".html"
 
@@ -54,12 +60,16 @@ for name in pages:
     dest = out / target(name)
     dest.parent.mkdir(exist_ok=True, parents=True)
     base = "../" * (len(path.parts) - 1)
-    rendered = markdown.markdown(path.read_text("utf8").replace('<div align="center">', '<div align="center" markdown="1">'), extensions=["fenced_code", "tables", "toc", "md_in_html"])
+    source = path.read_text("utf8").replace('<div align="center">', '<div align="center" markdown="1">')
+    rendered = markdown.markdown(source, extensions=["fenced_code", "tables", "toc", "md_in_html"],
+                                 extension_configs={"toc": {"slugify": slugify_unicode}})
     soup = BeautifulSoup(rendered, "html.parser")
     title = (soup.h1.get_text(strip=True) if soup.h1 else "") or name
     for tag in soup.select("a[href],img[src]"):
         attr = "src" if tag.name == "img" else "href"
         url = urlsplit(tag[attr])
+        if not url.path and url.fragment and not url.netloc and not url.scheme and not soup.find(id=url.fragment):
+            raise ValueError((name, url.fragment))
         if url.scheme or url.netloc or not url.path:
             continue
         local = posixpath.normpath(str(path.parent.as_posix()) + "/" + url.path)
