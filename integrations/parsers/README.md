@@ -111,3 +111,7 @@ pdf-tables 也处理未检出表格的水平文本页。按居中独立标题或
 此模式限 PDF。先提取各页文本和表格证据，只光栅化空文本页，在原页号回填 OCR 结果并重新计算 UTF-16 范围。非空页不重写，不推断部分缺字。恢复成功仍要复核。未恢复保留失败证据，禁止发布。进程失败时仍由任务重试，不跨进程持久化中间页。
 
 使用上述 Python 运行 `integrations/parsers/check_recovery.py "运行时类路径" [语料目录]`，类路径需包含完整发行包依赖、PostgreSQL 驱动和 H2 2.4.240。默认使用临时 H2。另可在独立临时 PostgreSQL 库设置 JDI_PDF_POSTGRES=true 和 DOCINDEX_TEST_JDBC_URL、DOCINDEX_TEST_JDBC_USER、DOCINDEX_TEST_JDBC_PASSWORD。此验收将执行迁移并写入样例，禁止连接业务数据库。另用 `--blank` 替换目录验证失败路径。只有内置合成样例会自动复核，语料目录仅执行 process。
+
+### 跨页表格回归
+
+在 pdf-tables 环境下运行 `python check_tables.py <classpath> <GDPval目录> <WARN报告.pdf>`。最后一项使用 [pdfplumber 固定版本的 WARN 报告](https://github.com/jsvine/pdfplumber/blob/af4c1b149d736e876197c345a6b0378d17b3d189/tests/pdfs/WARN-Report-for-7-1-2015-to-03-25-2016.pdf)，仅本地下载。脚本校验文件摘要、首尾行第六列的人工核对值和出处页。第 16 页不能沿用前表表头。跨页对应属于启发式证据，保留人工复核。

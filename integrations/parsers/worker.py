@@ -522,6 +522,22 @@ def ruled_grid(page):
     return rows, cols, cells
 
 
+def row_signature(cells, row, cols):
+    import re
+    signature = []
+    for col in range(cols):
+        bottom, end, value = cells.get((row, col), (0, 0, ""))
+        if bottom != row + 1 or end != col + 1 or not value:
+            return None
+        if re.fullmatch(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}", value):
+            signature.append("date")
+        elif re.fullmatch(r"[+-]?[\d,]+(?:\.\d+)?%?", value):
+            signature.append("number")
+        else:
+            signature.append("text")
+    return tuple(signature)
+
+
 def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
     if fallback:
         rows, cols, rectangles = fallback
@@ -573,9 +589,15 @@ def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
         if all(labels):
             headers, depth = labels, 2
     key = f"P{page_number}T{index}"
-    continued = (previous and previous["bottom"] and ys[0] <= bounds.height * .2 and all(headers)
-                 and previous["headers"] == headers and len(previous["xs"]) == len(xs)
-                 and all(abs(a - b) <= 2 for a, b in zip(previous["xs"], xs)))
+    aligned = (previous and previous["bottom"] and ys[0] <= bounds.height * .2
+               and len(previous["xs"]) == len(xs)
+               and all(abs(a - b) <= 2 for a, b in zip(previous["xs"], xs)))
+    continued = aligned and all(headers) and previous["headers"] == headers
+    # A headerless continuation needs both tight geometry and repeated typed data.
+    if aligned and not continued and previous.get("signature") and ys[0] <= bounds.height * .1:
+        if (all(abs(a - b) <= .75 for a, b in zip(previous["xs"], xs))
+                and all(row_signature(cells, r, cols) == previous["signature"] for r in range(2))):
+            continued, headers, depth = True, previous["headers"], 0
     origin = previous["origin"] if continued else key
     evidence = [f"Table {key} ({rows} x {cols})" + (f" continued from {origin}" if continued else "")]
     for (r, c), (end_row, end_col, value) in cells.items():
@@ -584,7 +606,16 @@ def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
             span += f":R{end_row}C{end_col}"
         label = " / ".join(headers[c:end_col]) if r >= depth else ""
         evidence.append(f"{origin} {span}" + (f" [{label}]" if label else "") + " = " + value)
-    return evidence, dict(origin=origin, bottom=ys[-1] >= bounds.height * .8, headers=headers, xs=xs)
+    signature = None
+    if rows - depth >= 3 and all(headers) and ys[-1] >= bounds.height * .9:
+        from collections import Counter
+        count = min(5, rows - depth)
+        common, frequency = Counter(row_signature(cells, r, cols)
+                                    for r in range(rows - count, rows)).most_common(1)[0]
+        if common and frequency >= 3 and common.count("text") <= cols - 2 and "text" in common:
+            signature = common
+    return evidence, dict(origin=origin, bottom=ys[-1] >= bounds.height * .8, headers=headers, xs=xs,
+                          signature=signature)
 
 
 def column_text(page):

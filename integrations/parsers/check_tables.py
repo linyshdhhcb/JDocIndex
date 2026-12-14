@@ -60,6 +60,22 @@ if __name__ == "__main__":
             value = "P2T1 R3C3 [Cost] = 201" if changed else "P1T1 R3C3 [Sales] = 201"
             assert any(value in c["text"] and any(r["pdfPage"] == 2 for r in c["sourceRanges"]) for c in chunks)
             print("header changed", changed, "passed", flush=True)
+    if len(sys.argv) > 3:
+        # The California WARN report starts a different nine-column summary on page 16.
+        source = Path(sys.argv[3])
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == "f52f80bd057313c8abec2e854c65c4d96658e72744c836e81d3048d8a5861046"
+        report, chunks, text = extract(source)
+        assert report["conclusion"] == "REVIEW_REQUIRED"
+        assert text.count("continued from P1T1") == 14
+        assert "Table P16T1 (8 x 9) continued" not in text
+        pairs = [(65, 78), (202, 100), (63, 143), (18, 37), (23, 109), (70, 106), (35, 101),
+                 (44, 265), (76, 102), (218, 125), (34, 15), (25, 111), (326, 4), (193, 2)]
+        for page, pair in enumerate(pairs, 2):
+            for row, number in zip((1, 38 if page == 15 else 43), pair):
+                value = f"P1T1 R{row}C6 [No Of .] = {number}"
+                assert any(re.search(re.escape(value) + r"(?!\d)", c["text"])
+                           and any(r["pdfPage"] == page for r in c["sourceRanges"]) for c in chunks), (page, row)
+        print("WARN 14 continuations, 28 values and page 16 boundary passed", flush=True)
     if len(sys.argv) > 2:
         for source in Path(sys.argv[2]).rglob("*.pdf"):
             with pymupdf.open(source) as pdf:
