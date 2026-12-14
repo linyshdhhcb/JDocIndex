@@ -33,8 +33,8 @@ Context7 在项目配置中可选且默认关闭。需要文档检索时，可�
 
 | 条件 | 执行与产物 |
 | --- | --- |
-| 改 Agent、Hooks 或准备工具 | `python scripts/check-harness.py`。检查 TOML、角色、技能、文档引用，并执行 SessionStart 命令 |
-| 检查开发机器 | `pwsh -NoProfile -File scripts/doctor.ps1`。JDK 25 和构建入口齐备后可加 `-RequireBuild` |
+| 改 Agent、Hooks 或准备工具 | `python scripts/check/check-harness.py`。检查 TOML、角色、技能、文档引用，并执行 SessionStart 命令 |
+| 检查开发机器 | `pwsh -NoProfile -File scripts/dev/doctor.ps1`。JDK 25 和构建入口齐备后可加 `-RequireBuild` |
 | P0 提供 Maven 构建后 | Windows 执行 `.\mvnw.cmd -B verify`，Linux 执行 `./mvnw -B verify` |
 | 改依赖、构建或分发 | 保存 `help:effective-pom`、完整 `dependency:tree`、无 Spring 检查与普通 Java consumer 输出 |
 | 改关键运行路径 | 运行蓝图 §21、§23 对应的真实组件验收，记录固定版本、平台、命令、退出码和证据 |

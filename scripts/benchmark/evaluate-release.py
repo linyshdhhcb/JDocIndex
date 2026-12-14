@@ -12,8 +12,8 @@ import uuid
 
 import psutil
 
-ROOT = Path(__file__).resolve().parents[1]
-CASES = json.loads((ROOT / "evaluation/cases.json").read_text(encoding="utf8"))
+ROOT = Path(__file__).resolve().parents[2]
+CASES = json.loads((ROOT / "benchmarks/evaluation/cases.json").read_text(encoding="utf8"))
 DATA = Path(os.environ["DOCINDEX_DATA_DIR"]).resolve()
 TOKEN = os.environ["DOCINDEX_HTTP_TOKEN"]
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))

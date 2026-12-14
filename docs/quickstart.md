@@ -21,7 +21,7 @@ Use Linux containers on x86-64, Docker Compose v2 with `--wait` and Python 3.9+.
 ```bash
 git clone https://github.com/linyshdhhcb/JDocIndex.git
 cd JDocIndex
-python scripts/demo.py
+python scripts/quickstart/demo.py
 ```
 
 如果 Python 3 的命令名是 `python3`，请相应替换。脚本创建独立项目，随机分配回环端口，提交内置样例，检查质量报告并批准发布。正常结束时清理临时容器和卷，包括模型缓存。
@@ -83,7 +83,7 @@ From the source root, use the full platform package, JDK 25, PostgreSQL 17 with 
 
 ```powershell
 ollama show all-minilm:22m
-python scripts/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
+python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
 ```
 
 若找不到模型，检查 Ollama 服务进程的 `OLLAMA_MODELS` 目录和 `DOCINDEX_DEMO_OLLAMA_PORT`。模型确实缺失时执行 `ollama pull all-minilm:22m`。预期命中与 Compose 示例相同。

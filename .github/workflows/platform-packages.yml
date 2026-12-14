@@ -48,11 +48,11 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          python scripts/test-platform-host.py
+          python scripts/release/test-platform-host.py
           flags=()
           if [[ "$TARGET" == linux-* ]]; then flags+=(--bundle-onnx); fi
-          python scripts/package-release.py --platform "$TARGET" "${flags[@]}"
-          python scripts/check-platform.py "$TARGET"
+          python scripts/release/package-release.py --platform "$TARGET" "${flags[@]}"
+          python scripts/release/check-platform.py "$TARGET"
       - uses: actions/upload-artifact@v4
         with:
           name: JDocIndex-${{ matrix.target }}

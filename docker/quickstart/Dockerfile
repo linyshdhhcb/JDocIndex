@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     /usr/share/maven/bin/mvn -B -ntp -Poffice,pdf-evidence -Dmaven.test.skip=true package \
       org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list \
       -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true && \
-    python3 scripts/package-release.py && \
+    python3 scripts/release/package-release.py && \
     python3 -m zipfile -e .build/release/JDocIndex-*.zip /tmp && mv /tmp/JDocIndex-* /release
 
 FROM python:3.12-slim AS native

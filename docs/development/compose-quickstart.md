@@ -79,4 +79,4 @@ docker compose -f compose.quickstart.yaml up -d --wait
 | HTTP 401 | 从当前项目的 app 容器重新获取令牌，确认 Authorization 使用 Bearer。 |
 | API 可访问但无法检索 | 核对 worker 日志和任务状态。只有已发布的版本能参与检索。 |
 
-此配置用于单机开发体验。远程部署需要另行配置访问控制和传输加密。维护者可运行 `python scripts/check-quickstart.py`，在随机项目和端口上验证启动、鉴权、发布、重建、检索，并清理该测试项目。
+此配置用于单机开发体验。远程部署需要另行配置访问控制和传输加密。维护者可运行 `python scripts/quickstart/check-quickstart.py`，在随机项目和端口上验证启动、鉴权、发布、重建、检索，并清理该测试项目。

@@ -64,13 +64,13 @@ VectorStore.Factory elastic = (n, d) -> new ElasticVectors(endpoint, n, d);
 
 Supply a root URL and a service-specific key. Payloads contain IDs and vectors. Back up the catalog with its projection. Use a fresh directory and scope when changing deployments. The service lifecycle test creates and removes a unique disposable physical collection. Never run acceptance against production.
 
-真实服务验收待执行 / Pending real-service runs. Use [Compose](../../scripts/rag-services.yaml) and [CI](../../.github/workflows/rag-services.yml). Example for a disposable local instance from the repository root:
+真实服务验收待执行 / Pending real-service runs. Use [Compose](../../scripts/check/rag-services.yaml) and [CI](../../.github/workflows/rag-services.yml). Example for a disposable local instance from the repository root:
 
 ```sh
-docker compose -p jdi-rag-tests -f scripts/rag-services.yaml up -d qdrant
+docker compose -p jdi-rag-tests -f scripts/check/rag-services.yaml up -d qdrant
 export DOCINDEX_TEST_STORE=qdrant DOCINDEX_TEST_STORE_URL=http://127.0.0.1:16333
 ./mvnw -pl modules/docindex-rag-adapters -am verify
-docker compose -p jdi-rag-tests -f scripts/rag-services.yaml down -v
+docker compose -p jdi-rag-tests -f scripts/check/rag-services.yaml down -v
 ```
 
 Other service/port pairs are milvus/19531 and elastic/19200. Wait for readiness as in CI. ProtocolTest injects failures only. RemoteStoreIT must run without skipping for each backend.
@@ -162,16 +162,16 @@ Dify 1.21.0 API、PostgreSQL 16 和 Redis 7 的独立 Docker 实例已通过外�
 
 ## 真实后端验收 / Service gates
 
-在有 Linux Docker 引擎、Compose、Python 和 JDK 25 的主机上，从仓库根目录执行 `python scripts/check-vector-services.py`，默认优先使用已有 Maven。只跑一个后端可加 `--store qdrant`、`--store milvus` 或 `--store elastic`。使用独立随机 Compose 项目，结束后只清理该项目和临时卷。验收期间不要同时在同一工作区运行其他 Maven 测试。
+在有 Linux Docker 引擎、Compose、Python 和 JDK 25 的主机上，从仓库根目录执行 `python scripts/check/check-vector-services.py`，默认优先使用已有 Maven。只跑一个后端可加 `--store qdrant`、`--store milvus` 或 `--store elastic`。使用独立随机 Compose 项目，结束后只清理该项目和临时卷。验收期间不要同时在同一工作区运行其他 Maven 测试。
 
-[The runner](../../scripts/check-vector-services.py) checks each disposable backend sequentially, waits for readiness, runs RemoteStoreIT, rejects missing or skipped results and removes its isolated Compose project. Use --wrapper to force the project wrapper. --validate checks configuration only. CI runs each service in its own checkout. Do not point these checks at a production Docker engine.
+[The runner](../../scripts/check/check-vector-services.py) checks each disposable backend sequentially, waits for readiness, runs RemoteStoreIT, rejects missing or skipped results and removes its isolated Compose project. Use --wrapper to force the project wrapper. --validate checks configuration only. CI runs each service in its own checkout. Do not point these checks at a production Docker engine.
 
 ## Dify 数据集对照 / Dify dataset comparison
 
 本地 Docker Desktop、JDK 25 和已构建的 Windows ZIP 可运行：
 
 ```powershell
-python scripts/check-platform.py windows-x64 --dify-instance
+python scripts/release/check-platform.py windows-x64 --dify-instance
 ```
 
 仅在可信的本地测试机使用。脚本启动发行包样本，创建随机 Compose 项目和凭据，启动 PostgreSQL 16、Redis 7、Dify API 1.21.0，初始化账号，注册接口和数据集，核对控制台和通用 API 检索结果，最后删除临时项目和卷。容器通过 host.docker.internal 访问宿主回环服务。默认使用 redis:7-alpine，可用 JDI_REDIS_IMAGE 指定可信缓存镜像。无需提供生产凭据。
@@ -203,7 +203,7 @@ The service runner selects JDK 25 for child processes without changing system se
 ## 使用本地发行包验收 / Test a local ZIP
 
 ```powershell
-python scripts/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
+python scripts/check/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
 ```
 
 此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
@@ -226,11 +226,11 @@ Milvus 2.5.4 passed the same gate in standalone mode with embedded etcd and loca
 
 Linux x64 的发行包需带 ONNX 或由宿主提供动态库。已在 Docker Desktop 的 WSL2 Linux 内核、Debian glibc 2.36 上断网实跑，使用实际 JAR 与校验锁检查精简结果。
 
-Build with `python scripts/package-release.py --platform linux-x64 --bundle-onnx`. On the target Linux host run `python scripts/check-platform.py linux-x64` from the build checkout. The runtime inventory must point to the original Xberg JAR on that host. The native checks passed with JDK 25.0.5.1. ARM64 and macOS require their own runners.
+Build with `python scripts/release/package-release.py --platform linux-x64 --bundle-onnx`. On the target Linux host run `python scripts/release/check-platform.py linux-x64` from the build checkout. The runtime inventory must point to the original Xberg JAR on that host. The native checks passed with JDK 25.0.5.1. ARM64 and macOS require their own runners.
 
 ### Milvus cluster recovery
 
-运行 `python scripts/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
+运行 `python scripts/check/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
 
 The single-host distributed gate verifies the real release contract, individual query node loss and simultaneous process termination followed by recovery from persistent volumes. The cold read timer starts after readiness. It does not simulate physical power loss, multi-host network partitions, storage loss or quorum failover. Kafka, etcd and object storage each run a single instance.
 
@@ -270,10 +270,10 @@ The public knowledge ID is a route alias. Only the bearer credential selects the
 
 ## SiliconFlow live check
 
-`scripts/SiliconFlowCheck.java` 使用 JDK 25 和发行包 lib/*。只在允许计费与外发合成文本时执行。交互输入密钥或使用 SILICONFLOW_API_KEY，避免把密钥直接放进命令行。验收使用 https://api.siliconflow.cn/v1/，英文问题和两条合成候选。Qwen/Qwen3-VL-Embedding-8B 返回 4096 维，相关与无关余弦相似度分别为 0.66301、0.46303。Qwen/Qwen3-VL-Reranker-8B 得分 0.57067、0.00060。
+`scripts/check/SiliconFlowCheck.java` 使用 JDK 25 和发行包 lib/*。只在允许计费与外发合成文本时执行。交互输入密钥或使用 SILICONFLOW_API_KEY，避免把密钥直接放进命令行。验收使用 https://api.siliconflow.cn/v1/，英文问题和两条合成候选。Qwen/Qwen3-VL-Embedding-8B 返回 4096 维，相关与无关余弦相似度分别为 0.66301、0.46303。Qwen/Qwen3-VL-Reranker-8B 得分 0.57067、0.00060。
 
 Run only with billing authorization. Use the release library directory and JDK 25. The live gate checks vector shape, candidate order and relevance, with no local business documents. This is an interoperability check, not a corpus quality benchmark.
 
 ```sh
-java --enable-preview --source 25 -cp "lib/*" /path/to/scripts/SiliconFlowCheck.java
+java --enable-preview --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
 ```

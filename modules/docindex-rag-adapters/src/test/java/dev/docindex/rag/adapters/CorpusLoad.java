@@ -46,7 +46,7 @@ public final class CorpusLoad {
                 for (var doc : docs.entrySet()) index.put(doc.getKey(), 1, doc.getValue(), Splitters.structured(384));
                 System.out.println("docs=" + docs.size() + " passages=" + index.stats().passages());
                 var translations = new HashMap<String, String>();
-                for (String row : Files.readAllLines(Path.of("evaluation/technical-terms.tsv"))) {
+                for (String row : Files.readAllLines(Path.of("benchmarks/evaluation/technical-terms.tsv"))) {
                     var pair = row.split("\t", 2);
                     translations.put(pair[0], pair[1]);
                 }

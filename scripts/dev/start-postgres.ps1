@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
-$projectRoot = Split-Path -Parent $PSScriptRoot
+$projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $composeFile = Join-Path $projectRoot 'compose.yaml'
 $passwordDirectory = Join-Path $projectRoot '.local'
 $passwordFile = Join-Path $passwordDirectory 'postgres-password'

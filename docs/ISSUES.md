@@ -38,7 +38,7 @@
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，指定 ZIP 和独立摘要的 Windows 原生验收已通过，尚无已核实的公开 Release。 | 🔴 P0 | 否 |
 | 05 | 能否提供 Docker Compose 一键启动？ | 已提供[一键启动](development/compose-quickstart.md)命令，自动准备模型、迁移数据库并启动 API 和 worker。Docker Desktop Linux x64 容器已实测启动、复核、发布、重建与检索。 | 🔴 P0 | 是 |
 | 06 | Linux 环境启动出现 NATIVE_LOAD_FAILED | [Linux 运行手册](development/p4-release.md)的内置 ONNX 发行包在 Linux x64、glibc 2.36、JDK 25 的断网 Docker 容器内通过 check-host 和实际文档处理。仅覆盖 WSL2 Linux x64，不包含 ARM64 或 musl。 | 🔴 P0 | 是 |
-| 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
+| 07 | 为什么发行包接近 300 MB？ | [分平台打包](guide.md#构建独立发行包)已将 311.23 MB 的完整版缩减至 73.29–80.69 MB。四个精简包均通过[文件与哈希校验](../scripts/release/check-platform.py)，Windows x64 还通过了 CLI、SDK 和异常测试。Linux 实测大小不含 ONNX Runtime。 | 🟠 P1 | 是 |
 | 08 | 能否支持 macOS Apple Silicon？ | 已核对 Mach-O ARM64 文件与上游一致，最低 macOS 15，需原生 ARM64 JDK 25。包内提供[离线自检](development/p4-release.md#解压后首次运行)，待核实 [Apple Silicon 验收报告](../.github/workflows/platform-packages.yml)。 | 🟠 P1 | 否 |
 | 09 | 能否支持 Linux ARM64、国产服务器？ | 已核对 Linux x64、ARM64 的 ELF 架构与索引指纹。要求 glibc 2.28+ 和对应架构的 ONNX Runtime。可运行 `python3 check-host.py` 检查目标机，尚无 ARM64 实机报告。暂不支持 LoongArch、SW64。 | 🟠 P1 | 否 |
 | 10 | 内网环境如何一次性准备所有依赖和模型？ | [内网包](development/offline-kit.md)已在 Linux amd64 实测导出、删除临时镜像、导入、禁止拉取启动、提交、复核、发布及重建后检索。ARM64 另见 #09。 | 🟠 P1 | 是 |
@@ -56,7 +56,7 @@
 | 17 | 引入后与项目已有 Jackson、POI 版本冲突怎么办？ | 提供 [Maven BOM](../modules/docindex-bom/pom.xml)、[宿主示例](../examples/maven-host/pom.xml)和[冲突排查步骤](development/p4-release.md#排查-jackson-与-poi-冲突)。已复现 Jackson Core、POI、Commons IO 三种冲突，验证版本对齐和独立 CLI。发行包附带依赖检查脚本。 | 🟠 P1 | 是 |
 | 18 | SDK 能否提供处理进度和事件回调？ | [SDK 进度订阅](development/p4-release.md#订阅索引进度)支持状态、阶段、分块进度和错误码回调。已验证跨 JVM 发布 65 个分块、复核、停止订阅和异常隔离。按间隔读取已提交快照，短暂变化可能合并。[示例](../examples/consumer/Consumer.java) | 🟠 P1 | 是 |
 | 19 | 有没有 OpenAPI、Swagger 和其他语言 SDK？ | 已提供 [OpenAPI 3.0.3](../modules/docindex-task-sdk/src/main/resources/http/openapi.json)、[离线 Swagger UI](development/p4-release.md#回环-http-示例)和 [Python、Go 客户端](development/p4-release.md#python-和-go-客户端)。两套客户端覆盖 9 个接口，已用真实服务验证跨语言提交、复核、检索和删除。 | 🟠 P1 | 是 |
-| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。[容器端口转发验收](../scripts/check-quickstart.py)通过，宿主机经随机回环端口完成鉴权、提交、复核和重建后检索。 | 🔴 P0 | 是 |
+| 20 | Docker 映射了端口，为什么外部无法访问 API？ | [Compose 配置](../compose.quickstart.yaml)在容器内监听 `0.0.0.0`，仅向宿主机发布 `127.0.0.1:8080`，默认不开放远程访问。[容器端口转发验收](../scripts/quickstart/check-quickstart.py)通过，宿主机经随机回环端口完成鉴权、提交、复核和重建后检索。 | 🔴 P0 | 是 |
 
 ## 文档解析与准确率
 

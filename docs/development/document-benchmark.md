@@ -5,7 +5,7 @@ Windows 11 x64，JDK 25，H2 2.4.240 文件模式，WRITE_DELAY=0，单写线程
 在仓库根目录，以 docindex-rag、docindex-rag-adapters 及 H2 驱动所在的 classpath 运行。脚本创建独立临时库，子 JVM 写完 5 万份后强制退出，第二个子 JVM 重开并从第一份幂等重放。结束时删除该临时库。至少预留 10 GiB 可用临时盘空间。
 
 ```powershell
-javac -cp "$cp" -d .build/bench45 scripts/DocumentIngestBenchmark.java
+javac -cp "$cp" -d .build/bench45 scripts/benchmark/DocumentIngestBenchmark.java
 java -cp "$cp;.build/bench45" DocumentIngestBenchmark
 ```
 

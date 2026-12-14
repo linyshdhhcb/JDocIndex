@@ -4,7 +4,7 @@
 
 ## 样例和验收方法
 
-26 份主样例和一个编码变体均为本项目构造的合成测试件，沿用项目测试用途，无外部客户文档或独立转授权声明。旧英文扫描和倾斜件由栅格化、模糊和旋转模拟，中文图片同源转码，未覆盖真实手机拍摄环境。输入、哈希、关键值、预期顺序、出处级别、问题在仓库 evaluation/cases.json 中。首次运行前冻结。第二轮更正了重排 PPTX 的标注，源文件 presentation.xml 中关系顺序为 rId9、rId7、rId8，对应部件 3、1、2。公式、双栏、倾斜 PDF 移至原生测试目录，文件名分别改为 p4-formula.pdf、p4-columns.pdf、p4-skew.pdf，字节哈希不变。
+26 份主样例和一个编码变体均为本项目构造的合成测试件，沿用项目测试用途，无外部客户文档或独立转授权声明。旧英文扫描和倾斜件由栅格化、模糊和旋转模拟，中文图片同源转码，未覆盖真实手机拍摄环境。输入、哈希、关键值、预期顺序、出处级别、问题在仓库 benchmarks/evaluation/cases.json 中。首次运行前冻结。第二轮更正了重排 PPTX 的标注，源文件 presentation.xml 中关系顺序为 rId9、rId7、rId8，对应部件 3、1、2。公式、双栏、倾斜 PDF 移至原生测试目录，文件名分别改为 p4-formula.pdf、p4-columns.pdf、p4-skew.pdf，字节哈希不变。
 
 | 指标 | 目标 | 实测 |
 | --- | --- | --- |
@@ -44,8 +44,8 @@
 3. 执行评分，保留产物目录直到核对完成。不要在生产实例上执行评测。
 
 ```text
-python scripts/evaluate-release.py --pid PID --temp TEMP_DIR --output .build/eval
-python scripts/score-release.py .build/eval DATA_DIR
+python scripts/benchmark/evaluate-release.py --pid PID --temp TEMP_DIR --output .build/eval
+python scripts/benchmark/score-release.py .build/eval DATA_DIR
 ```
 
 Ollama 返回的 all-minilm:22m 许可为 Apache-2.0，摘要见 p4-results.json。OCR 使用 tessdata_fast 4.1.0，chi_sim 与 eng 的 SHA-256 分别为 a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730 和 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2。模型需单独准备并核对来源及许可。发行包不附模型或数据库。依赖版本和 SHA-256 见 distribution/runtime.lock 及包内 dependencies.tsv。原始 Xberg 第三方通知在 licenses 下。JDocIndex 自有代码采用 MIT 许可证，完整条款见发行包根目录的 LICENSE。

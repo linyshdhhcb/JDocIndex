@@ -13,7 +13,7 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TARGETS = {
     "windows-x64": ("Windows", "x86_64", "windows-x86_64/xberg_ffi.dll"),
     "macos-arm64": ("Darwin", "aarch64", "macos-arm64/libxberg_ffi.dylib"),
@@ -158,7 +158,7 @@ def smoke(home, target, dify_instance):
     for folder in ["cli", "sdk-test"]:
         doc, = (home / folder).rglob("document.md")
         require("001.50 bar" in doc.read_text(encoding="utf8"), "Missing pressure in " + folder)
-    run(sys.executable, str(ROOT / "scripts/check-native.py"), str(home))
+    run(sys.executable, str(ROOT / "scripts/release/check-native.py"), str(home))
 
 
 if __name__ == "__main__":

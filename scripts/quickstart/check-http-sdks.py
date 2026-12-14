@@ -60,7 +60,7 @@ def main():
         print("Python SDK: auth, idempotency, verified review, publication and search passed", flush=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "DOCINDEX_"))}
         env.update(GOPROXY="off", GOTOOLCHAIN="local", GOWORK="off", DOCINDEX_HTTP_TOKEN=token)
-        subprocess.run(["go", "run", str(demo.ROOT / "scripts/check-http-go.go"), str(port), job_id],
+        subprocess.run(["go", "run", str(demo.ROOT / "scripts/quickstart/check-http-go.go"), str(port), job_id],
                        cwd=sdk / "go", env=env, timeout=150, check=True)
         if client.search(name, "pressure"):
             raise RuntimeError("Python still sees the deleted sample")

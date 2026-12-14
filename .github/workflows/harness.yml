@@ -19,7 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate Codex setup
-        run: python scripts/check-harness.py
+        run: python scripts/check/check-harness.py
       - uses: actions/setup-java@v6
         with:
           distribution: oracle
@@ -33,7 +33,7 @@ jobs:
       - name: Start PostgreSQL and pgvector
         if: runner.os == 'Linux'
         shell: pwsh
-        run: ./scripts/start-postgres.ps1
+        run: ./scripts/dev/start-postgres.ps1
       - name: Verify Java build and index lifecycle
         shell: pwsh
         run: |
@@ -44,7 +44,7 @@ jobs:
               (Join-Path (Get-Location) '.local/postgres-password')
             )
           }
-          ./scripts/verify-p0a.ps1
+          ./scripts/dev/verify-p0a.ps1
       - name: Verify standalone release and Linux container
         if: runner.os == 'Linux'
         shell: bash
@@ -56,17 +56,17 @@ jobs:
           ./mvnw -B -ntp -f examples/maven-host/pom.xml compile \
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
             -Dmdep.outputFile=target/host.cp -DincludeScope=runtime
-          python scripts/check-maven-host.py
+          python scripts/check/check-maven-host.py
           ./mvnw -B -ntp -f integrations/ai-retrievers/pom.xml test-compile \
             org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
             -Dmdep.outputFile=target/host.cp -DincludeScope=test
           (cd integrations/ai-retrievers && java --enable-preview \
             -cp "target/classes:target/test-classes:$(cat target/host.cp)" dev.docindex.integration.FrameworkIT)
-          python scripts/package-release.py
+          python scripts/release/package-release.py
           cd .build/release
           unzip -q JDocIndex-*.zip
           cd JDocIndex-*/
-          python ../../../scripts/check-native.py .
+          python ../../../scripts/release/check-native.py .
           sha256sum -c SHA256SUMS
           javac --enable-preview --release 25 -encoding UTF-8 -cp 'lib/*' -d classes examples/consumer/Consumer.java
           java --enable-preview --enable-native-access=ALL-UNNAMED -cp 'classes:lib/*' Consumer examples/consumer/example.txt sdk
@@ -76,7 +76,7 @@ jobs:
             --entrypoint sh jdocindex:smoke -ec '
               /opt/docindex/bin/docindex process /samples/consumer/example.txt --out result
               grep -r -F "001.50 bar" result --include=document.md'
-          python ../../../scripts/linux-offline-check.py
+          python ../../../scripts/release/linux-offline-check.py
 
   quickstart:
     runs-on: ubuntu-latest
@@ -85,10 +85,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python scripts/test-demo.py
+      - run: python scripts/quickstart/test-demo.py
       - name: Verify standard-library HTTP clients
         run: |
           python -m unittest discover -s sdk/python -v
           go -C sdk/go test ./...
       - name: Build, start and re-create the local Compose stack
-        run: python scripts/check-quickstart.py
+        run: python scripts/quickstart/check-quickstart.py

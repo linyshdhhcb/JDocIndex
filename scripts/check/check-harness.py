@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CODEX = ROOT / ".codex"
 NAME_PATTERN = r"jdocindex-[a-z]+(?:-[a-z]+)*"
 
@@ -83,7 +83,7 @@ def check_docs(roles, skills):
     )]
     docs.extend(sorted(development.glob("*.md")))
     docs.extend(sorted((development / "audit").glob("*.md")))
-    docs.append(ROOT / "docs/ISSUES.md")
+    docs.extend(ROOT / name for name in ("docs/ISSUES.md", "docs/README.md", "examples/README.md", "benchmarks/README.md"))
     for path in docs:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             target = link.split("#", 1)[0]

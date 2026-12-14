@@ -10,7 +10,7 @@ import uuid
 
 from install_offline import DIGEST, FILES, MODEL, SERVICES, docker, engine, image_layers, sha
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path("manifests/registry.ollama.ai/library/all-minilm/22m")
 
 
@@ -112,7 +112,7 @@ def prepare(out, target, models):
         config = offline_config(source, tags)
         (kit / "compose.json").write_text(json.dumps(config, indent=2), encoding="utf8")
         docker("compose", "-f", str(kit / "compose.json"), "config", "--quiet")
-        shutil.copyfile(ROOT / "scripts/install_offline.py", kit / "install.py")
+        shutil.copyfile(ROOT / "scripts/quickstart/install_offline.py", kit / "install.py")
         shutil.copyfile(ROOT / "docs/development/offline-kit.md", kit / "README.md")
         docker("image", "save", "-o", str(kit / "images.tar"), *tags.values(), timeout=1800)
         manifest = {"version": 1, "platform": target, "model": MODEL, "modelDigest": DIGEST,

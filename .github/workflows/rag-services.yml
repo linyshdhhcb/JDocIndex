@@ -6,8 +6,8 @@ on:
       - "modules/docindex-rag*/**"
       - "storage/**"
       - "providers/**"
-      - "scripts/rag-services.yaml"
-      - "scripts/check-vector-services.py"
+      - "scripts/check/rag-services.yaml"
+      - "scripts/check/check-vector-services.py"
       - ".github/workflows/rag-services.yml"
 permissions:
   contents: read
@@ -29,4 +29,4 @@ jobs:
           java-version: '25.0.2'
           cache: maven
       - name: Run real service lifecycle
-        run: python scripts/check-vector-services.py --wrapper --store ${{ matrix.store }}
+        run: python scripts/check/check-vector-services.py --wrapper --store ${{ matrix.store }}

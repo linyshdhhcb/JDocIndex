@@ -3,11 +3,11 @@ name: Offline kit
 on:
   push:
     paths:
-      - 'scripts/prepare-offline.py'
-      - 'scripts/install_offline.py'
-      - 'scripts/test-offline.py'
-      - 'scripts/check-quickstart.py'
-      - 'scripts/demo.py'
+      - 'scripts/quickstart/prepare-offline.py'
+      - 'scripts/quickstart/install_offline.py'
+      - 'scripts/quickstart/test-offline.py'
+      - 'scripts/quickstart/check-quickstart.py'
+      - 'scripts/quickstart/demo.py'
       - 'compose.quickstart.yaml'
       - 'docker/**'
       - '.github/workflows/offline-kit.yml'
@@ -40,10 +40,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Test manifest and failure handling
-        run: python3 scripts/test-offline.py
+        run: python3 scripts/quickstart/test-offline.py
       - name: Prepare and verify transfer directory
         run: |
-          python3 scripts/prepare-offline.py --out kit --platform "linux/$ARCH"
+          python3 scripts/quickstart/prepare-offline.py --out kit --platform "linux/$ARCH"
           python3 kit/install.py --verify-only
       - name: Remove only the three temporary tags on this disposable runner
         run: |
@@ -56,7 +56,7 @@ jobs:
           subprocess.run(['docker', 'image', 'rm', *tags], check=True)
           PY
       - name: Import without pulling, index, review and search after re-creation
-        run: python3 scripts/check-quickstart.py --offline kit
+        run: python3 scripts/quickstart/check-quickstart.py --offline kit
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.save_kit
         with:

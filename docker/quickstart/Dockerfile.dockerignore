@@ -12,11 +12,11 @@
 !sdk/python/*.py
 !sdk/go/*.go
 !sdk/go/go.mod
-!scripts/package-release.py
+!scripts/release/package-release.py
 !examples/consumer/Consumer.java
 !examples/consumer/Stages.java
 !examples/consumer/example.txt
-!evaluation/zh.pdf
+!benchmarks/evaluation/zh.pdf
 !docs/licenses/**
 !docs/development/p4-release.md
 !docker/quickstart/start.sh

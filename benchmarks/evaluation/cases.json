@@ -1,6 +1,6 @@
 [
   {
-    "file": "evaluation/report.pdf",
+    "file": "benchmarks/evaluation/report.pdf",
     "sha256": "1a3a1c72c78152640397d46d58e95fcb170cc0c3abbeb264213609cace1a5ff5",
     "group": "required",
     "order": [
@@ -27,7 +27,7 @@
     "query": "Beta turbine speed"
   },
   {
-    "file": "evaluation/grid.pdf",
+    "file": "benchmarks/evaluation/grid.pdf",
     "sha256": "62d50466612d6c0b14b78f558cea0e484dbb6798835fb8eccfffe425cef48e6a",
     "group": "required",
     "order": [
@@ -55,7 +55,7 @@
     "query": "Ohm law voltage"
   },
   {
-    "file": "evaluation/dial.pdf",
+    "file": "benchmarks/evaluation/dial.pdf",
     "sha256": "2c9f3151a4bf63841af02cf4f8aa3fd587380f1286c39c1ecf9a6f99e519f3c4",
     "group": "required",
     "order": [
@@ -67,7 +67,7 @@
     "query": "Dial scale inspection"
   },
   {
-    "file": "evaluation/zh.pdf",
+    "file": "benchmarks/evaluation/zh.pdf",
     "sha256": "3f92865a995d62606dc0db0227114c3b12c3ecf7771c760cfdd697e2ef85cd9f",
     "group": "required",
     "order": [
@@ -79,7 +79,7 @@
     "query": "额定压力 001.50 bar"
   },
   {
-    "file": "evaluation/old.pdf",
+    "file": "benchmarks/evaluation/old.pdf",
     "sha256": "2016b0a93dc8413025fe332a11b2919a8ed5b5c0d9286639b38e77dece4e4655",
     "group": "challenge",
     "order": [
@@ -127,7 +127,7 @@
     "query": "Digital pressure 003.50 bar 001.50 bar"
   },
   {
-    "file": "evaluation/list.docx",
+    "file": "benchmarks/evaluation/list.docx",
     "sha256": "4711ce5a9d6e40bd5e96045af55a021043158da962b6fc3c6ef4125b596842ff",
     "group": "required",
     "order": [
@@ -141,7 +141,7 @@
     "query": "Bridge inspection pier depth"
   },
   {
-    "file": "evaluation/stock.docx",
+    "file": "benchmarks/evaluation/stock.docx",
     "sha256": "0de7229db6ff9642812c00289179cda1ab4da88b4125e61c4598348cc1a68a1c",
     "group": "required",
     "order": [
@@ -182,7 +182,7 @@
     "query": "复核码 002.70"
   },
   {
-    "file": "evaluation/harvest.xlsx",
+    "file": "benchmarks/evaluation/harvest.xlsx",
     "sha256": "30688534d550fca6ff9d9f65b4b59726570470d7bbc2ee9702a96f1635a40a08",
     "group": "required",
     "order": [
@@ -235,7 +235,7 @@
     "query": "内部复核 隐藏页的校验值"
   },
   {
-    "file": "evaluation/nav.html",
+    "file": "benchmarks/evaluation/nav.html",
     "sha256": "0b8aefea89ec00683c60fb5ddcf929c22dad193aaab32692f754da8ea9269f42",
     "group": "required",
     "order": [
@@ -248,7 +248,7 @@
     "query": "Express train departure"
   },
   {
-    "file": "evaluation/nested.html",
+    "file": "benchmarks/evaluation/nested.html",
     "sha256": "58518b5c85397a5f418cfd1accb7efedacb852cd1854417cf1fc66f52de2725e",
     "group": "required",
     "order": [
@@ -262,7 +262,7 @@
     "query": "West depot granite"
   },
   {
-    "file": "evaluation/permit.txt",
+    "file": "benchmarks/evaluation/permit.txt",
     "sha256": "6fe0fdd1de79db50b6d030d4cd17a686588e0eea42ae27dd8a0e7082c561e7ff",
     "group": "required",
     "order": [
@@ -275,7 +275,7 @@
     "query": "Harbor permit"
   },
   {
-    "file": "evaluation/manual.md",
+    "file": "benchmarks/evaluation/manual.md",
     "sha256": "cee02f8b23a36a9fc44b7ce38f85fc4980051f6ac27a5e7125fd5458076404a0",
     "group": "required",
     "order": [
@@ -288,7 +288,7 @@
     "query": "Forest patrol frequency"
   },
   {
-    "file": "evaluation/cargo.csv",
+    "file": "benchmarks/evaluation/cargo.csv",
     "sha256": "03ea4da5220685afe29e994be06785f2c0d6ee54a19722adebd48330a48044cf",
     "group": "required",
     "order": [
@@ -314,7 +314,7 @@
     "query": "额定压力 001.50 bar"
   },
   {
-    "file": "evaluation/broken.pdf",
+    "file": "benchmarks/evaluation/broken.pdf",
     "sha256": "a5b85ea1e96d33e5a208c0af3a30b8e9dded6a2de44470f13ecad00994c24212",
     "group": "reject",
     "order": [],

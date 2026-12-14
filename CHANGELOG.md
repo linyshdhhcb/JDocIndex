@@ -19,7 +19,7 @@
 
 ### Fixed · 修复
 
-- [Compose demo](scripts/demo.py) now streams build output and preserves the original failure when logs contain characters unsupported by Windows GBK. 构建进度实时可见，日志中的特殊字符不再掩盖原始错误。
+- [Compose demo](scripts/quickstart/demo.py) now streams build output and preserves the original failure when logs contain characters unsupported by Windows GBK. 构建进度实时可见，日志中的特殊字符不再掩盖原始错误。
 
 ### Known limitations · 已知限制
 

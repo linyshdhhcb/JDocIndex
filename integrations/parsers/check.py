@@ -12,7 +12,7 @@ FIXTURES = ROOT / "parsers/docindex-parser-xberg/src/test/resources/fixtures"
 
 
 def check(command, backend, sample, expected):
-    cases = json.loads((ROOT / "evaluation/cases.json").read_bytes())
+    cases = json.loads((ROOT / "benchmarks/evaluation/cases.json").read_bytes())
     case = next((row for row in cases if ROOT / row["file"] == sample), None)
     if case and hashlib.sha256(sample.read_bytes()).hexdigest() != case["sha256"]:
         raise ValueError("Evaluation document changed")
@@ -64,7 +64,7 @@ if __name__ == "__main__":
     if name == "docling":
         check(cli, name, FIXTURES / "p0a-sample.docx", ["原生文档解析验证"])
     elif name in ("paddleocr", "mineru", "mineru-text"):
-        check(cli, name, ROOT / "evaluation/zh.pdf", ["额定压力"])
+        check(cli, name, ROOT / "benchmarks/evaluation/zh.pdf", ["额定压力"])
         check(cli, name, FIXTURES / "p1-pdf-mixed.pdf", ["003.50", "额定压力"])
     else:
         parser.error("Select docling, paddleocr, mineru or mineru-text")

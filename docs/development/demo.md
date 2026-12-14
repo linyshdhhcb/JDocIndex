@@ -7,7 +7,7 @@
 准备好 Linux 容器引擎和支持 `--wait` 的 Compose v2 或更高版本。在线方式使用 x86-64，宿主机无需安装 Java 或 Maven。
 
 ```bash
-python scripts/demo.py
+python scripts/quickstart/demo.py
 ```
 
 脚本依次检查 `docker compose` 和 `docker-compose`，创建独立的随机项目，绑定本机随机端口。结束时清理本次容器和卷，包括本次下载的模型。需要保留数据时，请使用[常驻服务](compose-quickstart.md)。
@@ -15,7 +15,7 @@ python scripts/demo.py
 若已有与目标架构匹配的[内网部署包](offline-kit.md)，可改用下列命令。请先核对部署包来源和清单摘要。此方式导入镜像，不从外网拉取，退出后保留导入的镜像。
 
 ```bash
-python scripts/demo.py --offline .build/offline-amd64
+python scripts/quickstart/demo.py --offline .build/offline-amd64
 ```
 
 ## 使用本机服务和已解压的发行包
@@ -29,7 +29,7 @@ Windows x64 实测从解压到清理用时 11.61 秒。计时开始前已安装 
 将最后一个参数换成解压后包含 `platform.json` 和 `lib` 的目录。
 
 ```powershell
-python scripts/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
+python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
 ```
 
 脚本退出时关闭临时服务，删除本次创建的 `jdi_demo_<随机标识>` 数据库和临时文件，保留原有数据库和 Ollama 服务。
@@ -44,4 +44,4 @@ python scripts/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
 [4/4] PUBLISHED. Search: pressure -> pump -> Pump pressure is 001.50 bar.
 ```
 
-如果还需验证容器重建后仍能检索，可运行 `python scripts/check-quickstart.py` 或加上 `--offline <部署包目录>`。
+如果还需验证容器重建后仍能检索，可运行 `python scripts/quickstart/check-quickstart.py` 或加上 `--offline <部署包目录>`。

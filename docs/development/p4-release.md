@@ -119,7 +119,7 @@ python /path/to/JDocIndex/check-dependencies.py --classpath-file target/host.cp
 
 ```bash
 ./mvnw -f examples/maven-host/pom.xml compile org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/host.cp
-python scripts/check-maven-host.py
+python scripts/check/check-maven-host.py
 ```
 
 若宿主必须保留旧版本，可用发行包的 `bin/docindex` 或 `bin\docindex.cmd` 独立运行，或通过下文的 HTTP 服务提交和检索。让宿主与 JDocIndex 各自加载自己的依赖，不把发行包的 `lib/*` 混入宿主类路径。
@@ -212,7 +212,7 @@ Linux glibc 上的 Xberg 1.5.4 需要 ONNX Runtime 1.24.2。Docker 构建阶段�
 升级本版本前先排空旧版 OCR 任务。启用 OCR 的 PDF 会优先保留每页有可靠文字区间且未检测到图片的文字层，处理指纹已变。若使用外部 XBERG_FFI_LIB_PATH 或 xberg_ffi.library.path，需提供与发行包对应平台二进制逐字节一致的绝对路径。通常保留默认的内置库即可。
 
 
-Linux CI 在临时 runner 中执行 scripts/linux-offline-check.py。联网准备阶段检查 tessdata_fast 4.1.0 文件哈希，离线运行时要求 all-minilm:22m 摘要为 1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef。镜像或模型缺失时应在准备阶段补齐并重新验收。
+Linux CI 在临时 runner 中执行 scripts/release/linux-offline-check.py。联网准备阶段检查 tessdata_fast 4.1.0 文件哈希，离线运行时要求 all-minilm:22m 摘要为 1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef。镜像或模型缺失时应在准备阶段补齐并重新验收。
 
 ## 回环 HTTP 示例
 
@@ -294,7 +294,7 @@ Go 调用的第一个参数是 `context.Context`。通过 `errors.As` 可提取 
 在同一源码版本完成依赖准备后，用可信渠道取得 ZIP、同名 .sha256 文件及独立确认的 SHA-256 摘要，在对应系统执行：
 
 ```sh
-python scripts/check-platform.py windows-x64 --archive "$ZIP" --sha256 "$TRUSTED_DIGEST"
+python scripts/release/check-platform.py windows-x64 --archive "$ZIP" --sha256 "$TRUSTED_DIGEST"
 ```
 
 摘要不匹配时在解压之前退出。不可从待验证文件本身生成信任依据。该检查会执行包内代码，只用于可信来源的发行包。

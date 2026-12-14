@@ -7,7 +7,7 @@
 在源码仓库根目录运行。Windows 可使用 Docker Desktop，Linux 服务器按目标 Docker 引擎架构选择平台。输出目录必须尚不存在。
 
 ```bash
-python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64
+python scripts/quickstart/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64
 ```
 
 ARM64 的 Linux 服务器或 Apple Silicon 上的 ARM64 Linux 容器改用 `--platform linux/arm64 --out .build/offline-arm64`。省略平台参数时使用当前 Docker 引擎架构。跨架构构建需要 Buildx 已配置对应仿真或原生构建节点。镜像适用于相应架构的 Linux 容器，macOS 原生 SDK 使用单独的 macOS 发行包。
@@ -51,4 +51,4 @@ docker compose -p jdocindex-offline -f compose.json up -d --wait --no-build --pu
 
 2026-12-14 在 Docker Desktop Linux amd64、Compose 2.32.4、Buildx 0.20.1 上复用本地 all-minilm:22m。校验归档后删除本次构建的三个标签，运行 install.py 重新导入并校验层。内部网络下应用、PostgreSQL、Ollama 均健康。通过 HTTP 提交内置样例，校验原文、报告摘要并批准。保留卷重建全部容器后，pressure 检索返回原值 001.50 bar。未验证隔离物理网络或 ARM64。
 
-可在一次性环境用 `python scripts/check-quickstart.py --offline <包目录>` 重跑。该命令使用随机 Compose 项目并删除自己的数据卷。首次导入验收应使用没有该批标签的引擎，避免覆盖既有标签。
+可在一次性环境用 `python scripts/quickstart/check-quickstart.py --offline <包目录>` 重跑。该命令使用随机 Compose 项目并删除自己的数据卷。首次导入验收应使用没有该批标签的引擎，避免覆盖既有标签。

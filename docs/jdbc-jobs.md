@@ -45,7 +45,7 @@ var status = jobs.status(id);
 
 The H2 path shares the supervised Xberg parser and frozen evidence checks with the PostgreSQL processor. Provision the database separately, keep the same pipeline and model identity across workers, and schedule runNext in the host. A false return means no dispatch was acquired on that poll. Use a dedicated account and protect the directory. Do not trust caller-provided tenant or reviewer names. For migration, garbage collection and backups, use the original SDK or CLI documented below. Back up the database and artifacts together while idle.
 
-The [portable test](../scripts/PortableJobs.java) requires the SDK, H2 and JDK 25 with preview and native access. Exclude the PostgreSQL store, JDBC driver, Flyway, db-scheduler and scheduler adapter from the runtime classpath. The test rejects a classpath containing the original store or scheduler.
+The [portable test](../scripts/check/PortableJobs.java) requires the SDK, H2 and JDK 25 with preview and native access. Exclude the PostgreSQL store, JDBC driver, Flyway, db-scheduler and scheduler adapter from the runtime classpath. The test rejects a classpath containing the original store or scheduler.
 
 客户端通过 [jobs.authorized(token)](shared-authorization.md) 使用集中授权。原始 jobs 对象仅用于可信宿主和后台工作者。
 
@@ -73,11 +73,11 @@ JDocIndex.migrate、open、openWithModel、worker、workerWithModel 自动识别
 
 使用独占的 H2 本地文件数据库。停写并停止 worker、GC 与扫描后执行 backup --out NEW_DIR。备份包含整个数据库及已登记任务引用的快照和冻结文件，包含敏感内容，必须保护。使用相同版本 H2、相同用户名和密码，指定全新绝对 jdbc:h2:file: 路径以及独立的新数据目录，执行 restore --from DIR。仅从可信来源恢复。校验清单与冻结产物，撤销备份中的授权，再发布数据库文件。恢复完成后重新签发密钥。目标已存在时拒绝覆盖。失败可能留下未登记的数据目录。仅验收普通未加密文件库。
 
-打包命令为 python scripts/package-release.py --platform windows-x64 --h2-driver PATH_TO_H2_JAR。独立包使用 JDK 25 classpath lib/*，支持原 SDK 的任务接口。保持原返回类型的二进制名称，不提供直接调用 PostgreSQL 存储实现的能力。仅适用于 H2。
+打包命令为 python scripts/release/package-release.py --platform windows-x64 --h2-driver PATH_TO_H2_JAR。独立包使用 JDK 25 classpath lib/*，支持原 SDK 的任务接口。保持原返回类型的二进制名称，不提供直接调用 PostgreSQL 存储实现的能力。仅适用于 H2。
 
 ## 发行验收 / Distribution checks
 
-运行 `python scripts/check-h2-release.py PATH_TO_ZIP`。只使用解压包的 lib/* 编译原客户端和 UnifiedConsumer，验证 SDK 受理、HTTP worker、CLI 复核、跨进程授权撤销及恢复前后的证据。Linux x64 已在 Docker 断网容器中验收。AUTO_SERVER 需要主机名可解析，断网测试设置 --hostname localhost 与 JAVA_TOOL_OPTIONS=-Dh2.bindAddress=127.0.0.1，仅供同主机访问。单 JVM 可省略 AUTO_SERVER。H2 文件库不用于跨主机共享文件调度。
+运行 `python scripts/release/check-h2-release.py PATH_TO_ZIP`。只使用解压包的 lib/* 编译原客户端和 UnifiedConsumer，验证 SDK 受理、HTTP worker、CLI 复核、跨进程授权撤销及恢复前后的证据。Linux x64 已在 Docker 断网容器中验收。AUTO_SERVER 需要主机名可解析，断网测试设置 --hostname localhost 与 JAVA_TOOL_OPTIONS=-Dh2.bindAddress=127.0.0.1，仅供同主机访问。单 JVM 可省略 AUTO_SERVER。H2 文件库不用于跨主机共享文件调度。
 
 ## 独立源码构建 / Independent build
 
@@ -116,7 +116,7 @@ HNSW returns candidates for cosine rescoring. Every query verifies the active ge
 java --enable-preview --module-path lib --add-modules ALL-MODULE-PATH -m docindex.task.sdk/dev.docindex.app.DocIndexMain migrate
 ```
 
-`python scripts/check-h2-release.py PATH_TO_ZIP --module-path` 验证模块解析、SDK、CLI、HTTP、解析子进程、授权与备份恢复。
+`python scripts/release/check-h2-release.py PATH_TO_ZIP --module-path` 验证模块解析、SDK、CLI、HTTP、解析子进程、授权与备份恢复。
 
 The full distribution discovers PostgreSQL through JPMS providers. Use the same module-path command with the full library directory and the PostgreSQL environment. For an offline import add the H2 driver to the module path. Flyway uses a class loader to read db/migration resources. The application module opens this resource path. Build the optional Lucene module with -Plucene and use `requires docindex.lucene;` in a modular Java host.
 

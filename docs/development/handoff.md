@@ -18,7 +18,7 @@
 
 2026-12-14 · 第 33 项新增[独立解析进程](../../integrations/parsers/README.md)。20 项 Java 测试通过，Docling DOCX 与 PaddleOCR 两份 PDF 已通过真实 CLI 处理、分块和复核门禁。已用本地权重通过 MinerU 完整模式与无公式模式，四种配置共 7 个 CLI 样例通过。PDF 检查同一分块的原文位置和目标词。
 
-2026-12-14 · Docker Desktop Linux x64 + 独立 Compose v2.32.4。`python scripts/demo.py` 实测 77.22 秒，`python scripts/check-quickstart.py` 实测 68.06 秒，重建后通过新回环端口命中 `001.50 bar`。使用构建缓存，耗时不代表首次下载。修复构建输出被隐藏和 Windows GBK 重定向掩盖原始错误的问题。临时项目已清理。
+2026-12-14 · Docker Desktop Linux x64 + 独立 Compose v2.32.4。`python scripts/quickstart/demo.py` 实测 77.22 秒，`python scripts/quickstart/check-quickstart.py` 实测 68.06 秒，重建后通过新回环端口命中 `001.50 bar`。使用构建缓存，耗时不代表首次下载。修复构建输出被隐藏和 Windows GBK 重定向掩盖原始错误的问题。临时项目已清理。
 
 2026-12-14 · [中](../../README.md) / [英](../../README.en.md)首页共用[快速入门](../quickstart.md)和[架构图](../architecture.md)。Windows x64 与 Linux x64 容器实跑 Consumer，确认 Markdown 原文和 JSONL 分块。本地临时 PostgreSQL 17、Ollama 与 Windows 发行包演示通过。两张 Mermaid 图已在本机浅色和深色主题渲染。社区入口见[变更记录](../../CHANGELOG.md)与[安全策略](../../SECURITY.md)。发布前检查 GitHub 私密报告设置。
 
@@ -89,7 +89,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 2026-12-13 · 第 36–43 项按 [Issue 标题](../ISSUES.md) 的功能范围完成。参见[架构复核](rag-plan.md)和[使用指南](rag.md)。保留事务任务与独立目录的边界。Dify 1.9.1 通过控制台外部知识库路径，通用数据集 API 未通过。未覆盖分布式容灾、第三方云端精排、生产租户授权或 Dify 工作流。
 
 - JDK 25.0.2、Maven 3.9.6 离线 verify，复用两个缓存。独立 PostgreSQL 17 + pgvector 0.8.7、Qdrant、Ollama all-minilm:22m、OCR 中英文模型。152 项中 151 通过，1 跳过。补设 DOCINDEX_TEST_PG_BIN 指向 pg_dump 17.12 所在目录后单跑 PostgresWorkerIT#restoresAConsistentDatabaseAndArtifactSnapshotIntoANewDatabase 通过。日志 .build/all-real.log、.build/backup-live.log。
-- Windows ZIP 运行 scripts/check-vector-services.py --release 与 scripts/check-platform.py windows-x64 --dify-instance。三库及 Dify、CLI、SDK、负例均通过。Linux x64、Linux arm64、macOS arm64 只做 --inspect-only，通用 ZIP 核对 CRC 和 SHA-256。日志 .build/stores3.out、.build/instance.out、.build/rest.out。
+- Windows ZIP 运行 scripts/check/check-vector-services.py --release 与 scripts/release/check-platform.py windows-x64 --dify-instance。三库及 Dify、CLI、SDK、负例均通过。Linux x64、Linux arm64、macOS arm64 只做 --inspect-only，通用 ZIP 核对 CRC 和 SHA-256。日志 .build/stores3.out、.build/instance.out、.build/rest.out。
 - BM25 合成 10,000 篇，500 次查询，首位命中 500，P50 1.255 ms、P95 2.213 ms。日志 .build/benchmark3.log。未测真实语料召回率和多租户并发。
 - 后续在升级 Dify 时重新核对通用检索路由，替换服务版本后复跑三库验收。历史记录按当时环境保留。
 
@@ -139,10 +139,10 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 2026-12-13 · 36–43 [架构与验收计划](rag-plan.md)。完成源码走查和边界设计，按阶段记录实际验证
 
-2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
+2026-12-13 · 19 [Python 和 Go 客户端](p4-release.md#python-和-go-客户端)。运行 `python -m unittest discover -s sdk/python -v`、`go -C sdk/go test ./...` 和 `python scripts/quickstart/test-demo.py` 均通过。已接入 CI。客户端使用标准库，不依赖外部包。
 
-- Windows x64 发行包执行 `python scripts/check-http-sdks.py <解压目录>`，使用 JDK 25、PostgreSQL 17、pgvector 和本机 Ollama all-minilm:22m。Python 验证鉴权、建集合、幂等提交、核对报告、复核和检索。Go 读取同一任务，验证未变更返回空任务 ID、不可重试任务的错误、取消和特殊来源键删除。Python 复查检索结果为空，临时数据库已清理。
-- `python scripts/package-release.py --platform all` 重建 5 个 ZIP，已验证包内契约、Swagger WebJar、两套 SDK、测试与手册。Windows CLI、SDK、原生库异常测试均通过。Linux x64、ARM64 和 macOS ARM64 通过静态检查。证据见 `.build/evidence/system-maven/http-sdks.log` 和 `http-packages.log`。
+- Windows x64 发行包执行 `python scripts/quickstart/check-http-sdks.py <解压目录>`，使用 JDK 25、PostgreSQL 17、pgvector 和本机 Ollama all-minilm:22m。Python 验证鉴权、建集合、幂等提交、核对报告、复核和检索。Go 读取同一任务，验证未变更返回空任务 ID、不可重试任务的错误、取消和特殊来源键删除。Python 复查检索结果为空，临时数据库已清理。
+- `python scripts/release/package-release.py --platform all` 重建 5 个 ZIP，已验证包内契约、Swagger WebJar、两套 SDK、测试与手册。Windows CLI、SDK、原生库异常测试均通过。Linux x64、ARM64 和 macOS ARM64 通过静态检查。证据见 `.build/evidence/system-maven/http-sdks.log` 和 `http-packages.log`。
 
 2026-12-13 · 19 [OpenAPI 与 Swagger UI](p4-release.md#回环-http-示例)。服务匿名提供固定静态文档和健康检查，9 个接口中 8 个业务接口需要 Bearer。Swagger UI 5.27.1 来自已锁定的可选 WebJar。Windows x64、JDK 25、本地 Maven 3.9.6 双 profile 定向 verify 通过 14 个单测和 8 个集成测试。Chrome 阻止外部请求后加载了全部 9 个操作，通过 Try it out 调用 /health 返回 UP。源文件、Windows ZIP 和服务返回的契约字节一致。证据在 `.build/evidence/system-maven/http-contract-build.log` 和 `http-ui.log`。
 
@@ -150,37 +150,37 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 - Windows x64、JDK 25、PostgreSQL 17、pgvector、Ollama all-minilm:22m 和本地 Maven 3.9.6。离线运行 `mvn -o -Poffice,pdf-evidence -pl apps/docindex-app -am -Dtest=ProgressSubscriptionTest,HostJobExecutorTest,IndexPipelineTest -Dit.test=ProgressIT,SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，13 个单测和 8 个集成测试通过，无跳过。覆盖独立客户端复核及发布、命名空间、取消、替代、回调异常、快照去重和关闭期间的查询。证据见 `.build/evidence/system-maven/progress-verify.log`。
 - Windows x64 解压发行包，用独立 JVM 分别运行 SDK 订阅和 CLI worker。临时库、65 段合成文本、分块上限 128、ALLOW_UNPAGED，订阅间隔 50 毫秒。实测依次收到 16、32、48、64、65 个分块完成，随后收到 PUBLISHED。证据见 `.build/evidence/system-maven/progress-cross.log`。
-- `python scripts/package-release.py --platform all` 重建五个 ZIP 并核对新接口、源码、示例与手册。Windows x64 的 CLI、SDK 和三项原生加载异常检查通过。Linux x64、Linux ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查，详见 `.build/evidence/system-maven/progress-packages.log`。
+- `python scripts/release/package-release.py --platform all` 重建五个 ZIP 并核对新接口、源码、示例与手册。Windows x64 的 CLI、SDK 和三项原生加载异常检查通过。Linux x64、Linux ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查，详见 `.build/evidence/system-maven/progress-packages.log`。
 
 2026-12-13 · 17 [宿主依赖冲突](p4-release.md#排查-jackson-与-poi-冲突)。新增独立 [docindex-bom](../../modules/docindex-bom/pom.xml)、[宿主 POM](../../examples/maven-host/pom.xml) 和 [依赖检查](../../distribution/check-dependencies.py)。升级版本时同步核对 BOM、发行依赖锁和宿主测试。打包会核对版本和 JAR 摘要。
 
-- Windows x64、JDK 25、Maven 3.9.6 离线运行双 profile 的 `install -DskipTests`、宿主 `compile` 和 `dependency:build-classpath`，再运行 `python scripts/check-maven-host.py`。Jackson 配置往返、POI 工作簿 A1 证据和四个负向检查通过。移除 Excel 依赖后确认 BOM 不引入 POI。
+- Windows x64、JDK 25、Maven 3.9.6 离线运行双 profile 的 `install -DskipTests`、宿主 `compile` 和 `dependency:build-classpath`，再运行 `python scripts/check/check-maven-host.py`。Jackson 配置往返、POI 工作簿 A1 证据和四个负向检查通过。移除 Excel 依赖后确认 BOM 不引入 POI。
 - 在同一已编译宿主的运行类路径中，每次仅将一个 JAR 替换为 jackson-core 2.13.5、poi 4.1.2 或 commons-io 2.8.0，三组分别复现方法或类缺失。检查脚本均给出对应坐标和文件。恢复 BOM 组合通过。三个旧 JAR 同时置于环境变量 CLASSPATH 时，Windows 发行包的独立 CLI 仍可正确提取样例。原始证据见 `.build/evidence/system-maven/deps-*.log`。
-- `python scripts/package-release.py --platform all` 重建五个发行包，核对包内 BOM、检查脚本和手册。Windows x64 通过实际 CLI、SDK、原生加载异常测试。Linux x64、ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查。
+- `python scripts/release/package-release.py --platform all` 重建五个发行包，核对包内 BOM、检查脚本和手册。Windows x64 通过实际 CLI、SDK、原生加载异常测试。Linux x64、ARM64 和 macOS ARM64 通过 `--inspect-only` 静态检查。
 
 2026-12-13 · 16 [复用宿主连接池和线程池](p4-release.md#复用宿主连接池和线程池)。新增 `JDocIndex.worker(config, db, http, executor)`，原三参数入口保持不变。宿主线程池执行索引作业，调度器等待执行结果再确认任务归属。拒绝或排队超过 30 秒交给调度器重试，调度中断只取消本次作业。
 
 - Windows x64、JDK 25、Maven 3.9.6 离线运行 `mvn -o -Poffice,pdf-evidence -pl apps/docindex-app -am -Dtest=HostJobExecutorTest,IndexPipelineTest -Dit.test=SdkIT,HttpApiIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`，9 个单元测试和 6 个集成测试通过，无跳过。真实 PostgreSQL 17、pgvector 和本地 Ollama all-minilm:22m 验证单线程池准备、发布、检索、删除，以及关闭后复用宿主资源。验收库已清理。
-- `python scripts/package-release.py --platform all` 重建五个 ZIP，均核对了 SDK、源码、示例及手册。`python scripts/check-platform.py windows-x64` 通过 CLI、SDK 与异常验证。其余三个目标以 `--inspect-only` 核对包和原生文件。证据见 `.build/evidence/system-maven/host-pool-verify.log` 和 `host-pool-packages.log`。
+- `python scripts/release/package-release.py --platform all` 重建五个 ZIP，均核对了 SDK、源码、示例及手册。`python scripts/release/check-platform.py windows-x64` 通过 CLI、SDK 与异常验证。其余三个目标以 `--inspect-only` 核对包和原生文件。证据见 `.build/evidence/system-maven/host-pool-verify.log` 和 `host-pool-packages.log`。
 
-2026-12-13 · 13 [五分钟索引 Demo](demo.md)。Windows x64 使用 JDK 25、PostgreSQL 17、pgvector 0.8.7 和已准备的 Ollama all-minilm:22m。两次从全新解压运行 `python scripts/demo.py --local <发行包目录>`，分别用时 14.92 秒和 11.61 秒，均完成临时建库、迁移、提交、复核、发布和检索。清理后临时库均为 0。最近一次证据见 `.build/evidence/system-maven/demo-local.log`。
+2026-12-13 · 13 [五分钟索引 Demo](demo.md)。Windows x64 使用 JDK 25、PostgreSQL 17、pgvector 0.8.7 和已准备的 Ollama all-minilm:22m。两次从全新解压运行 `python scripts/quickstart/demo.py --local <发行包目录>`，分别用时 14.92 秒和 11.61 秒，均完成临时建库、迁移、提交、复核、发布和检索。清理后临时库均为 0。最近一次证据见 `.build/evidence/system-maven/demo-local.log`。
 
-- `python scripts/test-demo.py -v` 4 项和 `python scripts/test-offline.py` 7 项通过。覆盖核验失败不批准、建库失败不删库、部署前选择 Compose 命令。
+- `python scripts/quickstart/test-demo.py -v` 4 项和 `python scripts/quickstart/test-offline.py` 7 项通过。覆盖核验失败不批准、建库失败不删库、部署前选择 Compose 命令。
 - 本机独立 Compose v2.32.4 通过随机端口配置校验。当前终端无法访问 Docker Desktop 引擎，容器冷启动、内网镜像导入和重建检索仍待 [CI](../../.github/workflows/harness.yml) 和 [Offline kit](../../.github/workflows/offline-kit.yml) 验收。
 
 2026-12-13 · 14、15：[单独运行各阶段](p4-release.md#按需运行一个阶段)。Java 处理器新增 parse，CLI 新增独立 clean、chunk。保留 process 和索引原有的先清洗再分块语义。Windows x64、JDK 25、本地 Maven 3.9.6 离线双 profile 定向 verify 通过 20 项单测及 3 项集成测试。五个 ZIP 已重建，Windows CLI、Consumer 和 Stages 三种调用均通过。另在不可达数据库与模型地址下验证 parse，移开 Xberg JAR 后验证 clean 和 chunk。其余三个平台包通过静态核对。详见 `.build/evidence/system-maven/stages-*.log`。
 
-2026-12-13 · [内网部署](offline-kit.md)。`python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64` 汇集三份镜像、固定模型、配置、清单及安装程序。项目内默认使用独立凭据卷和数据卷。另一目标是 linux/arm64。目标机执行 `python install.py`，禁用构建和拉取。
+2026-12-13 · [内网部署](offline-kit.md)。`python scripts/quickstart/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64` 汇集三份镜像、固定模型、配置、清单及安装程序。项目内默认使用独立凭据卷和数据卷。另一目标是 linux/arm64。目标机执行 `python install.py`，禁用构建和拉取。
 
-- Windows 上 `python scripts/test-offline.py -v` 7 项通过（镜像与 Docker 调用使用测试替身）。另用本机真实 all-minilm:22m 缓存验证清单和 4 个文件，共 45,961,703 字节。Compose v2.32.4 验证生成配置，见 `.build/evidence/system-maven/offline-compose.json`。
-- Docker Desktop 引擎管道仍拒绝当前会话，尚未生成真实镜像归档。下一步核实 [Offline kit](../../.github/workflows/offline-kit.yml) 两个架构的导入、发布与重建检索结果。可在已准备好套件的临时主机运行 `python scripts/check-quickstart.py --offline <目录>`，该验收使用独立随机项目。
+- Windows 上 `python scripts/quickstart/test-offline.py -v` 7 项通过（镜像与 Docker 调用使用测试替身）。另用本机真实 all-minilm:22m 缓存验证清单和 4 个文件，共 45,961,703 字节。Compose v2.32.4 验证生成配置，见 `.build/evidence/system-maven/offline-compose.json`。
+- Docker Desktop 引擎管道仍拒绝当前会话，尚未生成真实镜像归档。下一步核实 [Offline kit](../../.github/workflows/offline-kit.yml) 两个架构的导入、发布与重建检索结果。可在已准备好套件的临时主机运行 `python scripts/quickstart/check-quickstart.py --offline <目录>`，该验收使用独立随机项目。
 
-2026-12-13 · 平台自检。五个 ZIP 均附 [check-host.py](../../distribution/check-host.py)。Windows x64、JDK 25.0.2 通过原生解析、清理检查、CLI、SDK 与三个负向用例。另三包执行 `scripts/check-platform.py <平台> --inspect-only`，通过二进制架构与上游字节校验。`python scripts/test-platform-host.py` 两项通过。证据在 `.build/evidence/system-maven/host-*.log`。GitHub 连接器仍返回 404，CLI 未登录。下一步查阅 [平台任务](../../.github/workflows/platform-packages.yml) 产出的 host.json，再确认 08、09。
+2026-12-13 · 平台自检。五个 ZIP 均附 [check-host.py](../../distribution/check-host.py)。Windows x64、JDK 25.0.2 通过原生解析、清理检查、CLI、SDK 与三个负向用例。另三包执行 `scripts/release/check-platform.py <平台> --inspect-only`，通过二进制架构与上游字节校验。`python scripts/release/test-platform-host.py` 两项通过。证据在 `.build/evidence/system-maven/host-*.log`。GitHub 连接器仍返回 404，CLI 未登录。下一步查阅 [平台任务](../../.github/workflows/platform-packages.yml) 产出的 host.json，再确认 08、09。
 
-2026-12-13 · [分平台发行](../guide.md#构建独立发行包)。`python scripts/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
+2026-12-13 · [分平台发行](../guide.md#构建独立发行包)。`python scripts/release/package-release.py --platform all` 保留原版并生成 Windows x64、Linux glibc x64 / ARM64 和 macOS ARM64 ZIP。上游依赖按原锁核对，每个精简包只保留一个目标库，来源、实际哈希和校验文件随包交付。Linux 精简包仅在存在专用标记且 glibc 库哈希匹配 Xberg 1.5.4 时使用原双库指纹，避免重新索引。
 
 - Windows x64、JDK 25.0.2、本机 Maven 3.9.6 离线双 profile 定向 verify 通过 5 项 IndexPipelineTest 和 2 项 DocIndexNativeIT，含真实 DOCX / PDF 解析。Enforcer、依赖树和有效 POM 见 `.build/evidence/system-maven/platform-verify.log`、`platform-effective.xml`。
-- `python scripts/check-platform.py windows-x64` 在解压目录验证 CLI、SDK、三个原生错误分支。其他三个包用 `--inspect-only` 校验每个保留条目，完整版的 Xberg 哈希与原锁一致。见同目录 `platform-package.log` 和各 `platform-<平台>.log`。
+- `python scripts/release/check-platform.py windows-x64` 在解压目录验证 CLI、SDK、三个原生错误分支。其他三个包用 `--inspect-only` 校验每个保留条目，完整版的 Xberg 哈希与原锁一致。见同目录 `platform-package.log` 和各 `platform-<平台>.log`。
 - 当前环境无法从 PyPI 下载 Linux ONNX Runtime 文件，本机 Linux ZIP 需按手册补齐。GitHub 连接器读仓库返回 404，CLI 未认证。下一步由推送触发 [Platform packages](../../.github/workflows/platform-packages.yml)，Linux 任务附带哈希固定的 ONNX Runtime。待三个非 Windows 任务完成才能确认实机运行。
 
 2026-12-13 · 容器 HTTP 入口。默认回环，显式开启容器监听仍强制鉴权。Windows 本机 Maven 3.9.6 离线双 profile 定向 verify（HttpBindTest、HttpApiIT）共 3 项通过，覆盖两种绑定下真实 PostgreSQL 和 Ollama 的提交、复核与检索。见 `.build/evidence/system-maven/compose-verify.log`。
@@ -188,9 +188,9 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 2026-12-13 · [Compose 本地启动](compose-quickstart.md)。源码构建、模型初始化、数据库迁移、`docs` 集合与 `serve --worker` 使用独立项目和持久卷。Linux glibc 的 Xberg 1.5.4 原生库依赖 `libonnxruntime.so.1`，ELF 符号版本为 `VERS_1.24.2`。两种镜像及 Linux CI 增加哈希固定的运行库准备步骤。
 
 - Windows x64，Compose 2.32.4 的 `-f compose.quickstart.yaml config` 在默认、18080 和动态端口均通过，旧开发库配置也通过。见 `.build/evidence/system-maven/compose-config.json`。
-- 双 profile 的有效 POM、依赖树、Enforcer、发行包及普通 Java consumer 验证通过。见同目录 `compose-effective.xml`、`compose-deps.log` 和 `compose-consumer.log`。执行 `python scripts/package-release.py` 后逐项核对 ZIP 清单。ONNX 校验与提取逻辑用本地合成包验证，未实际下载 Linux wheel。
-- 在临时 PostgreSQL 库和本机 Ollama 上用发行 JAR 按启动顺序执行两次，迁移数 10 → 0。复用 `scripts/check-quickstart.py` 的 HTTP 验收，令牌鉴权、提交、报告哈希核对、人工复核、重启后检索与保留报告均通过。见 `compose-smoke.log`。临时库已清理。
-- Docker Desktop Linux 引擎管道返回 Access is denied，未实际构建或启动容器。下一步在 Linux 上执行 `python scripts/check-quickstart.py` 或查看 quickstart CI 任务，确认冷启动和容器重建后再更新 Issue 05、20。
+- 双 profile 的有效 POM、依赖树、Enforcer、发行包及普通 Java consumer 验证通过。见同目录 `compose-effective.xml`、`compose-deps.log` 和 `compose-consumer.log`。执行 `python scripts/release/package-release.py` 后逐项核对 ZIP 清单。ONNX 校验与提取逻辑用本地合成包验证，未实际下载 Linux wheel。
+- 在临时 PostgreSQL 库和本机 Ollama 上用发行 JAR 按启动顺序执行两次，迁移数 10 → 0。复用 `scripts/quickstart/check-quickstart.py` 的 HTTP 验收，令牌鉴权、提交、报告哈希核对、人工复核、重启后检索与保留报告均通过。见 `compose-smoke.log`。临时库已清理。
+- Docker Desktop Linux 引擎管道返回 Access is denied，未实际构建或启动容器。下一步在 Linux 上执行 `python scripts/quickstart/check-quickstart.py` 或查看 quickstart CI 任务，确认冷启动和容器重建后再更新 Issue 05、20。
 
 | 项目 | 状态 |
 | --- | --- |
@@ -202,7 +202,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 | 分块 | 段落按标题合并，长段落优先按句子边界切分。每块带 Markdown 区间、世代内稳定 ID 和实际输入哈希。PDF 页码按每个来源区段保存，覆盖多个段落的分块可以引用多个页码。分块同时限制估算 token 和 Unicode 代码点，代码、列表、引用、公式和表格保留来源 |
 | 导出 | `docindex parse FILE --out DIR` 与 `docindex process FILE --out DIR` 启动解析 worker，导出 Markdown、IR、原生结果、资源清单、原始传输结果和质量报告。`process` 额外保存清洗审计并冻结 JSONL 分块和清单。PDF 质量报告记录预期页数、逐页证据和覆盖警告 |
 | Ollama 适配 | 通过 `/api/tags` 和 `/api/embed` 探测模型摘要及向量维度。显式关闭截断，校验数量、维度、有限数值与非零范数，请求前后检测模型摘要漂移。Windows 的 Ollama 0.5.7 与 `all-minilm:22m` 通过真实 Java 适配器验收，生成 384 维向量。证据为 `.build/evidence/system-maven/verify-live-ollama.log` |
-| 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7，Compose 配置已校验。按 [P0 启动方式](p0-kickoff.md#本地-postgresql-与-pgvector) 从宿主机终端运行 `scripts/start-postgres.ps1`。脚本验证实际版本及余弦距离排序，默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
+| 本地数据库 | `compose.yaml` 固定 PostgreSQL 17 / pgvector 0.8.7，Compose 配置已校验。按 [P0 启动方式](p0-kickoff.md#本地-postgresql-与-pgvector) 从宿主机终端运行 `scripts/dev/start-postgres.ps1`。脚本验证实际版本及余弦距离排序，默认地址为 `127.0.0.1:15432`，数据库为 `docindex` |
 | 数据库迁移 | Flyway 在真实 PostgreSQL 17.12 / pgvector 0.8.7 应用 V1–V10 并通过重复启动检查。迁移建立业务请求、版本、outbox、向量表及独立 `docindex_queue` schema，队列表结构来自 db-scheduler v16.12.0 |
 | Collection 与查询 | `collection create` 探测并保存模型摘要、维度和 profile 哈希。`search` 使用已保存的模型，按 namespace、collection 和 active generation 隔离候选，返回余弦距离和出处。真实 DOCX 和 PDF 复核发布后，6 条预设查询全部在 Top 5 命中正确证据。同一 PPTX 重排前后查询隐藏页校验值，分别返回对应生效版本的第 2 张和第 3 张 |
 | 入库请求 | `ingest` 先捕获不可变输入。事务内锁定幂等键及 source，再写 generation、业务 job、请求结果和 outbox。重放返回原结果，相同内容只复用当前有效意图或生效版本。`job get` 读取 namespace 内的业务及投递状态。数据库集成测试使用专用 `DOCINDEX_TEST_JDBC_URL`，覆盖回滚、幂等、重新提交旧内容和已发布版本查询 |
@@ -219,7 +219,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 | P2 最新全量 | Windows x64 上 10 个模块构建成功，单元测试 63 项和集成测试 37 项全部通过。 |
 | P4 最新全量 | Windows x64，双 profile verify，71 项单元测试、48 项集成测试全部通过，0 跳过。发行包和启动步骤见 [P4 运行手册](p4-release.md) |
 | 当前待验收 | Maven Wrapper 3.10.3、目标 Linux 的原生构建与远程 CI |
-| 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
+| 下一条验证 | 在目标 Linux 环境启动 PostgreSQL 17/pgvector 0.8.7 和 Ollama，设置测试数据库与模型变量后，用 JDK 25 运行 `pwsh -NoProfile -File scripts/dev/verify-p0a.ps1`。参见 [P0 验收](p0-kickoff.md#运行索引集成验收) |
 
 ## P1 PDF 定位与覆盖
 
@@ -434,7 +434,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 ## P4 SDK 示例与独立分发
 
-- JDK 25、现有 Maven 3.9.6 离线缓存执行双 profile package 与 dependency:list，python scripts/package-release.py 重验运行依赖锁。41 个普通 JAR 含 32 个第三方依赖，无 Spring 类。包内附迁移、源码、校验值和原始通知。Windows x64 中文和空格路径解压，CLI 与独立 javac 示例均保留 001.50 bar。python scripts/check-harness.py 通过。
+- JDK 25、现有 Maven 3.9.6 离线缓存执行双 profile package 与 dependency:list，python scripts/release/package-release.py 重验运行依赖锁。41 个普通 JAR 含 32 个第三方依赖，无 Spring 类。包内附迁移、源码、校验值和原始通知。Windows x64 中文和空格路径解压，CLI 与独立 javac 示例均保留 001.50 bar。python scripts/check/check-harness.py 通过。
 - Docker Desktop 的 Linux 管道拒绝当前执行环境访问。已提供 Dockerfile、非 root 运行及 Linux CI 的 --network none 测试，等待实际执行。
 
 ## P4 Windows 原生库回收
@@ -448,7 +448,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 
 ## P4 原生启动故障
 
-- 绑定版本、缺失资源、外部库不一致、临时目录不可用统一报 NATIVE_LOAD_FAILED。Windows 下 Files.isWritable 对受限目录有误报，改用实际创建结果。scripts/check-native.py 验证缺包、错误库和临时路径为文件三种故障，均失败且未生成正文。Linux CI 也加入同组检查。
+- 绑定版本、缺失资源、外部库不一致、临时目录不可用统一报 NATIVE_LOAD_FAILED。Windows 下 Files.isWritable 对受限目录有误报，改用实际创建结果。scripts/release/check-native.py 验证缺包、错误库和临时路径为文件三种故障，均失败且未生成正文。Linux CI 也加入同组检查。
 - 独立空库用发行类路径执行 migrate、doctor、建集合、worker、ingest --wait、复核和 search，扫描样本从 REVIEW_REQUIRED 转为 PUBLISHED，命中原 PDF 第 1 页，解析后专用临时目录无 DLL。
 
 ## P4 隔离验收入口
@@ -479,7 +479,7 @@ Dify 1.9.1 可选补丁通过真实控制台和 /v1 双路径对照，见 .build
 ## P4 固定样例与实测数据
 
 - 采用独立库、真实服务和解压版类路径。20 份必过、4 份挑战、2 份预期异常均符合目标，24 份正常主样例各一个问题在 Top5 命中正确证据。额外 JPEG 变体内容与出处通过，未命中指定文件的 Top5。只依据固定标注评分，混合页仍有个别中文字误读。
-- 样例与标准见 evaluation/cases.json。复现方式、矩阵与成本见 [P4 评测](p4-report.md)，逐项得分见 [结果](p4-results.json)。输入哈希与项目链接检查通过。
+- 样例与标准见 benchmarks/evaluation/cases.json。复现方式、矩阵与成本见 [P4 评测](p4-report.md)，逐项得分见 [结果](p4-results.json)。输入哈希与项目链接检查通过。
 
 ## P4 Windows 验收和发行状态
 
@@ -519,7 +519,7 @@ Xberg 1.5.4 缺少边界时，按页还原全局图片编号并逐字符校验�
 
 第 25 项 · Word 16.0.17029，12 份 GDPval-CN-Seed-Set DOCX 中 2 份含外部模板及不支持的部件被拒绝。其余 10 份 14 页与 PDF 页数一致。9 份每页有分块进入复核；1 份第二页只有两个可提取字符，覆盖不完整，保留 FAILED。
 
-第 45 项 · scripts/DocumentIngestBenchmark.java 用 H2 同步写入完成十万份文本及进程重放。详见[基准报告](document-benchmark.md)。
+第 45 项 · scripts/benchmark/DocumentIngestBenchmark.java 用 H2 同步写入完成十万份文本及进程重放。详见[基准报告](document-benchmark.md)。
 
 第 45 项跟进 · H2 本地文件任务库默认同步提交，显式配置保持不变。H2DurabilityTest 与 JDK 17、21 真实服务端到端回归通过。
 

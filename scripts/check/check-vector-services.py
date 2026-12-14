@@ -17,8 +17,8 @@ from urllib.request import ProxyHandler, build_opener
 import uuid
 from xml.etree import ElementTree
 
-ROOT = Path(__file__).resolve().parents[1]
-COMPOSE = ROOT / "scripts/rag-services.yaml"
+ROOT = Path(__file__).resolve().parents[2]
+COMPOSE = ROOT / "scripts/check/rag-services.yaml"
 SERVICES = {
     "qdrant": (16333, "16333/readyz"),
     "milvus": (19531, "19091/healthz"),

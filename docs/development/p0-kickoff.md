@@ -14,10 +14,10 @@ P0 的目标是用 Xberg 解析实际文档，经 Ollama 向量化和 PostgreSQL
 启动 Docker Desktop 的 Linux 引擎后，在仓库根目录运行以下命令。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\start-postgres.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\dev\start-postgres.ps1
 ```
 
-脚本兼容 Windows PowerShell 5.1 和 PowerShell 7。在 PowerShell 7 中也可以运行 `pwsh -NoProfile -File scripts/start-postgres.ps1`。脚本启动固定镜像 `pgvector/pgvector:0.8.7-pg17-bookworm`，随后用 SQL 验证 PostgreSQL 17、pgvector 0.8.7 及余弦距离排序。Windows 上可使用 `docker compose` 或 Docker Desktop 随附的 `docker-compose`。
+脚本兼容 Windows PowerShell 5.1 和 PowerShell 7。在 PowerShell 7 中也可以运行 `pwsh -NoProfile -File scripts/dev/start-postgres.ps1`。脚本启动固定镜像 `pgvector/pgvector:0.8.7-pg17-bookworm`，随后用 SQL 验证 PostgreSQL 17、pgvector 0.8.7 及余弦距离排序。Windows 上可使用 `docker compose` 或 Docker Desktop 随附的 `docker-compose`。
 
 | 连接项 | 默认值 |
 | --- | --- |
@@ -33,16 +33,16 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\start-po
 先从仓库根目录运行环境检查。例如本机可以明确检查以下已存在的 JDK 安装。
 
 ```powershell
-pwsh -NoProfile -File scripts/doctor.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
+pwsh -NoProfile -File scripts/dev/doctor.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
 ```
 
 P0-A 的 Windows x64 验证使用本机 Oracle JDK `25.0.2+10-LTS-69`。将所选 JDK 传给验收脚本即可使用该 JDK 运行 Maven Wrapper。目标 Linux glibc 环境使用同系列 JDK，记录实际补丁和容器镜像摘要。
 
 ```powershell
-pwsh -NoProfile -File scripts/verify-p0a.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
+pwsh -NoProfile -File scripts/dev/verify-p0a.ps1 -JdkHome 'C:\Program Files\Java\jdk-25'
 ```
 
-Linux 可以在目标容器内使用已有 JDK 25 执行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`。也可以在相同 JDK 下直接用 `./mvnw -B -ntp verify` 运行 Failsafe 测试。完整脚本另外保存有效 POM 和依赖树，日志放在 `.build/evidence/p0a/`。Wrapper 首次启动需要能访问配置的 Maven 仓库，或提前准备好固定版本的分发包和 Maven 依赖。
+Linux 可以在目标容器内使用已有 JDK 25 执行 `pwsh -NoProfile -File scripts/dev/verify-p0a.ps1`。也可以在相同 JDK 下直接用 `./mvnw -B -ntp verify` 运行 Failsafe 测试。完整脚本另外保存有效 POM 和依赖树，日志放在 `.build/evidence/p0a/`。Wrapper 首次启动需要能访问配置的 Maven 仓库，或提前准备好固定版本的分发包和 Maven 依赖。
 
 DOCX fixture 为本项目合成的可再分发样本，SHA-256 为 `963ed1c8d8e29b6c864d8ae2f3eb241091bac2e0cc187586b2956b0a53844eed`。适配器通过 Xberg Java 调用解析，冒烟测试要求返回标题 `JDocIndex P0A Native Smoke` 和中文段落 `原生文档解析验证`。
 

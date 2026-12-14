@@ -4,7 +4,7 @@ param([string]$JdkHome = $env:JAVA_HOME)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
-$projectRoot = Split-Path -Parent $PSScriptRoot
+$projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $runId = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
 $evidence = Join-Path $projectRoot ".build/evidence/p0a/$runId-$PID"
 $wrapper = Join-Path $projectRoot $(if ($IsWindows) { 'mvnw.cmd' } else { 'mvnw' })

@@ -7,7 +7,7 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 HOST = ROOT / "examples/maven-host/target"
 CHECK = ROOT / "distribution/check-dependencies.py"
 

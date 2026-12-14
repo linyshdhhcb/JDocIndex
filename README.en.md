@@ -10,6 +10,8 @@
 
 Suppose a pump manual specifies `001.50 bar`. Search for `pressure` and get the original sentence, the source key `pump` and the measurement exactly as printed. When the file provides enough evidence, a hit can also point to a page, slide or cell.
 
+[Documentation index](docs/README.md)
+
 ## Try your own document
 
 Already have a vector store? Just need Markdown? Process a file locally on JDK 25 without starting Spring, a database or a model server.
@@ -38,7 +40,7 @@ Use Python 3.9+, Docker Compose v2 with `--wait` and x86-64 Linux containers. Th
 ```bash
 git clone https://github.com/linyshdhhcb/JDocIndex.git
 cd JDocIndex
-python scripts/demo.py
+python scripts/quickstart/demo.py
 ```
 
 The demo submits the sample, checks the report, approves publication and runs a search. Look for this final line.

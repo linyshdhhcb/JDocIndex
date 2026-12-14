@@ -15,7 +15,7 @@ import uuid
 
 from install_offline import compose_command
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = b"Pump pressure is 001.50 bar."
 
 
@@ -95,7 +95,7 @@ def local_demo(release, verify=check_api):
     if not password:
         password_file = ROOT / ".local/postgres-password"
         if not password_file.is_file():
-            raise ValueError("Set PGPASSWORD or use the password file from scripts/start-postgres.ps1")
+            raise ValueError("Set PGPASSWORD or use the password file from scripts/dev/start-postgres.ps1")
         password = password_file.read_text(encoding="utf8").strip()
     user = os.getenv("PGUSER", "docindex")
     port = int(os.getenv("PGPORT", "15432"))

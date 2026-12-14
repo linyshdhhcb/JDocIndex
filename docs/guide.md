@@ -20,7 +20,7 @@ $env:DOCINDEX_EMBEDDING_PROVIDER = "local"
 ./bin/docindex.cmd worker
 ```
 
-[原入口、迁移与备份恢复](jdbc-jobs.md) · [HTTP 集中授权](shared-authorization.md) · [跨进程发行包验收](../scripts/check-h2-release.py)
+[原入口、迁移与备份恢复](jdbc-jobs.md) · [HTTP 集中授权](shared-authorization.md) · [跨进程发行包验收](../scripts/release/check-h2-release.py)
 
 The H2 distribution runs the existing Java task API, command line, HTTP routes and worker without a PostgreSQL driver, pgvector, Flyway or db-scheduler. Use the full distribution with both drivers for offline migration. Keep the source database intact until cutover checks pass.
 
@@ -38,7 +38,7 @@ The H2 distribution runs the existing Java task API, command line, HTTP routes a
 | --- | --- | --- |
 | 只做分块、向量化或召回 | `docindex-rag` | JDK 25，支持自定义模型、父子分块、BM25、RRF 和重排 |
 | 多写入者磁盘索引 | [JdbcRagIndex](development/rag.md#jdbc-disk-index) | 宿主提供 DataSource 和授权策略，支持来源级事务、按版本更新、精确向量检索。H2 文件库实测，独立 H2 包包含驱动 |
-| 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](../scripts/check-vector-services.py)，另有[分布式故障验收](../scripts/check-milvus-cluster.py) |
+| 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](../scripts/check/check-vector-services.py)，另有[分布式故障验收](../scripts/check/check-milvus-cluster.py) |
 | 嵌入式任务队列 | [JDocIndex.jobs](jdbc-jobs.md) | H2 文件库，持久快照、复核、续传和发布。可不加载 PostgreSQL、Flyway 和 db-scheduler |
 | 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector 或 H2，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
 | 应用集成 | [宿主适配器](../integrations/ai-retrievers/pom.xml) 与 `DifyKnowledge` | LangChain4j、Spring AI 实测，Dify 1.21.0 官方镜像已验证控制台和 /v1 检索，支持[临时实例验收](development/rag.md#dify-数据集对照--dify-dataset-comparison) |
@@ -54,7 +54,7 @@ The H2 distribution runs the existing Java task API, command line, HTTP routes a
 | [P2 清洗、分块与复核](development/p2-acceptance.md) | 产物核对、长度限制、批准与拒绝、自动策略 |
 | [P3 增量与恢复](development/p3-acceptance.md) | 更新与删除、重试、目录同步、回收、备份和恢复 |
 | [P4 SDK、CLI、HTTP 与运维手册](development/p4-release.md) | 解压启动、迁移升级、模型准备、资源所有权与故障定位 |
-| [P4 评测与支持矩阵](development/p4-report.md) | [固定样例](../evaluation/cases.json)、[逐项得分](development/p4-results.json)、证据命中、运行成本和已知限制 |
+| [P4 评测与支持矩阵](development/p4-report.md) | [固定样例](../benchmarks/evaluation/cases.json)、[逐项得分](development/p4-results.json)、证据命中、运行成本和已知限制 |
 | [开源 Issue 跟踪表](ISSUES.md) | 50 个潜在问题和功能建议的当前情况、优先级与完成状态 |
 | [当前交接](development/handoff.md) | 当前状态与下一步 |
 
@@ -63,7 +63,7 @@ The H2 distribution runs the existing Java task API, command line, HTTP routes a
 在仓库根目录使用 Python 3.9+ 和 Docker Compose v2 运行。
 
 ```bash
-python scripts/demo.py
+python scripts/quickstart/demo.py
 ```
 
 脚本提交内置样例，核对质量报告和正文后批准入库，用 `pressure` 搜索，打印命中的 `001.50 bar`，最后清理临时环境。首次构建和模型下载可能超过五分钟。已有 PostgreSQL 和 Ollama 时可直接使用解压后的发行包，见[本机运行与内网运行](development/demo.md)。
@@ -129,14 +129,14 @@ docker compose -f compose.quickstart.yaml up -d --build --wait
 
 Java、Python 和 Go HTTP 客户端对每个成功响应设置 16 MiB 上限。遇到响应过大时可减少检索 limit。
 
-发行包和源码目录均提供 [Python 客户端](../sdk/python/jdocindex.py)和 [Go 客户端](../sdk/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
+发行包和源码目录均提供 [Python 客户端](../sdk/python/jdocindex.py)和 [Go 客户端](../sdk/go/client.go)，覆盖全部 9 个接口。见[使用示例和方法对照表](development/p4-release.md#python-和-go-客户端)。已按[本机 Demo](development/demo.md) 准备好服务依赖时，可在源码根目录运行 `python scripts/quickstart/check-http-sdks.py <解压目录>`，使用独立临时库验证两个客户端。
 
 ## 内网部署
 
 在有网络和 Docker Buildx 的准备机上，按目标 Docker 引擎架构执行一次打包。下例面向 Linux x64，ARM64 改用 `--platform linux/arm64`。
 
 ```bash
-python scripts/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64
+python scripts/quickstart/prepare-offline.py --platform linux/amd64 --out .build/offline-amd64
 ```
 
 将整个输出目录传入内网并核对摘要，在该目录执行 `python install.py`。内网端只需 Python 3.9+、Docker Linux 引擎和 Compose v2。镜像包含 JDK 25、应用及运行依赖、PostgreSQL / pgvector、Ollama、向量模型和中英文 OCR 数据。详见[内网部署及验收](development/offline-kit.md)。
@@ -147,7 +147,7 @@ Wrapper 首次下载失败时，先运行 `mvn -version`，核对 Maven 3.9.6 �
 
 ```bash
 mvn -B -ntp "-Poffice,pdf-evidence" -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list "-DincludeScope=runtime" "-DoutputFile=target/runtime.list" "-DoutputAbsoluteArtifactFilename=true"
-python scripts/package-release.py --platform windows-x64
+python scripts/release/package-release.py --platform windows-x64
 ```
 
 Linux x64 改为 `--platform linux-x64 --bundle-onnx`。产物在 `.build/release/`。上述命令跳过测试，单独运行 `mvn -pl modules/docindex-task-sdk -am verify` 验证独立 SDK。缓存完整时在 `mvn` 后加 `-o`。如果提示离线缺少插件或依赖，先在联网环境用相同的 settings 和仓库标识完成一次在线构建。指定镜像用 `-s /path/to/settings.xml`，不要把凭据提交到仓库。Linux ONNX 下载不受 Maven 离线选项控制。
@@ -158,14 +158,14 @@ Linux x64 改为 `--platform linux-x64 --bundle-onnx`。产物在 `.build/releas
 
 ```bash
 ./mvnw -B -ntp -Poffice,pdf-evidence -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
-python scripts/package-release.py
+python scripts/release/package-release.py
 ```
 
 默认只生成保留原始依赖的完整版。完成 Maven 构建后，可运行下列命令，输出到 `.build/release/`。
 
 ```bash
-python scripts/package-release.py --platform all
-python scripts/check-platform.py windows-x64
+python scripts/release/package-release.py --platform all
+python scripts/release/check-platform.py windows-x64
 ```
 
 第一条命令一次生成完整版和四个精简版，各附 `.sha256`。也可以将 `all` 换成表中的单个平台。第二条命令在目标系统上运行 CLI 和 SDK，验证解析结果与异常处理。跨系统检查可在末尾加 `--inspect-only`，只核对 ZIP、依赖、许可证、原生库及 Java 类的字节内容。
@@ -178,7 +178,7 @@ python scripts/check-platform.py windows-x64
 | `linux-arm64` | glibc，AArch64 | 73.3 MB |
 | `universal` | 保留 Xberg 原始多平台 JAR | 311.2 MB |
 
-表中为 0.1.0-SNAPSHOT 实测值，不含 JDK 和 Linux ONNX Runtime。制作可离线运行的 Linux 包时，在联网构建机执行 `python scripts/package-release.py --platform all --bundle-onnx`。脚本下载对应架构的 ONNX Runtime 1.24.2，校验 SHA-256，连同许可证一起打包。已生成的 Linux 包可按[运行手册](development/p4-release.md)补齐依赖。当前精简包不覆盖 Intel Mac 或 musl Linux。
+表中为 0.1.0-SNAPSHOT 实测值，不含 JDK 和 Linux ONNX Runtime。制作可离线运行的 Linux 包时，在联网构建机执行 `python scripts/release/package-release.py --platform all --bundle-onnx`。脚本下载对应架构的 ONNX Runtime 1.24.2，校验 SHA-256，连同许可证一起打包。已生成的 Linux 包可按[运行手册](development/p4-release.md)补齐依赖。当前精简包不覆盖 Intel Mac 或 musl Linux。
 
 解压后可用 `python check-host.py --report host.json` 做离线自检。Apple Silicon 需要 macOS 15+ 和原生 ARM64 JDK 25，Linux 需要 glibc 2.28+ 和 ONNX Runtime。国产服务器先核对实际架构，详见[运行手册](development/p4-release.md)。自检包含真实解析，无需数据库。
 
@@ -219,18 +219,18 @@ SDK、CLI、HTTP、目录扫描和两种任务后端使用同一进程环境变�
 
 上限仅控制输入快照，不保证能处理接近 2 GiB 的文档。原生解析保留图片和原始结果各自的 64 MiB 预算，超限报 `PARSER_RESOURCE_LIMIT`。请拆分文档或压缩图片。默认两分钟进程超时、2000 页上限及结果 JSON 大小限制仍有效。
 
-[大文件复测](../scripts/check-large-pdf.py)使用合成 64 页灰度图 PDF。使用默认 Xberg 配置运行 `python scripts/check-large-pdf.py --classpath "发行包绝对路径/lib/*"`，覆盖默认拒绝、边界、完整页数和图片超限。
+[大文件复测](../scripts/benchmark/check-large-pdf.py)使用合成 64 页灰度图 PDF。使用默认 Xberg 配置运行 `python scripts/benchmark/check-large-pdf.py --classpath "发行包绝对路径/lib/*"`，覆盖默认拒绝、边界、完整页数和图片超限。
 
 ## 开发环境
 
 在仓库根目录打开终端，检查本地环境与开发配置。PowerShell 7、Python 3.11+ 和 Node.js 用于这些准备工具。Java 运行只需遵循蓝图中的运行环境要求。
 
 ```powershell
-pwsh -NoProfile -File scripts/doctor.ps1
-python scripts/check-harness.py
+pwsh -NoProfile -File scripts/dev/doctor.ps1
+python scripts/check/check-harness.py
 ```
 
-选择 JDK 25 后，在仓库根目录运行 `pwsh -NoProfile -File scripts/verify-p0a.ps1`，也可以传入 `-JdkHome` 指定安装路径。验收脚本运行 Maven `verify`，并记录实际工具链、构建日志、有效 POM 及依赖树。
+选择 JDK 25 后，在仓库根目录运行 `pwsh -NoProfile -File scripts/dev/verify-p0a.ps1`，也可以传入 `-JdkHome` 指定安装路径。验收脚本运行 Maven `verify`，并记录实际工具链、构建日志、有效 POM 及依赖树。
 
 本地 PostgreSQL 启动后，在应用的运行类路径中调用 `dev.docindex.app.DocIndexMain migrate` 执行业务表、调度表和向量表迁移。命令从 `DOCINDEX_JDBC_PASSWORD` 读取密码，默认连接 `jdbc:postgresql://127.0.0.1:15432/docindex`，用户名为 `docindex`。可以用 `DOCINDEX_JDBC_URL` 和 `DOCINDEX_JDBC_USER` 覆盖默认值。数据库需已安装 pgvector，迁移账号需要创建项目 schema 的权限。
 

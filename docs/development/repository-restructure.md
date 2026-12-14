@@ -23,7 +23,7 @@
 | 批次 | 验收记录 |
 | --- | --- |
 | 1 | 15 个顶层项目迁入 5 个目录。JDK 25 离线 Maven 三个可选 profile 联合 test-compile 和文档校验通过。 |
-| 2 | 待执行 |
+| 2 | 脚本按 check、release、dev、benchmark、quickstart 分组，评测输入迁至 benchmarks/evaluation。新增文档和示例导航。17 个脚本测试、全部评测文件定位和链接校验通过。 |
 | 3 | 待执行 |
 | 4 | 待执行 |
 | 5 | 待执行 |

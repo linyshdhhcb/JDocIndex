@@ -11,7 +11,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "apps/docindex-app/target"
 DIST = ROOT / "distribution"
 OUT = ROOT / ".build/release"
@@ -89,7 +89,7 @@ def assemble(dest, app, update, platform="universal", bundle_onnx=False):
         shutil.copyfile(DIST / name, dest / name)
     shutil.copytree(ROOT / "examples/consumer", dest / "examples/consumer",
                     ignore=shutil.ignore_patterns("*.class", "target"))
-    shutil.copyfile(ROOT / "evaluation/zh.pdf", dest / "examples/zh.pdf")
+    shutil.copyfile(ROOT / "benchmarks/evaluation/zh.pdf", dest / "examples/zh.pdf")
     shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
     shutil.copytree(ROOT / "docs/licenses", dest / "licenses", dirs_exist_ok=True)
     shutil.copyfile(ROOT / "docs/development/p4-release.md", dest / "README.md")

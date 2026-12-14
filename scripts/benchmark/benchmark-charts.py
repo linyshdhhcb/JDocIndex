@@ -3,7 +3,7 @@ import argparse
 from html import escape
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "assets"
+OUT = Path(__file__).resolve().parents[2] / "docs" / "assets"
 INK, MUTED, GREEN, BLUE = "#102b3d", "#465e70", "#007c68", "#4267ac"
 
 

@@ -95,7 +95,7 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("data", type=Path)
     args = parser.parse_args()
-    cases = read(Path(__file__).resolve().parents[1] / "evaluation/cases.json")
+    cases = read(Path(__file__).resolve().parents[2] / "benchmarks/evaluation/cases.json")
     rows = read(args.folder / "jobs.json")
     if [Path(c["file"]).name for c in cases] != [row["name"] for row in rows]:
         raise ValueError("Incomplete evaluation")

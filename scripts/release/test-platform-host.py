@@ -4,7 +4,7 @@ import runpy
 import unittest
 
 
-target = runpy.run_path(str(Path(__file__).resolve().parents[1] / "distribution/check-host.py"))["target"]
+target = runpy.run_path(str(Path(__file__).resolve().parents[2] / "distribution/check-host.py"))["target"]
 
 
 class PlatformTest(unittest.TestCase):

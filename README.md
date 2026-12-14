@@ -10,6 +10,8 @@
 
 在示例手册里搜索 `pressure`，你会看到来源键 `pump` 和手册原句。数值仍是 `001.50 bar`，前导零、小数位和单位都在。文件提供足够的定位信息时，还能查到页码、幻灯片或单元格。
 
+[文档导航](docs/README.md)
+
 ## 先试试自己的文档
 
 如果你已经有向量库，或者只想把文件转成 Markdown，用 JDK 25 就能在本地处理。无需启动 Spring、数据库或模型服务。
@@ -38,7 +40,7 @@ void main() throws Exception {
 ```bash
 git clone https://github.com/linyshdhhcb/JDocIndex.git
 cd JDocIndex
-python scripts/demo.py
+python scripts/quickstart/demo.py
 ```
 
 脚本提交示例手册、检查报告、批准发布并执行查询。最后一行应为
