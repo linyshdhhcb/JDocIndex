@@ -28,11 +28,11 @@ COPY --from=build /release/licenses/ ./licenses/
 COPY --from=build /release/LICENSE /release/dependencies.tsv ./
 COPY --from=build --chmod=755 /release/bin/docindex ./bin/docindex
 COPY --chmod=755 docker/quickstart/start.sh docker/quickstart/health.sh ./bin/
-RUN mkdir -p /var/lib/docindex && chown 10001:10001 /var/lib/docindex
+RUN chmod 755 /opt/docindex/tessdata && mkdir -p /var/lib/docindex && chown 10001:10001 /var/lib/docindex
 ENV PATH="/opt/docindex/bin:${PATH}"
 WORKDIR /var/lib/docindex
 USER 10001:10001
-RUN test -s tessdata/chi_sim.traineddata && test -s tessdata/eng.traineddata
+RUN test -s /opt/docindex/tessdata/chi_sim.traineddata && test -s /opt/docindex/tessdata/eng.traineddata
 RUN mkdir probe && cd probe && printf 'Pump pressure is 001.50 bar.\n' > sample.txt && \
     docindex process sample.txt --out preview && grep -rF '001.50 bar' preview --include=document.md && cd .. && rm -rf probe
 ENV DOCINDEX_DATA_DIR=/var/lib/docindex/data
