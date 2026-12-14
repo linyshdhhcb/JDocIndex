@@ -7,7 +7,7 @@ import sys
 import tempfile
 from importlib.metadata import version
 
-VERSIONS = {"docling": "2.48.0", "paddleocr": "2.9.1", "mineru": "2.5.4"}
+VERSIONS = {"pymupdf": "2.0", "docling": "2.48.0", "paddleocr": "2.9.1", "mineru": "2.5.4"}
 
 
 def docling(source, count):
@@ -434,6 +434,136 @@ def mineru(source, count, *, formula, recovered, reactions):
         return output
 
 
+def ruled_grid(page):
+    """Reconstruct a single closed ruled table when a detector splits strokes into phantom columns."""
+    vertical, horizontal = {}, {}
+    for path in page.get_drawings():
+        for item in path["items"]:
+            if item[0] != "l":
+                continue
+            x, y = map(lambda v: round(v, 2), item[1])
+            u, v = map(lambda a: round(a, 2), item[2])
+            if x == u and abs(y - v) > 3:
+                vertical.setdefault(x, []).append(sorted((y, v)))
+            elif y == v and abs(x - u) > 3:
+                horizontal.setdefault(y, []).append(sorted((x, u)))
+    xs, ys = sorted(vertical), sorted(horizontal)
+    if min(len(xs), len(ys)) < 3 or len(xs) * len(ys) > 2000:
+        return None
+
+    def covers(lines, lo, hi):
+        return any(a <= lo and b >= hi for a, b in lines)
+
+    if not (all(covers(vertical[x], ys[0], ys[-1]) for x in (xs[0], xs[-1]))
+            and all(covers(horizontal[y], xs[0], xs[-1]) for y in (ys[0], ys[-1]))):
+        return None
+    rows, cols = len(ys) - 1, len(xs) - 1
+    used = set()
+    cells = []
+    for r in range(rows):
+        for c in range(cols):
+            if (r, c) in used:
+                continue
+            end_c = next(j for j in range(c + 1, cols + 1)
+                         if covers(vertical[xs[j]], ys[r], ys[r+1]))
+            end_r = next(i for i in range(r + 1, rows + 1)
+                         if covers(horizontal[ys[i]], xs[c], xs[c+1]))
+            for i in range(r, end_r):
+                for j in range(c, end_c):
+                    if ((i, j) in used
+                            or covers(vertical[xs[j]], ys[i], ys[i+1]) != (j == c)
+                            or covers(horizontal[ys[i]], xs[j], xs[j+1]) != (i == r)):
+                        return None
+                    used.add((i, j))
+            box = (xs[c], ys[r], xs[end_c], ys[end_r])
+            cells.append((r, c, box, page.get_textbox(box)))
+    return rows, cols, cells
+
+
+def grid_evidence(table, page_number, index, bounds, previous, fallback=None):
+    if fallback:
+        rows, cols, rectangles = fallback
+    else:
+        rows, cols = table.row_count, table.col_count
+    if rows < 2 or cols < 2 or rows * cols > 20000:
+        return [], None
+    if not fallback:
+        values = table.extract()
+        rectangles = [(r, c, box, values[r][c]) for r, row in enumerate(table.rows)
+                      for c, box in enumerate(row.cells) if box]
+    xs = sorted({round(x, 2) for _, _, cell, _ in rectangles for x in (cell[0], cell[2])})
+    ys = sorted({round(y, 2) for _, _, cell, _ in rectangles for y in (cell[1], cell[3])})
+    if (len(xs) != cols + 1 or len(ys) != rows + 1
+            or any(b - a < 3 for values in (xs, ys) for a, b in zip(values, values[1:]))):
+        return [], None
+    xmap, ymap = ({v: i for i, v in enumerate(values)} for values in (xs, ys))
+    cells = {}
+    occupied = set()
+    for r, c, box, raw in rectangles:
+        x0, y0, x1, y1 = [round(v, 2) for v in box]
+        if (ymap[y0], xmap[x0]) != (r, c):
+            return [], None
+        end_row, end_col = ymap[y1], xmap[x1]
+        for i in range(r, end_row):
+            for j in range(c, end_col):
+                if (i, j) in occupied:
+                    return [], None
+                occupied.add((i, j))
+        value = " ".join((raw or "").split())
+        cells[r, c] = end_row, end_col, value
+    if len(occupied) != rows * cols or not any(v for _, _, v in cells.values()):
+        return [], None
+    headers = [cells.get((0, c), (0, 0, ""))[2] for c in range(cols)]
+    key = f"P{page_number}T{index}"
+    continued = (previous and previous["bottom"] and ys[0] <= bounds.height * .2 and all(headers)
+                 and previous["headers"] == headers and len(previous["xs"]) == len(xs)
+                 and all(abs(a - b) <= 2 for a, b in zip(previous["xs"], xs)))
+    origin = previous["origin"] if continued else key
+    evidence = [f"Table {key} ({rows} x {cols})" + (f" continued from {origin}" if continued else "")]
+    for (r, c), (end_row, end_col, value) in cells.items():
+        span = f"R{r+1}C{c+1}"
+        if end_row != r + 1 or end_col != c + 1:
+            span += f":R{end_row}C{end_col}"
+        label = " / ".join(headers[c:end_col]) if r else ""
+        evidence.append(f"{origin} {span}" + (f" [{label}]" if label else "") + " = " + value)
+    return evidence, dict(origin=origin, bottom=ys[-1] >= bounds.height * .8, headers=headers, xs=xs)
+
+
+def pdf_tables(source, count):
+    import pymupdf
+    if source is None:
+        return
+    if not count:
+        raise ValueError("Table evidence requires a PDF")
+    output = []
+    previous = None
+    with pymupdf.open(source) as pdf:
+        if len(pdf) != count or pdf.is_encrypted:
+            raise ValueError("Unexpected PDF table source")
+        for page in pdf:
+            text = page.get_text(sort=True).strip()
+            tables = sorted(page.find_tables().tables, key=lambda t: t.bbox[1])
+            if len(tables) > 100:
+                raise ValueError("Too many tables")
+            last = None
+            if not tables:
+                tables = [None]
+            for i, table in enumerate(tables, 1):
+                args = (table, page.number + 1, i, page.rect, previous if i == 1 else None)
+                lines, last = grid_evidence(*args) if table else ([], None)
+                if not lines and len(tables) == 1:
+                    fallback = ruled_grid(page)
+                    if fallback:
+                        lines, last = grid_evidence(*args, fallback=fallback)
+                if lines:
+                    text += "\n\n" + "\n".join(lines)
+                if len(text) > 1000000:
+                    raise ValueError("Oversized PDF page")
+            previous = last
+            output.append(text)
+    return output
+
+
 def response(req, pages, count):
     if len(pages) != (count or 1):
         raise ValueError("Wrong page count")
@@ -456,14 +586,14 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    package = {"mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
+    package = {"pdf-tables": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
     reactions = set()
-    backend = {"docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
+    backend = {"pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
     if mode == "probe":
         backend(None, 0)
@@ -492,6 +622,10 @@ def main(name, digest, mode):
             impact="REVIEW", shortened=False)])
     else:
         result = response(req, parsed, count)
+    if name == "pdf-tables":
+        result["diagnostics"].update(warningCount=1, warnings=[dict(
+            source="pdf-tables", message="Compare supplemental grid and continuation evidence to source pages",
+            impact="REVIEW", shortened=False)])
     if name == "paddleocr-diagram":
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="paddleocr", message="Check detected chart labels and node groups against the original image",

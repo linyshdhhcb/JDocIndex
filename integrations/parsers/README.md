@@ -73,3 +73,9 @@ PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 
 选择完整 `mineru` 模式，准备公式权重和 pypdfium2。使用带 Matplotlib 的 Python 执行 `python integrations/parsers/check_formula.py "<classpath>"`。生成两页 PDF 并检查真实 CLI 的公式符号和所属页。
 
 数学公式由模型转写。若 PDF 文字层存在含数字、元素符号和显式反应箭头的简单化学方程式，则附加规范化 LaTeX 并记录 REVIEW 提示。此补充位于原页末尾，可能与模型转写重复，不预测反应、不校验配平。离子电荷、结构式、复杂括号和纯图片化学式不在规则覆盖内。
+
+## 表格 PDF
+
+独立环境安装 `pymupdf==2.0 pypdfium2`，选择 `DOCINDEX_PARSER=pdf-tables`。该选项需要文本层，仅用于已评估第三方依赖许可的部署，不随 Java 产品分发。运行 `python integrations/parsers/check_tables.py "<classpath>" <本地附件目录>`。
+
+每页原文后附网格证据，可能重复原始文字。P1T1 表示第 1 页第 1 张表。R2C1:R13C1 表示单元格从第 2 行第 1 列跨到第 13 行第 1 列。仅当网格完整、不重叠时附加证据。前页末表靠近页底、后页首表靠近页顶，且列边界在 2 点误差内、表头完整相同时才标记续表。续表引用首表 ID，行号按物理页重新计数。保留各页原始表头和实际 pdfPage。无表头续页、扫描表格、无法还原的网格不自动连接。结果须复核。
