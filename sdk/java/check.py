@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 raise TimeoutError("Server startup")
             for java in jvms:
-                subprocess.run([java, "-cp", client_cp, str(Path(__file__).with_name("LiveClient.java")),
+                subprocess.run([java, "-cp", client_cp, os.getenv("JDI_LIVE_SOURCE", str(Path(__file__).with_name("LiveClient.java"))),
                                 "http://" + address.group()], check=True, timeout=180,
                                env=dict(os.environ, DOCINDEX_HTTP_TOKEN=token))
         finally:

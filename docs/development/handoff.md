@@ -510,3 +510,5 @@ Xberg 1.5.4 缺少边界时，按页还原全局图片编号并逐字符校验�
 第 34 项 · PdfHighlightsTest 覆盖已知坐标、歧义和同长度快照篡改。真实 6 份 PDF 共 24 页，从带页码的分块逐页选首个连续 4–12 字母或数字片段，9 页有候选，3 页返回矩形，6 页无唯一可定位结果，15 页无候选。未验证扫描图坐标。
 
 第 01 项 · sdk/java 独立 Maven 构建，JDK 17 和 21 的真实 java 可执行文件分别调用 JDK 25 临时 H2 服务，完成鉴权、集合、提交、复核、发布、搜索和删除。
+
+第 12 项 · sdk/java install 后单独构建 integrations/spring-boot-starter。Spring Boot 3.5.14 默认关闭、显式启用和自定义 Bean 回退通过；JDK 17 LiveSpring 在 JDK 25 H2 临时服务创建集合与检索通过。
