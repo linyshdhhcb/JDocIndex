@@ -43,9 +43,15 @@ jobs:
       - name: H2 modular restore and Java clients
         run: |
           mvn -B -ntp dependency:get -Dartifact=com.h2database:h2:2.4.240
-          python scripts/release/package-release.py --platform linux-x64 --h2-driver "$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
+          python scripts/release/package-release.py --platform linux-x64 --bundle-onnx --h2-driver "$HOME/.m2/repository/com/h2database/h2/2.4.240/h2-2.4.240.jar"
           python scripts/release/check-h2-release.py .build/release/*-h2.zip --module-path
           unzip -q .build/release/*-h2.zip -d .build/client-test
           mvn -B -ntp -f clients/java/pom.xml package dependency:copy-dependencies
           lib=$(find .build/client-test -name lib -type d | head -1)
+          export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
+      - name: Verify shared quota across eight JVMs and reclaim abandoned leases
+        run: |
+          python scripts/release/package-release.py --platform linux-x64
+          unzip -q .build/release/*-linux-x64.zip -d .build/quota
+          python scripts/check/check-quota-cluster.py .build/quota/*/lib
