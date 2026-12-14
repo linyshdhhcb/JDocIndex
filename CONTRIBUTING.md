@@ -6,7 +6,7 @@
 
 1. Check [open issues](https://github.com/linyshdhhcb/JDocIndex/issues) or [submit a report](https://github.com/linyshdhhcb/JDocIndex/issues/new/choose) in English or Chinese. Follow the [security policy](SECURITY.md) for suspected vulnerabilities.
 2. Fork the repository, create a branch and reproduce the problem using [synthetic data](docs/quickstart.md). Keep a pull request focused on one behavior. Include tests and update the affected documentation.
-3. Run `python scripts/check/check-harness.py` with Python 3.11+ and Node.js. For Java changes, use JDK 25 and run the relevant Maven tests. For example, `./mvnw -pl modules/docindex-task-sdk -am verify` checks the standalone task SDK. On Windows use `.\mvnw.cmd`.
+3. Read the [source map](docs/architecture.md#source-map). Run `python scripts/check/check-layout.py` and `python scripts/check/check-harness.py` with Python 3.11+ and Node.js. For Java changes, use JDK 25 and run the relevant Maven tests. For example, `./mvnw -pl modules/docindex-task-sdk -am verify` checks the standalone task SDK. On Windows use `.\mvnw.cmd`.
 4. Describe the environment, observed results and remaining gaps in the [pull request](.github/pull_request_template.md). Use redistributable samples and remove private data.
 
 ## 开发准备

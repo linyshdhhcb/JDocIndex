@@ -41,6 +41,22 @@ flowchart TB
 | Persistence | [JDBC](../modules/docindex-task-jdbc) · [App](../apps/docindex-app) | H2 provider and optional PostgreSQL assembly · 存储实现与装配 |
 | Retrieval | [RAG](../modules/docindex-rag) · [Adapters](../modules/docindex-rag-adapters) | Chunking, embedding, retrieval and ranking · 召回与排序 |
 
+## Source map
+
+| 修改目标 · Change | 代码入口 · Start here |
+| --- | --- |
+| 通用文档契约与解析 · Document processing | [API](../modules/docindex-api) · [Core](../modules/docindex-core) · [Parsers](../parsers) |
+| 添加向量适配器 · New vector driver | [VectorStore](../modules/docindex-rag/src/main/java/dev/docindex/rag/VectorStore.java) · [Qdrant](../storage/docindex-vector-qdrant) · [Service tests](../scripts/check/check-vector-services.py) |
+| 添加任务后端 · New task backend | [TaskBackend](../modules/docindex-task-jdbc/src/main/java/dev/docindex/app/jdbc/TaskBackend.java) · [PostgreSQL](../apps/docindex-app/src/main/java/dev/docindex/app/pg) |
+| 嵌入与重排 · Model providers | [EmbeddingModel](../modules/docindex-rag/src/main/java/dev/docindex/rag/EmbeddingModel.java) · [Implementations](../providers) |
+| 调整分块与检索 · Chunking and search | [Splitters](../modules/docindex-rag/src/main/java/dev/docindex/rag/Splitters.java) · [Retrieval](../modules/docindex-rag/src/main/java/dev/docindex/rag/Retrieval.java) · [Lucene](../integrations/lucene) |
+| HTTP 接口 · HTTP contract | [OpenAPI](../apps/docindex-server/src/main/resources/http/openapi.json) · [Server tests](../apps/docindex-app/src/test/java/dev/docindex/app/HttpDocumentationTest.java) · [Clients](../clients) |
+| 部署和发布 · Deployment and packaging | [Docker](../docker) · [Distribution](../distribution) · [Release tools](../scripts/release) |
+
+在根目录运行 `./mvnw -pl storage/docindex-vector-qdrant -am package` 可单独构建 Qdrant 及其上游项目。开发可选组件时启用对应 profile。新增模块需登记在根 POM，发布组件同时更新 BOM。向量驱动和应用进程不应成为嵌入式 SDK 的运行依赖。
+
+Build a component and its prerequisites with `./mvnw -pl apps/docindex-server -am package`. Register modules in the root POM and manage published artifacts in the BOM. Run `python scripts/check/check-layout.py` to check dependency boundaries and source links. See the [migration table](development/repository-restructure.md) for new import paths.
+
 ## 组合检索 · Composable retrieval
 
 ```mermaid

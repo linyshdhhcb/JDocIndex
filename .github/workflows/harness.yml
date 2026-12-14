@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify project layout and links
+        run: |
+          python scripts/check/check-layout.py
+          python scripts/check/test-harness.py
       - name: Validate Codex setup
         run: python scripts/check/check-harness.py
       - uses: actions/setup-java@v6

@@ -1,6 +1,6 @@
 # 当前交接
 
-[开源目录重构执行单](repository-restructure.md)记录六批范围、验证和迁移路径。
+2026-12-14 · [开源目录重构](repository-restructure.md)六批完成。188 项全量回归通过。首次切换旧工作区请执行 Maven clean，直接调用主类、向量驱动及 Go 客户端的项目需更新导入路径。参见[源码导航](../architecture.md#source-map)。
 
 2026-12-14 · [六批审计修复](audit/01.md)覆盖客户端契约、任务一致性、文本保真、检索、恢复和评测。升级 H2 需停写并执行 migrate。Lucene 查询触发后台刷新，延迟敏感部署可主动 refresh()。详见[万来源测试](audit/06.md)。
 

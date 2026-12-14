@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "pom.xml"
+      - "modules/docindex-http-json/**"
       - "modules/docindex-rag*/**"
       - "storage/**"
       - "providers/**"

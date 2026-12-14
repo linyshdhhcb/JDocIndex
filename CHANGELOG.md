@@ -14,6 +14,8 @@
 
 ### Breaking changes · 不兼容变更
 
+- [Module migration](docs/development/repository-restructure.md) separates CLI, HTTP, worker, model providers and vector drivers. Update adapter imports and Maven project paths. Go clients now import `github.com/linyshdhhcb/JDocIndex/clients/go`. 嵌入入口 JDocIndex 与发行包启动命令保持不变，直接运行主类、编译驱动或使用 Go 模块时请按迁移表更新。
+
 - The SDK now returns `dev.docindex.task.TaskStore` records. The pre-release `docindex-job-contracts` bridge was removed. Update imports and recompile against the [task API](modules/docindex-task-api). 请替换旧类型并重新编译。
 - The [Dify integration](docs/development/rag.md) targets stock Dify 1.21.0. The 1.9.1 patch is no longer shipped. Dify 验收基线已升级，旧补丁已移除。
 
