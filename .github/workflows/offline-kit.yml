@@ -41,6 +41,14 @@ jobs:
           persist-credentials: false
       - name: Test manifest and failure handling
         run: python3 scripts/quickstart/test-offline.py
+      - name: Reserve space for both the image layers and the exported archive
+        if: runner.environment == 'github-hosted' && matrix.arch == 'amd64'
+        run: |
+          # This disposable Ubuntu image ships an unused Android SDK.
+          if [[ -d /usr/local/lib/android/sdk && ! -L /usr/local/lib/android/sdk ]]; then
+            sudo rm -rf -- /usr/local/lib/android/sdk
+          fi
+          df -h "$GITHUB_WORKSPACE"
       - name: Prepare and verify transfer directory
         run: |
           python3 scripts/quickstart/prepare-offline.py --out kit --platform "linux/$ARCH"
