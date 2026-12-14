@@ -54,22 +54,42 @@ public record SearchPlan(int limit, int window, double relevance, boolean distin
         var tokens = new HashMap<UUID, Set<String>>();
         var penalty = new HashMap<UUID, Double>();
         for (var h : pool) tokens.put(h.passage().id(), Set.copyOf(Bm25.tokens(h.passage().text())));
+        record SourceRevision(String source, long revision) {}
+        var groups = new HashMap<SourceRevision, List<Passage>>();
+        var positions = new HashMap<UUID, Integer>();
+        if (neighbors > 0) {
+            for (var hit : pool) {
+                var p = hit.passage();
+                groups.computeIfAbsent(new SourceRevision(p.source(), p.revision()), key -> new ArrayList<>());
+            }
+            for (var p : eligible) {
+                var group = groups.get(new SourceRevision(p.source(), p.revision()));
+                if (group != null) group.add(p);
+            }
+            for (var group : groups.values()) {
+                group.sort(Comparator.comparingInt(o -> o.span().start()));
+                for (int i = 0; i < group.size(); i++) positions.put(group.get(i).id(), i);
+            }
+        }
         var output = new ArrayList<Result>();
         while (!pool.isEmpty() && output.size() < limit) {
             Hit chosen = Collections.max(pool, Comparator.comparingDouble(h -> relevance * h.score()
                     - (1 - relevance) * penalty.getOrDefault(h.passage().id(), 0d)));
             var p = chosen.passage();
-            var group = eligible.stream().filter(o -> o.source().equals(p.source()) && o.revision() == p.revision())
-                    .sorted(Comparator.comparingInt(o -> o.span().start())).toList();
-            int pos = group.indexOf(p);
+            var group = neighbors == 0 ? List.of(p) : groups.get(new SourceRevision(p.source(), p.revision()));
+            int pos = neighbors == 0 ? 0 : positions.get(p.id());
             output.add(new Result(chosen, List.copyOf(trace.get(p.id())), List.copyOf(group.subList(
                     Math.max(0, pos - neighbors), Math.min(group.size(), pos + neighbors + 1)))));
             pool.removeIf(h -> {
                 var other = h.passage();
                 if (other.id().equals(p.id()) || distinctSources && other.source().equals(p.source())) return true;
+                if (relevance == 1 && !other.source().equals(p.source())) return false;
                 var a = tokens.get(p.id());
                 var b = tokens.get(other.id());
-                long common = a.stream().filter(b::contains).count();
+                var small = a.size() < b.size() ? a : b;
+                var large = small == a ? b : a;
+                int common = 0;
+                for (var token : small) if (large.contains(token)) common++;
                 double similarity = common / (double) Math.max(1L, a.size() + b.size() - common);
                 penalty.merge(other.id(), similarity, Math::max);
                 return similarity >= duplicateThreshold && other.source().equals(p.source());
