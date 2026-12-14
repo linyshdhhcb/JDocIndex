@@ -13,7 +13,7 @@ import sys
 import time
 import uuid
 
-from install_offline import compose_command
+from install_offline import DIGEST, compose_command
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = b"Pump pressure is 001.50 bar."
@@ -160,6 +160,7 @@ def local_demo(release, verify=check_api):
 def main(verify_restart=False):
     parser = argparse.ArgumentParser(description="Index and search a built-in sample in a disposable Compose project by default.")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--cached-models", type=Path, help="Use local images and read-only all-minilm cache")
     modes.add_argument("--offline", type=Path, help="Use a prepared transfer kit with Docker")
     if not verify_restart:
         modes.add_argument("--local", type=Path, help="Use an extracted release, PostgreSQL and Ollama on localhost")
@@ -175,11 +176,20 @@ def main(verify_restart=False):
     config = str(kit.resolve() / "compose.json") if kit else "compose.quickstart.yaml"
     command = [*compose_command(), "-p", project, "-f", config]
 
+    env = dict(os.environ, DOCINDEX_HTTP_PORT="0")
+    if args.cached_models:
+        cache = args.cached_models.resolve(strict=True)
+        manifest = cache / "manifests/registry.ollama.ai/library/all-minilm/22m"
+        if hashlib.sha256(manifest.read_bytes()).hexdigest() != DIGEST:
+            raise ValueError("Unexpected all-minilm:22m manifest")
+        command.extend(["-f", "docker/quickstart/cached.yaml"])
+        env["JDI_CACHED_MODELS"] = str(cache)
+
     def run(*args, timeout=120):
         # Stream build progress and diagnostics. Keep command results (including the token) private.
         output = None if args[0] == "up" else subprocess.PIPE
         return subprocess.run([*command, *args], check=True, timeout=timeout, cwd=ROOT,
-                              env=dict(os.environ, DOCINDEX_HTTP_PORT="0"), stdout=output).stdout
+                              env=env, stdout=output).stdout
 
     def port():
         address = run("port", "app", "8080").decode().strip()
@@ -195,12 +205,14 @@ def main(verify_restart=False):
         run("up", "-d", "--wait", "--no-build", "--pull", "never", timeout=240)
         return port()
 
-    print("Starting an isolated Compose project. First-time downloads may take several minutes.", flush=True)
+    print("Starting an isolated Compose project.", flush=True)
     run("config", "--quiet")
     try:
         if kit:
             subprocess.run([sys.executable, str(kit.resolve() / "install.py"), "--project", project],
                            cwd=kit, check=True, timeout=2250, env=dict(os.environ, DOCINDEX_HTTP_PORT="0"))
+        elif args.cached_models:
+            run("up", "-d", "--wait", "--no-build", "--pull", "never", timeout=240)
         else:
             run("up", "-d", "--build", "--wait", timeout=1200)
         token = run("exec", "-T", "app", "cat", "http-token").decode().strip()
@@ -220,7 +232,7 @@ def main(verify_restart=False):
         raise
     finally:
         # Only disposable resources under the UUID project name.
-        run("down", "--volumes", *([] if kit else ["--rmi", "local"]))
+        run("down", "--volumes", *([] if kit or args.cached_models else ["--rmi", "local"]))
     print(f"Total including startup and cleanup: {time.monotonic()-start:.2f} s")
 
 

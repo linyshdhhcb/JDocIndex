@@ -76,6 +76,7 @@ python scripts/quickstart/demo.py
 | --- | --- |
 | [`docindex-api`](modules/docindex-api) · [`docindex-core`](modules/docindex-core) · [`docindex-parser-xberg`](parsers/docindex-parser-xberg) | 文档契约、清洗与 Xberg 解析 |
 | [`docindex-rag`](modules/docindex-rag) | 独立分块、检索与存储 SPI，无第三方运行时依赖 |
+| [`docindex-rag-jdbc`](modules/docindex-rag-jdbc) | JDBC 检索投影、访问控制与共享授权 |
 | [模型供应商](providers) · [`docindex-rag-adapters`](modules/docindex-rag-adapters) | 嵌入、HTTP 重排和独立 RAG 目录 |
 | [向量适配器](storage) | Qdrant · Milvus · Elasticsearch · pgvector |
 | [`docindex-task-api`](modules/docindex-task-api) · [`docindex-task-jdbc`](modules/docindex-task-jdbc) | 任务契约、JDBC 流程与 H2 后端 |

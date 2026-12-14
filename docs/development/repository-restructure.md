@@ -41,6 +41,7 @@ H2 实现仍与 JDBC 任务引擎同模块，内存向量与本地嵌入保留�
 
 | Maven 构件 | 新类名 |
 | --- | --- |
+| docindex-rag-jdbc | dev.docindex.rag.jdbc.JdbcRagIndex, JdbcRagKeys, RagApiKeys |
 | docindex-http-json | dev.docindex.http.json.JsonEndpoint |
 | docindex-vector-http | dev.docindex.vector.http.RemoteVectors |
 | docindex-vector-qdrant | dev.docindex.vector.qdrant.QdrantVectors |

@@ -89,3 +89,7 @@ python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
 若找不到模型，检查 Ollama 服务进程的 `OLLAMA_MODELS` 目录和 `DOCINDEX_DEMO_OLLAMA_PORT`。模型确实缺失时执行 `ollama pull all-minilm:22m`。预期命中与 Compose 示例相同。
 
 If the catalog is empty, check the server's `OLLAMA_MODELS` directory and the demo's `DOCINDEX_DEMO_OLLAMA_PORT`. Run `ollama pull all-minilm:22m` only if missing. Expect the same search hit as above. See [local setup](development/demo.md) for defaults.
+
+## 复用本地镜像与模型
+
+设置 DOCINDEX_APP_IMAGE 为本地已有的 Quickstart 应用镜像标签。确认 Compose 中 PostgreSQL 与 Ollama 镜像已在本机。运行 `python scripts/quickstart/demo.py --cached-models /path/to/ollama/models`。目录需含 all-minilm:22m 的锁定清单和 blobs。脚本只读挂载该目录，禁止构建、拉取镜像和模型下载。仅挂载可授权给该容器的模型目录。可用 `scripts/quickstart/check-quickstart.py` 替换上述脚本来验证重建容器后仍能检索。

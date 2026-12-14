@@ -7,8 +7,8 @@
 Run from the extracted package. Use a semicolon between classes and lib/* on Windows. The example processes approved files, indexes Markdown locally, and performs hybrid retrieval. Filenames are source keys. Increment the revision when changing content.
 
 ```sh
-javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/RagConsumer.java
-java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" RagConsumer examples/consumer/example.txt rag-work 1 bar
+javac --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/RagConsumer.java
+java --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" RagConsumer examples/consumer/example.txt rag-work 1 bar
 ```
 
 可选 Dify 模式使用环境变量 DIFY_KEY（至少 32 个随机字符），在最后追加端口 18081。服务只监听本机。用受控 HTTPS 代理转发 POST /retrieval，Dify 端登记代理根 URL、相同密钥和外部知识库 ID manual。仅在隔离测试环境下运行该示例。宿主应限制请求时长、请求频率和文档访问权限。
@@ -39,10 +39,10 @@ For the optional Dify mode set a random DIFY_KEY of at least 32 characters and a
 Java 入口见 `examples/consumer/Stages.java`，每次任选一个阶段。Windows 将类路径中的冒号换为分号。
 
 ```bash
-javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Stages.java
-java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" Stages parse examples/consumer/example.txt work
-java --enable-preview -cp "classes:lib/*" Stages clean examples/consumer/example.txt work
-java --enable-preview -cp "classes:lib/*" Stages chunk examples/consumer/example.txt work
+javac --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Stages.java
+java --enable-native-access=ALL-UNNAMED -cp "classes:lib/*" Stages parse examples/consumer/example.txt work
+java -cp "classes:lib/*" Stages clean examples/consumer/example.txt work
+java -cp "classes:lib/*" Stages chunk examples/consumer/example.txt work
 ```
 
 ## 解压后首次运行
@@ -61,8 +61,8 @@ Windows PowerShell 在解压目录执行以下命令。Linux 和 macOS 用 ./bin
 chcp 65001
 java -version
 .\bin\docindex.cmd process .\examples\consumer\example.txt --out .\preview
-javac --enable-preview --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Consumer.java
-java --enable-preview --enable-native-access=ALL-UNNAMED -cp "classes;lib/*" Consumer examples/consumer/example.txt sdk-output
+javac --release 25 -encoding UTF-8 -cp "lib/*" -d classes examples/consumer/Consumer.java
+java --enable-native-access=ALL-UNNAMED -cp "classes;lib/*" Consumer examples/consumer/example.txt sdk-output
 ```
 
 两条路径都不需要数据库、模型或网络。核对输出中的 document.md、parsed.json、chunks.jsonl 和 quality-report.json。输出目录建议每次新建。SDK 入口在 lib/docindex-app 普通 JAR，保留 lib 下原始文件，sdk/jdocindex-sources.jar 可以挂到 IDE。Source.open 返回的流由 SDK 在快照后关闭。

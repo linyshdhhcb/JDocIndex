@@ -39,7 +39,7 @@ flowchart TB
 | Tasks | [Task API](../modules/docindex-task-api) · [SDK](../modules/docindex-task-sdk) | TaskStore contracts and embedded Java SDK · 任务契约与嵌入式 SDK |
 | Applications | [CLI](../apps/docindex-cli) · [HTTP](../apps/docindex-server) · [Worker](../apps/docindex-worker) · [Clients](../clients) | Service processes and HTTP clients · 服务进程与客户端 |
 | Persistence | [JDBC](../modules/docindex-task-jdbc) · [App](../apps/docindex-app) | H2 provider and optional PostgreSQL assembly · 存储实现与装配 |
-| Retrieval | [RAG](../modules/docindex-rag) · [Adapters](../modules/docindex-rag-adapters) | Chunking, embedding, retrieval and ranking · 召回与排序 |
+| Retrieval | [RAG](../modules/docindex-rag) · [Adapters](../modules/docindex-rag-adapters) · [JDBC retrieval](../modules/docindex-rag-jdbc) | Chunking, embedding, retrieval and ranking · 召回与排序 |
 
 ## Source map
 

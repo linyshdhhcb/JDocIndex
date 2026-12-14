@@ -1,0 +1,11 @@
+services:
+  ollama:
+    volumes:
+      - type: bind
+        source: ${JDI_CACHED_MODELS:?Supply a verified models directory}
+        target: /root/.ollama/models
+        read_only: true
+        bind:
+          create_host_path: false
+  model-init:
+    command: ["ollama show all-minilm:22m >/dev/null"]
