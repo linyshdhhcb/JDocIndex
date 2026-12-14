@@ -1,10 +1,10 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **34 项**，未完成 **16 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **35 项**，未完成 **15 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
-| 🔴 P0 | 19 | 14 | 5 |
+| 🔴 P0 | 19 | 15 | 4 |
 | 🟠 P1 | 28 | 18 | 10 |
 | 🟡 P2 | 3 | 2 | 1 |
 
@@ -20,7 +20,7 @@
 
 | 编号 | 预计 Issue 标题 | 当前情况 | 优先级 | 是否完成 |
 | --- | --- | --- | --- | --- |
-| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | Xberg 1.5.4 的字节码要求 Java 25。JDK 17/21 项目可通过 [HTTP 接口](development/p4-release.md)调用独立服务，暂不能直接引入当前 SDK。 | 🔴 P0 | 否 |
+| 01 | 为什么必须使用 JDK 25？能否支持 JDK 17/21？ | [Java HTTP 客户端](../sdk/java/README.md)支持 JDK 17 和 21，已用两个 JDK 实测。进程内 Xberg 与服务端仍要求 JDK 25。 | 🔴 P0 | 是 |
 | 02 | 启动出现 Preview features are not enabled | [启动脚本](../distribution/bin/docindex)和 [Windows 脚本](../distribution/bin/docindex.cmd)已带启动参数。直接调用 Java 时按[运行手册](development/p4-release.md)添加 `--enable-preview`。 | 🔴 P0 | 是 |
 | 03 | Maven Wrapper 首次下载失败，如何使用本机 Maven 构建？ | [本机 Maven 构建](guide.md#本机-maven-构建)已实测 Windows PowerShell、Maven 3.9.6、JDK 25.0.2，复用缓存离线完成 office 与 pdf-evidence 多模块打包和 runtime.list 生成，不依赖 Wrapper。 | 🔴 P0 | 是 |
 | 04 | 有没有可以直接下载运行的 Release？ | 本地已有完整版和四个精简版。[跨平台工作流](../.github/workflows/platform-packages.yml)配置为测试通过后上传构建产物，尚未核实公开 Release 的下载和运行流程。 | 🔴 P0 | 否 |
