@@ -32,7 +32,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -o pipefail
-          mvn -B -ntp -Poffice,pdf-evidence,lucene org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent package org.jacoco:jacoco-maven-plugin:0.8.14:report org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true | tee scale.log
+          coverage="$RUNNER_TEMP/contracts.exec"
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true | tee scale.log
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.dataFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:report
           python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
           java -cp modules/docindex-rag/target/classes examples/consumer/SourceSearch.java
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$BASE_SHA" =~ ^0+$ ]]; then
@@ -42,7 +44,6 @@ jobs:
           fi
           python scripts/check/check-api.py
           python scripts/check/regression.py --self-test
-          python scripts/check/regression.py --lucene .build/evidence/lucene
       - uses: actions/upload-artifact@v4
         with:
           name: contract-coverage
@@ -83,3 +84,5 @@ jobs:
           python scripts/release/package-release.py --platform linux-x64
           unzip -q .build/release/*-linux-x64.zip -d .build/quota
           python scripts/check/check-quota-cluster.py .build/quota/*/lib
+      - name: Enforce recall and historical latency after independent checks
+        run: python scripts/check/regression.py --lucene .build/evidence/lucene

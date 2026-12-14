@@ -5,7 +5,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# Unit tests in the owning module only. Do not count integration reports from another JVM.
+# Reports use one fresh reactor execution file so cross-module SDK calls count.
 floors = {"modules/docindex-core": (75, 58),
           "providers/docindex-embedding-ollama": (70, 50),
           "modules/docindex-task-sdk": (10, 5),
