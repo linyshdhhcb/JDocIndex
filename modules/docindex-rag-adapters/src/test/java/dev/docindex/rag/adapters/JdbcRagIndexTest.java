@@ -16,6 +16,23 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcRagIndexTest {
+    @Test void cachedScanRechecksPermissionAndGeneration(@TempDir Path dir) throws Exception {
+        var db = database(dir);
+        var grant = new AtomicBoolean(true);
+        var reader = new JdbcRagIndex(db, "a", "docs", MODEL,
+                (t, c, s, action) -> s.isEmpty() || grant.get());
+        var writer = new JdbcRagIndex(db, "a", "docs", MODEL, OWNER);
+        writer.put("x", 1, "first", SPLIT);
+        assertEquals("first", reader.search("first", 1).getFirst().passage().text());
+        grant.set(false);
+        assertTrue(reader.search("first", 1).isEmpty());
+        grant.set(true);
+        writer.put("x", 2, "second", SPLIT);
+        assertEquals("second", reader.search("second", 1).getFirst().passage().text());
+        writer.delete("x", 3);
+        assertTrue(reader.search("second", 1).isEmpty());
+    }
+
     private static final EmbeddingModel MODEL = EmbeddingModel.characterNgrams(64);
     private static final ChunkStrategy SPLIT = Splitters.recursive(32);
     private static final JdbcRagIndex.Access OWNER = (t, c, s, a) -> true;

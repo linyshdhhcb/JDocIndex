@@ -242,8 +242,13 @@ public final class JdbcRagIndex implements SearchPort {
     private static final Comparator<Candidate> ORDER = Comparator.comparingDouble(Candidate::score).reversed()
             .thenComparing(Candidate::id).thenComparingInt(Candidate::ordinal);
 
-    private static double similarity(List<Float> query, byte[] data) throws IOException {
-        if (data.length != query.size() * Float.BYTES) throw new IOException("invalid stored dimensions");
+    private record Row(String id, String source, long revision, int ordinal, ChunkStrategy.Span span, byte[] data) {}
+    private record Scan(UUID generation, List<Row> rows) {}
+    private volatile Scan scan;
+    private final java.util.concurrent.atomic.AtomicBoolean warming = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static double similarity(float[] query, byte[] data) throws IOException {
+        if (data.length != query.length * Float.BYTES) throw new IOException("invalid stored dimensions");
         var bytes = ByteBuffer.wrap(data);
         double dot = 0, x = 0, y = 0;
         for (double a : query) {
@@ -316,6 +321,8 @@ public final class JdbcRagIndex implements SearchPort {
             throw new IllegalArgumentException("invalid search");
         verifyBeforeInference();
         var vector = model.embed(List.of(query)).getFirst();
+        float[] probe = new float[vector.size()];
+        for (int i = 0; i < probe.length; i++) probe[i] = vector.get(i);
         var selection = candidates(projection, vector, limit);
         var tag = selection.tag();
         var keys = selection.keys();
@@ -327,7 +334,7 @@ public final class JdbcRagIndex implements SearchPort {
                         s.setString(2, key.sourceId());
                         s.setInt(3, key.ordinal());
                         try (var rows = s.executeQuery()) {
-                            if (!rows.next() || !offer(rows, vector, best, limit)) {
+                            if (!rows.next() || !offer(readRow(rows), probe, best, limit)) {
                                 best.clear();
                                 break;
                             }
@@ -336,10 +343,30 @@ public final class JdbcRagIndex implements SearchPort {
                 }
             }
             if (best.isEmpty()) {
-                try (var s = sql(c, ROWS, scope)) {
-                    s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
-                    try (var rows = s.executeQuery()) {
-                        while (rows.next()) offer(rows, vector, best, limit);
+                UUID current = generation(c, scope);
+                var snapshot = scan;
+                if (current != null && snapshot != null && current.equals(snapshot.generation)) {
+                    for (var row : snapshot.rows) offer(row, probe, best, limit);
+                } else {
+                    boolean warm = current != null && admission == null && warming.compareAndSet(false, true);
+                    try (var s = sql(c, ROWS, scope)) {
+                        List<Row> buffer = warm ? new ArrayList<>() : null;
+                        long budget = 64L << 20;
+                        s.setFetchSize(Math.min(128, 1_048_576 / (model.dimensions() * Float.BYTES)));
+                        try (var rows = s.executeQuery()) {
+                            while (rows.next()) {
+                                Row row = readRow(rows);
+                                offer(row, probe, best, limit);
+                                if (buffer != null) {
+                                    budget -= 256L + row.data.length + 2L * (row.id.length() + row.source.length());
+                                    if (budget < 0) buffer = null;
+                                    else buffer.add(row);
+                                }
+                            }
+                        }
+                        if (warm) scan = buffer == null ? null : new Scan(current, buffer);
+                    } finally {
+                        if (warm) warming.set(false);
                     }
                 }
             }
@@ -371,13 +398,16 @@ public final class JdbcRagIndex implements SearchPort {
             WHERE v.scope_id=?
             """;
 
-    private boolean offer(ResultSet rows, List<Float> vector, Queue<Candidate> best, int limit)
-            throws SQLException, IOException {
-        var source = rows.getString(2);
-        if (!access.permits(tenant, collection, source, Action.SEARCH)) return false;
-        var span = new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8));
-        best.add(new Candidate(rows.getString(1), source, rows.getLong(3), rows.getInt(4), span,
-                similarity(vector, rows.getBytes(9))));
+    private static Row readRow(ResultSet rows) throws SQLException {
+        return new Row(rows.getString(1), rows.getString(2), rows.getLong(3), rows.getInt(4),
+                new ChunkStrategy.Span(rows.getInt(5), rows.getInt(6), rows.getInt(7), rows.getInt(8)), rows.getBytes(9));
+    }
+
+    private boolean offer(Row row, float[] probe, Queue<Candidate> best, int limit) throws IOException {
+        if (!access.permits(tenant, collection, row.source, Action.SEARCH)) return false;
+        double score = similarity(probe, row.data);
+        if (best.size() == limit && score < best.element().score) return true;
+        best.add(new Candidate(row.id, row.source, row.revision, row.ordinal, row.span, score));
         if (best.size() > limit) best.remove();
         return true;
     }
