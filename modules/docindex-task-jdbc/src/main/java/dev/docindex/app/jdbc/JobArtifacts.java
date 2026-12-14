@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.ServiceLoader;
 import java.util.regex.Pattern;
 import java.util.LinkedHashSet;
 import java.io.IOException;
@@ -139,7 +140,15 @@ public final class JobArtifacts {
         String override = System.getProperty("xberg_ffi.library.path");
         if (override != null && !override.isBlank()) command.add("-Dxberg_ffi.library.path=" + override);
         command.add("-Ddocindex.parser.probe=" + probe);
-        command.add("dev.docindex.app.XbergWorkerMain");
+        String main = "dev.docindex.app.XbergWorkerMain";
+        List<String> entry = List.of();
+        for (var launcher : ServiceLoader.load(ParserWorkerLauncher.class, JobArtifacts.class.getClassLoader())) {
+            var candidate = launcher.launch(main);
+            if (candidate.isEmpty()) continue;
+            if (!entry.isEmpty()) throw new IllegalStateException("Multiple parser worker launchers");
+            entry = List.copyOf(candidate);
+        }
+        command.addAll(entry.isEmpty() ? List.of(main) : entry);
         if (ocr.enabled()) {
             command.addAll(List.of("--ocr", ocr.tessdata().toString(), String.join("+", ocr.languages()), ocr.digest()));
         }

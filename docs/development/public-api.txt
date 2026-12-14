@@ -2749,6 +2749,9 @@ public interface dev.docindex.app.jdbc.JobEmbeddings :: public default java.lang
 public interface dev.docindex.app.jdbc.JobEmbeddings :: public static dev.docindex.app.jdbc.JobEmbeddings fixed(java.lang.String, java.lang.String, dev.docindex.rag.EmbeddingModel);
 public interface dev.docindex.app.jdbc.JobEmbeddings :: public static dev.docindex.app.jdbc.JobEmbeddings fixed(java.lang.String, java.lang.String, dev.docindex.rag.EmbeddingModel); descriptor: (Ljava/lang/String;Ljava/lang/String;Ldev/docindex/rag/EmbeddingModel;)Ldev/docindex/app/jdbc/JobEmbeddings;
 public interface dev.docindex.app.jdbc.JobEmbeddings {
+public interface dev.docindex.app.jdbc.ParserWorkerLauncher :: public abstract java.util.List<java.lang.String> launch(java.lang.String);
+public interface dev.docindex.app.jdbc.ParserWorkerLauncher :: public abstract java.util.List<java.lang.String> launch(java.lang.String); descriptor: (Ljava/lang/String;)Ljava/util/List;
+public interface dev.docindex.app.jdbc.ParserWorkerLauncher {
 public interface dev.docindex.app.jdbc.ProjectionProvider :: public abstract dev.docindex.app.jdbc.ProjectionProvider$Managed open(javax.sql.DataSource, java.lang.String, java.lang.String, java.nio.file.Path) throws java.io.IOException;
 public interface dev.docindex.app.jdbc.ProjectionProvider :: public abstract dev.docindex.app.jdbc.ProjectionProvider$Managed open(javax.sql.DataSource, java.lang.String, java.lang.String, java.nio.file.Path) throws java.io.IOException; descriptor: (Ljavax/sql/DataSource;Ljava/lang/String;Ljava/lang/String;Ljava/nio/file/Path;)Ldev/docindex/app/jdbc/ProjectionProvider$Managed;
 public interface dev.docindex.app.jdbc.ProjectionProvider {
