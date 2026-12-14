@@ -7,6 +7,9 @@
         <relativePath>../../pom.xml</relativePath>
     </parent>
     <artifactId>docindex-lucene</artifactId>
+    <properties>
+        <argLine/>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>dev.docindex</groupId>
@@ -53,7 +56,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <!-- The bulk fixture alone serializes DocumentChunk rows. -->
-                    <argLine>--add-reads docindex.lucene=com.fasterxml.jackson.databind</argLine>
+                    <argLine>@{argLine} --add-reads docindex.lucene=com.fasterxml.jackson.databind</argLine>
                 </configuration>
             </plugin>
         </plugins>

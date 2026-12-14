@@ -13,6 +13,9 @@
     <artifactId>docindex-parser-xberg</artifactId>
     <name>JDocIndex Xberg parser</name>
 
+    <properties>
+        <argLine/>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.xberg</groupId>
@@ -42,7 +45,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <configuration>
-                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>@{argLine} --enable-native-access=ALL-UNNAMED</argLine>
                     <useModulePath>false</useModulePath>
                     <failIfNoTests>true</failIfNoTests>
                 </configuration>

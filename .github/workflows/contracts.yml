@@ -27,13 +27,20 @@ jobs:
         run: |
           python distribution/prepare-onnx.py "$RUNNER_TEMP/onnx"
           echo "LD_LIBRARY_PATH=$RUNNER_TEMP/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Start disposable task database for integration coverage
+        shell: pwsh
+        run: ./scripts/dev/start-postgres.ps1
       - name: Regression, coverage and inventory
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -o pipefail
+          export DOCINDEX_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:15432/docindex
+          export DOCINDEX_TEST_JDBC_USER=docindex
+          export DOCINDEX_TEST_JDBC_PASSWORD="$(cat .local/postgres-password)"
           coverage="$RUNNER_TEMP/contracts.exec"
-          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true | tee scale.log
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.destFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent verify -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=!ScaleTest,!TaskScaleTest' '-Dit.test=JdbcJobsIT,UnifiedIT,PostgresIngestIT,RagPgIT#syncCommittedH2Revisions+migrateFrozenReviewAndPublishedHead+unchangedRowsSurviveRevision,PostgresWorkerIT#resumesTheDurableVectorCursorAndClosesAReplayedPublishedExecution' -Dfailsafe.failIfNoSpecifiedTests=false org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list -DincludeScope=runtime -DoutputFile=target/runtime.list -DoutputAbsoluteArtifactFilename=true
+          mvn -B -ntp -Poffice,pdf-evidence,lucene -pl integrations/lucene -am -Dtest=ScaleTest,TaskScaleTest -Dsurefire.failIfNoSpecifiedTests=false test | tee scale.log
           mvn -B -ntp -Poffice,pdf-evidence,lucene -Djacoco.dataFile="$coverage" org.jacoco:jacoco-maven-plugin:0.8.14:report
           python scripts/benchmark/lucene-report.py scale.log .build/evidence/lucene
           java -cp modules/docindex-rag/target/classes examples/consumer/SourceSearch.java
@@ -60,7 +67,7 @@ jobs:
           python scripts/release/check-h2-release.py .build/release/*-h2.zip --module-path
           unzip -q .build/release/*-h2.zip -d .build/client-test
           mvn -B -ntp -f clients/java/pom.xml package dependency:copy-dependencies
-          lib=$(find .build/client-test -name lib -type d | head -1)
+          lib=$(find "$PWD/.build/client-test" -name lib -type d | head -1)
           export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
       - name: PDF recovery and table provenance against the H2 archive
@@ -68,7 +75,7 @@ jobs:
           python -m pip install pymupdf==2.0 pypdfium2
           sudo apt-get update -qq
           sudo apt-get install -y tesseract-ocr-eng
-          lib=$(find .build/client-test -name lib -type d | head -1)
+          lib=$(find "$PWD/.build/client-test" -name lib -type d | head -1)
           export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
           export DOCINDEX_OCR_TESSDATA_DIR="$(dirname "$(dpkg -L tesseract-ocr-eng | grep '/eng.traineddata$' | head -1)")"
           export DOCINDEX_OCR_LANGUAGES=eng DOCINDEX_REVIEW_POLICY=MANUAL
