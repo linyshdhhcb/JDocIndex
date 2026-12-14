@@ -427,6 +427,11 @@ public final class JDocIndex {
             } catch (SQLException e) { throw new IOException("cannot start task backend", e); }
         }
 
+        private final java.util.concurrent.CountDownLatch terminated = new java.util.concurrent.CountDownLatch(1);
+
+        /** Wait for close to finish its bounded shutdown, including scheduler cleanup. */
+        public void awaitTermination() throws InterruptedException { terminated.await(); }
+
         private void dispatch() {
             try {
                 while (!stopped) {
@@ -450,18 +455,20 @@ public final class JDocIndex {
         @Override public synchronized void close() {
             if (stopped) return;
             stopped = true;
-            dispatchers.forEach(Thread::interrupt);
-            if (scheduler != null) {
-                try { scheduler.close(); } catch (SQLException failure) { error = failure.getSQLState(); }
-            }
-            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-            for (var thread : dispatchers) {
-                if (thread == Thread.currentThread()) continue;
-                long remaining = deadline - System.nanoTime();
-                if (remaining <= 0) break;
-                try { thread.join(Duration.ofNanos(remaining)); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-            }
+            try {
+                dispatchers.forEach(Thread::interrupt);
+                if (scheduler != null) {
+                    try { scheduler.close(); } catch (SQLException failure) { error = failure.getSQLState(); }
+                }
+                long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+                for (var thread : dispatchers) {
+                    if (thread == Thread.currentThread()) continue;
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) break;
+                    try { thread.join(Duration.ofNanos(remaining)); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                }
+            } finally { terminated.countDown(); }
         }
     }
 }

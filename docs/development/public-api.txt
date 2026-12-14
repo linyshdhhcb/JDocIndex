@@ -1,0 +1,851 @@
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.DocumentChunk(java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, java.util.List<dev.docindex.api.DocumentChunk$SourceRange>);
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.DocumentChunk(java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, java.util.List<dev.docindex.api.DocumentChunk$SourceRange>, dev.docindex.api.ParsedDocument$Kind, java.lang.String, java.lang.Integer);
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Kind kind();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public int ordinal();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.Integer estimatedTokens();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.String codeLanguage();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.String embeddingInput();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.String embeddingInputSha256();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.String id();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.lang.String text();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentChunk$SourceRange> sourceRanges();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record :: public java.util.List<java.lang.String> headingPath();
+public final class dev.docindex.api.DocumentChunk extends java.lang.Record {
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public dev.docindex.api.DocumentChunk$Scope(java.lang.String, java.lang.String, java.lang.String, long);
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public java.lang.String collection();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public java.lang.String namespace();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public java.lang.String sourceId();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record :: public long generation();
+public final class dev.docindex.api.DocumentChunk$Scope extends java.lang.Record {
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.XlsxSheet$Reference);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.XlsxSheet$Reference, dev.docindex.api.XlsxSheet$TableRows);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.XlsxSheet$Reference, dev.docindex.api.XlsxSheet$TableRows, java.lang.String);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$SourceRange(int, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.XlsxSheet$Reference, dev.docindex.api.XlsxSheet$TableRows, java.lang.String, dev.docindex.api.DocumentChunk$TableSlice);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.DocumentChunk$TableSlice tableSlice();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Reference xlsxSheet();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public dev.docindex.api.XlsxSheet$TableRows xlsxTableRows();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public int blockOrdinal();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public int markdownEnd();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public int markdownStart();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public java.lang.Integer docxPageHint();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public java.lang.Integer pdfPage();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public java.lang.Integer pptxSlide();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record :: public java.lang.String xlsxCellRange();
+public final class dev.docindex.api.DocumentChunk$SourceRange extends java.lang.Record {
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public dev.docindex.api.DocumentChunk$TableSlice(java.lang.String, int, int);
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public int firstRow();
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public int lastRow();
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record :: public java.lang.String tableId();
+public final class dev.docindex.api.DocumentChunk$TableSlice extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Metadata metadata();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public dev.docindex.api.DocumentStructure$WordSource wordSource();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public dev.docindex.api.DocumentStructure(java.lang.String, java.lang.String, dev.docindex.api.DocumentStructure$Metadata, java.util.List<dev.docindex.api.DocumentStructure$Node>, java.util.List<dev.docindex.api.DocumentStructure$Table>, java.util.List<dev.docindex.api.DocumentStructure$Formula>, int, dev.docindex.api.ParserResources, dev.docindex.api.DocumentStructure$WordSource);
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public dev.docindex.api.ParserResources resources();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public int attachmentCount();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public java.lang.String mimeType();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public java.lang.String parser();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentStructure$Formula> formulas();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentStructure$Node> nodes();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentStructure$Table> tables();
+public final class dev.docindex.api.DocumentStructure extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Cell(int, int, java.lang.String, java.lang.Integer, java.lang.Integer, java.lang.Boolean);
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public int column();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public int row();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public java.lang.Boolean header();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public java.lang.Integer colSpan();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public java.lang.Integer rowSpan();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record :: public java.lang.String content();
+public final class dev.docindex.api.DocumentStructure$Cell extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Formula(java.lang.String, java.lang.Integer);
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public java.lang.Integer nativePage();
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record :: public java.lang.String latex();
+public final class dev.docindex.api.DocumentStructure$Formula extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Grid(int, int, java.util.List<dev.docindex.api.DocumentStructure$Cell>);
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public int columns();
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public int rows();
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentStructure$Cell> cells();
+public final class dev.docindex.api.DocumentStructure$Grid extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Merge(int, int, int, int, int, java.lang.String);
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public int colSpan();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public int column();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public int row();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public int rowSpan();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public int table();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record :: public java.lang.String text();
+public final class dev.docindex.api.DocumentStructure$Merge extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Metadata(java.lang.String, java.util.List<java.lang.String>, java.lang.String, java.lang.Boolean);
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public java.lang.Boolean ocrUsed();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public java.lang.String language();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public java.lang.String title();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record :: public java.util.List<java.lang.String> authors();
+public final class dev.docindex.api.DocumentStructure$Metadata extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Grid grid();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Node(java.lang.String, java.lang.String, java.lang.Integer, java.util.List<java.lang.Integer>, java.lang.String, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.DocumentStructure$Grid, java.lang.Integer);
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.Integer headingLevel();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.Integer imageIndex();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.Integer nativePage();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.Integer nativePageEnd();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.Integer parent();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.String id();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.String text();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.lang.String type();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record :: public java.util.List<java.lang.Integer> children();
+public final class dev.docindex.api.DocumentStructure$Node extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public dev.docindex.api.DocumentStructure$Table(java.lang.String, java.lang.Integer, java.util.List<java.util.List<java.lang.String>>);
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public java.lang.Integer nativePage();
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public java.lang.String id();
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record :: public java.util.List<java.util.List<java.lang.String>> cells();
+public final class dev.docindex.api.DocumentStructure$Table extends java.lang.Record {
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public dev.docindex.api.DocumentStructure$WordSource(java.util.List<dev.docindex.api.DocumentStructure$Merge>, java.util.List<java.lang.String>);
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public java.util.List<dev.docindex.api.DocumentStructure$Merge> merges();
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record :: public java.util.List<java.lang.String> reviewReasons();
+public final class dev.docindex.api.DocumentStructure$WordSource extends java.lang.Record {
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public dev.docindex.api.DocxPageHint(int, int, int);
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public int markdownEnd();
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public int markdownStart();
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record :: public int page();
+public final class dev.docindex.api.DocxPageHint extends java.lang.Record {
+public final class dev.docindex.api.EmbeddingText :: public static final java.lang.String DOCUMENT;
+public final class dev.docindex.api.EmbeddingText :: public static final java.lang.String ESTIMATOR;
+public final class dev.docindex.api.EmbeddingText :: public static final java.lang.String QUERY;
+public final class dev.docindex.api.EmbeddingText :: public static int estimate(java.lang.String);
+public final class dev.docindex.api.EmbeddingText :: public static int fit(java.lang.String, int, int, int);
+public final class dev.docindex.api.EmbeddingText :: public static java.lang.String prefix(java.util.List<java.lang.String>);
+public final class dev.docindex.api.EmbeddingText :: public static java.lang.String query(java.lang.String);
+public final class dev.docindex.api.EmbeddingText {
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public dev.docindex.api.InputSnapshot(java.nio.file.Path, java.lang.String, long, java.lang.String);
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public java.lang.String originalFileName();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public java.lang.String sha256();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public java.nio.file.Path path();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record :: public long sizeBytes();
+public final class dev.docindex.api.InputSnapshot extends java.lang.Record {
+public final class dev.docindex.api.InputTooLargeException extends java.io.IOException :: public dev.docindex.api.InputTooLargeException(long);
+public final class dev.docindex.api.InputTooLargeException extends java.io.IOException :: public long limitBytes();
+public final class dev.docindex.api.InputTooLargeException extends java.io.IOException {
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.DocumentChunk$Scope scope();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.DocumentStructure structure();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.InputSnapshot input();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument withIdentity(dev.docindex.api.DocumentChunk$Scope, java.lang.String, java.lang.String);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics, java.util.List<dev.docindex.api.DocxPageHint>);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics, java.util.List<dev.docindex.api.DocxPageHint>, dev.docindex.api.PptxSlideCoverage);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics, java.util.List<dev.docindex.api.DocxPageHint>, dev.docindex.api.PptxSlideCoverage, java.util.List<dev.docindex.api.XlsxSheet>);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics, java.util.List<dev.docindex.api.DocxPageHint>, dev.docindex.api.PptxSlideCoverage, java.util.List<dev.docindex.api.XlsxSheet>, dev.docindex.api.DocumentStructure);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParsedDocument(int, dev.docindex.api.InputSnapshot, java.util.List<dev.docindex.api.ParsedDocument$Block>, dev.docindex.api.PdfPageCoverage, dev.docindex.api.ParserDiagnostics, java.util.List<dev.docindex.api.DocxPageHint>, dev.docindex.api.PptxSlideCoverage, java.util.List<dev.docindex.api.XlsxSheet>, dev.docindex.api.DocumentStructure, dev.docindex.api.DocumentChunk$Scope, java.lang.String, java.lang.String);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.ParserDiagnostics diagnostics();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage pdfPageCoverage();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage pptxSlideCoverage();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public int schemaVersion();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public java.lang.String parserFingerprint();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public java.lang.String parserProfile();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public java.util.List<dev.docindex.api.DocxPageHint> docxPageHints();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public java.util.List<dev.docindex.api.ParsedDocument$Block> blocks();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public java.util.List<dev.docindex.api.XlsxSheet> xlsxSheets();
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record :: public static final int SCHEMA_VERSION;
+public final class dev.docindex.api.ParsedDocument extends java.lang.Record {
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Block(int, dev.docindex.api.ParsedDocument$Kind, java.util.List<java.lang.String>, java.lang.String, int, int);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Block(int, dev.docindex.api.ParsedDocument$Kind, java.util.List<java.lang.String>, java.lang.String, int, int, java.lang.Integer);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Block(int, dev.docindex.api.ParsedDocument$Kind, java.util.List<java.lang.String>, java.lang.String, int, int, java.lang.Integer, java.lang.Integer);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Block(int, dev.docindex.api.ParsedDocument$Kind, java.util.List<java.lang.String>, java.lang.String, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Block(int, dev.docindex.api.ParsedDocument$Kind, java.util.List<java.lang.String>, java.lang.String, int, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, dev.docindex.api.XlsxSheet$Reference);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.ParsedDocument$Kind kind();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Reference xlsxSheet();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public int markdownEnd();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public int markdownStart();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public int ordinal();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public java.lang.Integer docxPageHint();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public java.lang.Integer pdfPage();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public java.lang.Integer pptxSlide();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public java.lang.String rawContent();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record :: public java.util.List<java.lang.String> headingPath();
+public final class dev.docindex.api.ParsedDocument$Block extends java.lang.Record {
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static dev.docindex.api.ParsedDocument$Kind valueOf(java.lang.String);
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static dev.docindex.api.ParsedDocument$Kind[] values();
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind CODE;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind FORMULA;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind HEADING;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind LIST;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind OTHER;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind PARAGRAPH;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind QUOTE;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> :: public static final dev.docindex.api.ParsedDocument$Kind TABLE;
+public final class dev.docindex.api.ParsedDocument$Kind extends java.lang.Enum<dev.docindex.api.ParsedDocument$Kind> {
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public dev.docindex.api.ParserDiagnostics(int, java.util.List<dev.docindex.api.ParserDiagnostics$Warning>, int, java.util.List<dev.docindex.api.ParserDiagnostics$OcrFailure>);
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public int ocrFailureCount();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public int warningCount();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public java.util.List<dev.docindex.api.ParserDiagnostics$OcrFailure> ocrFailures();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public java.util.List<dev.docindex.api.ParserDiagnostics$Warning> warnings();
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public static final dev.docindex.api.ParserDiagnostics EMPTY;
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public static final int MAX_DETAIL_LENGTH;
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public static final int MAX_ENTRIES;
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record :: public static final int MAX_SOURCE_LENGTH;
+public final class dev.docindex.api.ParserDiagnostics extends java.lang.Record {
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> :: public static dev.docindex.api.ParserDiagnostics$Impact valueOf(java.lang.String);
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> :: public static dev.docindex.api.ParserDiagnostics$Impact[] values();
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> :: public static final dev.docindex.api.ParserDiagnostics$Impact INCOMPLETE_CONTENT;
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> :: public static final dev.docindex.api.ParserDiagnostics$Impact REVIEW;
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> :: public static final dev.docindex.api.ParserDiagnostics$Impact TRUNCATED_CONTENT;
+public final class dev.docindex.api.ParserDiagnostics$Impact extends java.lang.Enum<dev.docindex.api.ParserDiagnostics$Impact> {
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public boolean recovered();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public boolean shortened();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public dev.docindex.api.ParserDiagnostics$OcrFailure(java.lang.Integer, java.lang.String, boolean, boolean);
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public java.lang.Integer page();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record :: public java.lang.String error();
+public final class dev.docindex.api.ParserDiagnostics$OcrFailure extends java.lang.Record {
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public boolean shortened();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public dev.docindex.api.ParserDiagnostics$Impact impact();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public dev.docindex.api.ParserDiagnostics$Warning(java.lang.String, java.lang.String, dev.docindex.api.ParserDiagnostics$Impact, boolean);
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public java.lang.String message();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record :: public java.lang.String source();
+public final class dev.docindex.api.ParserDiagnostics$Warning extends java.lang.Record {
+public final class dev.docindex.api.ParserInputException extends java.io.IOException :: public dev.docindex.api.ParserInputException$Reason reason();
+public final class dev.docindex.api.ParserInputException extends java.io.IOException :: public dev.docindex.api.ParserInputException(dev.docindex.api.ParserInputException$Reason, java.lang.Throwable);
+public final class dev.docindex.api.ParserInputException extends java.io.IOException {
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static dev.docindex.api.ParserInputException$Reason valueOf(java.lang.String);
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static dev.docindex.api.ParserInputException$Reason[] values();
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static final dev.docindex.api.ParserInputException$Reason DOCUMENT_PARSE_FAILED;
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static final dev.docindex.api.ParserInputException$Reason OCR_NOT_CONFIGURED;
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static final dev.docindex.api.ParserInputException$Reason PARSER_RESOURCE_LIMIT;
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> :: public static final dev.docindex.api.ParserInputException$Reason PDF_PASSWORD_REQUIRED;
+public final class dev.docindex.api.ParserInputException$Reason extends java.lang.Enum<dev.docindex.api.ParserInputException$Reason> {
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public dev.docindex.api.ParserResources$FileRef nativeResult();
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public dev.docindex.api.ParserResources(dev.docindex.api.ParserResources$FileRef, java.util.List<dev.docindex.api.ParserResources$Image>);
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public java.util.List<dev.docindex.api.ParserResources$FileRef> files();
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public java.util.List<dev.docindex.api.ParserResources$Image> images();
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public static final int MAX_BYTES;
+public final class dev.docindex.api.ParserResources extends java.lang.Record :: public static final int MAX_IMAGES;
+public final class dev.docindex.api.ParserResources extends java.lang.Record {
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public dev.docindex.api.ParserResources$FileRef(java.lang.String, long, java.lang.String);
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public java.lang.String name();
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public java.lang.String sha256();
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record :: public long bytes();
+public final class dev.docindex.api.ParserResources$FileRef extends java.lang.Record {
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public dev.docindex.api.ParserResources$FileRef file();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public dev.docindex.api.ParserResources$Image(dev.docindex.api.ParserResources$FileRef, java.lang.String, int, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.List<java.lang.String>);
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public int nativeIndex();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public java.lang.Integer height();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public java.lang.Integer nativePage();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public java.lang.Integer width();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public java.lang.String mediaType();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record :: public java.util.List<java.lang.String> nodeIds();
+public final class dev.docindex.api.ParserResources$Image extends java.lang.Record {
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage(int, java.util.List<dev.docindex.api.PdfPageCoverage$Page>);
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public int expectedPages();
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record :: public java.util.List<dev.docindex.api.PdfPageCoverage$Page> pages();
+public final class dev.docindex.api.PdfPageCoverage extends java.lang.Record {
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage$MarkdownRange(int, int);
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public int end();
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record :: public int start();
+public final class dev.docindex.api.PdfPageCoverage$MarkdownRange extends java.lang.Record {
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage$MarkdownRange markdownRange();
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage$Page(int, dev.docindex.api.PdfPageCoverage$State, dev.docindex.api.PdfPageCoverage$MarkdownRange);
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public dev.docindex.api.PdfPageCoverage$State state();
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record :: public int number();
+public final class dev.docindex.api.PdfPageCoverage$Page extends java.lang.Record {
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static dev.docindex.api.PdfPageCoverage$State valueOf(java.lang.String);
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static dev.docindex.api.PdfPageCoverage$State[] values();
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static final dev.docindex.api.PdfPageCoverage$State EMPTY_OR_UNEXTRACTED;
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static final dev.docindex.api.PdfPageCoverage$State NOT_PROCESSED;
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static final dev.docindex.api.PdfPageCoverage$State OCR_FAILED;
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static final dev.docindex.api.PdfPageCoverage$State PROCESSED_EMPTY_CONFIRMED;
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> :: public static final dev.docindex.api.PdfPageCoverage$State PROCESSED_NONEMPTY;
+public final class dev.docindex.api.PdfPageCoverage$State extends java.lang.Enum<dev.docindex.api.PdfPageCoverage$State> {
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public boolean bodyCoverageComplete();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public boolean sourceOrderVerified();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Markdown inPresentationOrder(java.lang.String);
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage(int, boolean, java.util.List<dev.docindex.api.PptxSlideCoverage$Slide>);
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public int expectedSlides();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record :: public java.util.List<dev.docindex.api.PptxSlideCoverage$Slide> slides();
+public final class dev.docindex.api.PptxSlideCoverage extends java.lang.Record {
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage coverage();
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Markdown(java.lang.String, dev.docindex.api.PptxSlideCoverage);
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record :: public java.lang.String text();
+public final class dev.docindex.api.PptxSlideCoverage$Markdown extends java.lang.Record {
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Range(int, int);
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public int end();
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record :: public int start();
+public final class dev.docindex.api.PptxSlideCoverage$Range extends java.lang.Record {
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public boolean emptyBodyConfirmed();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public boolean hidden();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Range body();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Slide(int, boolean, java.lang.String, dev.docindex.api.PptxSlideCoverage$Range);
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public dev.docindex.api.PptxSlideCoverage$Slide(int, boolean, java.lang.String, dev.docindex.api.PptxSlideCoverage$Range, boolean);
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public int number();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record :: public java.lang.String speakerNotes();
+public final class dev.docindex.api.PptxSlideCoverage$Slide extends java.lang.Record {
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> :: public static dev.docindex.api.ReviewPolicy valueOf(java.lang.String);
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> :: public static dev.docindex.api.ReviewPolicy[] values();
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> :: public static final dev.docindex.api.ReviewPolicy ALLOW_UNPAGED;
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> :: public static final dev.docindex.api.ReviewPolicy MANUAL;
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> :: public static final dev.docindex.api.ReviewPolicy VERIFIED;
+public final class dev.docindex.api.ReviewPolicy extends java.lang.Enum<dev.docindex.api.ReviewPolicy> {
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public boolean empty();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Evidence evidence();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Range body();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Reference source();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Table table();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet(dev.docindex.api.XlsxSheet$Reference, boolean, dev.docindex.api.XlsxSheet$Range);
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet(dev.docindex.api.XlsxSheet$Reference, boolean, dev.docindex.api.XlsxSheet$Range, dev.docindex.api.XlsxSheet$Table);
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public dev.docindex.api.XlsxSheet(dev.docindex.api.XlsxSheet$Reference, boolean, dev.docindex.api.XlsxSheet$Range, dev.docindex.api.XlsxSheet$Table, dev.docindex.api.XlsxSheet$Evidence);
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record :: public java.lang.String cellRange(dev.docindex.api.XlsxSheet$TableRows, int, int);
+public final class dev.docindex.api.XlsxSheet extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Cell(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Cell(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String address();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String cachedType();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String cachedValue();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String calculatedValue();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String calculationStatus();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String display();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String format();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String formula();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String raw();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record :: public java.lang.String type();
+public final class dev.docindex.api.XlsxSheet$Cell extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public boolean aligned();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Evidence(java.lang.String, boolean, java.util.List<dev.docindex.api.XlsxSheet$Cell>, java.util.List<java.lang.String>);
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public java.lang.String provider();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public java.util.List<dev.docindex.api.XlsxSheet$Cell> cells();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record :: public java.util.List<java.lang.String> mergedRanges();
+public final class dev.docindex.api.XlsxSheet$Evidence extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Range(int, int);
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public int end();
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record :: public int start();
+public final class dev.docindex.api.XlsxSheet$Range extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Reference(int, java.lang.String, dev.docindex.api.XlsxSheet$Visibility);
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Visibility visibility();
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public int position();
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record :: public java.lang.String name();
+public final class dev.docindex.api.XlsxSheet$Reference extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public dev.docindex.api.XlsxSheet$Table(int, java.util.List<dev.docindex.api.XlsxSheet$Range>);
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public dev.docindex.api.XlsxSheet$TableRows rowsFor(int, int);
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public int columns();
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record :: public java.util.List<dev.docindex.api.XlsxSheet$Range> rows();
+public final class dev.docindex.api.XlsxSheet$Table extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public dev.docindex.api.XlsxSheet$TableRows(int, int);
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public int firstRow();
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record :: public int lastRow();
+public final class dev.docindex.api.XlsxSheet$TableRows extends java.lang.Record {
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> :: public static dev.docindex.api.XlsxSheet$Visibility valueOf(java.lang.String);
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> :: public static dev.docindex.api.XlsxSheet$Visibility[] values();
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> :: public static final dev.docindex.api.XlsxSheet$Visibility HIDDEN;
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> :: public static final dev.docindex.api.XlsxSheet$Visibility VERY_HIDDEN;
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> :: public static final dev.docindex.api.XlsxSheet$Visibility VISIBLE;
+public final class dev.docindex.api.XlsxSheet$Visibility extends java.lang.Enum<dev.docindex.api.XlsxSheet$Visibility> {
+public final class dev.docindex.app.ArchiveFiles :: public dev.docindex.app.ArchiveFiles();
+public final class dev.docindex.app.ArchiveFiles :: public static final java.lang.String DUMP;
+public final class dev.docindex.app.ArchiveFiles :: public static final java.lang.String INDEX;
+public final class dev.docindex.app.ArchiveFiles :: public static java.lang.String hash(java.nio.file.Path) throws java.io.IOException;
+public final class dev.docindex.app.ArchiveFiles :: public static java.lang.String portable(java.nio.file.Path);
+public final class dev.docindex.app.ArchiveFiles :: public static java.util.Map<java.lang.String, java.lang.String> hashes(java.nio.file.Path) throws java.io.IOException;
+public final class dev.docindex.app.ArchiveFiles :: public static void copy(java.nio.file.Path, java.nio.file.Path, java.nio.file.Path) throws java.io.IOException;
+public final class dev.docindex.app.ArchiveFiles :: public static void validate(java.nio.file.Path, dev.docindex.app.ArchiveFiles$Ref) throws java.io.IOException;
+public final class dev.docindex.app.ArchiveFiles {
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public dev.docindex.app.ArchiveFiles$Manifest(int, java.util.Map<java.lang.String, java.lang.String>);
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public int version();
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record :: public java.util.Map<java.lang.String, java.lang.String> hashes();
+public final class dev.docindex.app.ArchiveFiles$Manifest extends java.lang.Record {
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public dev.docindex.api.DocumentChunk$Scope scope();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public dev.docindex.app.ArchiveFiles$Ref(dev.docindex.api.DocumentChunk$Scope, java.lang.String, java.lang.String, long, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String artifact();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String inputHash();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String manifest();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String name();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String quality();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public java.lang.String snapshot();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record :: public long size();
+public final class dev.docindex.app.ArchiveFiles$Ref extends java.lang.Record {
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public dev.docindex.app.ArchiveFiles$Report(java.lang.String, int, int);
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public int files();
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public int generations();
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record :: public java.lang.String operation();
+public final class dev.docindex.app.ArchiveFiles$Report extends java.lang.Record {
+public final class dev.docindex.app.H2Archive :: public dev.docindex.app.H2Archive();
+public final class dev.docindex.app.H2Archive :: public static dev.docindex.app.ArchiveFiles$Report backup(javax.sql.DataSource, java.nio.file.Path, java.nio.file.Path) throws java.sql.SQLException, java.io.IOException;
+public final class dev.docindex.app.H2Archive :: public static dev.docindex.app.ArchiveFiles$Report restore(javax.sql.DataSource, java.nio.file.Path, java.nio.file.Path) throws java.sql.SQLException, java.io.IOException;
+public final class dev.docindex.app.H2Archive {
+public final class dev.docindex.app.IndexDatabase :: public static boolean h2();
+public final class dev.docindex.app.IndexDatabase :: public static dev.docindex.app.IndexDatabase$Health inspect() throws java.sql.SQLException;
+public final class dev.docindex.app.IndexDatabase :: public static int migrate();
+public final class dev.docindex.app.IndexDatabase :: public static javax.sql.DataSource tasks();
+public final class dev.docindex.app.IndexDatabase {
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public boolean migrated();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public boolean ready();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public dev.docindex.app.IndexDatabase$Health(boolean, java.lang.String, java.lang.String, boolean, java.lang.String);
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public java.lang.String error();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public java.lang.String pgvector();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record :: public java.lang.String version();
+public final class dev.docindex.app.IndexDatabase$Health extends java.lang.Record {
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$DocumentIndexer open(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$DocumentIndexer openBound(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.app.jdbc.JobEmbeddings);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$DocumentIndexer openWithModel(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.rag.EmbeddingModel);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$DocumentProcessor processor(dev.docindex.app.JDocIndex$Options);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime worker(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, java.net.http.HttpClient, java.util.concurrent.Executor);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime workerBound(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.app.jdbc.JobEmbeddings);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.JDocIndex$WorkerRuntime workerWithModel(dev.docindex.app.JDocIndex$Config, javax.sql.DataSource, dev.docindex.rag.EmbeddingModel);
+public final class dev.docindex.app.JDocIndex :: public static dev.docindex.app.jdbc.JdbcJobs jobs(javax.sql.DataSource, java.nio.file.Path, java.lang.String, java.lang.String, dev.docindex.app.JDocIndex$Options, dev.docindex.rag.EmbeddingModel);
+public final class dev.docindex.app.JDocIndex :: public static int importPostgres(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, dev.docindex.rag.EmbeddingModel, java.lang.String) throws java.io.IOException, java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex :: public static int migrate(javax.sql.DataSource);
+public final class dev.docindex.app.JDocIndex :: public static void migrateJobs(javax.sql.DataSource) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex {
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public dev.docindex.app.JDocIndex$Config(java.lang.String, java.nio.file.Path, java.net.URI, java.lang.String, dev.docindex.app.JDocIndex$Options);
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public dev.docindex.app.JDocIndex$Options options();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public dev.docindex.app.jdbc.TaskSettings$Options options();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public final int hashCode();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public final java.lang.String toString();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public java.lang.String model();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public java.lang.String namespace();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public java.net.URI ollama();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings :: public java.nio.file.Path directory();
+public final class dev.docindex.app.JDocIndex$Config extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings {
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.JDocIndex$DocumentIndexer authorized(java.lang.String, java.lang.String) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.JDocIndex$GcResult gc(java.lang.String, int, boolean) throws java.sql.SQLException, java.io.IOException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.JDocIndex$ScanResult scan(java.nio.file.Path, java.lang.String, boolean) throws java.sql.SQLException, java.io.IOException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.JDocIndex$Subscription subscribe(java.util.UUID, java.time.Duration, java.util.function.Consumer<? super dev.docindex.app.JDocIndex$JobProgress>) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.JDocIndex$Subscription subscribe(java.util.UUID, java.util.function.Consumer<? super dev.docindex.app.JDocIndex$JobProgress>) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.app.jdbc.JobEmbeddings binding();
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.rag.jdbc.JdbcRagKeys jobKeys(java.lang.String) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$CollectionProfile createCollection(java.lang.String) throws java.sql.SQLException, java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$Deletion delete(java.lang.String, java.lang.String, java.lang.String) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$IngestResult submit(java.lang.String, java.lang.String, java.lang.String, java.lang.String, dev.docindex.app.JDocIndex$Source) throws java.io.IOException, java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$IngestResult submit(java.lang.String, java.lang.String, java.lang.String, java.nio.file.Path) throws java.io.IOException, java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$JobInfo getJob(java.util.UUID) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$Recovery retry(java.util.UUID, java.lang.String, java.lang.String) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$Review decision(java.util.UUID) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public dev.docindex.task.TaskStore$Review review(java.util.UUID, java.lang.String, java.lang.String, java.lang.String, boolean, java.lang.String) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public java.lang.String cancel(java.util.UUID) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public java.util.List<dev.docindex.task.TaskStore$SearchHit> search(java.lang.String, java.lang.String, int) throws java.io.IOException, java.sql.SQLException, java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public void close();
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable :: public void projection(java.lang.String, dev.docindex.rag.jdbc.JdbcRagIndex$Projection) throws java.sql.SQLException;
+public final class dev.docindex.app.JDocIndex$DocumentIndexer implements java.lang.AutoCloseable {
+public final class dev.docindex.app.JDocIndex$DocumentProcessor implements java.lang.AutoCloseable :: public java.nio.file.Path parse(java.nio.file.Path, java.nio.file.Path) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$DocumentProcessor implements java.lang.AutoCloseable :: public java.nio.file.Path process(java.lang.String, dev.docindex.app.JDocIndex$Source, java.nio.file.Path) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$DocumentProcessor implements java.lang.AutoCloseable :: public java.nio.file.Path process(java.nio.file.Path, java.nio.file.Path) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$DocumentProcessor implements java.lang.AutoCloseable :: public void close();
+public final class dev.docindex.app.JDocIndex$DocumentProcessor implements java.lang.AutoCloseable {
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public boolean applied();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public dev.docindex.app.JDocIndex$GcResult(boolean, int, int, int);
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public int candidates();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public int expiredCacheEntries();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record :: public int purged();
+public final class dev.docindex.app.JDocIndex$GcResult extends java.lang.Record {
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public boolean active();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public boolean terminal();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public dev.docindex.app.JDocIndex$JobProgress(java.util.UUID, long, long, java.lang.String, java.lang.String, int, int, java.lang.String, java.lang.String, boolean);
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public int chunkCount();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public int completedChunks();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public java.lang.String errorCode();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public java.lang.String qualityReportSha256();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public java.lang.String stage();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public java.lang.String status();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public java.util.UUID jobId();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public long dispatchSeq();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record :: public long generation();
+public final class dev.docindex.app.JDocIndex$JobProgress extends java.lang.Record {
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public boolean excelCells();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public dev.docindex.api.ReviewPolicy policy();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public dev.docindex.app.JDocIndex$Options(int, dev.docindex.api.ReviewPolicy, java.nio.file.Path, java.lang.String, boolean);
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public dev.docindex.app.JDocIndex$Options(int, dev.docindex.api.ReviewPolicy, java.nio.file.Path, java.lang.String, boolean, dev.docindex.app.jdbc.PythonParser);
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public dev.docindex.app.jdbc.PythonParser external();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public final int hashCode();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public final java.lang.String toString();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public int chunkLimit();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public java.lang.String languages();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public java.nio.file.Path tessdata();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options :: public static dev.docindex.app.JDocIndex$Options defaults();
+public final class dev.docindex.app.JDocIndex$Options extends java.lang.Record implements dev.docindex.app.jdbc.TaskSettings$Options {
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public dev.docindex.app.JDocIndex$ScanResult(java.util.UUID, int, int);
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public int files();
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public int pruned();
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record :: public java.util.UUID scanId();
+public final class dev.docindex.app.JDocIndex$ScanResult extends java.lang.Record {
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable :: public java.lang.String lastDispatchSqlState();
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable :: public synchronized void close();
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable :: public synchronized void start(int) throws java.io.IOException;
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable :: public void awaitTermination() throws java.lang.InterruptedException;
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable :: public void start() throws java.io.IOException;
+public final class dev.docindex.app.JDocIndex$WorkerRuntime implements java.lang.AutoCloseable {
+public final class dev.docindex.app.OllamaJobs :: public static dev.docindex.app.jdbc.JobEmbeddings nativeClient(dev.docindex.embedding.ollama.OllamaEmbeddingClient);
+public final class dev.docindex.app.OllamaJobs {
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25(java.util.Collection<dev.docindex.rag.Passage>);
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25(java.util.Collection<dev.docindex.rag.Passage>, java.util.function.Function<java.lang.String, java.util.List<java.lang.String>>);
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public java.util.List<dev.docindex.rag.VectorStore$Match> retrieve(java.lang.String, int);
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public static java.util.List<java.lang.String> tokens(java.lang.String);
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public static java.util.function.Function<java.lang.String, java.lang.String> glossary(java.util.Map<java.lang.String, java.lang.String>);
+public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever {
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span(int, int);
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span(int, int, int, int);
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public int end();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public int parentEnd();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public int parentStart();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public int start();
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public java.lang.String parent(java.lang.String);
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public java.lang.String text(java.lang.String);
+public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record {
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public dev.docindex.rag.EmbeddingModel$Encoder encoder();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public dev.docindex.rag.EmbeddingModel(java.lang.String, int, int, dev.docindex.rag.EmbeddingModel$Encoder);
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public int batchSize();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public int dimensions();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public java.lang.String identity();
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public java.util.List<java.util.List<java.lang.Float>> embed(java.util.List<java.lang.String>) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public static dev.docindex.rag.EmbeddingModel characterNgrams(int);
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record :: public static double cosine(java.util.List<java.lang.Float>, java.util.List<java.lang.Float>);
+public final class dev.docindex.rag.EmbeddingModel extends java.lang.Record {
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore :: public boolean persistent();
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore :: public dev.docindex.rag.MemoryVectors(java.lang.String, int);
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore :: public synchronized java.util.List<dev.docindex.rag.VectorStore$Match> search(java.util.List<java.lang.Float>, int);
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore :: public synchronized void delete(java.util.List<java.util.UUID>);
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore :: public synchronized void upsert(java.util.List<dev.docindex.rag.VectorStore$Point>);
+public final class dev.docindex.rag.MemoryVectors implements dev.docindex.rag.VectorStore {
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span span();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public dev.docindex.rag.Passage(java.util.UUID, java.lang.String, long, dev.docindex.rag.ChunkStrategy$Span, java.lang.String);
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.lang.String context();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.lang.String document();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.lang.String source();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.lang.String text();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.lang.String toString();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public java.util.UUID id();
+public final class dev.docindex.rag.Passage extends java.lang.Record :: public long revision();
+public final class dev.docindex.rag.Passage extends java.lang.Record {
+public final class dev.docindex.rag.Retrieval :: public static dev.docindex.rag.Retrieval$Reranker phraseBoost(double);
+public final class dev.docindex.rag.Retrieval :: public static java.util.List<dev.docindex.rag.Retrieval$Hit> fuse(java.lang.String, int, int, java.util.Map<java.util.UUID, dev.docindex.rag.Passage>, java.util.List<dev.docindex.rag.Retrieval$Lane>, dev.docindex.rag.Retrieval$Reranker) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.rag.Retrieval {
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public dev.docindex.rag.Passage passage();
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public dev.docindex.rag.Retrieval$Hit(dev.docindex.rag.Passage, double);
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public double score();
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record {
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public dev.docindex.rag.Retrieval$Lane(double, dev.docindex.rag.Retrieval$Retriever);
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public dev.docindex.rag.Retrieval$Retriever retriever();
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public double weight();
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record {
+public final class dev.docindex.rag.Splitters :: public static dev.docindex.rag.ChunkStrategy parentChild(dev.docindex.rag.ChunkStrategy, dev.docindex.rag.ChunkStrategy);
+public final class dev.docindex.rag.Splitters :: public static dev.docindex.rag.ChunkStrategy recursive(int);
+public final class dev.docindex.rag.Splitters :: public static dev.docindex.rag.ChunkStrategy semantic(dev.docindex.rag.EmbeddingModel, int, double);
+public final class dev.docindex.rag.Splitters :: public static dev.docindex.rag.ChunkStrategy structured(int);
+public final class dev.docindex.rag.Splitters {
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public dev.docindex.rag.VectorStore$Match(java.util.UUID, double);
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public double similarity();
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record :: public java.util.UUID id();
+public final class dev.docindex.rag.VectorStore$Match extends java.lang.Record {
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public dev.docindex.rag.VectorStore$Point(java.util.UUID, java.util.List<java.lang.Float>);
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public java.util.List<java.lang.Float> vector();
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record :: public java.util.UUID id();
+public final class dev.docindex.rag.VectorStore$Point extends java.lang.Record {
+public final class dev.docindex.task.TaskHashes :: public static java.lang.String hash(java.lang.String...);
+public final class dev.docindex.task.TaskHashes :: public static java.lang.String profileHash(java.lang.String, java.lang.String, java.lang.String, int, java.lang.Integer);
+public final class dev.docindex.task.TaskHashes {
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public boolean usesProvider(java.lang.String);
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public dev.docindex.task.TaskStore$CollectionProfile(java.util.UUID, java.lang.String, java.lang.String, java.lang.String, java.lang.String, int, java.lang.String, java.lang.Integer);
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public int dimensions();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.Integer maxInputTokens();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.String modelDigest();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.String modelId();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.String name();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.String namespace();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.lang.String profileHash();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record :: public java.util.UUID id();
+public final class dev.docindex.task.TaskStore$CollectionProfile extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$Decision extends java.lang.Enum<dev.docindex.task.TaskStore$Decision> :: public static dev.docindex.task.TaskStore$Decision valueOf(java.lang.String);
+public final class dev.docindex.task.TaskStore$Decision extends java.lang.Enum<dev.docindex.task.TaskStore$Decision> :: public static dev.docindex.task.TaskStore$Decision[] values();
+public final class dev.docindex.task.TaskStore$Decision extends java.lang.Enum<dev.docindex.task.TaskStore$Decision> :: public static final dev.docindex.task.TaskStore$Decision APPROVE;
+public final class dev.docindex.task.TaskStore$Decision extends java.lang.Enum<dev.docindex.task.TaskStore$Decision> :: public static final dev.docindex.task.TaskStore$Decision REJECT;
+public final class dev.docindex.task.TaskStore$Decision extends java.lang.Enum<dev.docindex.task.TaskStore$Decision> {
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public dev.docindex.task.TaskStore$Deletion(java.lang.String, java.util.UUID, long);
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public java.lang.String status();
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public java.util.UUID sourceId();
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record :: public long revision();
+public final class dev.docindex.task.TaskStore$Deletion extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public dev.docindex.task.TaskStore$IngestResult(java.lang.String, java.util.UUID, long, java.util.UUID);
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public java.lang.String status();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public java.util.UUID jobId();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public java.util.UUID sourceId();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record :: public long generation();
+public final class dev.docindex.task.TaskStore$IngestResult extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public boolean active();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public dev.docindex.task.TaskStore$JobInfo(java.util.UUID, java.util.UUID, java.lang.String, java.lang.String, long, long, java.lang.String, java.lang.String, java.lang.String, boolean, int, java.lang.String, java.lang.String, java.lang.String, int, int, java.lang.String, java.lang.String, int);
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public int chunkCount();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public int completedChunks();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public int deliveryAttempts();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public int recoveries();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String artifactRef();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String collection();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String deliveryStatus();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String errorCode();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String lastDeliveryError();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String qualityReportSha256();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String queueSnapshot();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String sourceKey();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String stage();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.lang.String status();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.util.UUID id();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public java.util.UUID sourceId();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public long dispatchSeq();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record :: public long generation();
+public final class dev.docindex.task.TaskStore$JobInfo extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public dev.docindex.task.TaskStore$Recovery(java.util.UUID, long, java.lang.String, int);
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public int remaining();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public java.lang.String reason();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public java.util.UUID jobId();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record :: public long dispatchSeq();
+public final class dev.docindex.task.TaskStore$Recovery extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public dev.docindex.task.TaskStore$Decision decision();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public dev.docindex.task.TaskStore$Review(java.util.UUID, long, java.lang.String, dev.docindex.task.TaskStore$Decision, java.lang.String, java.lang.String, java.lang.String, java.lang.Long, java.lang.String);
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.Long dispatchSeq();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.String actor();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.String createdAt();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.String qualityReportSha256();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.String reason();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.lang.String requestKey();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public java.util.UUID jobId();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record :: public long generation();
+public final class dev.docindex.task.TaskStore$Review extends java.lang.Record {
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public dev.docindex.task.TaskStore$SearchHit(java.lang.String, java.lang.String, long, int, java.lang.String, java.lang.String, double);
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public double cosineDistance();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public int ordinal();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public java.lang.String chunkId();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public java.lang.String content();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public java.lang.String provenanceJson();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public java.lang.String sourceKey();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record :: public long generation();
+public final class dev.docindex.task.TaskStore$SearchHit extends java.lang.Record {
+public interface dev.docindex.api.PdfBlankPageVerifier :: public abstract java.lang.String version();
+public interface dev.docindex.api.PdfBlankPageVerifier :: public abstract java.util.Set<java.lang.Integer> confirmedBlankPages(java.nio.file.Path, int) throws java.io.IOException;
+public interface dev.docindex.api.PdfBlankPageVerifier :: public default java.util.Map<java.lang.Integer, java.util.List<java.lang.Integer>> columnBreaks(java.nio.file.Path, java.lang.String, dev.docindex.api.PdfPageCoverage) throws java.io.IOException;
+public interface dev.docindex.api.PdfBlankPageVerifier {
+public interface dev.docindex.api.WorkbookEvidenceReader :: public abstract java.lang.String version();
+public interface dev.docindex.api.WorkbookEvidenceReader :: public abstract java.util.List<dev.docindex.api.XlsxSheet> enrich(java.nio.file.Path, java.lang.String, java.util.List<dev.docindex.api.XlsxSheet>) throws java.io.IOException;
+public interface dev.docindex.api.WorkbookEvidenceReader {
+public interface dev.docindex.app.DatabaseExtension :: public abstract dev.docindex.app.ArchiveFiles$Report archive(java.nio.file.Path, java.nio.file.Path, boolean) throws java.sql.SQLException, java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.app.DatabaseExtension :: public abstract dev.docindex.app.IndexDatabase$Health inspect() throws java.sql.SQLException;
+public interface dev.docindex.app.DatabaseExtension :: public abstract int importData(javax.sql.DataSource, java.nio.file.Path, javax.sql.DataSource, dev.docindex.app.JDocIndex$Config, dev.docindex.app.jdbc.JobEmbeddings, java.lang.String) throws java.io.IOException, java.sql.SQLException;
+public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql.DataSource configured();
+public interface dev.docindex.app.DatabaseExtension :: public abstract javax.sql.DataSource source(java.lang.String, java.lang.String, java.lang.String);
+public interface dev.docindex.app.DatabaseExtension :: public static dev.docindex.app.DatabaseExtension installed();
+public interface dev.docindex.app.DatabaseExtension {
+public interface dev.docindex.app.JDocIndex$Source extends dev.docindex.task.TaskStore$Source :: public abstract java.io.InputStream open() throws java.io.IOException;
+public interface dev.docindex.app.JDocIndex$Source extends dev.docindex.task.TaskStore$Source {
+public interface dev.docindex.app.JDocIndex$Subscription extends java.lang.AutoCloseable :: public abstract java.util.concurrent.CompletionStage<java.lang.Void> completion();
+public interface dev.docindex.app.JDocIndex$Subscription extends java.lang.AutoCloseable :: public abstract void close();
+public interface dev.docindex.app.JDocIndex$Subscription extends java.lang.AutoCloseable {
+public interface dev.docindex.rag.ChunkStrategy :: public abstract java.util.List<dev.docindex.rag.ChunkStrategy$Span> split(java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.ChunkStrategy :: public static java.util.List<dev.docindex.rag.ChunkStrategy$Span> checked(dev.docindex.rag.ChunkStrategy, java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.ChunkStrategy {
+public interface dev.docindex.rag.EmbeddingModel$Encoder :: public abstract java.util.List<java.util.List<java.lang.Float>> encode(java.util.List<java.lang.String>) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.EmbeddingModel$Encoder {
+public interface dev.docindex.rag.Retrieval$Reranker :: public abstract java.util.List<java.lang.Double> score(java.lang.String, java.util.List<dev.docindex.rag.Retrieval$Hit>) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.Retrieval$Reranker {
+public interface dev.docindex.rag.Retrieval$Retriever :: public abstract java.util.List<dev.docindex.rag.VectorStore$Match> retrieve(java.lang.String, int) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.Retrieval$Retriever {
+public interface dev.docindex.rag.SearchPort :: public abstract java.util.List<dev.docindex.rag.Retrieval$Hit> search(java.lang.String, int) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.SearchPort :: public default java.util.List<dev.docindex.rag.Retrieval$Hit> unchecked(java.lang.String, int);
+public interface dev.docindex.rag.SearchPort {
+public interface dev.docindex.rag.VectorStore :: public abstract java.util.List<dev.docindex.rag.VectorStore$Match> search(java.util.List<java.lang.Float>, int) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.VectorStore :: public abstract void delete(java.util.List<java.util.UUID>) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.VectorStore :: public abstract void upsert(java.util.List<dev.docindex.rag.VectorStore$Point>) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.VectorStore :: public default boolean createdOnOpen();
+public interface dev.docindex.rag.VectorStore :: public default boolean persistent();
+public interface dev.docindex.rag.VectorStore :: public static java.lang.String collectionName(java.lang.String);
+public interface dev.docindex.rag.VectorStore {
+public interface dev.docindex.rag.VectorStore$Factory :: public abstract dev.docindex.rag.VectorStore open(java.lang.String, int) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.VectorStore$Factory {
+public interface dev.docindex.rag.VectorStore$Inspectable extends dev.docindex.rag.VectorStore :: public abstract java.util.Set<java.util.UUID> present(java.util.List<java.util.UUID>) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.rag.VectorStore$Inspectable extends dev.docindex.rag.VectorStore {
+public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract S open(javax.sql.DataSource, C);
+public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract boolean supports(java.lang.String);
+public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public abstract int migrate(javax.sql.DataSource) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> :: public static <P extends dev.docindex.task.TaskProvider<?, ?>> P resolve(java.lang.Class<P>, javax.sql.DataSource) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskProvider<C, S extends dev.docindex.task.TaskStore> {
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$CollectionProfile create(java.lang.String) throws java.sql.SQLException, java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$Deletion delete(java.lang.String, java.lang.String, java.lang.String) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$IngestResult submit(java.lang.String, java.lang.String, java.lang.String, java.lang.String, dev.docindex.task.TaskStore$Source) throws java.io.IOException, java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$JobInfo info(java.util.UUID) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$Recovery retry(java.util.UUID, java.lang.String, java.lang.String) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract dev.docindex.task.TaskStore$Review review(java.util.UUID, java.lang.String, java.lang.String, java.lang.String, boolean, java.lang.String) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract java.lang.String cancel(java.util.UUID) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore :: public abstract java.util.List<dev.docindex.task.TaskStore$SearchHit> search(java.lang.String, java.lang.String, int) throws java.sql.SQLException, java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.task.TaskStore :: public abstract java.util.Optional<dev.docindex.task.TaskStore$Review> decision(java.util.UUID) throws java.sql.SQLException;
+public interface dev.docindex.task.TaskStore {
+public interface dev.docindex.task.TaskStore$Source :: public abstract java.io.InputStream open() throws java.io.IOException;
+public interface dev.docindex.task.TaskStore$Source {

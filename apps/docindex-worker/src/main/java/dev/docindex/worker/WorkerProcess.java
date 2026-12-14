@@ -12,7 +12,7 @@ public final class WorkerProcess {
         Runtime.getRuntime().addShutdownHook(shutdown);
         try {
             System.err.println("JDocIndex worker started");
-            new java.util.concurrent.CountDownLatch(1).await();
+            worker.awaitTermination();
         } finally {
             try { Runtime.getRuntime().removeShutdownHook(shutdown); }
             catch (IllegalStateException stopping) { /* JVM shutdown owns the hook. */ }

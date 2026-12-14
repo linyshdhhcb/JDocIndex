@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /** One-shot Xberg worker. Its working directory contains the parser request. */
-public final class XbergWorkerMain {
+final class XbergWorkerMain {
     private XbergWorkerMain() {
     }
 
