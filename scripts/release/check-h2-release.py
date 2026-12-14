@@ -46,6 +46,16 @@ def check(archive, root):
     run("javac", "--release", "25", "-encoding", "UTF-8", "-cp", "lib/*",
         "-d", "classes", str(Path(__file__).resolve().with_name("UnifiedConsumer.java")),
         "examples/consumer/Consumer.java")
+    if "--pdf" in sys.argv:
+        tessdata = Path(os.environ["DOCINDEX_OCR_TESSDATA_DIR"]).resolve(strict=True)
+        if not (tessdata / "eng.traineddata").is_file():
+            raise ValueError("English OCR data required")
+        pdf_env = {k: v for k, v in env.items() if not k.startswith(("DOCINDEX_", "JDI_"))}
+        pdf_env.update(DOCINDEX_OCR_TESSDATA_DIR=str(tessdata), DOCINDEX_OCR_LANGUAGES="eng",
+                       DOCINDEX_REVIEW_POLICY="MANUAL", JDI_CHECK_PAGE_CACHE="1")
+        probe = Path(__file__).resolve().parents[2] / "integrations/parsers/check_recovery.py"
+        subprocess.run([sys.executable, str(probe), str(home / "lib" / "*")],
+                       cwd=home, check=True, env=pdf_env, timeout=750)
     run(*cli, "migrate")
     run(*cli, "collection", "create", "docs")
     text = root / "doc.txt"

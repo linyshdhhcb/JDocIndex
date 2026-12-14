@@ -12,11 +12,13 @@ public class RecoveryJob {
         Path root = Path.of(args[0]);
         javax.sql.DataSource db;
         if ("true".equals(System.getenv("JDI_PDF_POSTGRES"))) {
-            var pg = new org.postgresql.ds.PGSimpleDataSource();
-            pg.setUrl(java.util.Objects.requireNonNull(System.getenv("DOCINDEX_TEST_JDBC_URL")));
-            pg.setUser(System.getenv("DOCINDEX_TEST_JDBC_USER"));
-            pg.setPassword(System.getenv("DOCINDEX_TEST_JDBC_PASSWORD"));
-            db = pg;
+            var driver = Class.forName("org.postgresql.ds.PGSimpleDataSource");
+            db = (javax.sql.DataSource) driver.getConstructor().newInstance();
+            for (String option : List.of("Url", "User", "Password")) {
+                var key = "DOCINDEX_TEST_JDBC_" + option.toUpperCase(java.util.Locale.ROOT);
+                driver.getMethod("set" + option, String.class).invoke(db,
+                        java.util.Objects.requireNonNull(System.getenv(key)));
+            }
         } else {
             var local = new JdbcDataSource();
             local.setURL("jdbc:h2:file:" + root.resolve("store"));
