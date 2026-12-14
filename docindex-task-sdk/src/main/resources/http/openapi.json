@@ -8,6 +8,17 @@
   "servers": [{"url":"/"}],
   "security": [{"bearerAuth":[]}],
   "paths": {
+    "/metrics": {
+      "get": {
+        "summary": "Prometheus metrics (dedicated DOCINDEX_METRICS_TOKEN)",
+        "security": [{"metricsAuth":[]}],
+        "responses": {
+          "200": {"description":"Counters","content":{"text/plain":{"schema":{"type":"string"}}}},
+          "401": {"description":"Invalid scrape credentials"},
+          "404": {"description":"Metrics disabled"}
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": ["服务"],
@@ -202,7 +213,8 @@
     }
   },
   "components": {
-    "securitySchemes": {"bearerAuth":{"type":"http","scheme":"bearer"}},
+    "securitySchemes": {
+      "metricsAuth":{"type":"http","scheme":"bearer"},"bearerAuth":{"type":"http","scheme":"bearer"}},
     "parameters": {
       "Collection": {
         "name": "X-Collection",

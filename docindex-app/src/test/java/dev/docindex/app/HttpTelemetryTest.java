@@ -1,0 +1,23 @@
+package dev.docindex.app;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class HttpTelemetryTest {
+    @Test void boundsLabelsAndSeparatesStatusClasses() {
+        assertEquals("jobs", HttpTelemetry.operation("/v1/jobs/secret"));
+        assertEquals("other", HttpTelemetry.operation("/private-token"));
+        try (var metrics = new HttpTelemetry(null, null)) {
+            var span = new HttpTelemetry.Span("search", System.nanoTime(), null, null, null, 0);
+            metrics.end(span, 200);
+            metrics.end(span, 201);
+            metrics.end(span, 403);
+            String text = metrics.render();
+            assertTrue(text.contains("jdocindex_http_requests_total{operation=\"search\",status=\"2xx\"} 2\n"));
+            assertTrue(text.contains("status=\"4xx\"} 1\n"));
+        }
+        assertThrows(IllegalArgumentException.class, () -> new HttpTelemetry("short", null));
+        assertThrows(IllegalArgumentException.class, () -> new HttpTelemetry(null, "file:///tmp/output"));
+    }
+}

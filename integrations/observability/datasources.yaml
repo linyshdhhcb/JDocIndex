@@ -1,0 +1,12 @@
+apiVersion: 1
+datasources:
+  - name: JDocIndex
+    uid: jdi
+    type: prometheus
+    url: http://metrics:9090
+    access: proxy
+  - name: Traces
+    uid: jdi-traces
+    type: jaeger
+    url: http://traces:16686
+    access: proxy

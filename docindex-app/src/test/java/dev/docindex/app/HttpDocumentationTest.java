@@ -46,7 +46,7 @@ class HttpDocumentationTest {
             assertEquals("bearer", spec.at("/components/securitySchemes/bearerAuth/scheme").asText());
             assertTrue(spec.at("/security/0/bearerAuth").isArray());
             assertTrue(spec.at("/paths/~1health/get/security").isEmpty());
-            assertEquals(Set.of("/health", "/v1/collections", "/v1/index-jobs", "/v1/jobs/{id}",
+            assertEquals(Set.of("/metrics", "/health", "/v1/collections", "/v1/index-jobs", "/v1/jobs/{id}",
                     "/v1/jobs/{id}/retry", "/v1/jobs/{id}/review", "/v1/jobs/{id}/cancel", "/v1/search",
                     "/v1/sources/{sourceKey}"), names(spec.required("paths")));
             checkReferences(spec, spec);

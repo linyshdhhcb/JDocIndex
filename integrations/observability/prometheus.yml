@@ -1,0 +1,8 @@
+scrape_configs:
+  - job_name: jdocindex
+    scrape_interval: 2s
+    scrape_timeout: 1s
+    authorization:
+      credentials_file: /run/secrets/scrape
+    static_configs:
+      - targets: ["app:8080"]

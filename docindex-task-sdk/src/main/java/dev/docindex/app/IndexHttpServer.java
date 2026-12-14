@@ -28,6 +28,7 @@ final class IndexHttpServer implements AutoCloseable {
     private final JDocIndex.DocumentIndexer index;
     private final HttpServer server;
     private final byte[] credential;
+    private final HttpTelemetry telemetry;
     private final Semaphore permits = new Semaphore(8);
     private final java.util.concurrent.ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
@@ -49,6 +50,11 @@ final class IndexHttpServer implements AutoCloseable {
         }
         this.index = index;
         credential = shared ? null : ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        String metricsToken = System.getenv("DOCINDEX_METRICS_TOKEN");
+        if (metricsToken != null && metricsToken.equals(token)) {
+            throw new IllegalArgumentException("Use distinct API and metrics credentials");
+        }
+        telemetry = new HttpTelemetry(metricsToken, System.getenv("DOCINDEX_OTLP_TRACES_URL"));
         server = HttpServer.create(new InetSocketAddress(bindAddress(bind), port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
@@ -59,6 +65,7 @@ final class IndexHttpServer implements AutoCloseable {
     void start() { server.start(); }
 
     private void handle(HttpExchange x) throws IOException {
+        var observation = telemetry.begin(x);
         try (x) {
             if (!permits.tryAcquire()) {
                 reply(x, 429, Map.of("errorCode","BUSY"));
@@ -66,6 +73,7 @@ final class IndexHttpServer implements AutoCloseable {
             }
             var timeout = deadlines.schedule(x::close, 60, TimeUnit.SECONDS);
             try {
+                if (telemetry.scrape(x)) return;
                 String route = x.getRequestMethod() + " " + x.getRequestURI().getRawPath();
                 if (route.equals("GET /health")) {
                     reply(x, 200, Map.of("status","UP"));
@@ -107,6 +115,8 @@ final class IndexHttpServer implements AutoCloseable {
                 timeout.cancel(false);
                 permits.release();
             }
+        } finally {
+            telemetry.end(observation, x.getResponseCode());
         }
     }
 
@@ -197,5 +207,6 @@ final class IndexHttpServer implements AutoCloseable {
         server.stop(1);
         deadlines.shutdownNow();
         requests.shutdownNow();
+        telemetry.close();
     }
 }
