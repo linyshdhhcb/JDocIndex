@@ -109,7 +109,32 @@ public final class XbergTextExtractor {
                                     return "";
                                 }
                             });
-                    if (result != null) return result;
+                    if (result != null) {
+                        // Native page labels are observations, never offsets into recovered Markdown.
+                        var original = XbergStructure.map(snapshot, candidate, null);
+                        var nodes = new java.util.ArrayList<DocumentStructure.Node>();
+                        for (var node : original.nodes()) {
+                            nodes.add(new DocumentStructure.Node(node.id(), node.type(), node.parent(), node.children(),
+                                    node.text(), node.nativePage(), node.nativePageEnd(), node.headingLevel(),
+                                    node.grid(), null));
+                        }
+                        for (var page : result.pdfPageCoverage().pages()) {
+                            var range = page.markdownRange();
+                            if (range != null && pages.pages().get(page.number() - 1).markdownRange() == null) {
+                                nodes.add(new DocumentStructure.Node("ocr-page-" + page.number(), "ocr-page",
+                                        null, List.of(), result.markdown().substring(range.start(), range.end()),
+                                        page.number(), page.number(), null, null, null));
+                            }
+                        }
+                        var meta = original.metadata();
+                        var merged = new DocumentStructure(original.mimeType(), original.parser(),
+                                meta == null ? new DocumentStructure.Metadata(null, List.of(), null, true)
+                                        : new DocumentStructure.Metadata(meta.title(), meta.authors(), meta.language(), true),
+                                nodes, original.tables(), original.formulas(), original.attachmentCount(),
+                                original.resources(), null);
+                        return new MarkdownExtraction(result.markdown(), result.pdfPageCoverage(), result.diagnostics(),
+                                List.of(), null, List.of(), merged);
+                    }
                 }
                 if (pages != null && pages.expectedPages() > 0 && pages.pages().size() == pages.expectedPages()
                         && pages.pages().stream().allMatch(p -> p.state() == PdfPageCoverage.State.PROCESSED_NONEMPTY

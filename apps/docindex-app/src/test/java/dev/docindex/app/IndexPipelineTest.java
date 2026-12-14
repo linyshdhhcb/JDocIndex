@@ -69,7 +69,7 @@ class IndexPipelineTest {
         String verifier = java.util.ServiceLoader.load(dev.docindex.api.PdfBlankPageVerifier.class)
                 .findFirst().map(provider -> "-" + provider.version()).orElse("");
         org.junit.jupiter.api.Assertions.assertTrue(IndexPipeline.DEFAULT.parserProfile()
-                .matches("xberg-1[.]5[.]4-markdown-ir2-v16-[a-z]+-[a-z0-9_]+-[a-f0-9]{64}"
+                .matches("xberg-1[.]5[.]4-markdown-ir2-v17-[a-z]+-[a-z0-9_]+-[a-f0-9]{64}"
                         + java.util.regex.Pattern.quote(verifier)));
         assertEquals(IndexPipeline.DEFAULT.version(), IndexPipeline.configured(off, "2048").version());
         var smaller = IndexPipeline.configured(off, "240");

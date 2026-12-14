@@ -54,6 +54,11 @@ public class RecoveryJob {
                     try (var files = Files.walk(root)) {
                         var report = files.filter(p -> p.endsWith("quality-report.json")).findFirst().orElseThrow();
                         String quality = Files.readString(report);
+                        if (parser.external() == null) {
+                            var parsed = Files.readString(report.resolveSibling("parsed.json"));
+                            if (!parsed.contains("ocr-page-2") || !parsed.contains("xberg-1.5.4"))
+                                throw new AssertionError("missing recovered structure");
+                        }
                         String text = Files.readString(report.resolveSibling("document.md"));
                         if (!quality.contains("Page 2 OCR recovered") || quality.contains("Page 1 OCR")
                                 || quality.contains("Page 3 OCR") || !text.contains("001.50 bar")
@@ -75,7 +80,7 @@ public class RecoveryJob {
                     System.out.println("PASS: submit, selective OCR, review, publish, search with page 2");
                     return;
                 } else if (List.of("FAILED", "REJECTED").contains(state.status()))
-                    throw new AssertionError(state.status());
+                    throw new AssertionError(state.status() + " " + state.errorCode());
                 Thread.sleep(250);
             }
             throw new AssertionError("worker timeout");
