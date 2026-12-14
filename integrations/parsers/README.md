@@ -47,3 +47,14 @@ Docling 通过一份 DOCX。PaddleOCR、MinerU 和 mineru-text 各通过一份�
 在 paddleocr 环境中追加安装 `python-pptx==1.0.0 defusedxml==0.7.1`。使用同一环境运行 `python integrations/parsers/check_slides.py --classpath "<发行目录>/lib/*" --corpus <本地附件目录>`。更新 worker.py 后重新部署并同步所有工作进程的版本。
 
 以演示顺序定位，隐藏页保留 hidden 标记并参与索引。备注正文仅在 parsed.json 的 speakerNotes 保存。图表保留系列、类别与数据点索引，缓存可能过期。SmartArt 读取文字与明确的 parOf 关系，不推断颜色、布局或因果。没有正文时识别内嵌位图，包括图片占位符。不会按裁剪或遮盖效果重绘图片，可能读取屏幕外内容。共享前检查隐藏页、图片和备注。没有可识别文字的页仍阻止发布。默认 Xberg 行为不变。
+
+## 手机与阴影文档
+
+PaddleOCR 环境中设置 `DOCINDEX_PARSER=paddleocr-photo`，输入 JPEG、PNG 或 BMP。按 EXIF 方向读取，比较原图及光照校正图的识别候选。校正分支估计纸面背景，至少四条长基线支持时才尝试有限的二次曲线校正。按识别置信度加权的字符数择一，保留人工复核，不能保证扭曲严重、手写或文字密集图片的逐字准确率。CPU 双路推理开销更高，验收时使用 240 秒解析上限。
+
+本地测试文件映射如下，图片未随仓库发布。
+
+- [page_dewarp](https://github.com/mzucker/page_dewarp/tree/d3257d7b564bff994187a872d00537bc2fda7d3d/example_input) 的 boston_cooking_a.jpg、boston_cooking_b.jpg 对应 demo0.jpg、demo1.jpg。
+- [Water-Filling](https://github.com/seungjun45/Water-Filling/tree/9e1fee10ccc78aa44111ad0b29191629278f5833/Original) 的 rect_1.jpg.bmp、rect_10.jpg.bmp 对应 shadow0.bmp、shadow1.bmp。对应的 GroundTruth 图只用于对照。
+
+运行 `python integrations/parsers/check_photos.py <样本目录> --classpath "<classpath>"`。脚本验证非空分块、复核及书页关键词。

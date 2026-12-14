@@ -118,7 +118,43 @@ def presentation(source, recognize):
     return "\n\n".join(pages), dict(expectedSlides=len(slides), sourceOrderVerified=True, slides=slides)
 
 
-def paddleocr(source, count):
+def photo_view(bgr):
+    """Normalize slowly varying light, then estimate curvature from several long text baselines."""
+    import cv2
+    import numpy as np
+    scale = min(3., 1800. / max(bgr.shape[:2]))
+    gray = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), None, fx=scale, fy=scale,
+                      interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
+    height, width = gray.shape
+    paper = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
+    normalized = cv2.divide(gray, np.maximum(cv2.GaussianBlur(paper, (0, 0), 8), 1), scale=245)
+    ink = cv2.threshold(normalized, 160, 255, cv2.THRESH_BINARY_INV)[1]
+    linked = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_RECT, (max(5, width // 40), 2)))
+    fits = []
+    for contour in cv2.findContours(linked, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+        x, y, w, h = cv2.boundingRect(contour)
+        if w < width * .45 or h < 8 or h > height * .12:
+            continue
+        points = contour[:, 0]
+        bins = np.linspace(x, x + w, 17)
+        baseline = [points[(points[:, 0] >= a) & (points[:, 0] < b), 1].max()
+                    for a, b in zip(bins, bins[1:])]
+        centers = (bins[:-1] + bins[1:]) / (2 * width)
+        coeff = np.polyfit(centers, baseline, 2)
+        if np.median(np.abs(np.polyval(coeff, centers) - baseline)) < 4:
+            fits.append(coeff[:2])
+    if len(fits) >= 4:
+        a, b = np.median(fits, axis=0)
+        t = np.arange(width, dtype=np.float32) / width
+        shift = a * (t ** 2 - .25) + b * (t - .5)
+        if 3 < np.ptp(shift) < height * .08:
+            yy, xx = np.indices(gray.shape, dtype=np.float32)
+            normalized = cv2.remap(normalized, xx, (yy + shift).astype(np.float32),
+                                   cv2.INTER_LINEAR, borderValue=255)
+    return cv2.cvtColor(normalized, cv2.COLOR_GRAY2BGR)
+
+
+def paddleocr(source, count, *, photo=False):
     from paddleocr import PaddleOCR
     import numpy as np
     from PIL import Image
@@ -131,7 +167,8 @@ def paddleocr(source, count):
             if not (models / kind / file).is_file():
                 raise ValueError("Incomplete local PaddleOCR model set")
         dirs[kind + "_model_dir"] = str(models / kind)
-    engine = PaddleOCR(lang="ch", use_gpu=False, use_angle_cls=True, show_log=False, **dirs)
+    engine = PaddleOCR(lang="ch", use_gpu=False, use_angle_cls=True, show_log=False,
+                       det_limit_side_len=1800 if photo else 960, **dirs)
     if source is None:
         return
 
@@ -139,9 +176,25 @@ def paddleocr(source, count):
         if image.width * image.height > 25_000_000:
             raise ValueError("Oversized OCR page")
         bgr = np.asarray(image.convert("RGB"))[:, :, ::-1].copy()
-        lines = engine.ocr(bgr, cls=True)[0] or []
+        if photo:
+            import cv2
+            small = bgr
+            ratio = 960 / max(bgr.shape[:2])
+            if ratio < 1:
+                small = cv2.resize(bgr, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
+            original = engine.ocr(small, cls=True)[0] or []
+            corrected = engine.ocr(photo_view(bgr), cls=True)[0] or []
+
+            def score(rows):
+                return sum(len(text.strip()) * confidence for _, (text, confidence) in rows if confidence >= .6)
+
+            lines = max((original, corrected), key=score)
+        else:
+            lines = engine.ocr(bgr, cls=True)[0] or []
         return "\n".join(line[1][0] for line in lines)
 
+    if photo and source.suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
+        raise ValueError("Expected a document photo")
     if source.suffix.lower() == ".pptx":
         return presentation(source, recognize)
     if count:
@@ -158,10 +211,13 @@ def paddleocr(source, count):
                     bitmap.close()
                     page.close()
         return pages
-    if source.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+    if source.suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
         raise ValueError("Expected PDF, JPEG or PNG")
     with Image.open(source) as image:
-        return [recognize(image)]
+        if image.width * image.height > 25_000_000:
+            raise ValueError("Oversized image")
+        from PIL import ImageOps
+        return [recognize(ImageOps.exif_transpose(image) if photo else image)]
 
 
 def mineru(source, count, *, formula, recovered):
@@ -241,13 +297,13 @@ def response(req, pages, count):
 
 
 def main(name, digest, mode):
-    package = "mineru" if name == "mineru-text" else name
+    package = {"mineru-text": "mineru", "paddleocr-photo": "paddleocr"}.get(name, name)
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
-    backend = {"docling": docling, "paddleocr": paddleocr,
+    backend = {"docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered)}[package]
     if mode == "probe":
         backend(None, 0)

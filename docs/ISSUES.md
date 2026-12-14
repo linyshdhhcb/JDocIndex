@@ -1,11 +1,11 @@
 # JDocIndex 开源 Issue 跟踪表
 
-截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **39 项**，未完成 **11 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
+截至 2026-12-14，共整理 50 个潜在问题和功能建议。已完成 **40 项**，未完成 **10 项**。编号沿用开源前评审清单，与 GitHub 实际 Issue 编号无关。
 
 | 优先级 | 总数 | 已完成 | 未完成 |
 | --- | ---: | ---: | ---: |
 | 🔴 P0 | 19 | 16 | 3 |
-| 🟠 P1 | 28 | 21 | 7 |
+| 🟠 P1 | 28 | 22 | 6 |
 | 🟡 P2 | 3 | 2 | 1 |
 
 36–43 的源码调研、设计决策及分阶段验收见[架构计划](development/rag-plan.md)。
@@ -60,7 +60,7 @@
 | 28 | PPT 中的 SmartArt、图表、备注如何处理？ | [PaddleOCR PPTX](../integrations/parsers/README.md)按页提取图表缓存、SmartArt 节点和父子关系，备注单列，纯图片页做 OCR。4 份实测 118/118 页分块可定位，须复核。 | 🟡 P2 | 是 |
 | 29 | 能否支持旧版 DOC、XLS、PPT？ | [离线转换](../integrations/office/README.md)支持 DOC、XLS、PPT 二进制输入。实测 LibreOffice 7.4.7.2 转 OOXML 后处理，PPT 使用 PaddleOCR，需对照原件复核。 | 🟠 P1 | 是 |
 | 30 | 能否支持 EPUB、WPS、OFD、EML、ZIP？ | 上述格式尚未逐一完成解析、证据定位和发布验收。 | 🟡 P2 | 否 |
-| 31 | 手机拍照、阴影、弯曲文档识别效果差 | 合成倾斜样例已通过，仍缺真实手机拍摄、阴影和页面弯曲样本。 | 🟠 P1 | 否 |
+| 31 | 手机拍照、阴影、弯曲文档识别效果差 | [paddleocr-photo](../integrations/parsers/README.md)提供方向修正、光照归一化、文本基线曲率估算和双路 OCR 选择。两张真实 iPhone 书页和两张阴影文档经 CLI 复核门禁验证。 | 🟠 P1 | 是 |
 | 32 | 能否提取图片内容、图表含义和流程图语义？ | 能保留部分图片资源并提取文字，尚未提供通用图表和流程图语义理解。 | 🟠 P1 | 否 |
 | 33 | 能否接入 MinerU、PaddleOCR、Docling？ | [本地进程适配器](../integrations/parsers/README.md)支持 SDK 和任务入口。Docling 2.48.0、PaddleOCR 2.9.1、MinerU 2.5.4（公式开、关）通过真实 CLI 样例，输出须复核。 | 🟠 P1 | 是 |
 | 34 | 能否保留原始坐标 Bounding Box 用于高亮？ | [PDF 高亮 SDK](development/p2-acceptance.md)按快照与分块出处定位唯一文字，返回页码及 CropBox 相对矩形。重复、旋转、扫描图不猜坐标。 | 🟠 P1 | 是 |
