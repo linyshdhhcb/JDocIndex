@@ -23,10 +23,10 @@ jobs:
       ${{ fromJSON('{"windows-x64":"windows-latest","linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15"}')[matrix.target] }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - uses: actions/setup-java@v6
@@ -50,7 +50,7 @@ jobs:
           if [[ "$TARGET" == linux-* ]]; then flags+=(--bundle-onnx); fi
           python scripts/release/package-release.py --platform "$TARGET" "${flags[@]}"
           python scripts/release/check-platform.py "$TARGET"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: JDocIndex-${{ matrix.target }}
           path: |
