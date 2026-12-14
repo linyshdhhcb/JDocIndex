@@ -1,5 +1,11 @@
 # Changelog · 变更记录
 
+## [0.1.0-preview.2 · Maven](https://github.com/linyshdhhcb/JDocIndex/tree/maven-repo/io/github/linyshdhhcb) · 2026-12-15
+
+The [GitHub Maven preview](integrations/spring-boot-starter/README.md) adds a JDK 25 embedded SDK and a Spring Boot 3.5 starter with local and HTTP modes. Java 17+ applications can use the smaller HTTP starter or standalone client. The ZIP release is unchanged. Maven Central publication is pending.
+
+新增 JDK 25 嵌入式 SDK 和支持本地处理、远程 HTTP 的 Spring Boot 3.5 Starter。Java 17 及以上版本可选轻量 HTTP Starter 或独立客户端。本次只更新 GitHub Maven 仓库，ZIP 发行包保持不变，尚未发布至 Maven Central。
+
 ## [0.1.0-preview.1](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0-preview.1) · 2026-12-15
 
 First GitHub preview of `0.1.0-SNAPSHOT`. Windows x64 and glibc Linux x64 archives require JDK 25. Choose the standard package for PostgreSQL or the H2 package for local jobs. Each archive includes a CycloneDX inventory and has a separate SHA-256 checksum.

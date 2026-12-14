@@ -30,6 +30,42 @@
 
 ## 快速入门
 
+### Maven 与 Spring Boot
+
+用 **Spring Boot 3.5 和 JDK 25** 的项目可以直接引入 Starter。预览版托管在 GitHub，尚未发布到 Maven Central。把下面的仓库和依赖合并到 `pom.xml` 中即可。
+
+```xml
+<repositories>
+    <repository>
+        <id>jdocindex-preview</id>
+        <url>https://raw.githubusercontent.com/linyshdhhcb/JDocIndex/maven-repo</url>
+        <releases><checksumPolicy>fail</checksumPolicy></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+</repositories>
+<dependencies>
+    <dependency>
+        <groupId>io.github.linyshdhhcb</groupId>
+        <artifactId>jdocindex-spring-boot-starter</artifactId>
+        <version>0.1.0-preview.2</version>
+    </dependency>
+</dependencies>
+```
+
+在 `application.properties` 中启用本地模式，即可注入 `JDocIndex.DocumentProcessor` 解析文件，再用 `LocalIndex` 索引审核过的正文。
+
+```properties
+jdocindex.enabled=true
+jdocindex.mode=embedded
+jdocindex.directory=./data/index
+```
+
+已有 JDocIndex 服务？切换到 [HTTP 模式](integrations/spring-boot-starter/README.md)，用 `DocIndexClient` 访问即可。JDK 17 或 21 项目只需把依赖名换成 `jdocindex-http-spring-boot-starter` 并配置服务地址和令牌。
+
+[可运行的 Spring Boot 示例](examples/spring-boot) · [纯 Java SDK 和 HTTP 客户端](integrations/spring-boot-starter/README.md#java)
+
+### 直接运行发行包
+
 这个示例用 JDK 25 在本地处理一份文档，无需启动数据库或模型服务。[下载适合本机的预览版](https://github.com/linyshdhhcb/JDocIndex/releases)，也可以[从源码构建](docs/quickstart.md#java-25)。解压后进入发行包目录，运行以下命令。
 
 在 Linux 上，先执行 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`，让 Java 加载随包提供的 ONNX Runtime。
@@ -48,7 +84,6 @@ java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt o
 
 ### 接入现有应用
 
-- **Java 项目**可直接使用 [Java SDK](examples/consumer/Consumer.java)，无需引入 Spring。另有 [Maven 示例](examples/maven-host/pom.xml)和可选的 [Spring Boot Starter](integrations/spring-boot-starter/README.md)。
 - **独立部署**时，可以通过 [CLI](apps/docindex-cli) 或 [HTTP API](apps/docindex-server/src/main/resources/http/openapi.json) 管理文档。现有的问答应用也可通过 [LangChain4j、Spring AI](integrations/ai-retrievers) 和 [Dify](integrations/dify) 接入。
 - 做**向量检索**时，可以用 [Ollama 或兼容 OpenAI 的嵌入接口](docs/development/rag.md)生成向量，再将向量存入 [pgvector、Qdrant、Milvus 或 Elasticsearch](storage)。
 
@@ -64,6 +99,6 @@ java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt o
 
 ## 项目与许可
 
-当前版本为 `0.1.0-SNAPSHOT`，API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
+源码开发版本为 `0.1.0-SNAPSHOT`，API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
 
 [架构与源码](docs/architecture.md) · [路线图](ROADMAP.md) · [变更记录](CHANGELOG.md) · [已知问题](docs/ISSUES.md) · [贡献指南](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)

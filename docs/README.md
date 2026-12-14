@@ -2,6 +2,7 @@
 
 | 想完成的任务 | 入口 |
 | --- | --- |
+| 在已有应用中引入 JDocIndex | [Maven 与 Spring Boot](../integrations/spring-boot-starter/README.md) · [维护者发布流程](development/central.md) |
 | 本机跑通第一份文档 | [快速入门](quickstart.md) · [示例](../examples/README.md) |
 | 选择解析、索引或 HTTP 接口 | [使用指南](guide.md) · [架构图](architecture.md) |
 | 配置数据库、迁移与恢复 | [任务存储](jdbc-jobs.md) · [集中授权](shared-authorization.md) |

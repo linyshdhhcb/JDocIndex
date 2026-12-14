@@ -4,6 +4,7 @@
 
 | 目标 · Goal | 选择 · Route |
 | --- | --- |
+| 在已有应用中接入 · Add to an application | [Maven & Spring Boot](../integrations/spring-boot-starter/README.md) |
 | 完成一次检索 · Search a sample | [Docker Compose](#docker-compose) |
 | 只提取文本和分块 · Process files locally | [Java 25](#java-25) |
 | 复用已有服务 · Reuse local services | [PostgreSQL + Ollama](#postgresql--ollama) |

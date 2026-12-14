@@ -30,6 +30,42 @@ Use the modules you need. For example, if you already have a vector store, you c
 
 ## Quickstart
 
+### Maven and Spring Boot
+
+For **Spring Boot 3.5 and JDK 25**, add the starter directly to your application. The preview is hosted on GitHub and is not yet on Maven Central. Merge the repository and dependency below into your `pom.xml`.
+
+```xml
+<repositories>
+    <repository>
+        <id>jdocindex-preview</id>
+        <url>https://raw.githubusercontent.com/linyshdhhcb/JDocIndex/maven-repo</url>
+        <releases><checksumPolicy>fail</checksumPolicy></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+</repositories>
+<dependencies>
+    <dependency>
+        <groupId>io.github.linyshdhhcb</groupId>
+        <artifactId>jdocindex-spring-boot-starter</artifactId>
+        <version>0.1.0-preview.2</version>
+    </dependency>
+</dependencies>
+```
+
+Enable embedded mode in `application.properties`. Inject `JDocIndex.DocumentProcessor` to parse files and use `LocalIndex` to index the text after review.
+
+```properties
+jdocindex.enabled=true
+jdocindex.mode=embedded
+jdocindex.directory=./data/index
+```
+
+Already running a JDocIndex server? Switch to [HTTP mode](integrations/spring-boot-starter/README.md) and inject `DocIndexClient`. On JDK 17 or 21, change the artifact ID to `jdocindex-http-spring-boot-starter` and configure the endpoint and token.
+
+[Runnable Spring Boot example](examples/spring-boot) · [Plain Java SDK and HTTP client](integrations/spring-boot-starter/README.md#java)
+
+### Run a prebuilt archive
+
 This example processes a document locally with JDK 25. No database or model server is required. [Download a preview build](https://github.com/linyshdhhcb/JDocIndex/releases) for your platform or [build from source](docs/quickstart.md#java-25). Unzip the archive and run this command from the extracted directory.
 
 On Linux, first run `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"` so Java can load the bundled ONNX Runtime.
@@ -48,7 +84,6 @@ Replace `examples/consumer/example.txt` with the path to your own document. To t
 
 ### Integrating with an existing application
 
-- **Java applications** can use the [Java SDK](examples/consumer/Consumer.java) without Spring. See the [Maven example](examples/maven-host/pom.xml) or the optional [Spring Boot Starter](integrations/spring-boot-starter/README.md).
 - **Standalone deployments** can manage documents through the [CLI](apps/docindex-cli) or [HTTP API](apps/docindex-server/src/main/resources/http/openapi.json). Existing applications can connect through [LangChain4j, Spring AI](integrations/ai-retrievers) or [Dify](integrations/dify).
 - **Vector search** can use [Ollama or an OpenAI-compatible embeddings API](docs/development/rag.md) to generate vectors and store them in [pgvector, Qdrant, Milvus or Elasticsearch](storage).
 

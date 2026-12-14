@@ -11,5 +11,7 @@ __pycache__/
 /.local/
 *.log
 
+/demo-output/
+/demo-index/
 /clients/python/build/
 /clients/python/*.egg-info/
