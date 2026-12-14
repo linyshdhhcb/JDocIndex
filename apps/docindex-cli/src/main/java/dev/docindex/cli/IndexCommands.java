@@ -115,6 +115,49 @@ public final class IndexCommands {
         }
     }
 
+    static String admin(String[] args) throws IOException, SQLException {
+        boolean quota = args[0].equals("quota");
+        String name = args[quota ? 1 : 2];
+        try (var http = transport(); var index = index(http)) {
+            var keys = index.jobKeys(name);
+            if (quota && args.length == 4) {
+                keys.configureQuota(namespace(), name, Integer.parseInt(args[2]), Integer.parseInt(args[3]));
+                return "quota updated";
+            }
+            if (quota) throw new IllegalArgumentException("invalid quota arguments");
+            if (args[1].equals("issue") && args.length == 5) {
+                int ttl = Integer.parseInt(args[3]);
+                if (ttl < 1 || ttl > 31536000) throw new IllegalArgumentException("TTL out of range");
+                var path = Path.of(args[4]);
+                var policy = new dev.docindex.rag.jdbc.JdbcRagKeys.Policy(java.util.Set.of(
+                        dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_QUERY,
+                        dev.docindex.rag.jdbc.JdbcRagIndex.Action.JOB_SEARCH), java.util.Map.of());
+                var issued = keys.issue(namespace(), name, policy, java.time.Instant.now().plusSeconds(ttl));
+                try {
+                    var attributes = new ArrayList<java.nio.file.attribute.FileAttribute<?>>();
+                    if (path.getFileSystem().supportedFileAttributeViews().contains("posix"))
+                        attributes.add(java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                                java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+                    try (var channel = Files.newByteChannel(path, java.util.Set.of(
+                            java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE),
+                            attributes.toArray(java.nio.file.attribute.FileAttribute<?>[]::new))) {
+                        var bytes = java.nio.charset.StandardCharsets.US_ASCII.encode(issued.token());
+                        while (bytes.hasRemaining()) channel.write(bytes);
+                    }
+                } catch (IOException | RuntimeException failure) {
+                    keys.revoke(issued.id());
+                    throw failure;
+                }
+                return issued.id().toString();
+            }
+            if (args[1].equals("revoke") && args.length == 4)
+                return Boolean.toString(keys.revoke(namespace(), name, UUID.fromString(args[3])));
+            if (args[1].equals("audit") && args.length == 3)
+                return JSON.writeValueAsString(keys.audit(namespace(), name));
+            throw new IllegalArgumentException("invalid grant arguments");
+        }
+    }
+
     static String createCollection(String name) throws IOException, InterruptedException, SQLException {
         try (var transport = transport(); var index = index(transport)) {
             return JSON.writeValueAsString(index.createCollection(name));

@@ -52,3 +52,16 @@ keys.configureQuota(namespace, "docs", 4, 120);
 同一命名空间、集合的任务 SDK、CLI 和两种 HTTP 认证模式共用并发与分钟预算。提交、检索、删除、任务查询及状态变更、扫描和清理在 DocumentIndexer 自动计费。订阅每次轮询单独计费。不要再用 reserveRequest 包裹这些操作。建集合、授权管理、后台 worker、独立 RagIndex 不属于该预算。设置两个零会显式取消限制，在途请求仍可完成。详见[运维手册](operations.md)。
 
 Task SDK calls, CLI operations and both HTTP authentication modes share the same writable primary. Each DocumentIndexer operation above takes one reservation. Remove manual wrappers before upgrading. Configure limits centrally. HTTP returns 429, the CLI exits with 75 and the SDK throws JDocIndex.CollectionLimit. Process-wide HTTP concurrency remains local.
+
+## CLI administration
+
+Run with a trusted database identity. Use a private directory with restricted ACLs on Windows. The new token file is created exclusively, with mode 0600 on POSIX. Issue grants only query and search. Output is the principal UUID. Audit returns the latest 100 grant timestamps and current collection settings, without token digests.
+
+```sh
+docindex quota docs 4 120
+docindex grant issue docs 3600 private/token
+docindex grant audit docs
+docindex grant revoke docs PRINCIPAL_UUID
+```
+
+通过 configureTenant、configureQuota、configureCredential 配置租户、集合及凭据。按固定顺序原子预留。DOCINDEX_COST_ 后接 SUBMIT、SEARCH、STATUS、REVIEW、DELETE、CANCEL、RETRY、SCAN 或 GC，默认每次扣 1 单位，环境设置应在所有副本保持一致。

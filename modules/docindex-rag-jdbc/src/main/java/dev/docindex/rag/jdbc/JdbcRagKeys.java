@@ -100,6 +100,38 @@ public final class JdbcRagKeys {
         return new RagApiKeys.Issued(id, token);
     }
 
+    public boolean revoke(String tenant, String collection, UUID id) throws SQLException {
+        try (var c = db.getConnection(); var s = statement(c, """
+                UPDATE jdi_grant_v1 SET revoked_at=CURRENT_TIMESTAMP WHERE tenant=? AND collection_name=?
+                AND id=? AND revoked_at IS NULL
+                """, tenant, collection, id)) {
+            boolean changed = s.executeUpdate() == 1;
+            if (!c.getAutoCommit()) c.commit();
+            return changed;
+        }
+    }
+
+    public Map<String,Object> audit(String tenant, String collection) throws SQLException {
+        var result = new LinkedHashMap<String,Object>();
+        try (var c = db.getConnection(); var q = statement(c, """
+                SELECT id, issued_at, expires_at, revoked_at FROM jdi_grant_v1 WHERE tenant=? AND collection_name=?
+                ORDER BY issued_at DESC, id LIMIT 100
+                """, tenant, collection); var rows = q.executeQuery()) {
+            var grants = new ArrayList<Map<String,String>>();
+            while (rows.next()) grants.add(Map.of("id", rows.getString(1), "issued", rows.getString(2),
+                    "expires", rows.getString(3), "revoked", Objects.toString(rows.getString(4), "")));
+            result.put("grants", grants);
+            try (var s = statement(c, "SELECT concurrency_limit,rpm_limit FROM jdi_budget_v1 WHERE scope_id=?",
+                    digest(tenant.length() + ":" + tenant + collection)); var row = s.executeQuery()) {
+                if (row.next()) {
+                    result.put("concurrency", row.getObject(1));
+                    result.put("rpm", row.getObject(2));
+                }
+            }
+        }
+        return result;
+    }
+
     public boolean revoke(UUID id) throws SQLException {
         try (var c = db.getConnection(); var s = c.prepareStatement(
                 "UPDATE jdi_grant_v1 SET revoked_at=CURRENT_TIMESTAMP WHERE id=? AND revoked_at IS NULL")) {

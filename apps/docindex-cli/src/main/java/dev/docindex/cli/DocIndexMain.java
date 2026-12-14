@@ -25,6 +25,10 @@ public final class DocIndexMain {
             Usage: docindex (parse|process) FILE --out DIRECTORY
                    docindex (clean|chunk) FILE.md --out DIRECTORY
                    docindex doctor
+                   docindex grant issue COLLECTION TTL_SECONDS NEW_TOKEN_FILE
+                   docindex grant revoke COLLECTION ID
+                   docindex grant audit COLLECTION
+                   docindex quota COLLECTION CONCURRENCY RPM
                    docindex migrate
                    docindex migrate --from-postgres COLLECTION
                    docindex collection create NAME
@@ -53,7 +57,9 @@ public final class DocIndexMain {
             return;
         }
         try {
-            if (args.length == 1 && args[0].equals("doctor")) {
+            if (args.length >= 3 && (args[0].equals("grant") || args[0].equals("quota"))) {
+                System.out.println(IndexCommands.admin(args));
+            } else if (args.length == 1 && args[0].equals("doctor")) {
                 if (!IndexCommands.doctor()) {
                     System.exit(1);
                 }
