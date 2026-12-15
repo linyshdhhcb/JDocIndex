@@ -12,7 +12,9 @@ A product manual might change only a few times a year, but people look things up
 
 That’s why we built JDocIndex. By separating **offline indexing** from the rest of a RAG application, we can update and review documents independently. The same indexing process works even if we switch to a different framework for answering questions.
 
-[![JDocIndex parses, splits and indexes documents offline. At query time, the application retrieves passages from the published index and passes them to a model.](docs/assets/rag-en.svg)](docs/architecture.md)
+[![JDocIndex parses and splits a pump manual, then publishes a new index after review and embedding. A search for pump pressure finds 001.50 bar on page 12.](docs/assets/workflow-en.gif)](docs/architecture.md)
+
+[Static RAG diagram](docs/assets/rag-en.svg) · [Architecture](docs/architecture.md)
 
 ## Modules
 

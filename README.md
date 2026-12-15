@@ -12,7 +12,9 @@
 
 这是我们做 JDocIndex 的初衷。把 RAG 中的**离线索引**独立出来，文档就可以单独更新和审核。即使换了问答框架，原来的文档处理流程也能继续用。
 
-[![JDocIndex 离线解析文档、分块并发布索引。在线应用从索引中检索相关原文，交给模型生成回答。](docs/assets/rag-zh.svg)](docs/architecture.md)
+[![水泵手册经过解析、分块、复核和向量化后发布为新版索引。查询泵压时，检索结果指向手册第 12 页的 001.50 bar。](docs/assets/workflow-zh.gif)](docs/architecture.md)
+
+[静态 RAG 流程图](docs/assets/rag-zh.svg) · [架构说明](docs/architecture.md)
 
 ## 功能模块
 

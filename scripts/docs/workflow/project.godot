@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+config/name="JDocIndex workflow"
+run/main_scene="res://workflow.tscn"
+
+[display]
+window/size/viewport_width=1200
+window/size/viewport_height=480
+window/stretch/mode="canvas_items"
+window/size/window_width_override=900
+window/size/window_height_override=360
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(1, 0.972549, 0.956863, 1)

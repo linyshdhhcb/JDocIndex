@@ -8,5 +8,6 @@ docs/DocIndex-Java-Standalone-Xberg-Implementation-Plan-v1.0.md whitespace=-blan
 *.xlsx binary
 *.pptx binary
 *.png binary
+*.gif binary
 *.jpg binary
 *.jpeg binary

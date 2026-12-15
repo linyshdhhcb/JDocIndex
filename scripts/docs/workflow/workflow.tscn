@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource path="res://workflow.gd" type="Script" id="1"]
+
+[node name="Preview" type="SubViewportContainer"]
+scale = Vector2(0.5, 0.5)
+
+[node name="Film" type="SubViewport" parent="."]
+size = Vector2i(2400, 960)
+render_target_update_mode = 4
+
+[node name="Workflow" type="Node2D" parent="Film"]
+script = ExtResource("1")
