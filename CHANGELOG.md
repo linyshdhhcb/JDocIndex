@@ -1,6 +1,10 @@
 # Changelog · 变更记录
 
-## [0.1.0 · Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0) · 2026-12-15
+## [0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) · [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0) · 2026-12-15
+
+[GitHub Releases](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) provides ZIPs and SHA-256 checksums for Windows x64 and Linux x64 (glibc 2.28+). Each platform has a standard PostgreSQL distribution and an H2 distribution. Both require JDK 25. Linux packages include ONNX Runtime.
+
+[正式发行包](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0)提供 Windows x64 和 Linux x64（glibc 2.28+）的标准版与 H2 单机版，均需 JDK 25。每个 ZIP 附带 SHA-256 校验文件。Linux 包已内置 ONNX Runtime。
 
 The first Central release includes the [embedded SDK](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0), the [Spring Boot starter](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.0), the [HTTP-only starter](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-http-spring-boot-starter/0.1.0) and the [Java HTTP client](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-client/0.1.0). Set the version to `0.1.0` and remove the GitHub preview repository. [Example project](examples/spring-boot/pom.xml) · [Source](https://github.com/linyshdhhcb/JDocIndex/tree/4691cb649778fd0abf4a7ecc6df5b966bfdbedb2)
 

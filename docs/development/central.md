@@ -1,6 +1,6 @@
 # Maven Central 发布指南
 
-应用接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。公开坐标使用 `io.github.linyshdhhcb`，源码构建使用 `dev.docindex` 和 `0.1.0-SNAPSHOT`。GitHub 的 `maven-repo` 分支保留 `0.1.0-preview.2`，供仍在使用预览版的项目下载。以下步骤仅供维护者使用。
+应用接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。公开坐标使用 `io.github.linyshdhhcb`，源码构建使用 `dev.docindex` 和 `0.1.0`。GitHub 的 `maven-repo` 分支保留 `0.1.0-preview.2`，供仍在使用预览版的项目下载。以下步骤仅供维护者使用。
 
 ## 0.1.0 发布记录
 

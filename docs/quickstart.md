@@ -51,9 +51,18 @@ docker compose -f compose.quickstart.yaml down
 
 ## Java 25
 
-[下载预览版](https://github.com/linyshdhhcb/JDocIndex/releases)或从源码[构建平台发行包](guide.md#构建独立发行包)，解压后进入包含 `lib` 和 `examples` 的目录。使用 JDK 25。此步骤不使用数据库和向量模型。
+[正式版 0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) 需要 JDK 25。只提取正文和分块时任选一种包即可。需要保存索引任务时，已有 PostgreSQL 和 pgvector 的项目请选择标准版，单机使用可选 H2。解压后进入包含 `lib` 和 `examples` 的目录。也可以[从源码构建](guide.md#构建独立发行包)。
 
-[Download a preview](https://github.com/linyshdhhcb/JDocIndex/releases) or [build a platform archive](guide.md#构建独立发行包), extract it and enter the directory containing `lib` and `examples`. With JDK 25 you can run the bundled [Java example](../examples/consumer/Consumer.java) without a database or embedding service.
+Use JDK 25 with [release 0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0). Either archive can process documents without a database or model service. For persistent jobs, choose the standard archive for PostgreSQL with pgvector or the H2 archive for a standalone installation. Open the extracted directory containing `lib` and `examples`, or [build from source](guide.md#构建独立发行包).
+
+| 平台 · Platform | 标准版 · PostgreSQL | 单机版 · H2 |
+| --- | --- | --- |
+| Windows x64 | [ZIP](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64.zip) · [SHA-256](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64.zip.sha256) | [ZIP](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64-h2.zip) · [SHA-256](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64-h2.zip.sha256) |
+| Linux x64 · glibc 2.28+ | [ZIP](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64.zip) · [SHA-256](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64.zip.sha256) | [ZIP](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64-h2.zip) · [SHA-256](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64-h2.zip.sha256) |
+
+解压前请核对同名校验文件。H2 在 `AUTO_SERVER=TRUE` 下需要能够解析本机主机名，离线容器也要配置本地主机名映射。
+
+Verify the matching checksum before extracting. H2 with `AUTO_SERVER=TRUE` requires a resolvable local hostname, including in offline containers.
 
 **Windows x64 · PowerShell**
 
@@ -64,7 +73,9 @@ java -cp "examples/consumer;lib/*" Consumer examples/consumer/example.txt output
 
 **Linux x64 · glibc**
 
-按[运行手册](development/p4-release.md)先配置 ONNX Runtime。Configure ONNX Runtime first. 若解压目录已包含 `onnx/libonnxruntime.so.1`，可直接使用下方命令。For a bundled runtime, use the commands below.
+Linux x64 正式包已包含 ONNX Runtime。直接用 Java 调用 SDK 时，按下方示例设置库路径。命令行启动器会自动设置。
+
+The Linux x64 release bundles ONNX Runtime. Set the library path as shown below when running Java directly. The CLI launcher sets it automatically.
 
 ```bash
 export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -84,7 +95,7 @@ From the source root, use the full platform package, JDK 25, PostgreSQL 17 with 
 
 ```powershell
 ollama show all-minilm:22m
-python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-SNAPSHOT-windows-x64
+python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-windows-x64
 ```
 
 若找不到模型，检查 Ollama 服务进程的 `OLLAMA_MODELS` 目录和 `DOCINDEX_DEMO_OLLAMA_PORT`。模型确实缺失时执行 `ollama pull all-minilm:22m`。预期命中与 Compose 示例相同。

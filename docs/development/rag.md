@@ -203,7 +203,7 @@ The service runner selects JDK 25 for child processes without changing system se
 ## 使用本地发行包验收 / Test a local ZIP
 
 ```powershell
-python scripts/check/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
+python scripts/check/check-vector-services.py --release .build/release/JDocIndex-0.1.0-windows-x64.zip
 ```
 
 此模式只执行受信任的本机发行包。保留同目录的 .zip.sha256。脚本校验摘要后从 ZIP 读取 RAG 和 Jackson JAR，用 JDK 25 直接编译并运行与 JUnit 共享的 [RemoteLifecycle](../../modules/docindex-rag-adapters/src/test/java/dev/docindex/rag/adapters/RemoteLifecycle.java)。无需调用 Maven。Docker 仍需已缓存或可拉取的服务镜像。追加 --validate 只检查配置、ZIP 和编译，不会将其计入通过的服务。
@@ -230,7 +230,7 @@ Build with `python scripts/release/package-release.py --platform linux-x64 --bun
 
 ### Milvus cluster recovery
 
-运行 `python scripts/check/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
+运行 `python scripts/check/check-milvus-cluster.py .build/release/JDocIndex-0.1.0-windows-x64.zip`。仅限独立 Linux Docker 测试引擎，动态回环端口，随机项目，结束删除测试卷。Milvus 2.5.4 使用独立代理、协调器、数据节点、索引节点、两个查询节点、Kafka、etcd、MinIO。两个查询节点分别强杀后，新 JVM 读回修订 2。整个项目 SIGKILL 后从持久卷重启并再次验证，未重投影。首次实测两个节点离线时的读回等待分别约 1.8 和 30.2 秒。此值包含探针启动和重试，不是 SLA。
 
 The single-host distributed gate verifies the real release contract, individual query node loss and simultaneous process termination followed by recovery from persistent volumes. The cold read timer starts after readiness. It does not simulate physical power loss, multi-host network partitions, storage loss or quorum failover. Kafka, etcd and object storage each run a single instance.
 

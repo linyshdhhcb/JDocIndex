@@ -56,12 +56,18 @@ Already running a JDocIndex server? Switch to [HTTP mode](integrations/spring-bo
 
 ### Run a prebuilt archive
 
-This example processes a document locally with JDK 25. No database or model server is required. [Download a preview build](https://github.com/linyshdhhcb/JDocIndex/releases) for your platform or [build from source](docs/quickstart.md#java-25). Unzip the archive and run this command from the extracted directory.
+To try a document locally, install JDK 25, download **0.1.0** for your platform and open the extracted directory containing `bin`. No database or model server is required.
 
-On Linux, first run `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"` so Java can load the bundled ONNX Runtime.
+[Windows x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64.zip) · [Linux x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64.zip) · [H2 archives and SHA-256 checksums](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) · [Build from source](docs/quickstart.md#java-25)
+
+Run the first command in Windows PowerShell or the second on Linux.
+
+```powershell
+.\bin\docindex.cmd process examples/consumer/example.txt --out output
+```
 
 ```sh
-java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt output
+./bin/docindex process examples/consumer/example.txt --out output
 ```
 
 Open the output directory printed in your terminal and check these three files.
@@ -89,6 +95,6 @@ Each method returned ten results per query. Comparing the two sets for each quer
 
 ## Project status and license
 
-The Maven release is `0.1.0`. The source tree uses `0.1.0-SNAPSHOT` for development. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
+The current release is `0.1.0` on both Maven Central and GitHub Releases. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
 
 [Architecture and source map](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)

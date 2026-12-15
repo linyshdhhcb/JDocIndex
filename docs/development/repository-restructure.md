@@ -69,7 +69,7 @@ python scripts/check/check-harness.py
 ./mvnw.cmd "-Poffice,pdf-evidence" "-Dmaven.test.skip=true" package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list "-DincludeScope=runtime" "-DoutputFile=target/runtime.list" "-DoutputAbsoluteArtifactFilename=true"
 python scripts/release/package-release.py --platform windows-x64
 python scripts/release/check-platform.py windows-x64
-python scripts/check/check-vector-services.py --release .build/release/JDocIndex-0.1.0-SNAPSHOT-windows-x64.zip
+python scripts/check/check-vector-services.py --release .build/release/JDocIndex-0.1.0-windows-x64.zip
 ```
 
 打包命令默认写入当前检出目录的 .build/release，存在同名产物时会替换。此次从 fc44386 导出独立源码目录，使用本地 Maven 与缓存，未覆盖原发行包。所有临时 Docker 服务只使用本次项目的网络与卷。

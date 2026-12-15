@@ -56,12 +56,18 @@ jdocindex.directory=./data/index
 
 ### 直接运行发行包
 
-这个示例用 JDK 25 在本地处理一份文档，无需启动数据库或模型服务。[下载适合本机的预览版](https://github.com/linyshdhhcb/JDocIndex/releases)，也可以[从源码构建](docs/quickstart.md#java-25)。解压后进入发行包目录，运行以下命令。
+想先试一份文档？安装 JDK 25，下载适合本机的 **0.1.0** 发行包，解压后进入包含 `bin` 的目录。这个示例无需数据库或模型服务。
 
-在 Linux 上，先执行 `export LD_LIBRARY_PATH="$PWD/onnx${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`，让 Java 加载随包提供的 ONNX Runtime。
+[Windows x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64.zip) · [Linux x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64.zip) · [H2 单机版与 SHA-256 校验文件](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) · [从源码构建](docs/quickstart.md#java-25)
+
+在 Windows PowerShell 中运行第一条命令，在 Linux 上运行第二条。
+
+```powershell
+.\bin\docindex.cmd process examples/consumer/example.txt --out output
+```
 
 ```sh
-java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt output
+./bin/docindex process examples/consumer/example.txt --out output
 ```
 
 运行结束后，打开终端里显示的输出目录，里面有三个文件可供检查。
@@ -89,6 +95,6 @@ java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt o
 
 ## 项目与许可
 
-Maven 正式版为 `0.1.0`，源码开发版本为 `0.1.0-SNAPSHOT`。API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
+Maven 和发行包的当前正式版均为 `0.1.0`。API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
 
 [架构与源码](docs/architecture.md) · [路线图](ROADMAP.md) · [变更记录](CHANGELOG.md) · [已知问题](docs/ISSUES.md) · [贡献指南](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)

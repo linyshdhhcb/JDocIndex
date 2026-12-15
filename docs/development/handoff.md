@@ -1,5 +1,9 @@
 # 当前交接
 
+2026-12-15 · [GitHub Releases v0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) 已发布并标记为 Latest。标签指向 [adac2e0](https://github.com/linyshdhhcb/JDocIndex/commit/adac2e008a33765b761587f642a563b5e29e7a31)，[主分支 CI](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49462694776) 通过。Windows x64 与 Linux x64（glibc）的标准包和 H2 包均从独立源码目录重新构建。4 个 ZIP 和 4 份 SHA-256 文件经 GitHub 匿名下载核对，字节一致。四个下载包均已运行 README 的 CLI 示例并核对正文、分块与质量报告。本机证据位于 `.build/gh-final/`。
+
+Windows 11 与 Docker Desktop 的 Linux x64 离线容器通过标准包原生库校验、CLI、SDK、RAG 和 Dify 提供端测试，未启动完整 Dify 实例。H2 模块路径下的 HTTP 任务、授权和备份恢复通过。Windows 标准包与隔离的 PostgreSQL 17、pgvector 0.8.7 通过迁移、发布、检索和删除。Linux 无网络容器需让自身主机名解析到回环地址，否则 H2 的 `AUTO_SERVER` 初始化会报 `UnknownHostException`。Windows 的 RagConsumer 首次验收曾提前退出，单独启动、整套重试及下载包复测均通过，首次原因未确认。
+
 2026-12-15 · [Maven Central 0.1.0](central.md) 已发布，14 个模块均已下载并核对版本元数据。从 Central 下载的 56 份文件和 56 份签名均与原发布包一致，公钥独立验签通过。Windows 上使用 Maven 3.9.6、空 settings 和隔离的项目缓存，复用第三方依赖。4 个外部工程从 Central 解析了 13 对 POM 和 JAR（另一个模块为可选的 Ollama 适配器）。JDK 17、21 的客户端及 HTTP Starter 与 JDK 25 的双模式 Starter 通过独立 H2 服务验收。可执行 JAR 在 JDK 25 下处理文本和 PDF，示例检索命中 `001.50 bar`。本次没有更新 GitHub ZIP 发行包。本机证据位于 `.build/central15/central-live.log`、`.build/central15/stageFinal/`。
 
 2026-12-15 · [Maven 预览版](../../integrations/spring-boot-starter/README.md)已在独立的 maven-repo 分支提供 `io.github.linyshdhhcb` 下 14 个模块，版本 `0.1.0-preview.2`。Windows 上从 GitHub 重新解析 4 种单依赖项目。JDK 17/21 的远程客户端和轻量 Starter、JDK 25 的双模式 Starter 均通过独立 H2 服务验收。可执行 JAR 已跑通文本和 PDF，本地索引能检索到 001.50 bar。主链路 179 项通过（含 21 项集成测试），另有 5 项 Starter 测试通过。临时密钥验签 56 个文件，校验 224 份摘要。未向 Central 上传，待维护者确认命名空间和签名身份，见[发布指南](central.md)。本机记录位于 `.build/central15/`。

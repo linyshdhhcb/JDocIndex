@@ -14,7 +14,7 @@ Get [`io.github.linyshdhhcb:jdocindex-client:0.1.0`](https://central.sonatype.co
 </dependency>
 ```
 
-For local development, run `mvn -f clients/java/pom.xml install`, then depend on `dev.docindex:docindex-http-client:0.1.0-SNAPSHOT` in the same local Maven repository. The backend still uses JDK 25. This client needs Jackson 2 and no native libraries.
+For local development, run `mvn -f clients/java/pom.xml install`, then depend on `dev.docindex:docindex-http-client:0.1.0` in the same local Maven repository. The backend still uses JDK 25. This client needs Jackson 2 and no native libraries.
 
 在 JDK 17 或 21 项目中调用独立 JDK 25 服务。服务地址只填 HTTPS 站点根地址，本机也可以使用回环 HTTP。集合名和请求头使用可打印 ASCII，文档内容和查询支持 UTF-8。复用同一客户端，提交和复核重试时复用同一幂等键。请先检查质量报告再决定是否批准。
 
