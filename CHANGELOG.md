@@ -1,5 +1,11 @@
 # Changelog · 变更记录
 
+## Unreleased · 尚未发布
+
+Fixed an intermittent Windows startup failure in the RAG example. The parser now waits for the Windows console host to close within the existing timeout. It still rejects leaked child processes.
+
+修复 Windows 上 RAG 示例偶发的启动失败。解析完成后，程序会在原有超时期限内等待系统控制台关闭，避免把仍在收尾的控制台宿主误判为泄漏的子进程。
+
 ## [0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) · [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0) · 2026-12-15
 
 [GitHub Releases](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) provides ZIPs and SHA-256 checksums for Windows x64 and Linux x64 (glibc 2.28+). Each platform has a standard PostgreSQL distribution and an H2 distribution. Both require JDK 25. Linux packages include ONNX Runtime.

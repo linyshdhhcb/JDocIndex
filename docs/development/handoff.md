@@ -1,8 +1,14 @@
 # 当前交接
 
+2026-12-15 · Windows RAG 冷启动修复（本地，尚未发布）。最初的发行验收只保留了外层错误，无法追溯当次的内部异常。从 GitHub 下载的 0.1.0 标准包在 30 次三路并行冷启动中有 1 次于 `RagConsumer.main` 解析阶段退出，退出码 1。Xberg 已写出结果，`ParserProcessRunner` 却报 `Parser process exited with a running descendant`，此时 HTTP 端口尚未开始监听。
+
+用独立进程连接解析工作进程的 Windows 控制台，在工作进程结束后延迟 3 秒释放。跟踪确认超过 250 毫秒仍在运行的是 `System32\conhost.exe`。原版 4 次全部复现，只替换核心 JAR 后 5 次全部通过。修复只允许系统目录中的控制台宿主在剩余解析时限内自然退出，普通子进程仍受 250 毫秒限制。超时和中断仍清理进程树。验收脚本在临时目录清理前提取退出码、异常类型和源码行号，不输出原始日志。
+
+复验环境为 Windows 11 x64、JDK 25.0.2。干净源码构建的标准包三路并行冷启动 30/30 通过，每轮使用独立目录和新 JVM，验证 Xberg 解析、命中 `001.50 bar` 和 Dify 提供端 HTTP 请求，未启动 Dify 应用。Maven 定向测试 25 项和 `python scripts/release/test-platform-host.py` 4 项通过。运行 `python scripts/release/check-platform.py windows-x64` 及 H2 包的 `check-h2-release.py --module-path` 通过。Windows 专项回归在 `ParserProcessRunnerTest`，覆盖控制台延迟释放与原解析期限。对照结果见本机 `.build/rag-start/results.json`，构建与验收日志见 `.build/rag-fixed/`。GitHub 和 Maven Central 的 0.1.0 未变更。
+
 2026-12-15 · [GitHub Releases v0.1.0](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) 已发布并标记为 Latest。标签指向 [adac2e0](https://github.com/linyshdhhcb/JDocIndex/commit/adac2e008a33765b761587f642a563b5e29e7a31)，[主分支 CI](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49462694776) 通过。Windows x64 与 Linux x64（glibc）的标准包和 H2 包均从独立源码目录重新构建。4 个 ZIP 和 4 份 SHA-256 文件经 GitHub 匿名下载核对，字节一致。四个下载包均已运行 README 的 CLI 示例并核对正文、分块与质量报告。本机证据位于 `.build/gh-final/`。
 
-Windows 11 与 Docker Desktop 的 Linux x64 离线容器通过标准包原生库校验、CLI、SDK、RAG 和 Dify 提供端测试，未启动完整 Dify 实例。H2 模块路径下的 HTTP 任务、授权和备份恢复通过。Windows 标准包与隔离的 PostgreSQL 17、pgvector 0.8.7 通过迁移、发布、检索和删除。Linux 无网络容器需让自身主机名解析到回环地址，否则 H2 的 `AUTO_SERVER` 初始化会报 `UnknownHostException`。Windows 的 RagConsumer 首次验收曾提前退出，单独启动、整套重试及下载包复测均通过，首次原因未确认。
+Windows 11 与 Docker Desktop 的 Linux x64 离线容器通过标准包原生库校验、CLI、SDK、RAG 和 Dify 提供端测试，未启动完整 Dify 实例。H2 模块路径下的 HTTP 任务、授权和备份恢复通过。Windows 标准包与隔离的 PostgreSQL 17、pgvector 0.8.7 通过迁移、发布、检索和删除。Linux 无网络容器需让自身主机名解析到回环地址，否则 H2 的 `AUTO_SERVER` 初始化会报 `UnknownHostException`。
 
 2026-12-15 · [Maven Central 0.1.0](central.md) 已发布，14 个模块均已下载并核对版本元数据。从 Central 下载的 56 份文件和 56 份签名均与原发布包一致，公钥独立验签通过。Windows 上使用 Maven 3.9.6、空 settings 和隔离的项目缓存，复用第三方依赖。4 个外部工程从 Central 解析了 13 对 POM 和 JAR（另一个模块为可选的 Ollama 适配器）。JDK 17、21 的客户端及 HTTP Starter 与 JDK 25 的双模式 Starter 通过独立 H2 服务验收。可执行 JAR 在 JDK 25 下处理文本和 PDF，示例检索命中 `001.50 bar`。本次没有更新 GitHub ZIP 发行包。本机证据位于 `.build/central15/central-live.log`、`.build/central15/stageFinal/`。
 
