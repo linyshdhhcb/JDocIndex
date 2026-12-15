@@ -2,9 +2,15 @@ package dev.docindex.core.parser;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.SymbolLookup;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +21,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -103,6 +110,44 @@ class ParserProcessRunnerTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void waitsForWindowsConsoleHostBeyondOrdinaryChildGrace() throws Exception {
+        Process peer = consolePeer(900);
+        try {
+            var result = runner.run(javaCommand("console-worker"), attempt, NORMAL_TIMEOUT, 1024);
+            assertEquals(0, result.exitCode(), result.stderr().text());
+            assertTrue(Files.exists(attempt.resolve("released")));
+            assertTrue(peer.waitFor(3, TimeUnit.SECONDS));
+            assertEquals(0, peer.exitValue());
+        } finally {
+            if (peer.isAlive()) peer.destroyForcibly().waitFor(3, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void consoleHostCannotExtendParserDeadline() throws Exception {
+        Process peer = consolePeer(10_000);
+        try {
+            assertThrows(ParserTimeoutException.class,
+                    () -> runner.run(javaCommand("console-worker"), attempt, Duration.ofSeconds(4), 1024));
+            assertTrue(Files.exists(attempt.resolve("worker-exited")));
+            assertFalse(Files.exists(attempt.resolve("released")));
+        } finally {
+            if (peer.isAlive()) peer.destroyForcibly().waitFor(3, TimeUnit.SECONDS);
+        }
+    }
+
+    private Process consolePeer(int holdMillis) throws Exception {
+        // A sibling holds the worker's private console open after the worker exits.
+        // Only the OS console host, not the sibling, belongs to the worker tree.
+        var command = javaCommand("console-peer", Integer.toString(holdMillis));
+        command.add(1, "--enable-native-access=ALL-UNNAMED");
+        return new ProcessBuilder(command).directory(attempt.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start();
+    }
+
+    @Test
     void rejectsAnExitThatLeavesAChildRunning() throws Exception {
         var failure = assertThrows(IOException.class,
                 () -> runner.run(javaCommand("leave-descendant"), attempt, NORMAL_TIMEOUT, 100));
@@ -175,8 +220,39 @@ class ParserProcessRunnerTest {
     }
 
     public static final class Child {
-        public static void main(String[] args) throws Exception {
+        private static void awaitFile(String name) throws Exception {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+            Path marker = Path.of(name);
+            while (!Files.exists(marker) || Files.size(marker) == 0) {
+                if (System.nanoTime() >= deadline) throw new IOException("Missing " + name);
+                Thread.sleep(20);
+            }
+        }
+
+        public static void main(String[] args) throws Throwable {
             switch (args[0]) {
+                case "console-worker" -> {
+                    Files.writeString(Path.of("worker.pid"), Long.toString(ProcessHandle.current().pid()));
+                    awaitFile("attached");
+                    Thread.sleep(400); // let the runner observe the real conhost.exe
+                }
+                case "console-peer" -> {
+                    awaitFile("worker.pid");
+                    int pid = Integer.parseInt(Files.readString(Path.of("worker.pid")));
+                    var worker = ProcessHandle.of(pid).orElseThrow();
+                    var kernel = SymbolLookup.libraryLookup("kernel32.dll", Arena.global());
+                    var linker = Linker.nativeLinker();
+                    linker.downcallHandle(kernel.find("FreeConsole").orElseThrow(),
+                            FunctionDescriptor.of(JAVA_INT)).invoke();
+                    var attach = linker.downcallHandle(kernel.find("AttachConsole").orElseThrow(),
+                            FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+                    if ((int) attach.invokeExact(pid) == 0) throw new IOException("AttachConsole failed");
+                    Files.writeString(Path.of("attached"), "ready");
+                    worker.onExit().get(5, TimeUnit.SECONDS);
+                    Files.createFile(Path.of("worker-exited"));
+                    Thread.sleep(Integer.parseInt(args[1]));
+                    Files.createFile(Path.of("released"));
+                }
                 case "native" -> {
                     Path tmp = Path.of(System.getProperty("java.io.tmpdir"));
                     Files.writeString(Files.createDirectory(tmp.resolve("nested")).resolve("test.dll"), "stub");
