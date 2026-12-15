@@ -1,6 +1,10 @@
 # 当前交接
 
-2026-12-15 · Windows RAG 冷启动修复（本地，尚未发布）。最初的发行验收只保留了外层错误，无法追溯当次的内部异常。从 GitHub 下载的 0.1.0 标准包在 30 次三路并行冷启动中有 1 次于 `RagConsumer.main` 解析阶段退出，退出码 1。Xberg 已写出结果，`ParserProcessRunner` 却报 `Parser process exited with a running descendant`，此时 HTTP 端口尚未开始监听。
+2026-12-15 · [GitHub Releases v0.1.1](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.1) 与 [Maven Central 0.1.1](central.md) 已发布。标签指向 `60c1286`，[CI](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49467487673) 通过。Windows 11 x64 和断网 Linux x64 容器分别验证标准版与 H2 版，覆盖 RAG、Dify 提供端、HTTP 任务、备份与恢复。隔离 PostgreSQL 17 和 pgvector 0.8.7 完成 13 项迁移及发布、检索、删除。四个 ZIP 和四份校验文件经匿名下载核对，内容与上传文件一致。四个包均已按 README 验证示例输出。
+
+Windows 标准下载包在控制台延迟释放 3 秒的条件下通过 3/3 次 RAG 启动及检索。另有一次 Windows H2 下载包的 CLI `process` 报 `Parser process exited with a running descendant`，当时未记录进程身份。随后该包连续 10 次原样运行和 24 次附加跟踪运行均通过。无法据此确认该次 CLI 失败的原因。后续若再现，优先检查进程创建时间、归属和系统宿主路径可见性。证据保存在本机 `.build/rel011/` 和 `.build/rag-start/release011/`。
+
+2026-12-15 · Windows RAG 冷启动修复（已包含在 0.1.1 中）。最初的发行验收只保留了外层错误，无法追溯当次的内部异常。从 GitHub 下载的 0.1.0 标准包在 30 次三路并行冷启动中有 1 次于 `RagConsumer.main` 解析阶段退出，退出码 1。Xberg 已写出结果，`ParserProcessRunner` 却报 `Parser process exited with a running descendant`，此时 HTTP 端口尚未开始监听。
 
 用独立进程连接解析工作进程的 Windows 控制台，在工作进程结束后延迟 3 秒释放。跟踪确认超过 250 毫秒仍在运行的是 `System32\conhost.exe`。原版 4 次全部复现，只替换核心 JAR 后 5 次全部通过。修复只允许系统目录中的控制台宿主在剩余解析时限内自然退出，普通子进程仍受 250 毫秒限制。超时和中断仍清理进程树。验收脚本在临时目录清理前提取退出码、异常类型和源码行号，不输出原始日志。
 

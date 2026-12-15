@@ -1,4 +1,4 @@
-# JDocIndex 0.1.0 运行手册
+# JDocIndex 0.1.1 运行手册
 
 ## 先试一份文档 · Try a document
 
@@ -107,7 +107,7 @@ python /path/to/JDocIndex/check-dependencies.py --classpath-file target/host.cp
 
 ### 使用 Maven 对齐版本
 
-在 JDocIndex 源码根目录执行 `./mvnw -Poffice,pdf-evidence -DskipTests install`，Windows 使用 `.\mvnw.cmd`。下列 `dev.docindex` 坐标用于源码构建，需安装到可访问的本地或内部仓库。只需要嵌入式 SDK 时，可直接从 Maven Central 引入 `io.github.linyshdhhcb:jdocindex-sdk:0.1.0`。解压包的 `sdk/docindex-bom.pom` 可供核对，单独安装 BOM 不会安装 SDK 模块。
+在 JDocIndex 源码根目录执行 `./mvnw -Poffice,pdf-evidence -DskipTests install`，Windows 使用 `.\mvnw.cmd`。下列 `dev.docindex` 坐标用于源码构建，需安装到可访问的本地或内部仓库。只需要嵌入式 SDK 时，可直接从 Maven Central 引入 `io.github.linyshdhhcb:jdocindex-sdk:0.1.1`。解压包的 `sdk/docindex-bom.pom` 可供核对，单独安装 BOM 不会安装 SDK 模块。
 
 将下列依赖管理项合并到宿主 POM，按需声明 `dev.docindex:docindex-app` 和 `dev.docindex:docindex-parser-office`。BOM 只管理版本，不会自动添加 POI。
 
@@ -117,7 +117,7 @@ python /path/to/JDocIndex/check-dependencies.py --classpath-file target/host.cp
         <dependency>
             <groupId>dev.docindex</groupId>
             <artifactId>docindex-bom</artifactId>
-            <version>0.1.0</version>
+            <version>0.1.1</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

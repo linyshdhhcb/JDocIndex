@@ -1,6 +1,13 @@
 # Maven Central 发布指南
 
-应用接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。公开坐标使用 `io.github.linyshdhhcb`，源码构建使用 `dev.docindex` 和 `0.1.0`。GitHub 的 `maven-repo` 分支保留 `0.1.0-preview.2`，供仍在使用预览版的项目下载。以下步骤仅供维护者使用。
+应用接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。公开坐标使用 `io.github.linyshdhhcb`，源码构建使用 `dev.docindex` 和 `0.1.1`。GitHub 的 `maven-repo` 分支保留 `0.1.0-preview.2`，供仍在使用预览版的项目下载。以下步骤仅供维护者使用。
+
+## 0.1.1 发布记录
+
+- 2026-12-15 发布。[源码 60c1286](https://github.com/linyshdhhcb/JDocIndex/tree/60c1286420b984c72504a76689e696440f559536) 与 [GitHub 发行包](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.1) 使用同一版本。[Central 部署](https://central.sonatype.com/publishing)编号为 `5e8e744c-e515-4f8d-85b2-9239fed5567c`。
+- [公共仓库](https://repo.maven.apache.org/maven2/io/github/linyshdhhcb/)的 14 个模块均将 0.1.1 列为最新正式版。已下载 56 份文件及对应签名，逐字节核对发布包，并使用 0.1.0 的公开签名密钥独立验签。
+- 以独立项目缓存运行 `check-maven.py central 0.1.1`，四个入口从 Central 解析了 13 对 POM 和 JAR，可选的 Ollama 模块另行下载核验。JDK 17、21 的 HTTP 客户端和轻量 Starter、JDK 25 的双模式 Starter 通过真实 HTTP 测试，Spring Boot 可执行 JAR 处理了文本和 PDF。
+- 同步期间曾短暂出现 JAR 可下载、POM 返回 404 的情况。遇到这类问题，先核对 [SDK POM](https://repo.maven.apache.org/maven2/io/github/linyshdhhcb/jdocindex-sdk/0.1.1/jdocindex-sdk-0.1.1.pom)，再用 `mvn -U` 重新执行原构建目标，避免沿用缓存中的下载失败记录。
 
 ## 0.1.0 发布记录
 
@@ -13,7 +20,7 @@
 准备 Git 工作区、JDK 25、Maven 3.9、Python 3.11+ 和 GnuPG（含 gpgconf）。在仓库根目录执行，首次构建需要下载依赖。每次选用新目录及未缓存的版本，防止 Maven 命中旧包。Linux 需准备 [ONNX Runtime](../../integrations/spring-boot-starter/README.md)。
 
 ```sh
-python scripts/release/central.py 0.1.0-rc.1 .build/central-rc
+python scripts/release/central.py 0.1.1-rc.1 .build/central-rc
 python scripts/release/central-bundle.py .build/central-rc/repository --rehearse
 ```
 
@@ -24,7 +31,7 @@ python scripts/release/central-bundle.py .build/central-rc/repository --rehearse
 在 Bash 下运行以下命令。PowerShell 可以用 `([uri]::new((Resolve-Path .build/central-rc/repository).Path)).AbsoluteUri` 取得相同的文件 URI，作为第一个参数。
 
 ```sh
-python scripts/release/check-maven.py "file://$PWD/.build/central-rc/repository" 0.1.0-rc.1
+python scripts/release/check-maven.py "file://$PWD/.build/central-rc/repository" 0.1.1-rc.1
 ```
 
 [验收脚本](../../scripts/release/check-maven.py)在临时项目里依次只声明一个公共依赖，检查纯 Java 入口无 Spring、远程入口无 Xberg，并启动打包后的 Spring Boot JAR 处理文本和 PDF。附加 `--server-cp` 和绝对路径形式的 H2 发行包类路径（如 `/path/to/release/lib/*`，保留引号），可以验证真实 HTTP 请求。可多次指定 `--client-java` 测试不同客户端 JDK。这些选项放在仓库 URI 前面。隔离仓库的 Maven 参数可放在版本号后的 `--` 后面。完整示例见[手动验收工作流](../../.github/workflows/contracts.yml)。
@@ -51,7 +58,7 @@ python scripts/release/central-bundle.py .build/central-release/repository --fin
 
 ```sh
 cache=$(mktemp -d)
-python scripts/release/check-maven.py central 0.1.0 -- -C -U "-Dmaven.repo.local=$cache"
+python scripts/release/check-maven.py central 0.1.1 -- -C -U "-Dmaven.repo.local=$cache"
 ```
 
 检查 `$cache/io/github/linyshdhhcb` 下各版本目录中的 `_remote.repositories`。来自默认仓库的记录包含 `>central=`。对照签名包逐项核验 [Central 文件目录](https://repo.maven.apache.org/maven2/io/github/linyshdhhcb/) 中的 POM、主包、源码、Javadoc 和分离签名，覆盖可选依赖。确认实际可下载后再更新两个 README、示例 POM 和变更记录。

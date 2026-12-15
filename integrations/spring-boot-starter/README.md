@@ -4,16 +4,16 @@
 
 Choose one dependency. Copy the dependency from the [sample POM](../../examples/spring-boot/pom.xml) and change only the artifact ID. Maven resolves it directly from Central without additional repositories.
 
-| 用途 · Use | JDK | `io.github.linyshdhhcb` · `0.1.0` |
+| 用途 · Use | JDK | `io.github.linyshdhhcb` · `0.1.1` |
 | --- | --- | --- |
 | Spring Boot 本地或远程 · embedded or HTTP | 25 | `jdocindex-spring-boot-starter` |
 | Spring Boot 仅远程 · HTTP only | 17+ | `jdocindex-http-spring-boot-starter` |
 | Java 本地 · embedded | 25 | `jdocindex-sdk` |
 | Java 仅远程 · HTTP only | 17+ | `jdocindex-client` |
 
-从预览版升级时，把依赖版本改为 `0.1.0`，移除 `jdocindex-preview` 仓库。请勿混用源码构建的 `dev.docindex` 模块。
+从预览版升级时，把依赖版本改为 `0.1.1`，移除 `jdocindex-preview` 仓库。请勿混用源码构建的 `dev.docindex` 模块。
 
-To upgrade from the preview, set the version to `0.1.0` and remove the `jdocindex-preview` repository. Avoid mixing public artifacts and local `dev.docindex` builds.
+To upgrade from the preview, set the version to `0.1.1` and remove the `jdocindex-preview` repository. Avoid mixing public artifacts and local `dev.docindex` builds.
 
 ## 本地处理 · Embedded
 

@@ -32,13 +32,13 @@ Use the modules you need. For example, if you already have a vector store, you c
 
 ### Maven and Spring Boot
 
-For **Spring Boot 3.5 and JDK 25**, add this dependency to your `pom.xml` to get the starter from [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.0).
+For **Spring Boot 3.5 and JDK 25**, add this dependency to your `pom.xml` to get the starter from [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.1).
 
 ```xml
 <dependency>
     <groupId>io.github.linyshdhhcb</groupId>
     <artifactId>jdocindex-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
 </dependency>
 ```
 
@@ -56,9 +56,9 @@ Already running a JDocIndex server? Switch to [HTTP mode](integrations/spring-bo
 
 ### Run a prebuilt archive
 
-To try a document locally, install JDK 25, download **0.1.0** for your platform and open the extracted directory containing `bin`. No database or model server is required.
+To try a document locally, install JDK 25, download **0.1.1** for your platform and open the extracted directory containing `bin`. No database or model server is required.
 
-[Windows x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-windows-x64.zip) · [Linux x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.0/JDocIndex-0.1.0-linux-x64.zip) · [H2 archives and SHA-256 checksums](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0) · [Build from source](docs/quickstart.md#java-25)
+[Windows x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.1/JDocIndex-0.1.1-windows-x64.zip) · [Linux x64](https://github.com/linyshdhhcb/JDocIndex/releases/download/v0.1.1/JDocIndex-0.1.1-linux-x64.zip) · [H2 archives and SHA-256 checksums](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.1) · [Build from source](docs/quickstart.md#java-25)
 
 Run the first command in Windows PowerShell or the second on Linux.
 
@@ -95,6 +95,8 @@ Each method returned ten results per query. Comparing the two sets for each quer
 
 ## Project status and license
 
-The current release is `0.1.0` on both Maven Central and GitHub Releases. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
+[Version 0.1.1](CHANGELOG.md) fixes an intermittent failure on the first run of the RAG example on Windows. It is available on Maven Central and GitHub Releases.
+
+APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
 
 [Architecture and source map](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)

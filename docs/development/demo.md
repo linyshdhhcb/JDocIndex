@@ -29,7 +29,7 @@ Windows x64 实测从解压到清理用时 11.61 秒。计时开始前已安装 
 将最后一个参数换成解压后包含 `platform.json` 和 `lib` 的目录。
 
 ```powershell
-python scripts/quickstart/demo.py --local .\JDocIndex-0.1.0-windows-x64
+python scripts/quickstart/demo.py --local .\JDocIndex-0.1.1-windows-x64
 ```
 
 脚本退出时关闭临时服务，删除本次创建的 `jdi_demo_<随机标识>` 数据库和临时文件，保留原有数据库和 Ollama 服务。
