@@ -77,9 +77,9 @@ jobs:
           mvn -B -ntp -f integrations/spring-boot-embedded/pom.xml test
           lib=$(find "$PWD/.build/client-test" -name lib -type d | head -1)
           export LD_LIBRARY_PATH="$(dirname "$lib")/onnx"
-          python scripts/release/central.py 0.1.0-rc.1 .build/central-test
+          python scripts/release/central.py 0.1.1-rc.1 .build/central-test
           python scripts/release/central-bundle.py .build/central-test/repository --rehearse
-          python scripts/release/check-maven.py --client-java "$JAVA_HOME_17_X64/bin/java" --client-java "$JAVA_HOME_21_X64/bin/java" --server-cp "$lib/*" "file://$PWD/.build/central-test/repository" 0.1.0-rc.1
+          python scripts/release/check-maven.py --client-java "$JAVA_HOME_17_X64/bin/java" --client-java "$JAVA_HOME_21_X64/bin/java" --server-cp "$lib/*" "file://$PWD/.build/central-test/repository" 0.1.1-rc.1
           python clients/java/check.py "$lib/*" 'clients/java/target/classes:clients/java/target/dependency/*' "$JAVA_HOME_17_X64/bin/java" "$JAVA_HOME_21_X64/bin/java"
       - name: PDF recovery and table provenance against the H2 archive
         run: |

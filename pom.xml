@@ -6,7 +6,7 @@
 
     <groupId>dev.docindex</groupId>
     <artifactId>docindex-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <packaging>pom</packaging>
     <name>JDocIndex</name>
     <description>Document indexing and retrieval infrastructure for Java</description>
