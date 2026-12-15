@@ -5,6 +5,30 @@ import unittest
 
 
 target = runpy.run_path(str(Path(__file__).resolve().parents[2] / "distribution/check-host.py"))["target"]
+checks = runpy.run_path(str(Path(__file__).with_name("check-platform.py")))
+
+
+class RagStartupTest(unittest.TestCase):
+    def test_early_exit_preserves_parser_failure_without_raw_log(self):
+        output = (b'private document\nException in thread "main" java.io.IOException: '
+                  b'Parser process exited with a running descendant\r\n'
+                  b'\tat dev.docindex.core.parser.ParserProcessRunner.launch(ParserProcessRunner.java:104)\r\n'
+                  b'Caused by: java.io.FileNotFoundException: C:/private/key.txt\r\n')
+        reason = checks["rag_startup_failure"](output, 1)
+        self.assertIn("exit code 1", reason)
+        self.assertIn("Parser process exited with a running descendant", reason)
+        self.assertIn("ParserProcessRunner.java:104", reason)
+        self.assertIn("FileNotFoundException", reason)
+        self.assertNotIn("private", reason)
+
+    def test_timeout_and_native_exit_do_not_echo_arbitrary_output(self):
+        output = b'Exception in thread "main" java.lang.IllegalArgumentException: DIFY_KEY=secret\n'
+        reason = checks["rag_startup_failure"](output, None)
+        self.assertIn("startup timeout", reason)
+        self.assertIn("IllegalArgumentException", reason)
+        self.assertNotIn("secret", reason)
+        self.assertIn("exit code 0", checks["rag_startup_failure"](b"", 0))
+        self.assertIn("exit code 3221225477", checks["rag_startup_failure"](b"\xff", 3221225477))
 
 
 class PlatformTest(unittest.TestCase):

@@ -85,6 +85,20 @@ def inspect(home, target):
         require("onnx/LICENSE" in files and "onnx/ThirdPartyNotices.txt" in files, "Missing ONNX notices")
 
 
+def rag_startup_failure(output, code):
+    """Keep useful evidence after cleanup without echoing document text, paths or credentials."""
+    reason = ("RagConsumer startup timeout" if code is None
+              else f"RagConsumer exited before serving (exit code {code})")
+    tail = output[-16384:].decode("utf8", errors="replace")
+    causes = re.findall(r'(?m)^(?:Exception in thread "main" |Caused by: )'
+                        r'((?:java\.|dev\.docindex\.)[\w.$]{1,150}(?:Exception|Error))'
+                        r'(: Parser process exited with a running descendant)?', tail)
+    frames = re.findall(r'(?m)^\s*at (?:dev\.docindex\.[\w.$]+|RagConsumer)\.'
+                        r'[\w$<>]+\(([\w$]{1,100}\.java:\d+)\)', tail)
+    details = [name + message for name, message in causes[:3]] + frames[:3]
+    return " | ".join([reason, *details])
+
+
 def check_rag_provider(home, env, sample, dify_instance):
     key = secrets.token_hex(32)
     args = ["java", "--enable-native-access=ALL-UNNAMED",
@@ -96,12 +110,13 @@ def check_rag_provider(home, env, sample, dify_instance):
         try:
             deadline = time.monotonic() + 120
             while True:
+                code = process.poll()
                 output = log.read_bytes()
+                if code is not None or time.monotonic() >= deadline:
+                    raise RuntimeError(rag_startup_failure(output, code))
                 match = re.search(rb"(?m)^Dify manual on loopback port ([0-9]+)\r?\n", output)
                 if match:
                     break
-                require(process.poll() is None, "RagConsumer exited before serving")
-                require(time.monotonic() < deadline, "RagConsumer startup timeout")
                 time.sleep(0.2)
             require(b"001.50 bar" in output, "Incorrect standalone RAG retrieval")
             endpoint = "http://127.0.0.1:" + match.group(1).decode("ascii")
