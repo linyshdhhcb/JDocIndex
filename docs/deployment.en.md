@@ -16,7 +16,7 @@ Only need text and chunks? [Run process](quickstart.en.md#java-25) without start
 
 ## H2
 
-Start the API and worker, then use the bundled Python client to submit, review and search a document. This example uses local character features for lexical matching. It runs without Ollama. For semantic retrieval, choose an [embedding model](development/rag.md).
+Start the API and worker, then use the bundled Python client to submit, review and search a document. This example uses local character features for lexical matching. It runs without Ollama. For semantic retrieval, choose an [embedding model](rag.md).
 
 ### 1. Start the service
 
@@ -104,6 +104,8 @@ Compare the text and quality report with `examples/consumer/example.txt`. If the
 Press Ctrl+C. To restart, return to the same directory, set the same environment variables including the original password, and run only the `serve --port 18081 --worker` command. Back up `store/` (database) and `data/` (documents and artifacts) together while stopped. Read the [migration notes](jdbc-jobs.md) before upgrading.
 
 ## Docker Compose
+
+If `docker compose version` is unavailable but `docker-compose version` reports v2, replace `docker compose` with `docker-compose` in the commands below.
 
 Run from the repository root. The first run requires network access to build images and download a model. Compose creates the `docs` collection and starts PostgreSQL, Ollama, the API and a worker.
 

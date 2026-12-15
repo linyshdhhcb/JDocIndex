@@ -16,7 +16,7 @@
 
 ## H2
 
-下面在本机启动一个带 worker 的 HTTP 服务，再用随包提供的 Python 客户端完成一次提交、复核和检索。示例使用本地字符特征做匹配，无需 Ollama，适合验证流程。评估语义检索时请另选[嵌入模型](development/rag.md)。
+下面在本机启动一个带 worker 的 HTTP 服务，再用随包提供的 Python 客户端完成一次提交、复核和检索。示例使用本地字符特征做匹配，无需 Ollama，适合验证流程。评估语义检索时请另选[嵌入模型](rag.md)。
 
 ### 1. 启动服务
 
@@ -104,6 +104,8 @@ for hit in api.search("docs", "pump pressure"):
 用 Ctrl+C 停止。重启时回到同一目录，重新设置环境变量，保持数据库密码和目录不变，只执行 `serve --port 18081 --worker` 那一行。`store/` 存放任务库，`data/` 存放文档和产物，停机后一起备份。升级前请先阅读[迁移说明](jdbc-jobs.md)。
 
 ## Docker Compose
+
+如果 `docker compose version` 不可用，但 `docker-compose version` 显示 v2，请将以下命令中的 `docker compose` 换成 `docker-compose`。
 
 在仓库根目录运行。首次启动需要联网构建镜像和下载模型。Compose 会创建 `docs` 集合，同时启动 PostgreSQL、Ollama 和带 worker 的服务。
 

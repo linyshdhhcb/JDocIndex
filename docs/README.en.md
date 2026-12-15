@@ -28,8 +28,8 @@ Some detailed references are in Chinese. The examples link directly to runnable 
 | Run one processing stage | [Parsing, cleaning and chunking](guide.md#只提取-markdown或单独清洗分块) · [Java example](../examples/consumer/Stages.java) |
 | Investigate missing pages or spreadsheet references | [Selective OCR](guide.md#混合-pdf-与扫描件) · [Headers and cell addresses](guide.md#多行表头) · [Alternative parsers](../integrations/parsers/README.md) |
 | Update a document without interrupting searches | [Review and publication](guide.md#提交复核与发布) · [Versions, backups and migration](jdbc-jobs.md) |
-| Choose a model, vector store or ranking strategy | [Retrieval options](guide.md#选择检索方式) · [RAG SDK](development/rag.md) · [Lucene acceleration](../integrations/lucene/README.md) |
-| Connect an existing application | [LangChain4j / Spring AI](development/rag.md#42-应用接入--application-integration) · [Dify](development/rag.md#42-应用接入--application-integration) |
+| Choose a model, vector store or ranking strategy | [Retrieval options](guide.md#选择检索方式) · [RAG SDK](rag.md) · [Lucene acceleration](../integrations/lucene/README.md) |
+| Connect an existing application | [LangChain4j / Spring AI](rag.md#应用接入--application-integration) · [Dify](rag.md#dify) |
 
 ## Deployment and operations
 

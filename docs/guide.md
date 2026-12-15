@@ -108,7 +108,7 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 | 使用场景 | 入口 | 依赖与边界 |
 | --- | --- | --- |
 | 只做分块、向量化或召回 | `docindex-rag` | JDK 25，支持自定义模型、父子分块、BM25、RRF 和重排 |
-| 多写入者磁盘索引 | [JdbcRagIndex](development/rag.md#jdbc-disk-index) | 宿主提供 DataSource 和授权策略，支持来源级事务、按版本更新、精确向量检索。H2 文件库实测，独立 H2 包包含驱动 |
+| 多写入者磁盘索引 | [JdbcRagIndex](rag.md#jdbc-disk-index) | 宿主提供 DataSource 和授权策略，支持来源级事务、按版本更新、精确向量检索。H2 文件库实测，独立 H2 包包含驱动 |
 | 本地索引或远程向量库 | `docindex-rag-adapters` | 单写目录支持重放和回滚，可用内存或 pgvector。Qdrant 1.13.4、Milvus 2.5.4、Elasticsearch 8.17.3 已通过含中断恢复的[真实服务验收](../scripts/check/check-vector-services.py)，另有[分布式故障验收](../scripts/check/check-milvus-cluster.py) |
 | 嵌入式任务队列 | [JDocIndex.jobs](jdbc-jobs.md) | H2 文件库，持久快照、复核、续传和发布。可不加载 PostgreSQL、Flyway 和 db-scheduler |
 | 审核、任务恢复、证据追溯 | `docindex-app` | PostgreSQL + pgvector 或 H2，可切换 Ollama、本地特征、支持限流的兼容 API 或 SDK 编码器 |
@@ -120,7 +120,7 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 
 [真实文档检索与并发实测](rag-evaluation.md)包含 14 个证据问题、128 个客户端的双租户读写、未命中项和复跑方法。
 
-[中英文接入指南 / Integration guide](development/rag.md) · [源码调研与架构决策](development/rag-plan.md) · [验收状态](ISSUES.md)
+[运行混合检索示例](rag.md#run) · [RAG SDK 接入](rag.md#maven) · [源码调研与架构决策](development/rag-plan.md) · [验收状态](ISSUES.md)
 
 ## 使用 Python 或 Go 调用 HTTP 服务
 

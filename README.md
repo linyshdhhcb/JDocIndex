@@ -51,11 +51,11 @@
 | [清洗与导出](docs/quickstart.md#java-25) | 移除已确认的页眉、页脚和水印，导出正文、分块和质量报告。 |
 | [分块与溯源](examples/consumer/RagConsumer.java) | 支持按文档结构或语义分块，也支持递归、父子和自定义分块。保留原文位置，便于查看上下文。 |
 | [索引管理](docs/jdbc-jobs.md) | 用 H2 或 PostgreSQL 保存任务和版本，支持增量更新、失败重试、审核和发布。 |
-| [混合检索](docs/development/rag.md) | 用 BM25 查找型号、编号等关键词，用向量检索语义相近的段落。支持多路召回、结果融合和重排。 |
+| [混合检索](docs/rag.md) | 用 BM25 查找型号、编号等关键词，用向量检索语义相近的段落。支持多路召回、结果融合和重排。 |
 | [检索加速](integrations/lucene/README.md) | 可选用 Lucene HNSW 加速向量检索，索引随已发布的文档版本增量更新。 |
 | [权限与监控](docs/shared-authorization.md) | 按文档来源控制访问权限，支持跨实例限流、[Prometheus 指标和链路追踪](integrations/observability/README.md)。 |
 
-用 [Ollama 或兼容 OpenAI 的接口](docs/development/rag.md)生成向量，接入 pgvector、Qdrant、Milvus 或 Elasticsearch。已有问答应用也可以通过 [LangChain4j、Spring AI](docs/development/rag.md#42-应用接入--application-integration) 或 [Dify](docs/development/rag.md#42-应用接入--application-integration) 查询。
+用 [Ollama 或兼容 OpenAI 的接口](docs/rag.md)生成向量，接入 pgvector、Qdrant、Milvus 或 Elasticsearch。已有问答应用也可以通过 [LangChain4j、Spring AI](docs/rag.md#应用接入--application-integration) 或 [Dify](docs/rag.md#dify) 查询。
 
 ## 性能测试
 

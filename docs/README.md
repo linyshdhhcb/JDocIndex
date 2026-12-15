@@ -26,8 +26,8 @@
 | 如何只执行一个处理步骤？ | [解析、清洗和分块](guide.md#只提取-markdown或单独清洗分块) · [Java 示例](../examples/consumer/Stages.java) |
 | PDF 缺页，Excel 位置不准？ | [扫描件与局部 OCR](guide.md#混合-pdf-与扫描件) · [表头和原始坐标](guide.md#多行表头) · [替换解析器](../integrations/parsers/README.md) |
 | 如何更新索引并保留旧版本？ | [任务与复核](guide.md#提交复核与发布) · [版本、备份与迁移](jdbc-jobs.md) |
-| 如何选择模型、向量库和排序策略？ | [检索方案](guide.md#选择检索方式) · [RAG SDK](development/rag.md) · [Lucene 加速](../integrations/lucene/README.md) |
-| 已有问答框架怎样接入？ | [LangChain4j / Spring AI](development/rag.md#42-应用接入--application-integration) · [Dify](development/rag.md#42-应用接入--application-integration) |
+| 如何选择模型、向量库和排序策略？ | [检索方案](guide.md#选择检索方式) · [RAG SDK](rag.md) · [Lucene 加速](../integrations/lucene/README.md) |
+| 已有问答框架怎样接入？ | [LangChain4j / Spring AI](rag.md#应用接入--application-integration) · [Dify](rag.md#dify) |
 
 ## 部署与运维
 

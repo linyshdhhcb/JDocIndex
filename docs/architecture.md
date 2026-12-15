@@ -71,6 +71,6 @@ flowchart LR
     F --> H
 ```
 
-这是可选的混合检索组合。Qdrant、Milvus、Elasticsearch 负责向量检索。任务状态、复核与发布仍需要任务存储。只需分块或召回时可单独使用 [RAG 模块](development/rag.md)。
+这是可选的混合检索组合。Qdrant、Milvus、Elasticsearch 负责向量检索。任务状态、复核与发布仍需要任务存储。只需分块或召回时可单独使用 [RAG 模块](rag.md)。
 
 This diagram shows one possible hybrid pipeline. A vector adapter such as Qdrant, Milvus or Elasticsearch supplies candidates. Transactional jobs use [H2 or PostgreSQL](jdbc-jobs.md) for workflow state. Applications can also use retrieval components independently.

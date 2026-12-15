@@ -51,11 +51,11 @@ Use the modules you need. For example, if you already have a vector store, you c
 | [Cleaning and export](docs/quickstart.en.md#java-25) | Removes headers, footers and watermarks you’ve confirmed. Exports the text, chunks and a quality report. |
 | [Chunking and source references](examples/consumer/RagConsumer.java) | Splits text by structure or meaning, with recursive, parent-child and custom strategies. Source locations let you read the surrounding text. |
 | [Index management](docs/jdbc-jobs.md) | Tracks jobs and versions in H2 or PostgreSQL. Supports incremental updates, retries, review and publication. |
-| [Hybrid search](docs/development/rag.md) | Uses BM25 for terms such as model numbers and vector search for passages with similar meanings. Combines and reranks results from multiple retrievers. |
+| [Hybrid search](docs/rag.md) | Uses BM25 for terms such as model numbers and vector search for passages with similar meanings. Combines and reranks results from multiple retrievers. |
 | [Search acceleration](integrations/lucene/README.md) | Optionally uses Lucene HNSW for faster vector search. The index updates incrementally as new document versions go live. |
 | [Access control and monitoring](docs/shared-authorization.md) | Controls access by document source and shares rate limits across instances. Supports [Prometheus metrics and distributed tracing](integrations/observability/README.md). |
 
-Generate embeddings with [Ollama or an OpenAI-compatible API](docs/development/rag.md) and connect pgvector, Qdrant, Milvus or Elasticsearch. Query from [LangChain4j, Spring AI](docs/development/rag.md#42-应用接入--application-integration) or [Dify](docs/development/rag.md#42-应用接入--application-integration).
+Generate embeddings with [Ollama or an OpenAI-compatible API](docs/rag.md) and connect pgvector, Qdrant, Milvus or Elasticsearch. Query from [LangChain4j, Spring AI](docs/rag.md#应用接入--application-integration) or [Dify](docs/rag.md#dify).
 
 ## Benchmarks
 

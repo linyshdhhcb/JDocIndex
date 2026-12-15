@@ -13,7 +13,7 @@
 | 任务 | 入口 |
 | --- | --- |
 | 构建与发布 | [本地构建](build.md) · [Maven Central](central.md) · [运行手册](p4-release.md) |
-| 开发检索功能 | [RAG SDK](rag.md) · [设计取舍](rag-plan.md) · [检索评测](../rag-evaluation.md) |
+| 开发检索功能 | [RAG SDK](../rag.md) · [集成测试](rag.md) · [设计取舍](rag-plan.md) · [检索评测](../rag-evaluation.md) |
 | 检查规模与性能 | [基准结果](../benchmarks.md) · [文档写入与恢复](document-benchmark.md) |
 | 追溯已有决策 | [项目结构调整](repository-restructure.md) · [审计记录](audit/01.md) · [分批执行记录](roadmap/B01.md) · [路线图](../../ROADMAP.md) |
 
