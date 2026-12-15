@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import sys
+import xml.etree.ElementTree as ET
 
 from central import GROUP, ROOT, read, write
 
@@ -14,15 +15,22 @@ ARTIFACTS = ("jdocindex-sdk", "jdocindex-client", "jdocindex-http-spring-boot-st
 
 
 def verify(url, version, work, flags, server, client_jvms):
-    if not url.startswith(("https://", "file:///")):
-        raise ValueError("Expected a local file or HTTPS Maven repository")
+    if url != "central" and not url.startswith(("https://", "file:///")):
+        raise ValueError("Expected central, a file URI or an HTTPS Maven repository")
     demo = ROOT / "examples/spring-boot"
     shutil.copytree(demo / "src", work / "src")
     pom = read(demo / "pom.xml")
     dep = pom.find("dependencies/dependency")
     dep.find("groupId").text = GROUP
     dep.find("version").text = version
-    pom.find("repositories/repository/url").text = url
+    if pom.find("repositories") is not None:
+        raise ValueError("The published example must work without additional repositories")
+    if url != "central":
+        repo = ET.SubElement(ET.SubElement(pom, "repositories"), "repository")
+        ET.SubElement(repo, "id").text = "jdocindex-staging"
+        ET.SubElement(repo, "url").text = url
+        ET.SubElement(ET.SubElement(repo, "releases"), "checksumPolicy").text = "fail"
+        ET.SubElement(ET.SubElement(repo, "snapshots"), "enabled").text = "false"
     for name in ARTIFACTS:
         dep.find("artifactId").text = name
         write(pom, work / "pom.xml")
@@ -70,7 +78,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--client-java", action="append", help="Java executable for remote-only clients (repeatable)")
     parser.add_argument("--server-cp", help="Absolute JDK 25 server classpath including H2 for real HTTP tests")
-    parser.add_argument("repository")
+    parser.add_argument("repository", help="central for Maven defaults, or a staged repository URI")
     parser.add_argument("version")
     parser.add_argument("maven", nargs=argparse.REMAINDER)
     args = parser.parse_args()
