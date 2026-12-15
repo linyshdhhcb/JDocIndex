@@ -5,13 +5,13 @@
 ## First contribution
 
 1. Check [open issues](https://github.com/linyshdhhcb/JDocIndex/issues) or [submit a report](https://github.com/linyshdhhcb/JDocIndex/issues/new/choose) in English or Chinese. Follow the [security policy](SECURITY.md) for suspected vulnerabilities.
-2. Fork the repository, create a branch and reproduce the problem using [synthetic data](docs/quickstart.md). Keep a pull request focused on one behavior. Include tests and update the affected documentation.
+2. Fork the repository, create a branch and reproduce the problem using [synthetic data](docs/quickstart.en.md). Keep a pull request focused on one behavior. Include tests and update the affected documentation.
 3. Read the [source map](docs/architecture.md#source-map). Run `python scripts/check/check-layout.py` and `python scripts/check/check-harness.py` with Python 3.11+ and Node.js. For Java changes, use JDK 25 and run the relevant Maven tests. For example, `./mvnw -pl modules/docindex-task-sdk -am verify` checks the standalone task SDK. On Windows use `.\mvnw.cmd`.
 4. Describe the environment, observed results and remaining gaps in the [pull request](.github/pull_request_template.md). Use redistributable samples and remove private data.
 
 ## 开发准备
 
-从 [当前交接](docs/development/handoff.md) 选择当前阶段。先确认变更所依据的蓝图章节和走通的真实入口。提交按可验证的行为拆分，连同接口、迁移和必要文档一起交付。
+先按[开发指南](docs/development/README.md)准备环境，用最小样例复现问题。每次提交聚焦一个可验证的行为，并附上对应的测试和文档。涉及存储变更时，请说明迁移和恢复步骤。
 
 ## Java 与构建规范
 

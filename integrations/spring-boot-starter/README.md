@@ -1,8 +1,18 @@
 # JDocIndex · Spring Boot 3.5
 
-从下面四个依赖中选一个。复制[示例 POM](../../examples/spring-boot/pom.xml) 中的 `dependency`，按需替换 `artifactId`。Maven 默认就能从 Central 下载，无需配置额外仓库。
+[中文文档](../../docs/README.md) · [English docs](../../docs/README.en.md) · [示例 POM / Sample POM](../../examples/spring-boot/pom.xml)
 
-Choose one dependency. Copy the dependency from the [sample POM](../../examples/spring-boot/pom.xml) and change only the artifact ID. Maven resolves it directly from Central without additional repositories.
+在 `pom.xml` 的 `<dependencies>` 中添加下面的依赖。示例适用于 JDK 25 和 Spring Boot 3.5。其他用法只需按表替换 `artifactId`，无需添加额外仓库。
+
+Add this dependency to `<dependencies>` in your `pom.xml` for Spring Boot 3.5 on JDK 25. For other setups, change only the `artifactId` using the table below. Maven resolves it from Central.
+
+```xml
+<dependency>
+    <groupId>io.github.linyshdhhcb</groupId>
+    <artifactId>jdocindex-spring-boot-starter</artifactId>
+    <version>0.1.1</version>
+</dependency>
+```
 
 | 用途 · Use | JDK | `io.github.linyshdhhcb` · `0.1.1` |
 | --- | --- | --- |
@@ -34,6 +44,10 @@ Inject `dev.docindex.app.JDocIndex.DocumentProcessor` and pass two paths to `pro
 Spring 管理处理器与索引的生命周期。可以自行提供 Options、处理器或索引 Bean。Spring closes the processor and index on shutdown. Your own options, processor or index bean takes precedence.
 
 ## 远程服务 · HTTP
+
+以下配置使用 [Compose](../../docs/deployment.md#docker-compose) 的默认端口。使用 [H2 单机示例](../../docs/deployment.md#h2)时，将端口改为 `18081`。
+
+The configuration below uses the [Compose](../../docs/deployment.en.md#docker-compose) port. For the [standalone H2 example](../../docs/deployment.en.md#h2), change it to `18081`.
 
 已启用但未指定模式时默认使用 `remote`。启动独立的 JDK 25 服务，准备好集合并设置令牌环境变量。仅回环地址允许使用明文 HTTP。轻量 Starter 不包含本地解析器。
 
