@@ -32,24 +32,14 @@ Use the modules you need. For example, if you already have a vector store, you c
 
 ### Maven and Spring Boot
 
-For **Spring Boot 3.5 and JDK 25**, add the starter directly to your application. The preview is hosted on GitHub and is not yet on Maven Central. Merge the repository and dependency below into your `pom.xml`.
+For **Spring Boot 3.5 and JDK 25**, add this dependency to your `pom.xml` to get the starter from [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.0).
 
 ```xml
-<repositories>
-    <repository>
-        <id>jdocindex-preview</id>
-        <url>https://raw.githubusercontent.com/linyshdhhcb/JDocIndex/maven-repo</url>
-        <releases><checksumPolicy>fail</checksumPolicy></releases>
-        <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-</repositories>
-<dependencies>
-    <dependency>
-        <groupId>io.github.linyshdhhcb</groupId>
-        <artifactId>jdocindex-spring-boot-starter</artifactId>
-        <version>0.1.0-preview.2</version>
-    </dependency>
-</dependencies>
+<dependency>
+    <groupId>io.github.linyshdhhcb</groupId>
+    <artifactId>jdocindex-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
 ```
 
 Enable embedded mode in `application.properties`. Inject `JDocIndex.DocumentProcessor` to parse files and use `LocalIndex` to index the text after review.
@@ -99,6 +89,6 @@ Each method returned ten results per query. Comparing the two sets for each quer
 
 ## Project status and license
 
-The current development version is `0.1.0-SNAPSHOT`. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
+The Maven release is `0.1.0`. The source tree uses `0.1.0-SNAPSHOT` for development. APIs and storage formats may change. The project uses the [MIT license](LICENSE). [Third-party dependencies](distribution/licenses.tsv) and models retain their own licenses.
 
 [Architecture and source map](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Known issues](docs/ISSUES.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)

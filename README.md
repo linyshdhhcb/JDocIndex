@@ -32,24 +32,14 @@
 
 ### Maven 与 Spring Boot
 
-用 **Spring Boot 3.5 和 JDK 25** 的项目可以直接引入 Starter。预览版托管在 GitHub，尚未发布到 Maven Central。把下面的仓库和依赖合并到 `pom.xml` 中即可。
+如果你的应用使用 **Spring Boot 3.5 和 JDK 25**，在 `pom.xml` 里加上这个依赖，就能从 [Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.0) 下载 Starter。
 
 ```xml
-<repositories>
-    <repository>
-        <id>jdocindex-preview</id>
-        <url>https://raw.githubusercontent.com/linyshdhhcb/JDocIndex/maven-repo</url>
-        <releases><checksumPolicy>fail</checksumPolicy></releases>
-        <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-</repositories>
-<dependencies>
-    <dependency>
-        <groupId>io.github.linyshdhhcb</groupId>
-        <artifactId>jdocindex-spring-boot-starter</artifactId>
-        <version>0.1.0-preview.2</version>
-    </dependency>
-</dependencies>
+<dependency>
+    <groupId>io.github.linyshdhhcb</groupId>
+    <artifactId>jdocindex-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
 ```
 
 在 `application.properties` 中启用本地模式，即可注入 `JDocIndex.DocumentProcessor` 解析文件，再用 `LocalIndex` 索引审核过的正文。
@@ -99,6 +89,6 @@ java -cp "lib/*" examples/consumer/Consumer.java examples/consumer/example.txt o
 
 ## 项目与许可
 
-源码开发版本为 `0.1.0-SNAPSHOT`，API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
+Maven 正式版为 `0.1.0`，源码开发版本为 `0.1.0-SNAPSHOT`。API 和存储结构仍可能调整。项目代码采用 [MIT 许可证](LICENSE)，[第三方依赖](distribution/licenses.tsv)和模型遵循各自的许可条款。
 
 [架构与源码](docs/architecture.md) · [路线图](ROADMAP.md) · [变更记录](CHANGELOG.md) · [已知问题](docs/ISSUES.md) · [贡献指南](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)

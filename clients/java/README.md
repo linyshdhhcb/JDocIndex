@@ -2,11 +2,19 @@
 
 Successful responses are limited to 16 MiB. Reduce the search limit if returned evidence exceeds this budget.
 
-Use `io.github.linyshdhhcb:jdocindex-client:0.1.0-preview.2` with the [GitHub preview repository](../../examples/spring-boot/pom.xml). Replace the starter artifact ID with `jdocindex-client`. No Spring dependencies are required.
+Get [`io.github.linyshdhhcb:jdocindex-client:0.1.0`](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-client/0.1.0) from Maven Central. No Spring dependencies are required.
 
-使用[预览仓库](../../examples/spring-boot/pom.xml)时，只需把示例中的依赖名改成 `jdocindex-client`。以下本地安装命令仅供源码开发使用。
+在项目的 `pom.xml` 中添加下面的依赖即可。只有修改客户端源码时才需要本地安装。
 
-For local development, run `mvn -f clients/java/pom.xml install`, then depend on `dev.docindex:docindex-http-client:0.1.0-SNAPSHOT` in the same local Maven repository. The backend still uses JDK 25. This client needs Jackson 2 and no native libraries. No Central release has been published by this build.
+```xml
+<dependency>
+    <groupId>io.github.linyshdhhcb</groupId>
+    <artifactId>jdocindex-client</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+For local development, run `mvn -f clients/java/pom.xml install`, then depend on `dev.docindex:docindex-http-client:0.1.0-SNAPSHOT` in the same local Maven repository. The backend still uses JDK 25. This client needs Jackson 2 and no native libraries.
 
 在 JDK 17 或 21 项目中调用独立 JDK 25 服务。服务地址只填 HTTPS 站点根地址，本机也可以使用回环 HTTP。集合名和请求头使用可打印 ASCII，文档内容和查询支持 UTF-8。复用同一客户端，提交和复核重试时复用同一幂等键。请先检查质量报告再决定是否批准。
 

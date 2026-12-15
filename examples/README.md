@@ -6,7 +6,7 @@
 | Process a document in stages | [Stages.java](consumer/Stages.java) |
 | Reopen two tenants and verify authorized Lucene and advanced search | [TenantSearch.java](TenantSearch.java) |
 | Use the retrieval API | [RagConsumer.java](consumer/RagConsumer.java) |
-| Start with the public Maven preview | [Spring Boot example](spring-boot/pom.xml) · [Embedded and HTTP guide](../integrations/spring-boot-starter/README.md) |
+| Use the Maven Central release | [Spring Boot example](spring-boot/pom.xml) · [Embedded and HTTP guide](../integrations/spring-boot-starter/README.md) |
 | Test locally installed reactor modules | [Consumer POM](maven-host/pom.xml) |
 
 Use JDK 25 for embedded examples. Follow the [quickstart](../docs/quickstart.md) for environment setup and the [guide](../docs/guide.md) for invocation details.

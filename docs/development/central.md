@@ -1,6 +1,12 @@
 # Maven Central 发布指南
 
-用户接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。GitHub 的 `maven-repo` 分支已经提供 `0.1.0-preview.2`。该分支只保存 Maven 文件和校验值，未使用正式签名。源码构建仍用 `dev.docindex` 和 `0.1.0-SNAPSHOT`。以下步骤仅供维护者使用。
+应用接入请看 [Maven 与 Spring Boot](../../integrations/spring-boot-starter/README.md)。公开坐标使用 `io.github.linyshdhhcb`，源码构建使用 `dev.docindex` 和 `0.1.0-SNAPSHOT`。GitHub 的 `maven-repo` 分支保留 `0.1.0-preview.2`，供仍在使用预览版的项目下载。以下步骤仅供维护者使用。
+
+## 0.1.0 发布记录
+
+- 发布源码为 [4691cb6](https://github.com/linyshdhhcb/JDocIndex/tree/4691cb649778fd0abf4a7ecc6df5b966bfdbedb2)。[Central 部署](https://central.sonatype.com/publishing)编号为 `22b31838-5c20-4083-a6d1-79eaa62ae897`。
+- [签名公钥](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x27E839AD5EC8D5011B23DBFE0663B715FF5E1E09)指纹为 `27E839AD5EC8D5011B23DBFE0663B715FF5E1E09`。请在 2028-12-14 到期前安排续期或轮换。
+- 14 个模块的 56 份文件及 56 份分离签名已从 Central 下载，与签名包逐字节一致。使用公钥独立验签全部通过。
 
 ## 先离线演练签名
 
@@ -37,6 +43,15 @@ python scripts/release/check-maven.py "file://$PWD/.build/central-rc/repository"
 python scripts/release/central-bundle.py .build/central-release/repository --fingerprint "$SIGNING_FINGERPRINT" --upload
 ```
 
-去掉 `--upload` 只生成 `.build/central-release/central-bundle.zip`。带上该参数会按 [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/) 的 `USER_MANAGED` 模式提交验证。记录返回的部署 ID，在 Portal 检查验证结果和全部坐标。只有维护者确认后才点击 Publish。验证未通过时先修正构建，勿覆盖已经公开的版本。
+去掉 `--upload` 只生成 `.build/central-release/central-bundle.zip`，可登录 [Central Portal](https://central.sonatype.com/publishing) 后选择 Publish Component [手动上传](https://central.sonatype.org/publish/publish-portal-upload/)，无需另设 API 令牌。带上该参数会按 [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/) 的 `USER_MANAGED` 模式提交验证。记录返回的部署 ID，在 Portal 检查验证结果和全部坐标。只有维护者确认后才点击 Publish。验证未通过时先修正构建，勿覆盖已经公开的版本。
 
-发布后使用空缓存、移除预览仓库的外部项目重新解析四个入口。确认 Maven Central 可下载后再更新两个 README、示例 POM、验收脚本的仓库选择和变更记录。保留已经公开的 GitHub 预览路径，避免破坏旧构建。
+## 下载验收
+
+待 Portal 显示 `PUBLISHED`，再从默认仓库验收四个入口。在 Bash 中可使用下列命令。版本号替换为本次发布版本。若用户或全局 Maven 配置包含镜像，验收时通过 `-s` 和 `-gs` 指定仅含 `<settings/>` 的文件。
+
+```sh
+cache=$(mktemp -d)
+python scripts/release/check-maven.py central 0.1.0 -- -C -U "-Dmaven.repo.local=$cache"
+```
+
+检查 `$cache/io/github/linyshdhhcb` 下各版本目录中的 `_remote.repositories`。来自默认仓库的记录包含 `>central=`。对照签名包逐项核验 [Central 文件目录](https://repo.maven.apache.org/maven2/io/github/linyshdhhcb/) 中的 POM、主包、源码、Javadoc 和分离签名，覆盖可选依赖。确认实际可下载后再更新两个 README、示例 POM 和变更记录。

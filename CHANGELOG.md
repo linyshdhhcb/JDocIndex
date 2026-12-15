@@ -1,10 +1,16 @@
 # Changelog · 变更记录
 
+## [0.1.0 · Maven Central](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0) · 2026-12-15
+
+The first Central release includes the [embedded SDK](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-sdk/0.1.0), the [Spring Boot starter](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-spring-boot-starter/0.1.0), the [HTTP-only starter](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-http-spring-boot-starter/0.1.0) and the [Java HTTP client](https://central.sonatype.com/artifact/io.github.linyshdhhcb/jdocindex-client/0.1.0). Set the version to `0.1.0` and remove the GitHub preview repository. [Example project](examples/spring-boot/pom.xml) · [Source](https://github.com/linyshdhhcb/JDocIndex/tree/4691cb649778fd0abf4a7ecc6df5b966bfdbedb2)
+
+首个 Maven Central 正式版包含嵌入式 SDK、双模式 Spring Boot Starter、轻量 HTTP Starter 和 Java HTTP 客户端。将依赖版本改为 `0.1.0`，移除 GitHub 预览仓库配置即可。[接入指南](integrations/spring-boot-starter/README.md) · [发布公钥](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x27E839AD5EC8D5011B23DBFE0663B715FF5E1E09)
+
 ## [0.1.0-preview.2 · Maven](https://github.com/linyshdhhcb/JDocIndex/tree/maven-repo/io/github/linyshdhhcb) · 2026-12-15
 
-The [GitHub Maven preview](integrations/spring-boot-starter/README.md) adds a JDK 25 embedded SDK and a Spring Boot 3.5 starter with local and HTTP modes. Java 17+ applications can use the smaller HTTP starter or standalone client. The ZIP release is unchanged. Maven Central publication is pending.
+The [GitHub Maven preview](integrations/spring-boot-starter/README.md) adds a JDK 25 embedded SDK and a Spring Boot 3.5 starter with local and HTTP modes. Java 17+ applications can use the smaller HTTP starter or standalone client. This preview did not change the ZIP release.
 
-新增 JDK 25 嵌入式 SDK 和支持本地处理、远程 HTTP 的 Spring Boot 3.5 Starter。Java 17 及以上版本可选轻量 HTTP Starter 或独立客户端。本次只更新 GitHub Maven 仓库，ZIP 发行包保持不变，尚未发布至 Maven Central。
+新增 JDK 25 嵌入式 SDK 和支持本地处理、远程 HTTP 的 Spring Boot 3.5 Starter。Java 17 及以上版本可选轻量 HTTP Starter 或独立客户端。该预览版只更新了 GitHub Maven 仓库，ZIP 发行包保持不变。
 
 ## [0.1.0-preview.1](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.0-preview.1) · 2026-12-15
 

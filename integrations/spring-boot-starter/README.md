@@ -1,19 +1,19 @@
 # JDocIndex · Spring Boot 3.5
 
-从下面四个依赖中选一个即可。复制[示例 POM](../../examples/spring-boot/pom.xml) 中的 `repositories` 和 `dependencies`，按需替换 `artifactId`。预览版由 GitHub 托管，当前无法只用 Maven Central 下载。
+从下面四个依赖中选一个。复制[示例 POM](../../examples/spring-boot/pom.xml) 中的 `dependency`，按需替换 `artifactId`。Maven 默认就能从 Central 下载，无需配置额外仓库。
 
-Choose one dependency. Copy the repository and dependency from the [sample POM](../../examples/spring-boot/pom.xml) and change only the artifact ID. This preview is served by GitHub and is not yet on Maven Central.
+Choose one dependency. Copy the dependency from the [sample POM](../../examples/spring-boot/pom.xml) and change only the artifact ID. Maven resolves it directly from Central without additional repositories.
 
-| 用途 · Use | JDK | `io.github.linyshdhhcb` · `0.1.0-preview.2` |
+| 用途 · Use | JDK | `io.github.linyshdhhcb` · `0.1.0` |
 | --- | --- | --- |
 | Spring Boot 本地或远程 · embedded or HTTP | 25 | `jdocindex-spring-boot-starter` |
 | Spring Boot 仅远程 · HTTP only | 17+ | `jdocindex-http-spring-boot-starter` |
 | Java 本地 · embedded | 25 | `jdocindex-sdk` |
 | Java 仅远程 · HTTP only | 17+ | `jdocindex-client` |
 
-企业镜像若拦截全部仓库，需让管理员代理此地址，或在允许直连时将 `mirrorOf` 从 `*` 调整为 `*,!jdocindex-preview`。请勿混用源码构建的 `dev.docindex` 模块。
+从预览版升级时，把依赖版本改为 `0.1.0`，移除 `jdocindex-preview` 仓库。请勿混用源码构建的 `dev.docindex` 模块。
 
-If your Maven mirror handles all repositories, ask its administrator to proxy this URL or, where direct access is allowed, exclude `jdocindex-preview` with `*,!jdocindex-preview`. Avoid mixing public artifacts and reactor modules from `dev.docindex`.
+To upgrade from the preview, set the version to `0.1.0` and remove the `jdocindex-preview` repository. Avoid mixing public artifacts and local `dev.docindex` builds.
 
 ## 本地处理 · Embedded
 
