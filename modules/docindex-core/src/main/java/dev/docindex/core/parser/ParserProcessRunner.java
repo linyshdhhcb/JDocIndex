@@ -97,12 +97,7 @@ public final class ParserProcessRunner {
                 Thread.startVirtualThread(err);
                 stdin.close();
                 awaitExit(process, descendants, deadline, timeout);
-                // A native helper may exit just after the parent. Bound its grace
-                // period by the original deadline and still reject a leaked child.
-                if (!awaitStopped(() -> descendants.stream().anyMatch(ProcessHandle::isAlive),
-                        Math.min(deadline, System.nanoTime() + DESCENDANT_GRACE_NANOS))) {
-                    throw new IOException("Parser process exited with a running descendant");
-                }
+                awaitDescendants(descendants, deadline, timeout);
                 return new Result(process.exitValue(), log(out, deadline, timeout), log(err, deadline, timeout));
             } catch (IOException | InterruptedException | RuntimeException failure) {
                 try {
@@ -128,6 +123,37 @@ public final class ParserProcessRunner {
             }
         }
         throw new ParserTimeoutException(timeout);
+    }
+
+    private static void awaitDescendants(Set<ProcessHandle> descendants, long deadline, Duration timeout)
+            throws IOException, InterruptedException {
+        long grace = System.nanoTime() + DESCENDANT_GRACE_NANOS;
+        boolean onlyConsoleHosts = false;
+        while (descendants.stream().anyMatch(ProcessHandle::isAlive)) {
+            long now = System.nanoTime();
+            if (deadline - now <= 0) throw new ParserTimeoutException(timeout);
+            if (!onlyConsoleHosts && grace - now <= 0) {
+                // Windows may still be closing the worker's hidden console after the
+                // worker has exited. Wait for the OS host, never for an arbitrary helper.
+                for (var child : descendants) {
+                    if (!isSystemConsoleHost(child) && child.isAlive()) {
+                        throw new IOException("Parser process exited with a running descendant");
+                    }
+                }
+                onlyConsoleHosts = true;
+                continue;
+            }
+            long remaining = onlyConsoleHosts ? deadline - now : Math.min(deadline - now, grace - now);
+            TimeUnit.NANOSECONDS.sleep(Math.min(remaining, POLL_NANOS));
+        }
+    }
+
+    private static boolean isSystemConsoleHost(ProcessHandle child) {
+        if (!System.getProperty("os.name").startsWith("Windows")) return false;
+        String root = System.getenv("SystemRoot");
+        if (root == null || root.isBlank()) return false;
+        Path host = Path.of(root, "System32", "conhost.exe");
+        return child.info().command().map(Path::of).filter(host::equals).isPresent();
     }
 
     private static Log drain(InputStream stream, int maxBytes) throws IOException {
