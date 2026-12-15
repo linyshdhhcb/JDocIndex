@@ -1,6 +1,26 @@
 
 # JDBC 任务后端 / JDBC job backend
 
+## 先试一份文档 · Try a document
+
+安装 JDK 25，解压后进入包含 `bin` 和 `lib` 的目录。选择与你的系统对应的命令。这个示例不需要数据库或模型服务。
+
+Install JDK 25 and open the extracted directory containing `bin` and `lib`. Run the command for your platform. The sample works without a database or model server.
+
+```powershell
+.\bin\docindex.cmd process examples/consumer/example.txt --out output
+```
+
+```sh
+./bin/docindex process examples/consumer/example.txt --out output
+```
+
+打开终端显示的目录，检查 `document.md`、`chunks.jsonl` 和 `quality-report.json`。正文应包含 `001.50 bar`。
+
+Open the directory printed by the command. Check the text, chunks and quality report. The extracted text should include `001.50 bar`.
+
+## H2 配置 · H2 configuration
+
 使用原 JDocIndex API 即可切换后端。H2 发行包使用 JDK 25 和 H2 2.4.240。执行 migrate 时建表或升级结构，构造函数不创建表或线程。已有 H2 库升级前先离线备份，再执行 migrate。新发布的检索结果包含完整出处对象；旧 H2 数据未记录的质量结论与推理统计不会补造。
 
 ```java

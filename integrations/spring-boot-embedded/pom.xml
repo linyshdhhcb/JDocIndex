@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>dev.docindex</groupId>
     <artifactId>jdocindex-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>JDocIndex Spring Boot Starter</name>
     <description>Embedded document indexing or remote JDocIndex HTTP access for Spring Boot.</description>
     <properties>
