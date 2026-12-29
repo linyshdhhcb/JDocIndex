@@ -1,5 +1,21 @@
 # 可选本地解析器 / Local parser backends
 
+## PDF 版面恢复
+
+JDBC 工作进程可设 `DOCINDEX_PARSER=pdf-layout`。同时设置 `DOCINDEX_PARSER_PYTHON` 和
+`DOCINDEX_PARSER_SCRIPT` 为独立解释器和 worker.py 的绝对路径，设置
+`DOCINDEX_PARSER_REVISION=rapidocr-v4-2`、`DOCINDEX_PARSER_TIMEOUT_SECONDS=240` 和
+`DOCINDEX_REVIEW_POLICY=MANUAL`。更换依赖或模型时更新 revision。非 PDF 仍走默认解析器。
+
+Linux x86_64 使用 CPython 3.12，依赖清单锁定该平台的 wheel 哈希。在本目录运行
+`python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements-pdf-layout.txt`。
+清单包含传递依赖，使用 headless OpenCV 提供 cv2。RapidOCR 随包提供模型，运行时无需联网。
+执行 `python -m unittest discover -p 'test_*.py'` 验证布局规则。
+
+文字页保留 PDFium 行序。整页位图、空文字层或含替换字符的页转入 OCR。扫描页按基线排序，
+依据横线与倾斜竖线恢复 Markdown 表格，保留空列。低置信度数值和部分复读冲突会标为待核。
+无框表、多栏排版、合并表头和图中文字仍须人工逐页比对。页覆盖只说明提取范围，不保证转录准确。
+
 默认解析仍为 Xberg。[混合 PDF 局部恢复](../../docs/guide.md)可使用本地 Tesseract 和 pdf-evidence，不需要切换到 Python。外部后端由部署方提供独立 Python 3.12 虚拟环境、模型与本目录的 `worker.py`，不通过 HTTP 接收命令或脚本地址。每个环境只安装一种后端。不要在共享系统 Python 里混装三个依赖树。
 
 | DOCINDEX_PARSER | 安装到独立环境 | 输入与边界 |

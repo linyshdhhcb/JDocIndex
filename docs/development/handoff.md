@@ -1,5 +1,12 @@
 # 当前交接
 
+2026-12-29 · JDBC 可选 [pdf-layout](../../integrations/parsers/README.md) 已验证。默认解析器未变。
+JDK 25 离线构建 `-pl modules/docindex-task-jdbc -am package` 通过，本机 Python 解析器测试 10 项通过，
+隔离 Linux 容器断网通过其中 8 项版面测试。下游通过真实上传重导 3 页文字 PDF 与 11 页扫描 PDF，
+输入摘要与原件一致，14 页 UTF-16 范围均非空，扫描件 10 张有框表的各行列数一致。
+两份均进入人工复核。扫描表头存在形近字错误，图中文字和百分比仍需对照原件。
+下一步用独立标注的多栏、跨页和无框表样本检查阅读顺序和单元格准确率，不能用页覆盖替代。
+
 2026-12-15 · [GitHub Releases v0.1.1](https://github.com/linyshdhhcb/JDocIndex/releases/tag/v0.1.1) 与 [Maven Central 0.1.1](central.md) 已发布。标签指向 `60c1286`，[CI](https://github.com/linyshdhhcb/JDocIndex/actions/runs/49467487673) 通过。Windows 11 x64 和断网 Linux x64 容器分别验证标准版与 H2 版，覆盖 RAG、Dify 提供端、HTTP 任务、备份与恢复。隔离 PostgreSQL 17 和 pgvector 0.8.7 完成 13 项迁移及发布、检索、删除。四个 ZIP 和四份校验文件经匿名下载核对，内容与上传文件一致。四个包均已按 README 验证示例输出。
 
 Windows 标准下载包在控制台延迟释放 3 秒的条件下通过 3/3 次 RAG 启动及检索。另有一次 Windows H2 下载包的 CLI `process` 报 `Parser process exited with a running descendant`，当时未记录进程身份。随后该包连续 10 次原样运行和 24 次附加跟踪运行均通过。无法据此确认该次 CLI 失败的原因。后续若再现，优先检查进程创建时间、归属和系统宿主路径可见性。证据保存在本机 `.build/rel011/` 和 `.build/rag-start/release011/`。
