@@ -4,7 +4,7 @@
 
 JDBC 工作进程可设 `DOCINDEX_PARSER=pdf-layout`。同时设置 `DOCINDEX_PARSER_PYTHON` 和
 `DOCINDEX_PARSER_SCRIPT` 为独立解释器和 worker.py 的绝对路径，设置
-`DOCINDEX_PARSER_REVISION=rapidocr-v4-2`、`DOCINDEX_PARSER_TIMEOUT_SECONDS=240` 和
+`DOCINDEX_PARSER_REVISION=rapidocr-v4-3`、`DOCINDEX_PARSER_TIMEOUT_SECONDS=240` 和
 `DOCINDEX_REVIEW_POLICY=MANUAL`。更换依赖或模型时更新 revision。非 PDF 仍走默认解析器。
 
 Linux x86_64 使用 CPython 3.12，依赖清单锁定该平台的 wheel 哈希。在本目录运行
@@ -14,7 +14,14 @@ Linux x86_64 使用 CPython 3.12，依赖清单锁定该平台的 wheel 哈希�
 
 文字页保留 PDFium 行序。整页位图、空文字层或含替换字符的页转入 OCR。扫描页按基线排序，
 依据横线与倾斜竖线恢复 Markdown 表格，保留空列。低置信度数值和部分复读冲突会标为待核。
-无框表、多栏排版、合并表头和图中文字仍须人工逐页比对。页覆盖只说明提取范围，不保证转录准确。
+扫描页中，两侧均有连续行、栏间有空白且没有跨栏正文时，先读完左栏再读右栏。
+有框表按上下横线端点排除外框。散排表题整行复读必须保留现有文字，表头形近字改写需要
+识别模型的次选字符和多种边距的单字识别一致。数字按列内重复值、不同缩放结果或相邻表内观测值核对。
+复读共用同一模型，不能视作独立来源。无框表、复杂多栏、合并表头和图中文字仍须人工逐页比对。
+页覆盖只说明提取范围，不保证转录准确。
+
+字符级复核调用锁定版本的 RapidOCR 识别器和 CTC 输出。更新依赖前，用带共享标题、双栏正文、
+散排表题和封闭表框的扫描 PDF 断网验证，检查段落顺序、列数、空列、字形间距和数字精度。
 
 默认解析仍为 Xberg。[混合 PDF 局部恢复](../../docs/guide.md)可使用本地 Tesseract 和 pdf-evidence，不需要切换到 Python。外部后端由部署方提供独立 Python 3.12 虚拟环境、模型与本目录的 `worker.py`，不通过 HTTP 接收命令或脚本地址。每个环境只安装一种后端。不要在共享系统 Python 里混装三个依赖树。
 
