@@ -204,7 +204,12 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         };
     }
 
+    boolean pdfLayout() {
+        return external != null && external.backend().equals("pdf-layout");
+    }
+
     public String parserProfile() {
+        if (pdfLayout()) return external.profile() + "-" + DEFAULT.parserProfile();
         if (external != null) return external.profile();
         try {
             var temp = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));

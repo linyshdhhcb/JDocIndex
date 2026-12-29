@@ -7,7 +7,8 @@ import sys
 import tempfile
 from importlib.metadata import version
 
-VERSIONS = {"defusedxml": "0.7.1", "pymupdf": "2.0", "docling": "2.48.0", "paddleocr": "2.9.1", "mineru": "2.5.4"}
+VERSIONS = {"defusedxml": "0.7.1", "pymupdf": "2.0", "docling": "2.48.0", "paddleocr": "2.9.1",
+            "mineru": "2.5.4", "pypdfium2": "5.8.0"}
 
 
 def docling(source, count):
@@ -830,6 +831,258 @@ def bundle(source, count):
     return ["\n\n".join(sections)]
 
 
+def digital_text(layer):
+    """Preserve PDFium's visual lines and remove only overlapping synthetic glyph gaps."""
+    import re
+    text = layer.get_text_range()
+    if not text:
+        return ""
+    if layer.count_chars() == len(text):
+        # A negative offset on the inserted space is typical of interrupted ff/fi ligatures.
+        chars = list(text)
+        for match in re.finditer(r"(?<=[a-z]f) (?=f[iIl][a-z])", text):
+            i = match.start()
+            left, _, right, _ = layer.get_charbox(i)
+            if left == right and left < layer.get_charbox(i - 1)[2]:
+                chars[i] = ""
+        for match in re.finditer(r"(?<=[一-鿿]) (?=[一-鿿])", text):
+            i = match.start()
+            left, _, right, _ = layer.get_charbox(i)
+            prev = layer.get_charbox(i - 1)
+            following = layer.get_charbox(i + 1)
+            gap = following[0] - prev[2]
+            if left == right and 0 <= gap < .6 * (prev[3] - prev[1]):
+                chars[i] = ""
+        text = "".join(chars)
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def layout_rows(boxes):
+    """Group by baseline, then order cells horizontally. Ignore isolated rule fragments."""
+    from statistics import median
+    cells = []
+    for quad, word, score in boxes:
+        word = word.strip()
+        if not word or (len(word) <= 3 and all(c in "!！|丨·" for c in word)):
+            continue
+        xs, ys = zip(*quad)
+        height = max(ys) - min(ys)
+        if height <= 0:
+            continue
+        threshold = .85 if any(c.isdigit() for c in word) else .7
+        if score < threshold and word != "待核":
+            word += "〔待核〕"
+        cells.append(((min(ys) + max(ys)) / 2, (min(xs) + max(xs)) / 2, word, height))
+    if not cells:
+        return []
+    tolerance = .55 * median(cell[3] for cell in cells)
+    rows = []
+    for y, x, word, _ in sorted(cells):
+        if not rows or y - anchor > tolerance:
+            anchor = y
+            rows.append([])
+        rows[-1].append((x, word))
+    return [sorted(row) for row in rows]
+
+
+def horizontal_rules(binary):
+    import cv2
+    import numpy as np
+    width = binary.shape[1]
+    joined = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((1, max(3, width // 125)), np.uint8))
+    rules = cv2.morphologyEx(joined, cv2.MORPH_OPEN, np.ones((1, max(12, width // 9)), np.uint8))
+    indices = np.flatnonzero(rules.sum(1) > .46 * width)
+    return [int(np.median(g)) for g in np.split(indices, np.where(np.diff(indices) > 8)[0] + 1) if len(g)]
+
+
+def column_rules(binary, boxes):
+    import numpy as np
+    h, w = binary.shape
+    # Vote for persistent narrow strokes along several possible scan slopes.
+    best = np.zeros(w)
+    for slope in range(-10, 11):
+        shifts = np.rint((np.arange(h) - h / 2) * slope / 500).astype(int)
+        profile = np.zeros(w)
+        for shift in np.unique(shifts):
+            profile += np.roll(binary[shifts == shift].sum(0), -shift)
+        best = np.maximum(best, profile)
+    indices = np.flatnonzero(best > h * .28)
+    cuts = []
+    for group in np.split(indices, np.where(np.diff(indices) > 10)[0] + 1):
+        if not len(group):
+            continue
+        x = int(group[best[group].argmax()])
+        # A weak stroke through text is more likely a stack of glyphs than a separator.
+        if best[x] > h * .38 or not any(q[0][0] + 8 < x < q[1][0] - 8 for q, _, _ in boxes):
+            cuts.append(x)
+    return cuts
+
+
+def cell_boxes(boxes, cuts, image, ocr):
+    """Re-read numeric runs spanning ruled cells, never divide a string by character count."""
+    import cv2
+    for quad, word, score in boxes:
+        xs, ys = zip(*quad)
+        left, right = int(min(xs)), int(max(xs))
+        top, bottom = max(0, int(min(ys))), int(max(ys))
+        interior = [x for x in cuts if left + 18 < x < right - 18]
+        numeric = any(c.isdigit() for c in word)
+        touching = numeric and any(abs(x - left) < 9 or abs(x - right) < 9 for x in cuts)
+        if not numeric or not (interior or touching):
+            yield quad, word, score
+            continue
+        edges = [max([left - 5, *(x for x in cuts if x <= left + 12)]), *interior,
+                 min([right + 5, *(x for x in cuts if x >= right - 12)])]
+        for a, b in zip(edges, edges[1:]):
+            crop = image[top:bottom, max(0, a + 5):b - 5]
+            if not crop.size:
+                continue
+            padded = cv2.copyMakeBorder(crop, 3, 3, 4, 4, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            results, _ = ocr(padded, use_det=False, use_cls=False)
+            value, confidence = results[0] if results else ("", 0)
+            points = [(a, top), (b, top), (b, bottom), (a, bottom)]
+            yield points, value if confidence >= .6 else "待核", confidence
+
+
+def render_grid(rows, cuts):
+    from bisect import bisect_left
+    grid = []
+    for row in rows:
+        slots = [[] for _ in range(len(cuts) + 1)]
+        for x, value in row:
+            slots[bisect_left(cuts, x)].append(value.replace("|", r"\|"))
+        if len(row) == 1 and grid:
+            # Wrapped notes remain in their own column.
+            col = bisect_left(cuts, row[0][0])
+            grid[-1][col] = (grid[-1][col] + " " + slots[col][0]).strip()
+        else:
+            grid.append([" ".join(slot) for slot in slots])
+    if len(grid) < 2:
+        return ""
+    grid.insert(1, ["---"] * (len(cuts) + 1))
+    return "\n".join("| " + " | ".join(row) + " |" for row in grid)
+
+
+def check_percentages(items, image, ocr):
+    """Expose conflicting numeric readings without silently substituting a guess."""
+    import re
+    pattern = r"\d+(?:[.．]\d+)?[%％]"
+    for quad, word, score in items:
+        values = re.findall(pattern, word)
+        if values and len(word) > 8:
+            xs, ys = zip(*quad)
+            crop = image[max(0, int(min(ys))):int(max(ys)), max(0, int(min(xs))):int(max(xs))]
+            if crop.size:
+                results, _ = ocr(crop, use_det=False, use_cls=False)
+                if results:
+                    alternate, confidence = results[0]
+                    other = re.findall(pattern, alternate)
+                    if (confidence >= .9 and other != values and len(values) == len(other)
+                            and re.sub(pattern, "", alternate) == re.sub(pattern, "", word)):
+                        word += "〔百分比待核，复读为 " + "、".join(other) + "〕"
+        yield quad, word, score
+
+
+def layout_markdown(boxes, image, ocr):
+    import cv2
+    binary = (cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) < 185).astype("uint8")
+    rules = horizontal_rules(binary)
+    if len(rules) > 200 or len(boxes) > 5000:
+        raise ValueError("Excessive page layout complexity")
+    bands = []
+    for top, bottom in zip(rules, rules[1:]):
+        if bottom - top < 45:
+            continue
+        strip = binary[top + 4:bottom - 4]
+        # Text between separate tables must not be incorporated into either grid.
+        if any(q[1][0] - q[0][0] > image.shape[1] * .55 and top < q[0][1] < bottom
+               for q, _, _ in boxes):
+            continue
+        if len(column_rules(strip, boxes)) < 2:
+            continue
+        if bands and top == bands[-1][1]:
+            bands[-1] = (bands[-1][0], bottom)
+        else:
+            bands.append((top, bottom))
+
+    def prose(items):
+        checked = check_percentages(items, image, ocr)
+        return "\n".join("  ".join(word for _, word in row) for row in layout_rows(checked))
+
+    def center(item):
+        return sum(p[1] for p in item[0]) / 4
+
+    parts = []
+    for top, bottom in bands:
+        items = [box for box in boxes if top < center(box) < bottom]
+        cuts = column_rules(binary[top + 5:bottom - 5], items)
+        if not 2 <= len(cuts) <= 39:
+            continue
+        # Discard narrow OCR detections of a vertical separator itself.
+        clean = [item for item in items if not any(
+            item[0][0][0] - 5 <= x <= item[0][1][0] + 5 and item[0][1][0] - item[0][0][0] < 32
+            for x in cuts)]
+        grid = render_grid(layout_rows(cell_boxes(clean, cuts, image, ocr)), cuts)
+        if grid:
+            parts.extend([prose([box for box in boxes if center(box) <= top]), grid])
+            boxes = [box for box in boxes if center(box) >= bottom]
+    parts.append(prose(boxes))
+    return "\n\n".join(part for part in parts if part).strip()
+
+
+def pdf_layout(source, count):
+    from contextlib import closing
+    import math
+    import pypdfium2 as pdfium
+    from rapidocr_onnxruntime import RapidOCR
+    if version("rapidocr-onnxruntime") != "1.3.24":
+        raise ValueError("OCR deployment changed")
+
+    def engine():
+        return RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1,
+                        det_limit_side_len=1900, det_limit_type="max", text_score=.3)
+
+    if source is None:
+        engine()
+        return
+    if not count:
+        raise ValueError("Expected PDF snapshot")
+    output, scanned = [], []
+    ocr = None
+    size = 0
+    with pdfium.PdfDocument(source) as doc:
+        if len(doc) != count:
+            raise ValueError("Unexpected PDF page count")
+        for index in range(count):
+            with closing(doc[index]) as page:
+                w, h = page.get_size()
+                if not (0 < w <= 20000 and 0 < h <= 20000):
+                    raise ValueError("Invalid page size")
+                with closing(page.get_textpage()) as layer:
+                    if layer.count_chars() > 1_000_000:
+                        raise ValueError("Oversized text layer")
+                    text = digital_text(layer)
+                # A full-page scan can have a non-empty but severely corrupted hidden text layer.
+                images = page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE])
+                scan = any((r - l) * (t - b) >= .75 * w * h
+                           for l, b, r, t in (obj.get_bounds() for obj in images))
+                if scan or not text or "\ufffd" in text:
+                    scale = min(3.5, 2800 / max(w, h))
+                    if math.ceil(w * scale) * math.ceil(h * scale) > 8_000_000:
+                        raise ValueError("Oversized OCR page")
+                    ocr = ocr or engine()
+                    with closing(page.render(scale=scale)) as raster:
+                        image = raster.to_numpy().copy()
+                        boxes, _ = ocr(image, use_cls=False)
+                    text = layout_markdown(boxes or [], image, ocr)
+                    scanned.append(index)
+                size += len(text.encode("utf-8")) + 2
+                if size > 8 * 1024 * 1024:
+                    raise ValueError("Oversized PDF output")
+                output.append(text)
+    return output, scanned
+
+
 def recover_pages(source, count, pages):
     """Keep successful table/text pages verbatim. Return zero-based OCR attempts."""
     if count != len(pages) or not count:
@@ -866,13 +1119,15 @@ def response(req, pages, count):
 
 def main(name, digest, mode):
     package = {"bundle": "defusedxml", "pdf-tables": "pymupdf", "pdf-recover": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
+    if name == "pdf-layout":
+        package = "pypdfium2"
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
     os.environ.update(NO_ALBUMENTATIONS_UPDATE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     from functools import partial
     recovered = []
     reactions = set()
-    backend = {"defusedxml": bundle, "pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
+    backend = {"defusedxml": bundle, "pypdfium2": pdf_layout, "pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
     if name == "pdf-recover" and version("paddleocr") != VERSIONS["paddleocr"]:
         raise ValueError("OCR deployment changed")
@@ -897,6 +1152,8 @@ def main(name, digest, mode):
             raise ValueError("Invalid page count")
     parsed = backend(source, count)
     attempted = recover_pages(source, count, parsed) if name == "pdf-recover" else []
+    if name == "pdf-layout":
+        parsed, attempted = parsed
     if name == "paddleocr" and source.suffix.lower() == ".pptx":
         text, slides = parsed
         result = response(req, [text], 0)
@@ -910,6 +1167,10 @@ def main(name, digest, mode):
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="bundle", message="Review extracted text, omitted attachments, media and layout",
             impact="REVIEW", shortened=False)])
+    if name == "pdf-layout":
+        result["diagnostics"].update(warningCount=1, warnings=[dict(
+            source=name, message="Check reading order, uncertain OCR labels and column alignment against original pages",
+            impact="REVIEW", shortened=False)])
     if name in ("pdf-tables", "pdf-recover"):
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="pdf-tables", message="Compare column order, supplemental grid and continuation evidence to source pages",
@@ -919,7 +1180,7 @@ def main(name, digest, mode):
         diagnostics["warningCount"] += len(attempted)
         for i in attempted[:63]:
             ok = bool(parsed[i].strip())
-            diagnostics["warnings"].append(dict(source="pdf-recover", shortened=False,
+            diagnostics["warnings"].append(dict(source=name, shortened=False,
                 message=f"Page {i + 1} OCR " + ("recovered" if ok else "unresolved"),
                 impact="REVIEW" if ok else "INCOMPLETE_CONTENT"))
     if name == "paddleocr-diagram":

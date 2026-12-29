@@ -101,9 +101,11 @@ public final class JobArtifacts {
 
     public static LocalDocumentProcessor processor(Path snapshotRoot, Path attemptRoot, IndexPipeline pipeline) {
         var snapshots = new LocalInputSnapshotStore(snapshotRoot, maxInputBytes());
-        var parser = new ForkedTextParser(workerCommand(pipeline, false), attemptRoot,
+        var worker = workerCommand(pipeline, false);
+        var standard = pipeline.pdfLayout() ? workerCommand(IndexPipeline.DEFAULT, false) : worker;
+        var parser = new ForkedTextParser(standard, attemptRoot,
                 Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
-                64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8());
+                64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8(), worker);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy(),
                 pipeline.xlsxHeaderRows(), new dev.docindex.core.clean.DocumentCleaner(IndexPipeline.exclusions()));
     }
