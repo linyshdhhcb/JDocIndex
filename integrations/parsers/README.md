@@ -2,6 +2,27 @@
 
 ## PDF 版面恢复
 
+### 双模型离线交叉识别
+
+使用下文相同的 Python 环境，改设 `DOCINDEX_PARSER=pdf-layout-dual`、
+`DOCINDEX_PARSER_REVISION=rapidocr-v4-v5-server-2` 和 `DOCINDEX_PARSER_TIMEOUT_SECONDS=600`。
+只有双模型模式允许将解析超时配置到 600 秒。普通版面模式无需第二份权重。
+
+由部署方按 [RapidOCR 模型清单](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml)
+预置 [PP-OCRv5 Server 中文识别模型](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_server.onnx)。
+文件名为 `ch_PP-OCRv5_rec_server.onnx`，与 worker.py 同目录，路径不接受上传方指定。
+SHA-256 为 `e09385400eaaaef34ceff54aeb7c4f0f1fe014c27fa8b9905d4709b65746562a`。
+启动探针及首次扫描页推理前校验，校验失败中止。部署时保护此目录只读，不将权重或用户文档纳入源码。
+
+初读由 PP-OCRv4 完成。第二模型复读低分区域和部分编号小节标题，利用局部重复词核对形近字。
+标题中新增且有重复证据的字可以触发随后至多四行的漏字检查。仅当两种裁切结果一致、补字属于
+本节已复核的候选、其余字符逐字不变时才允许补入一个汉字。此机制不引入固定词典或样本替换表。
+图例候选限定在前两页正文中重复出现且字形顺序符合的词，弱证据仍标注待核。
+合并刻度要求各段可读且等距，补小数点还需上下参照及图像数字一致。页码独立核对数字。
+同一模型重复裁切的结果具有相关性。待核数量下降不能用于推断字符准确率，审核时仍需比对原图。
+
+### 单模型配置与公共依赖
+
 JDBC 工作进程可设 `DOCINDEX_PARSER=pdf-layout`。同时设置 `DOCINDEX_PARSER_PYTHON` 和
 `DOCINDEX_PARSER_SCRIPT` 为独立解释器和 worker.py 的绝对路径，设置
 `DOCINDEX_PARSER_REVISION=rapidocr-v4-5`、`DOCINDEX_PARSER_TIMEOUT_SECONDS=240` 和
