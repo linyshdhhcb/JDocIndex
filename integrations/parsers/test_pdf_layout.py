@@ -33,6 +33,95 @@ class Layer:
 
 
 class LayoutTest(unittest.TestCase):
+    def test_restoration_requires_consensus_and_preserves_numbers(self):
+        original = "总计9件。单回收完成"
+        correct = "总计9件。清单回收完成"
+        restore = worker.restore_omission
+        self.assertEqual(restore(original, {"清"}, [(correct, .97)]*2), correct)
+        self.assertEqual(restore(original, set(), [(correct, .97)]*2), original)
+        self.assertEqual(restore(original, {"清"}, [(correct, .97), (original, .98)]), original)
+        self.assertEqual(restore(original, {"清"}, [(correct.replace("9", "3"), .98)]*2), original)
+        self.assertEqual(restore(original, {"清"}, [(correct, .94)]*2), original)
+
+    def test_context_candidate_cannot_clear_the_flag(self):
+        import numpy as np
+        image = np.zeros((50, 140, 3), np.uint8)
+        sample = box(15, 15, "雪千", .41)
+        with patch.object(worker, "second_reading", return_value=("雪", .21)), \
+                patch.object(worker, "legend_candidate", return_value="雪天"):
+            result = list(worker.cross_read([sample], image, object(), ["雪天"]))
+        self.assertEqual(layout_rows(result)[0][0][1], "雪天〔待核〕")
+
+    def test_trailing_digit_can_be_reused_only_if_present(self):
+        self.assertEqual(worker.resolve_readings("0.75", .71, [(".75", .96)]), ("0.75", .96))
+        self.assertEqual(worker.resolve_readings("1.75", .71, [(".75", .96)]*2), ("1.75", .71))
+
+    def test_context_excludes_grids_and_unrelated_pages(self):
+        pages = ["过期"*10, "|表格"*10, "货架上的样品需要逐项登记，登记结果由库管确认"]
+        self.assertEqual(worker.recurring_pairs(pages), ["登记"])
+
+    def test_decimal_needs_two_anchors_equal_spacing_and_visible_digits(self):
+        items = [box(20, 30*i, value) for i, value in enumerate(["1.5", "12", "09", "0.6"])]
+        middle = items[1][0]
+        self.assertEqual(worker.axis_decimal(items, middle, [("12", .97)]), ("1.2", .97))
+        self.assertIsNone(worker.axis_decimal(items, middle, [("13", .99)]))
+        self.assertIsNone(worker.axis_decimal(items[:-1], middle, [("12", .99)]))
+        items[2] = box(20, 75, "09")
+        self.assertIsNone(worker.axis_decimal(items, middle, [("12", .99)]))
+
+    def test_scale_does_not_invent_missing_tick(self):
+        import numpy as np
+        image = np.full((36, 280, 3), 255, np.uint8)
+        for x in (15, 75, 135, 195):
+            image[4:28, x:x+20] = 0
+        with patch.object(worker, "second_reading", side_effect=[(t, .95) for t in ["2", "4", "6", "公里"]]):
+            self.assertEqual(worker.read_scale(image, None)[0], "2 4 6 公里")
+        with patch.object(worker, "second_reading", side_effect=[(t, .95) for t in ["2", "4", "8", "公里"]]):
+            self.assertIsNone(worker.read_scale(image, None))
+
+    def test_uncovered_sliver_remains_unknown(self):
+        unknown = tuple(box(80, 20, "待核", .1))
+        self.assertEqual(list(worker.partial_cell([unknown])), [unknown])
+
+    def test_folio_must_match_printed_number(self):
+        chars = [("·", 5, .38, "", 0), ("7", 18, .98, "", 0), ("·", 28, .51, "", 0)]
+        with patch.object(worker, "glyphs", return_value=chars):
+            self.assertEqual(worker.footer_reading(None, "·7·", None), .98)
+            self.assertEqual(worker.footer_reading(None, "·9·", None), 0)
+
+    def test_dual_model_rejects_missing_or_corrupt_weights(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / worker.SERVER_FILE
+            with self.assertRaises(FileNotFoundError):
+                worker.server_model(None, path)
+            path.write_bytes(b"incorrect weights")
+            with self.assertRaisesRegex(ValueError, "Unexpected OCR recognition model"):
+                worker.server_model(None, path)
+
+    def test_server_checks_but_does_not_silently_drop_digits(self):
+        for old, new in [("50", "5"), ("7.26", "7.28"), ("90", "9.0"), ("29", "29%"), ("17", "1")]:
+            self.assertEqual(worker.resolve_readings(old, .56, [(new, .99)]*2), (old, .56))
+        self.assertEqual(worker.resolve_readings("4Z", .53, [("42", .97)]*2), ("42", .97))
+        self.assertEqual(worker.resolve_readings("6,4", .6, [("6.4", .98)]*2), ("6.4", .98))
+        self.assertEqual(worker.resolve_readings("8", .7, [("8", .95)]), ("8", .95))
+        self.assertEqual(worker.resolve_readings("甲", .6, [("乙", .99), ("丙", .97)]), ("甲", .6))
+
+    def test_heading_changes_need_local_evidence(self):
+        def evidence(text):
+            return [(c, i, .99) for i, c in enumerate(text)]
+        original = "（六）仓储与仓诸管理：样品编号4"
+        corrected = "（六）仓储与仓储管理：样品编号4"
+        self.assertEqual(worker.reconcile_heading(original, evidence(corrected)), corrected)
+        self.assertEqual(worker.reconcile_heading(original, evidence(original[:-1]+"9")), original)
+        self.assertEqual(worker.reconcile_heading(original, evidence("（六）其他名称")), original)
+
+    def test_dual_skips_clean_lines_and_oversized_crops(self):
+        import numpy as np
+        image = np.zeros((30, 2000, 3), np.uint8)
+        items = [tuple(box(20, 4, "正文内容", .99))]
+        self.assertEqual(list(worker.cross_read(items, image, object())), items)
+        self.assertEqual(worker.second_reading(None, image), ("", 0.))
+
     def test_real_ocr_fragmented_columns_above_framed_table(self):
         import cv2
         import numpy as np

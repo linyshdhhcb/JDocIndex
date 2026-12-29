@@ -1410,7 +1410,383 @@ def check_percentages(items, image, ocr, previous_grid=""):
         yield quad, word, score
 
 
-def layout_markdown(boxes, image, ocr, layer="", contexts=None):
+SERVER_HASH = "e09385400eaaaef34ceff54aeb7c4f0f1fe014c27fa8b9905d4709b65746562a"
+SERVER_FILE = "ch_PP-OCRv5_rec_server.onnx"
+
+
+def server_model(ocr, path):
+    """Use only the deployment's pinned, self-contained model and CTC alphabet."""
+    from types import SimpleNamespace
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != SERVER_HASH:
+            raise ValueError("Unexpected OCR recognition model")
+    recognizer = type(ocr.text_rec)(dict(model_path=str(path), intra_op_num_threads=3,
+                                         inter_op_num_threads=1, rec_img_shape=[3, 48, 320], rec_batch_num=1))
+    return SimpleNamespace(text_rec=recognizer)
+
+
+def second_reading(model, image):
+    if not image.size or image.shape[1] > 48*image.shape[0] or image.shape[0] > 8*image.shape[1]:
+        return "", 0.
+    text, score = model.text_rec([image])[0][0]
+    return text.strip(), float(score)
+
+
+def reconcile_heading(word, chars):
+    """Only revise aligned Han glyphs. A weak rare glyph needs repeated local support."""
+    import re
+    import unicodedata
+    proposal = "".join(g[0] for g in chars)
+    if len(proposal) not in (len(word), len(word)+1):
+        return word
+    boundary = re.search("[：:]", word)
+    if not boundary or proposal[boundary.start()] not in ":：":
+        return word
+    normalize = lambda c: unicodedata.normalize("NFKC", c)
+    changes = [i for i, c in enumerate(word) if normalize(c) != normalize(proposal[i])]
+    if len(changes) > max(3, len(word)//6):
+        return word
+    output = list(word)
+    for i in changes:
+        c = proposal[i]
+        if not re.fullmatch("[一-鿿]{2}", word[i]+c):
+            continue
+        repeated = (i > 0 and proposal.count(proposal[i-1:i+1]) >= 2 and
+                    any(j != i and g[0] == c and g[2] >= .9 for j, g in enumerate(chars)))
+        if repeated or (i < boundary.start() and chars[i][2] >= .97 and c in word[:boundary.start()]):
+            output[i] = c
+    if len(proposal) > len(word) and chars[-1][2] >= .9 and proposal[-1] in output[:boundary.start()]:
+        output.append(proposal[-1])
+    # The same term may close several clauses. Require the heading and a
+    # high-confidence occurrence in the body before reconciling a damaged one.
+    for i in changes:
+        if i <= boundary.start() or chars[i][2] >= .5 or i+1 >= len(word) or word[i+1] not in "，。；":
+            continue
+        if not re.fullmatch("[一-鿿]{2}", word[i-1:i+1]):
+            continue
+        matches = {output[k] for k in range(1, boundary.start()) if output[k-1] == word[i-1]
+                   and any(j != i and g[2] >= .95 and proposal[j-1:j+1] == word[i-1]+output[k]
+                           for j, g in enumerate(chars) if j > boundary.start())}
+        if len(matches) == 1 and len(proposal) > len(word) and proposal[-1] in matches:
+            output[i] = proposal[-1]
+    return "".join(output)
+
+
+def resolve_readings(word, score, readings):
+    """Do not accept changes to existing digits or infer a missing decimal from confidence alone."""
+    import re
+    import unicodedata
+    def normalized(s):
+        return unicodedata.normalize("NFKC", s).replace(" ", "")
+    def digits(s):
+        return re.sub(r"\D", "", s)
+    original = normalized(word)
+    for value, trust in readings:
+        if normalized(value) == original and trust >= .85:
+            return word, max(score, trust)
+        if re.fullmatch(r"0\.\d+", original) and normalized(value) == original[1:] and trust >= .85:
+            return word, trust
+    if len(readings) < 2:
+        return word, score
+    (first, a), (second, b) = readings[:2]
+    value = normalized(first)
+    if not value or value != normalized(second) or min(a, b) < .75 or max(a, b) < .85:
+        return word, score
+    if digits(original):
+        if digits(value) != digits(original):
+            # A letter in a digit position can be recovered, but existing digits are immutable.
+            if not (len(original) == len(value) and min(a, b) >= .92 and
+                    all(u == v or (u.isalpha() and v.isdigit()) for u, v in zip(original, value))):
+                return word, score
+        if not re.fullmatch(r"\d+(?:[.×-]\d+)?", value):
+            return word, score
+        if re.fullmatch(r"\d+(?:[.×-]\d+)?", original):
+            return word, score
+        if "." in value and not any(p in original for p in ".,"):
+            return word, score
+    elif not (len(original) == len(value) == 1 and re.fullmatch("[一-鿿]", value)) and not (
+            min(a, b) >= .96 and len(original) == len(value) and re.fullmatch("[一-鿿]{2,6}", value)
+            and sum(x != y for x, y in zip(original, value)) == 1):
+        return word, score
+    return first, max(a, b)
+
+
+def read_scale(crop, model):
+    """Recover a fused arithmetic scale only when every printed tick can be read."""
+    import numpy as np
+    import re
+    h, width = crop.shape[:2]
+    mask = crop[:, :, 0] < 160
+    lines = np.flatnonzero(mask.sum(1) > .44*width)
+    if len(lines) and lines[-1] < .55*h:
+        crop = crop[lines[-1]+1:]
+        mask = crop[:, :, 0] < 160
+        h = len(crop)
+    ink = np.flatnonzero(mask.sum(0) >= 2)
+    groups = [p for p in np.split(ink, np.where(np.diff(ink) > max(4, .3*h))[0]+1)
+              if len(p) >= max(4, .12*h)]
+    if not 4 <= len(groups) <= 18:
+        return None
+    positions = [(p[0]+p[-1])/2 for p in groups[:-1]]
+    gaps = np.diff(positions)
+    if min(gaps) <= 0 or max(gaps) > 1.5*min(gaps):
+        return None
+    parts = [second_reading(model, crop[:, max(0, p[0]-4):p[-1]+5]) for p in groups]
+    if min(score for _, score in parts) < .8 or not re.fullmatch("[一-鿿]{1,6}", parts[-1][0]):
+        return None
+    ticks = [value for value, _ in parts[:-1]]
+    if not all(re.fullmatch("[0-9]{1,6}", s) for s in ticks):
+        return None
+    steps = np.diff([int(s) for s in ticks])
+    if not steps[0] or len(set(steps)) != 1:
+        return None
+    return " ".join(value for value, _ in parts), sum(s for _, s in parts)/len(parts)
+
+
+def partial_cell(items):
+    """Ignore an undecoded border sliver already covered by a wider cell on the same row."""
+    for q, word, score in items:
+        if word == "待核":
+            x, y = q[0]
+            r, b = q[2]
+            if r-x <= 1.1*(b-y) and any(
+                    other != word and confidence >= .7 and p[0][0] < x and p[1][0] >= r-.35*(b-y)
+                    and p[0][1] <= y+.3*(b-y) and p[2][1] >= b-.3*(b-y)
+                    for p, other, confidence in items):
+                continue
+        yield q, word, score
+
+
+def vertical_close(items, q, crop):
+    """Confirm a vertical closing parenthesis by the preceding open unit and bowl shape."""
+    import numpy as np
+    x, y = q[0]
+    r, b = q[2]
+    if not any(w.startswith(("（", "(")) and len(w) > 1 and abs(p[0][0]-x) < (r-x)/2
+               and abs(p[2][1]-y) < b-y and s >= .9 for p, w, s in items):
+        return False
+    mask = crop[:, :, 0] < 160
+    thirds = [np.nonzero(part)[0] for part in np.array_split(mask, 3, axis=1)]
+    return all(len(a) for a in thirds) and np.mean(thirds[1]) > max(np.mean(thirds[0]), np.mean(thirds[2]))+1
+
+
+def axis_decimal(items, quad, readings):
+    """Restore a faint point only when the server reads the digits and both anchors agree."""
+    from decimal import Decimal
+    import re
+    x, y = (sum(p[j] for p in quad)/4 for j in (0, 1))
+    h = max(p[1] for p in quad)-min(p[1] for p in quad)
+    anchors = []
+    for q, text, confidence in items:
+        if confidence < .85 or not re.fullmatch(r"\d\.\d", text):
+            continue
+        offset = sum(p[1] for p in q)/4-y
+        if abs(sum(p[0] for p in q)/4-x) < .7*h and h < abs(offset) < 10*h:
+            anchors.append((offset, Decimal(text), confidence))
+    if len(anchors) != 2:
+        return None
+    (a, start, c1), (b, end, c2) = sorted(anchors)
+    if not a < 0 < b or start == end:
+        return None
+    fraction = -a/(b-a)
+    offsets = sorted(sum(p[1] for p in q)/4-y for q, _, _ in items
+                     if abs(sum(p[0] for p in q)/4-x) < .7*h and a <= sum(p[1] for p in q)/4-y <= b)
+    steps = len(offsets)-1
+    if not 2 <= steps <= 6 or any(abs((v-a)*steps/(b-a)-k) > .12 for k, v in enumerate(offsets)):
+        return None
+    value = start + (end-start)*round(fraction*steps)/steps
+    if value != value.quantize(Decimal(".1")):
+        return None
+    label = format(value, ".1f")
+    for candidate, trust in readings:
+        if candidate == label.replace(".", "") and trust >= .93:
+            return label, min(c1, c2, trust)
+    return None
+
+
+def footer_reading(crop, word, model):
+    import re
+    chars = glyphs(model, crop)
+    digits = [(c, score) for c, _, score, *_ in chars if c.isdecimal()]
+    if (digits and "".join(c for c, _ in digits) == re.sub(r"\D", "", word)
+            and all(c.isdecimal() or not c.isalnum() or score < .3 for c, _, score, *_ in chars)):
+        return min(score for _, score in digits)
+    return 0
+
+
+def integer_scale(items, q, word, model, image):
+    """Require matching neighbors, equal spacing and an independent read of all digits."""
+    x, y = (sum(p[j] for p in q)/4 for j in (0, 1))
+    h = max(p[1] for p in q)-min(p[1] for p in q)
+    anchors = sorted((sum(p[1] for p in points)/4, int(label))
+                     for points, label, _ in items if label.isdecimal() and len(label) <= 4
+                     and abs(sum(p[0] for p in points)/4-x) < h*.5 and 0 < y-sum(p[1] for p in points)/4 < 6*h)
+    if len(anchors) < 2:
+        return None
+    (a, first), (b, second) = anchors[-2:]
+    if first == second or second-first != int(word)-second or abs((y-b)-(b-a)) > .25*(b-a):
+        return None
+    xs, ys = zip(*q)
+    pad = round(.2*h)
+    area = image[max(0, int(min(ys))-pad):int(max(ys))+pad, max(0, int(min(xs))-pad):int(max(xs))+pad]
+    import cv2
+    return second_reading(model, cv2.resize(area, None, fx=1.3, fy=1))
+
+
+def recurring_pairs(pages):
+    """Candidate vocabulary for figure legends from the preceding prose only."""
+    from collections import Counter
+    import re
+    counts = Counter()
+    for page in pages[-2:]:
+        for line in page.splitlines():
+            if len(line) > 12 and not line.startswith("|"):
+                counts.update(re.findall(r"(?=([一-鿿]{2}))", line))
+    return [pair for pair, count in counts.most_common(256) if count >= 2]
+
+
+def legend_candidate(model, crop, pairs):
+    """A constrained hypothesis, never grounds for clearing a review flag."""
+    import numpy as np
+    rec = model.text_rec
+    data = rec.resize_norm_img(crop, crop.shape[1]/crop.shape[0])
+    probabilities = rec.session(data[None].astype(np.float32))[0][0]
+    alphabet = {c: i for i, c in enumerate(rec.postprocess_op.character)}
+    candidates = []
+    for pair in pairs:
+        if any(c not in alphabet for c in pair):
+            continue
+        left, right = (probabilities[:, alphabet[c]] for c in pair)
+        if left.argmax()+1 >= right.argmax() or min(left.max(), right.max()) < .003:
+            continue
+        candidates.append((left.max()*right.max(), pair))
+    candidates.sort(reverse=True)
+    if not candidates or candidates[0][0] < .0008:
+        return None
+    if len(candidates) > 1 and candidates[0][0] < 4*candidates[1][0]:
+        return None
+    return candidates[0][1]
+
+
+def restore_omission(word, terms, readings):
+    """Accept a single missing Han glyph, with no substitutions or numeric edits."""
+    if len(readings) < 2 or len({s for s, _ in readings}) != 1 or min(p for _, p in readings) < .96:
+        return word
+    longer = readings[0][0]
+    if len(longer) != len(word)+1:
+        return word
+    for i, c in enumerate(longer):
+        if (c in terms and "一" <= c <= "鿿" and longer[:i]+longer[i+1:] == word
+                and (not i or longer[i-1] != c) and longer[i+1:i+2] != c):
+            return longer
+    return word
+
+
+def cross_read(boxes, image, model, pairs=()):
+    import cv2
+    import re
+    boxes = list(boxes)
+    terms, lines_left = set(), 0
+    for quad, word, score in boxes:
+        weak = score < (.85 if any(c.isdigit() for c in word) else .7)
+        heading = re.match(r"^[（(][一二三四五六七八九十\d]+[）)][一-鿿]{4,16}[:：]", word)
+        if re.match(r"^[（(][一-鿿\d]+[）)]", word):
+            terms, lines_left = set(), 0
+        follow_up = terms and lines_left > 0 and len(word) >= 8
+        if follow_up:
+            lines_left -= 1
+        if model is None or not (weak or heading or follow_up):
+            yield quad, word, score
+            continue
+        xs, ys = zip(*quad)
+        x, y, r, b = int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))
+        crop = image[max(0, y):b, max(0, x):r]
+        if not crop.size:
+            yield quad, word, score
+            continue
+        if heading:
+            restored = reconcile_heading(word, glyphs(model, crop))
+            # Only a novel glyph with repeated support can trigger a short look-ahead.
+            terms = {c for c in restored[:heading.end()] if c not in word and restored.count(c) >= 2}
+            lines_left = 4
+            word = restored
+        elif follow_up and not weak:
+            first = second_reading(model, crop)
+            if len(first[0]) == len(word)+1 and first[1] >= .96:
+                margin = max(2, round((b-y)*.1))
+                larger = image[max(0, y-margin):b+margin, max(0, x-margin):r+margin]
+                word = restore_omission(word, terms, [first, second_reading(model, larger)])
+        elif weak:
+            if y > image.shape[0]*.9 and re.fullmatch(r"[.·]\s*\d{1,5}\s*[·.]?", word):
+                confidence = footer_reading(crop, word, model)
+                if confidence >= .85:
+                    yield quad, word, confidence
+                    continue
+            if word in ("（", "(") and vertical_close(boxes, quad, crop):
+                import numpy as np
+                margin = max(2, round((b-y)/4))
+                expanded = image[max(0, y-margin):b+margin, max(0, x-margin):r+margin]
+                mark, confidence = second_reading(model, cv2.resize(np.rot90(expanded), None, fx=.7, fy=1))
+                if mark in (")", "）"):
+                    word = "）"
+                    score = max(score, confidence)
+                    if score >= .7:
+                        yield quad, word, score
+                        continue
+            if r-x > 5*(b-y) and any(c.isdigit() for c in word):
+                scale = read_scale(crop, model)
+                if scale:
+                    yield quad, *scale
+                    continue
+            readings = [second_reading(model, crop)]
+            if re.fullmatch("[0-9a-zA-Z]{2}", word) and len(boxes) >= 4:
+                if word.startswith("0"):
+                    readings.append(second_reading(model, cv2.resize(crop, None, fx=.7, fy=1)))
+                axis = axis_decimal(boxes, quad, readings)
+                if axis:
+                    yield quad, *axis
+                    continue
+            value, trust = resolve_readings(word, score, readings)
+            if trust == score:
+                pad = max(3, round(min(b-y, r-x)*.1))
+                expanded = image[max(0, y-pad):b+pad, max(0, x-pad):r+pad]
+                readings.append(second_reading(model, expanded))
+                value, trust = resolve_readings(word, score, readings)
+            if trust == score and word.isdecimal() and len(word) <= 3:
+                wider = image[max(0, y-6):b+6, max(0, x-6):r+6]
+                extra = second_reading(model, wider)
+                value, trust = resolve_readings(word, score, [extra, *readings])
+                if (len(word) > 1 and extra[0] == readings[-1][0] and min(extra[1], readings[-1][1]) > .95
+                        and re.fullmatch(word[:-1]+"[一-鿿]", extra[0]) and extra[0] == readings[0][0]):
+                    value, trust = extra
+                if trust == score:
+                    verified = integer_scale(boxes, quad, word, model, image)
+                    if verified and verified[0] == word and verified[1] >= .85:
+                        value, trust = verified
+            if trust == score and re.fullmatch("[一-鿿][。！？]", word):
+                # A final glyph wrapped onto a line of its own often lacks context.
+                margin = round((b-y)*.24)
+                region = image[max(0, y-margin):b+margin, max(0, x-margin):r+margin]
+                last, certainty = second_reading(model, region)
+                if (certainty >= .85 and len(last) == 2 and last[1] == word[1]
+                        and all(v == last and s >= .65 for v, s in readings)):
+                    value, trust = last, certainty
+            if trust == score and r-x > 4*(b-y) and "-" in word:
+                import numpy as np
+                ink = np.flatnonzero((crop[:, :, 0] < 160).sum(0) > 1)
+                if len(ink) and max(np.diff(ink), default=0) > .3*(b-y):
+                    edge = ink[np.argmax(np.diff(ink))+1]
+                    right = crop[:, max(0, edge-4):]
+                    value, trust = resolve_readings(word, score, [second_reading(model, right), *readings])
+            if trust == score and pairs and re.fullmatch("[一-鿿]{1,2}", word) and 1.6 < (r-x)/(b-y) < 3.5:
+                candidate = legend_candidate(model, crop, pairs)
+                if candidate:
+                    value = candidate
+            word, score = value, trust
+        yield quad, word, score
+
+
+def layout_markdown(boxes, image, ocr, layer="", contexts=None, model=None, pairs=()):
     import cv2
     binary = (cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) < 185).astype("uint8")
     rules = horizontal_rules(binary)
@@ -1436,7 +1812,7 @@ def layout_markdown(boxes, image, ocr, layer="", contexts=None):
     previous = ""
 
     def prose(items):
-        checked = list(check_percentages(items, image, ocr, previous))
+        checked = list(cross_read(check_percentages(items, image, ocr, previous), image, model, pairs))
         blocks = reading_blocks(checked, image.shape[1])
         return "\n".join("  ".join(word for _, word in row) for block in blocks for row in layout_rows(block))
 
@@ -1454,7 +1830,10 @@ def layout_markdown(boxes, image, ocr, layer="", contexts=None):
             item[0][0][0] - 5 <= x <= item[0][1][0] + 5 and item[0][1][0] - item[0][0][0] < 32
             for x in cuts)]
         clean = expand_corner(clean, cuts[0], top, image, ocr)
-        grid = render_grid(layout_rows(cell_boxes(clean, cuts, image, ocr)), cuts)
+        cells = cell_boxes(clean, cuts, image, ocr)
+        if model is not None:
+            cells = partial_cell(list(cells))
+        grid = render_grid(layout_rows(cross_read(cells, image, model)), cuts)
         if grid:
             before = [box for box in boxes if center(box) <= top]
             parts.extend([prose(caption_boxes(before, image, ocr)), grid])
@@ -1464,7 +1843,7 @@ def layout_markdown(boxes, image, ocr, layer="", contexts=None):
     return "\n\n".join(part for part in parts if part).strip()
 
 
-def pdf_layout(source, count):
+def pdf_layout(source, count, dual=False):
     from contextlib import closing
     import math
     import pypdfium2 as pdfium
@@ -1477,12 +1856,14 @@ def pdf_layout(source, count):
                         det_limit_side_len=1900, det_limit_type="max", text_score=.3)
 
     if source is None:
-        engine()
+        instance = engine()
+        if dual:
+            server_model(instance, Path(__file__).with_name(SERVER_FILE))
         return
     if not count:
         raise ValueError("Expected PDF snapshot")
     output, scanned = [], []
-    ocr = None
+    ocr = model = None
     size = 0
     with pdfium.PdfDocument(source) as doc:
         if len(doc) != count:
@@ -1504,11 +1885,15 @@ def pdf_layout(source, count):
                     scale = min(3.5, 2800 / max(w, h))
                     if math.ceil(w * scale) * math.ceil(h * scale) > 8_000_000:
                         raise ValueError("Oversized OCR page")
-                    ocr = ocr or engine()
+                    if ocr is None:
+                        ocr = engine()
+                        if dual:
+                            model = server_model(ocr, Path(__file__).with_name(SERVER_FILE))
                     with closing(page.render(scale=scale)) as raster:
                         image = raster.to_numpy().copy()
                         boxes, _ = ocr(image, use_cls=False)
-                    text = layout_markdown(boxes or [], image, ocr, text, repeated_terms(output))
+                    pairs = recurring_pairs(output) if model is not None else ()
+                    text = layout_markdown(boxes or [], image, ocr, text, repeated_terms(output), model, pairs)
                     scanned.append(index)
                 size += len(text.encode("utf-8")) + 2
                 if size > 8 * 1024 * 1024:
@@ -1553,7 +1938,8 @@ def response(req, pages, count):
 
 def main(name, digest, mode):
     package = {"bundle": "defusedxml", "pdf-tables": "pymupdf", "pdf-recover": "pymupdf", "mineru-text": "mineru", "paddleocr-photo": "paddleocr", "paddleocr-diagram": "paddleocr"}.get(name, name)
-    if name == "pdf-layout":
+    layout = name in ("pdf-layout", "pdf-layout-dual")
+    if layout:
         package = "pypdfium2"
     if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != digest or version(package) != VERSIONS[package]:
         raise ValueError("Parser deployment changed")
@@ -1563,6 +1949,8 @@ def main(name, digest, mode):
     reactions = set()
     backend = {"defusedxml": bundle, "pypdfium2": pdf_layout, "pymupdf": pdf_tables, "docling": docling, "paddleocr": partial(paddleocr, photo=name == "paddleocr-photo", diagram=name == "paddleocr-diagram"),
                "mineru": partial(mineru, formula=name == "mineru", recovered=recovered, reactions=reactions)}[package]
+    if layout:
+        backend = partial(pdf_layout, dual=name == "pdf-layout-dual")
     if name == "pdf-recover" and version("paddleocr") != VERSIONS["paddleocr"]:
         raise ValueError("OCR deployment changed")
     if mode == "probe":
@@ -1586,7 +1974,7 @@ def main(name, digest, mode):
             raise ValueError("Invalid page count")
     parsed = backend(source, count)
     attempted = recover_pages(source, count, parsed) if name == "pdf-recover" else []
-    if name == "pdf-layout":
+    if layout:
         parsed, attempted = parsed
     if name == "paddleocr" and source.suffix.lower() == ".pptx":
         text, slides = parsed
@@ -1601,7 +1989,7 @@ def main(name, digest, mode):
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source="bundle", message="Review extracted text, omitted attachments, media and layout",
             impact="REVIEW", shortened=False)])
-    if name == "pdf-layout":
+    if layout:
         result["diagnostics"].update(warningCount=1, warnings=[dict(
             source=name, message="Check reading order, uncertain OCR labels and column alignment against original pages",
             impact="REVIEW", shortened=False)])
