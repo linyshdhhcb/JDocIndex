@@ -205,7 +205,11 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
     }
 
     boolean pdfLayout() {
-        return external != null && external.backend().equals("pdf-layout");
+        return dualOcr() || external != null && external.backend().equals("pdf-layout");
+    }
+
+    boolean dualOcr() {
+        return external != null && external.backend().equals("pdf-layout-dual");
     }
 
     public String parserProfile() {

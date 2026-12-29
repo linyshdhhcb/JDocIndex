@@ -104,7 +104,7 @@ public final class JobArtifacts {
         var worker = workerCommand(pipeline, false);
         var standard = pipeline.pdfLayout() ? workerCommand(IndexPipeline.DEFAULT, false) : worker;
         var parser = new ForkedTextParser(standard, attemptRoot,
-                Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, 240)),
+                Duration.ofSeconds(bounded("DOCINDEX_PARSER_TIMEOUT_SECONDS", 120, 1, pipeline.dualOcr() ? 600 : 240)),
                 64 * 1024, 16 * 1024 * 1024, pipeline.directUtf8(), worker);
         return new LocalDocumentProcessor(snapshots, parser, pipeline.maxChunkCodePoints(), pipeline.parserProfile(), pipeline.policy(),
                 pipeline.xlsxHeaderRows(), new dev.docindex.core.clean.DocumentCleaner(IndexPipeline.exclusions()));

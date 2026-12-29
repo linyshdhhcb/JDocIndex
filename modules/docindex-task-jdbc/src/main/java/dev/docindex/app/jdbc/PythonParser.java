@@ -15,7 +15,8 @@ public record PythonParser(String backend, Path python, Path script, String revi
     private static final Set<String> BACKENDS = Set.of("bundle", "pdf-tables", "pdf-recover", "docling", "paddleocr", "paddleocr-photo", "paddleocr-diagram", "mineru", "mineru-text");
 
     private static boolean supported(String name) {
-        return BACKENDS.contains(name) || name.equals("pdf-layout") || name.matches("custom-[a-z][a-z0-9-]{0,30}");
+        return BACKENDS.contains(name) || name.equals("pdf-layout") || name.equals("pdf-layout-dual")
+                || name.matches("custom-[a-z][a-z0-9-]{0,30}");
     }
 
     public PythonParser {
@@ -42,7 +43,9 @@ public record PythonParser(String backend, Path python, Path script, String revi
         String name = env.getOrDefault("DOCINDEX_PARSER", "xberg");
         if ("xberg".equals(name)) return null;
         if (!supported(name)) {
-            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, bundle, pdf-tables, pdf-recover, pdf-layout, docling, paddleocr, paddleocr-photo, paddleocr-diagram, mineru, mineru-text or custom-<id>");
+            throw new IllegalArgumentException("DOCINDEX_PARSER must be xberg, bundle, pdf-tables, pdf-recover, "
+                    + "pdf-layout, pdf-layout-dual, docling, paddleocr, paddleocr-photo, paddleocr-diagram, "
+                    + "mineru, mineru-text or custom-<id>");
         }
         return load(name, Path.of(required(env, "DOCINDEX_PARSER_PYTHON")),
                 Path.of(required(env, "DOCINDEX_PARSER_SCRIPT")), required(env, "DOCINDEX_PARSER_REVISION"));
