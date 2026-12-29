@@ -33,6 +33,83 @@ class Layer:
 
 
 class LayoutTest(unittest.TestCase):
+    def test_frame_is_not_an_empty_column(self):
+        import numpy as np
+        binary = np.zeros((300, 540), np.uint8)
+        binary[[40, 260], 40:501] = 1
+        self.assertEqual(worker.inner_rules(binary, 40, 260, [41, 190, 360, 499]), [190, 360])
+        self.assertEqual(worker.inner_rules(binary, 40, 260, [90, 360]), [90, 360])
+
+    def test_punctuation_spacing_preserves_real_spaces(self):
+        layer = Layer("， 文", False)
+        self.assertEqual(digital_text(layer), "，文")
+        layer.get_charbox = lambda i: (i*10, 0, i*10+9, 8)
+        self.assertEqual(digital_text(layer), "， 文")
+
+    def test_decimal_needs_three_votes_and_same_precision(self):
+        import numpy as np
+        image = np.zeros((80, 90, 3), np.uint8)
+        quad = box(10, 15, "")[0]
+        for values, expected in [(["4.76"]*3 + ["4.16"], "4.76"), (["4.76", "4.76", "47.6", "4.7"], "4.16")]:
+            def read(crop, **kwargs):
+                return [(values.pop(), .95)], None
+            self.assertEqual(worker.decimal_reading(quad, "4.16", image, read), expected)
+
+    def test_glyph_change_requires_unanimous_crops(self):
+        import numpy as np
+        image = np.zeros((80, 90, 3), np.uint8)
+        evidence = [("田", 10, .81, "由", .18), ("来", 30, .98, "米", .01)]
+        with patch.object(worker, "glyphs", return_value=evidence):
+            for readings, expected in [(["由"]*3, "由来"), (["由", "田", "由"], "田来")]:
+                def read(crop, **kwargs):
+                    return [(readings.pop(), .95)], None
+                self.assertEqual(worker.header_reading("田来", image, (10, 10, 50, 30), read), expected)
+
+    def test_two_columns_keep_shared_title_and_footer(self):
+        def line(x, y, word, width=120):
+            item = box(x, y, word)
+            item[0][1] = (x + width, y)
+            item[0][2] = (x + width, y + 16)
+            return item
+        boxes = [line(25, 0, "Summary", 330), line(180, 180, "Page", 45)]
+        for i in range(4):
+            boxes.extend([line(40, 40+i*30, f"L{i}"), line(230, 41+i*30, f"R{i}")])
+        blocks = worker.reading_blocks(boxes[::-1], 400)
+        words = [w for block in blocks for row in layout_rows(block) for _, w in row]
+        self.assertEqual(words, ["Summary", "L0", "L1", "L2", "L3", "R0", "R1", "R2", "R3", "Page"])
+        boxes.append(line(12, 85, "Across", 360))
+        self.assertEqual(worker.reading_blocks(boxes, 400), [boxes])
+
+    def test_caption_must_preserve_detected_characters(self):
+        import numpy as np
+        image = np.full((100, 480, 3), 255, np.uint8)
+        image[40:56, 130:385] = 0
+        items = [box(5, 40, "表37"), box(130, 40, "月"), box(200, 40, "度"), box(270, 40, "销")]
+        for result, expected in [("月度销售", ["表37", "月度销售"]), ("年度销售", ["表37", "月", "度", "销"])]:
+            def recognize(crop, **kwargs):
+                return [(result, .98)], None
+            actual = worker.caption_boxes(items, image, recognize)
+            self.assertEqual([item[1] for item in actual], expected)
+
+    def test_conflicting_rate_requires_matching_observation_and_metric(self):
+        grid = "|批次|12|合格率|\n|---|---|---|\n|数量|76|76 %|"
+        def matches(text, table=grid):
+            return worker.grid_confirms(table, text, "6%", "76%")
+        self.assertTrue(matches("第12批合格率为6%"))
+        self.assertFalse(matches("第11批合格率为6%"))
+        self.assertFalse(matches("第12批退货率为6%"))
+        self.assertFalse(matches("第12批合格率为6%", grid + "\n|其他|20|20%|"))
+        self.assertFalse(matches("第12批合格率为6%", grid.replace("|76|", "|25|")))
+
+    def test_mixed_code_needs_repeated_numeric_peers(self):
+        import numpy as np
+        image = np.zeros((80, 90, 3), np.uint8)
+        def recognize(crop, **kwargs):
+            return [("42", .95)], None
+        for peers, expected in [([], "4Z"), (["42", "42"], "42")]:
+            actual = worker.column_reading("4Z", image, (20, 20, 60, 50), recognize, peers)
+            self.assertEqual(actual, expected)
+
     def test_layout_rejects_changed_worker_and_changed_snapshot(self):
         with self.assertRaisesRegex(ValueError, "deployment changed"):
             worker.main("pdf-layout", "0" * 64, "probe")

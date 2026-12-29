@@ -845,13 +845,15 @@ def digital_text(layer):
             left, _, right, _ = layer.get_charbox(i)
             if left == right and left < layer.get_charbox(i - 1)[2]:
                 chars[i] = ""
-        for match in re.finditer(r"(?<=[一-鿿]) (?=[一-鿿])", text):
+        for match in re.finditer(r"(?<=[一-鿿。，；：]) (?=[一-鿿])", text):
             i = match.start()
             left, _, right, _ = layer.get_charbox(i)
             prev = layer.get_charbox(i - 1)
             following = layer.get_charbox(i + 1)
             gap = following[0] - prev[2]
-            if left == right and 0 <= gap < .6 * (prev[3] - prev[1]):
+            punctuation = text[i-1] in "。，；："
+            limit = 1.4 * (following[3] - following[1]) if punctuation else .6 * (prev[3] - prev[1])
+            if left == right and 0 <= gap < limit:
                 chars[i] = ""
         text = "".join(chars)
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
@@ -918,9 +920,215 @@ def column_rules(binary, boxes):
     return cuts
 
 
+def inner_rules(binary, top, bottom, cuts):
+    """Exclude a frame only where both horizontal rules terminate at that stroke."""
+    import numpy as np
+    import cv2
+    width = binary.shape[1]
+    edges = []
+    for y in (top, bottom):
+        strip = binary[max(0, y-4):y+5].max(axis=0, keepdims=True)
+        rule = cv2.morphologyEx(strip, cv2.MORPH_OPEN, np.ones((1, width//8), np.uint8))
+        ink = np.flatnonzero(rule)
+        if not len(ink):
+            return cuts
+        edges.append((ink[0], ink[-1]))
+    tolerance = max(5, width//100)
+    return [x for x in cuts if not any(all(abs(x-pair[i]) <= tolerance for pair in edges) for i in (0, 1))]
+
+
+def glyphs(ocr, crop):
+    """CTC evidence from the pinned RapidOCR recognizer, in crop pixel coordinates."""
+    import numpy as np
+    height, width = crop.shape[:2]
+    if not height or not width or width > height * 80:
+        return []
+    rec = ocr.text_rec
+    normalized = rec.resize_norm_img(crop, width / height)
+    logits = rec.session(normalized[None].astype(np.float32))[0][0]
+    ids = logits.argmax(1)
+    labels = rec.postprocess_op.character
+    chars = []
+    for k, idx in enumerate(ids):
+        if not idx or (k and ids[k - 1] == idx):
+            continue
+        row = logits[k]
+        second = np.argpartition(row, -2)[-2]
+        chars.append((labels[idx], (k + .5) * width / len(ids), row[idx], labels[second], row[second]))
+    return chars
+
+
+def latin_spacing(word, crop, ocr):
+    import re
+    if not re.search(r"[A-Za-z]{8}", word):
+        return word
+    chars = glyphs(ocr, crop)
+    if "".join(g[0] for g in chars) != word:
+        return word
+    h = crop.shape[0]
+    ink = (crop < 155).any(axis=(0, 2))
+    result = []
+    for i, (letter, x, *_) in enumerate(chars):
+        if i and re.fullmatch("[A-Za-z]{2}", word[i-1:i+1]):
+            prev = chars[i-1][1]
+            if x - prev > .82 * h and not ink[int((prev+x)/2-.12*h):int((prev+x)/2+.12*h)].any():
+                result.append(" ")
+        result.append(letter)
+    return "".join(result)
+
+
+def header_reading(word, image, rect, ocr):
+    """Check ambiguous CJK labels against independent padded glyph crops."""
+    import re
+    x, y, r, b = rect
+    h = b - y
+    step = (r - x) / len(word)
+    if not (.8 * h <= step <= 1.25 * h and re.fullmatch("[一-鿿]{2,12}", word)):
+        return word
+    chars = glyphs(ocr, image[y:b, x:r])
+    if "".join(g[0] for g in chars) != word:
+        return word
+    result = list(word)
+    for i, (_, center, score, other, probability) in enumerate(chars):
+        if score > .89 or probability < .12 or not re.fullmatch("[一-鿿]", other):
+            continue
+        if abs(center - (i + .5) * step) > .28 * step:
+            continue
+        votes = []
+        for pad in (.08, .11, .15):
+            dx, dy = round(pad * step), round(.15 * h)
+            crop = image[max(0, y-dy):b+dy, max(0, x+round(i*step)-dx):x+round((i+1)*step)+dx]
+            reading, _ = ocr(crop, use_det=False, use_cls=False)
+            if reading and reading[0][0] == other:
+                votes.append(reading[0][1])
+        if len(votes) == 3 and max(votes) > .9:
+            result[i] = other
+    return "".join(result)
+
+
+def decimal_reading(quad, word, image, ocr):
+    import cv2
+    import re
+    from collections import Counter
+    # Use the common horizontal extent of both edges to exclude skewed margins.
+    a, b, c, d = quad
+    x, r = int(max(a[0], d[0])), int(min(b[0], c[0]))
+    crop = image[max(0, int(min(a[1], b[1]))):int(max(c[1], d[1])), max(0, x):r]
+    if not crop.size:
+        return word
+    votes = Counter()
+    for scale in (1., .75, 1.35, 1.75):
+        view = cv2.resize(crop, None, fx=scale, fy=1)
+        readings, _ = ocr(view, use_det=False, use_cls=False)
+        if readings:
+            value, score = readings[0]
+            if score >= .8 and re.fullmatch(r"\d+\.\d+", value) and value.index(".") == word.index("."):
+                if len(value) == len(word) and sum(a != b for a, b in zip(value, word)) == 1:
+                    votes[value] += 1
+    return next((v for v, n in votes.items() if n >= 3), word)
+
+
+def caption_boxes(items, image, ocr):
+    """Re-read widely tracked captions as a line, including undetected end glyphs."""
+    import re
+    import numpy as np
+    if not items:
+        return items
+    bottom = max(sum(p[1] for p in q)/4 for q, _, _ in items)
+    line = [item for item in items if abs(sum(p[1] for p in item[0])/4 - bottom) < 18]
+    line.sort(key=lambda item: item[0][0][0])
+    if len(line) < 4 or not re.fullmatch(r"(?:表|Table)\s*\d+[.．]?", line[0][1], re.I):
+        return items
+    fragments = line[1:]
+    xs, ys = zip(*(p for q, _, _ in fragments for p in q))
+    y, b = int(min(ys)), int(max(ys))
+    h = b - y
+    if h < 8 or y < 0:
+        return items
+    x = max(int(line[0][0][1][0])+1, int(min(xs))-3*h)
+    r = min(image.shape[1], int(max(xs))+3*h)
+    strip = image[y:b, x:r]
+    ink = np.flatnonzero((strip < 160).any(2).sum(0) >= .1*h)
+    if not len(ink):
+        return items
+    left, right = x+int(ink[0]), x+int(ink[-1])+1
+    results, _ = ocr(image[y:b, left:right], use_det=False, use_cls=False)
+    original = re.sub(r"\W", "", "".join(w for _, w, _ in fragments))
+    if not results or not original:
+        return items
+    title, score = results[0]
+    if score < .9 or original not in title or len(title) > len(original)+3:
+        return items
+    quad = [(left, y), (right, y), (right, b), (left, b)]
+    return [item for item in items if item not in fragments] + [(quad, title, score)]
+
+
+def reading_blocks(items, width):
+    """Separate sustained two-column text below a shared title and above a footer."""
+    from statistics import median
+    if len(items) < 8:
+        return [items]
+    mid = width / 2
+    def center(item):
+        return sum(p[1] for p in item[0])/4
+
+    wide = [item for item in items if item[0][1][0] - item[0][0][0] >= width*.23]
+    left = [i for i in wide if i[0][1][0] < mid]
+    right = [i for i in wide if i[0][0][0] > mid]
+    if min(len(left), len(right)) < 4:
+        return [items]
+    gutter = min(i[0][0][0] for i in right) - max(i[0][1][0] for i in left)
+    height = median(i[0][2][1] - i[0][0][1] for i in wide)
+    if gutter < .65 * height or height <= 0:
+        return [items]
+    top, end = min(map(center, left+right))-height/2, max(map(center, left+right))+height/2
+    if min(max(map(center, side)) for side in (left, right)) < max(min(map(center, side)) for side in (left, right))+2*height:
+        return [items]
+    body = [i for i in items if top <= center(i) <= end]
+    if any(i[0][0][0] < mid < i[0][1][0] for i in body):
+        return [items]
+    return [[i for i in items if center(i) < top], [i for i in body if i[0][1][0] <= mid],
+            [i for i in body if i[0][1][0] > mid], [i for i in items if center(i) > end]]
+
+
+def column_reading(word, image, rect, ocr, peers):
+    """Use repeated values in the same column only if padded OCR confirms them."""
+    import re
+    x, y, r, b = rect
+    label = re.fullmatch("[一-鿿]{2,12}", word)
+    mixed = re.fullmatch(r"(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9]+", word)
+    if not label and len(word) != 1 and not mixed:
+        return word
+    votes = []
+    for ratio in (0, .07, .13, .2):
+        pad = round((b-y) * ratio)
+        crop = image[max(0, y-pad):b+pad, max(0, x-pad):r+pad]
+        if not crop.size:
+            continue
+        result, _ = ocr(crop, use_det=False, use_cls=False)
+        if not result:
+            continue
+        value, certainty = result[0]
+        if len(value) != len(word) or sum(a != b for a, b in zip(value, word)) != 1:
+            continue
+        if mixed and value.isdecimal() and certainty >= .7 and peers.count(value) >= 2:
+            votes.append(value)
+        elif certainty >= .94 and (peers.count(value) >= 2 or (label and re.fullmatch("[一-鿿]+", value))):
+            votes.append(value)
+    required = 2 if mixed else 3
+    return next((v for v in votes if votes.count(v) >= required), word)
+
+
 def cell_boxes(boxes, cuts, image, ocr):
     """Re-read numeric runs spanning ruled cells, never divide a string by character count."""
     import cv2
+    import re
+    from bisect import bisect_left
+    columns = [[] for _ in range(len(cuts)+1)]
+    for q, value, confidence in boxes:
+        if confidence >= .85:
+            columns[bisect_left(cuts, sum(p[0] for p in q)/4)].append(value)
+    header_bottom = min((q[0][1] for q, _, _ in boxes), default=0) + 32
     for quad, word, score in boxes:
         xs, ys = zip(*quad)
         left, right = int(min(xs)), int(max(xs))
@@ -929,6 +1137,13 @@ def cell_boxes(boxes, cuts, image, ocr):
         numeric = any(c.isdigit() for c in word)
         touching = numeric and any(abs(x - left) < 9 or abs(x - right) < 9 for x in cuts)
         if not numeric or not (interior or touching):
+            if score < .9 and word and not word.isdecimal():
+                peers = columns[bisect_left(cuts, (left+right)/2)]
+                word = column_reading(word, image, (left, top, right, bottom), ocr, peers)
+            if not numeric and word and top <= header_bottom and score < .99:
+                word = header_reading(word, image, (left, top, right, bottom), ocr)
+            if score < .85 and re.fullmatch(r"\d+\.\d+", word):
+                word = decimal_reading(quad, word, image, ocr)
             yield quad, word, score
             continue
         edges = [max([left - 5, *(x for x in cuts if x <= left + 12)]), *interior,
@@ -963,11 +1178,35 @@ def render_grid(rows, cuts):
     return "\n".join("| " + " | ".join(row) + " |" for row in grid)
 
 
-def check_percentages(items, image, ocr):
+def grid_confirms(grid, text, original, candidate):
+    """Require a unique percentage in a rate column and its paired observation in prose."""
+    import re
+    rows = [[c.strip().replace(" ", "") for c in line.strip("|").split("|")] for line in grid.splitlines()]
+    if len(rows) < 3 or not re.search(r"率[^\d]{0,4}" + re.escape(original), text):
+        return False
+    rates = [(i, j) for i, row in enumerate(rows[2:], 2) for j, v in enumerate(row)
+             if re.fullmatch(r"\d+(?:\.\d+)?[%％]", v)]
+    if len(rates) != 1:
+        return False
+    i, j = rates[0]
+    if not 0 < j < len(rows[0]) or rows[i][j] != candidate:
+        return False
+    heading = rows[0][j]
+    if not heading.endswith("率") or len(heading) < 2 or heading[-2:] not in text:
+        return False
+    return any(value == candidate[:-1] and key.isdecimal() and key in re.findall(r"\d+", text)
+               for key, value in zip(rows[0][:j], rows[i][:j]))
+
+
+def check_percentages(items, image, ocr, previous_grid=""):
     """Expose conflicting numeric readings without silently substituting a guess."""
     import re
     pattern = r"\d+(?:[.．]\d+)?[%％]"
     for quad, word, score in items:
+        if re.search("[A-Za-z]{8}", word):
+            xs, ys = zip(*quad)
+            crop = image[max(0, int(min(ys))):int(max(ys)), max(0, int(min(xs))):int(max(xs))]
+            word = latin_spacing(word, crop, ocr)
         values = re.findall(pattern, word)
         if values and len(word) > 8:
             xs, ys = zip(*quad)
@@ -979,7 +1218,11 @@ def check_percentages(items, image, ocr):
                     other = re.findall(pattern, alternate)
                     if (confidence >= .9 and other != values and len(values) == len(other)
                             and re.sub(pattern, "", alternate) == re.sub(pattern, "", word)):
-                        word += "〔百分比待核，复读为 " + "、".join(other) + "〕"
+                        changes = [(a, b) for a, b in zip(values, other) if a != b]
+                        if len(changes) == 1 and grid_confirms(previous_grid, word, *changes[0]):
+                            word = alternate
+                        else:
+                            word += "〔百分比待核，复读为 " + "、".join(other) + "〕"
         yield quad, word, score
 
 
@@ -1005,9 +1248,12 @@ def layout_markdown(boxes, image, ocr):
         else:
             bands.append((top, bottom))
 
+    previous = ""
+
     def prose(items):
-        checked = check_percentages(items, image, ocr)
-        return "\n".join("  ".join(word for _, word in row) for row in layout_rows(checked))
+        checked = list(check_percentages(items, image, ocr, previous))
+        blocks = reading_blocks(checked, image.shape[1])
+        return "\n".join("  ".join(word for _, word in row) for block in blocks for row in layout_rows(block))
 
     def center(item):
         return sum(p[1] for p in item[0]) / 4
@@ -1015,7 +1261,7 @@ def layout_markdown(boxes, image, ocr):
     parts = []
     for top, bottom in bands:
         items = [box for box in boxes if top < center(box) < bottom]
-        cuts = column_rules(binary[top + 5:bottom - 5], items)
+        cuts = inner_rules(binary, top, bottom, column_rules(binary[top + 5:bottom - 5], items))
         if not 2 <= len(cuts) <= 39:
             continue
         # Discard narrow OCR detections of a vertical separator itself.
@@ -1024,7 +1270,9 @@ def layout_markdown(boxes, image, ocr):
             for x in cuts)]
         grid = render_grid(layout_rows(cell_boxes(clean, cuts, image, ocr)), cuts)
         if grid:
-            parts.extend([prose([box for box in boxes if center(box) <= top]), grid])
+            before = [box for box in boxes if center(box) <= top]
+            parts.extend([prose(caption_boxes(before, image, ocr)), grid])
+            previous = grid
             boxes = [box for box in boxes if center(box) >= bottom]
     parts.append(prose(boxes))
     return "\n\n".join(part for part in parts if part).strip()
