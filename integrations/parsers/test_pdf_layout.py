@@ -33,6 +33,94 @@ class Layer:
 
 
 class LayoutTest(unittest.TestCase):
+    def test_real_ocr_fragmented_columns_above_framed_table(self):
+        import cv2
+        import numpy as np
+        from rapidocr_onnxruntime import RapidOCR
+        image = np.full((1150, 1500, 3), 255, np.uint8)
+
+        def label(value, x, y):
+            cv2.putText(image, value, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 1.8, (0, 0, 0), 3)
+
+        for i in range(5):
+            for x, region in ((80, "EAST"), (820, "WEST")):
+                label(f"{region} ROUTE {i+2}", x, 100+85*i)
+        for x in (75, 525, 975, 1425):
+            cv2.line(image, (x, 600), (x, 1050), (0, 0, 0), 3)
+        for y in (600, 750, 900, 1050):
+            cv2.line(image, (75, y), (1425, y), (0, 0, 0), 3)
+        rows = [["AREA", "QTY", "RATE"], ["NORTH", "325", "74%"], ["SOUTH", "420", "87%"]]
+        for j, row in enumerate(rows):
+            for k, value in enumerate(row):
+                label(value, 150+450*k, 700+150*j)
+        ocr = RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1,
+                       det_limit_side_len=1900, det_limit_type="max", text_score=.3)
+        boxes, _ = ocr(image, use_cls=False)
+        text = layout_markdown(boxes, image, ocr)
+        compact = "".join(text.split())
+        expected = "".join(f"{region}ROUTE{i}" for region in ("EAST", "WEST") for i in range(2, 7))
+        self.assertTrue(compact.startswith(expected), text)
+        for row in rows:
+            self.assertIn("|" + "|".join(row) + "|", compact)
+
+    def test_split_corner_requires_lower_label_and_consensus(self):
+        import numpy as np
+        image = np.zeros((200, 300, 3), np.uint8)
+        upper = box(110, 12, "类")
+        lower = box(40, 32, "月份")
+        def recognize(crop, **kwargs):
+            return [("类别", .94)], None
+        self.assertEqual(worker.expand_corner([upper], 178, 5, image, recognize), [upper])
+        result = worker.expand_corner([upper, lower], 178, 5, image, recognize)
+        self.assertEqual([i[1] for i in result], ["类别", "月份"])
+
+    def test_dash_requires_native_context_or_unanimous_crops(self):
+        import numpy as np
+        image = np.zeros((80, 100, 3), np.uint8)
+        def recognize(crop, **kwargs):
+            return [("每月一次检查", next(confidence))], None
+        items = [box(5, 12, "每月-次检查")]
+        for native, expected in [("", "每月-次检查"), ("每月一次检查", "每月一次检查")]:
+            confidence = iter([.97, .9, .96])
+            self.assertEqual(list(worker.prose_marks(items, image, recognize, native))[0][1], expected)
+        confidence = iter([.97, .97, .96])
+        self.assertEqual(list(worker.prose_marks(items, image, recognize, ""))[0][1], "每月一次检查")
+
+    def test_recurring_term_needs_visual_support_and_unique_context(self):
+        context = worker.repeated_terms(["图书馆"]*8)
+        self.assertIsNone(worker.repeated_terms(["图书馆", "图文馆"]*8)["图馆"])
+        with patch.object(worker, "glyphs", return_value=[("图",), ("丰", 10, .6, "书", .38), ("馆",)]):
+            self.assertEqual(worker.verify_term("图丰馆", context, None, None), "图书馆")
+            self.assertEqual(worker.verify_term("图丰馆", {"图馆": "文"}, None, None), "图丰馆")
+
+    def test_number_recovery_keeps_heading_body(self):
+        import numpy as np
+        crop = np.zeros((50, 100, 3), np.uint8)
+        def recognize(image, **kwargs):
+            return [("七、数据汇总", .96)], None
+        self.assertEqual(worker.heading_number("匕、数据汇总", crop, recognize), "七、数据汇总")
+        self.assertEqual(worker.heading_number("匕、数据分析", crop, recognize), "匕、数据分析")
+
+    def test_raised_mark_requires_corresponding_note(self):
+        import numpy as np
+        image = np.full((200, 200, 3), 255, np.uint8)
+        image[20:30, 87:91] = 0
+        image[23:27, 84:94] = 0
+        items = [[[(10, 16), (90, 16), (90, 56), (10, 56)], "标题?", .99],
+                 box(20, 80, "正文"), box(20, 140, "注释")]
+        self.assertEqual(list(worker.prose_marks(items, image, None, ""))[0][1], "标题?")
+        items[-1][1] = "*注释"
+        self.assertEqual(list(worker.prose_marks(items, image, None, ""))[0][1], "标题*")
+
+    def test_keep_distinct_colon_before_rate(self):
+        import numpy as np
+        crop = np.zeros((40, 200, 3), np.uint8)
+        chars = [(":", 30, .5), ("2", 49, .4), ("%", 70, .99)]
+        with patch.object(worker, "glyphs", return_value=chars):
+            self.assertEqual(worker.merged_punctuation(None, crop, ":2%", "2%"), ":2%")
+            chars[1] = ("2", 36, .4)
+            self.assertEqual(worker.merged_punctuation(None, crop, ":2%", "2%"), "2%")
+
     def test_frame_is_not_an_empty_column(self):
         import numpy as np
         binary = np.zeros((300, 540), np.uint8)
