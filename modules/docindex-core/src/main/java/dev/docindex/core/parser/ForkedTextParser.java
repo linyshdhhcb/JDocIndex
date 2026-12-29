@@ -43,6 +43,7 @@ public final class ForkedTextParser {
     }
     private final ParserProcessRunner runner = new ParserProcessRunner();
     private final List<String> command;
+    private final List<String> pdfCommand;
     private final Path attemptRoot;
     private final Duration timeout;
     private final int maxLogBytes;
@@ -72,10 +73,16 @@ public final class ForkedTextParser {
 
     public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
                             int maxLogBytes, int maxResultBytes, boolean directUtf8) {
+        this(command, attemptRoot, timeout, maxLogBytes, maxResultBytes, directUtf8, command);
+    }
+
+    public ForkedTextParser(List<String> command, Path attemptRoot, Duration timeout,
+                            int maxLogBytes, int maxResultBytes, boolean directUtf8, List<String> pdfCommand) {
         this.directUtf8 = directUtf8;
         this.workers = processSlots();
         this.command = List.copyOf(command);
-        if (command.isEmpty() || maxLogBytes < 0) {
+        this.pdfCommand = List.copyOf(pdfCommand);
+        if (command.isEmpty() || pdfCommand.isEmpty() || maxLogBytes < 0) {
             throw new IllegalArgumentException("A parser command and nonnegative log limit are required");
         }
         this.attemptRoot = attemptRoot.toAbsolutePath().normalize();
@@ -108,7 +115,8 @@ public final class ForkedTextParser {
                     new ParserFiles.Response(ParserFiles.VERSION, snapshot.sha256(), text, null,
                             ParserDiagnostics.EMPTY, List.of(), null, List.of()));
         } else {
-            var process = runner.run(command, attempt, timeout, maxLogBytes);
+            boolean pdf = snapshot.path().getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf");
+            var process = runner.run(pdf ? pdfCommand : command, attempt, timeout, maxLogBytes);
             if (process.exitCode() != 0) {
                 throw new ParserWorkerException(process);
             }

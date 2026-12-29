@@ -132,14 +132,27 @@ class ForkedTextParserTest {
     }
 
     static ForkedTextParser parser(Path attempts, String mode, int outputLimit) {
+        return new ForkedTextParser(command(mode), attempts, Duration.ofSeconds(15), 1024, outputLimit);
+    }
+
+    @Test
+    void routesOnlyPdfSnapshotsToTheLayoutWorker() throws Exception {
+        var parser = new ForkedTextParser(command("copy"), root.resolve("attempts"),
+                Duration.ofSeconds(15), 1024, 4096, false, command("missing"));
+        assertEquals("regular", parser.extract(capture("regular")).markdown());
+        var pdf = new LocalInputSnapshotStore(root.resolve("inputs"), 4096)
+                .capture(new ByteArrayInputStream("%PDF-1.7".getBytes(StandardCharsets.US_ASCII)), "sample.PDF");
+        assertThrows(IOException.class, () -> parser.extract(pdf));
+    }
+
+    private static List<String> command(String mode) {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path java = Files.exists(bin.resolve("java.exe")) ? bin.resolve("java.exe") : bin.resolve("java");
         String runtime = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"))
                 + File.pathSeparator + System.getProperty("jdk.module.path", "");
         String classPath = Arrays.stream(runtime.split(Pattern.quote(File.pathSeparator)))
                 .map(path -> Path.of(path).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
-        return new ForkedTextParser(List.of(java.toString(), "-cp", classPath, Worker.class.getName(), mode),
-                attempts, Duration.ofSeconds(15), 1024, outputLimit);
+        return List.of(java.toString(), "-cp", classPath, Worker.class.getName(), mode);
     }
 
     public static final class Worker {
