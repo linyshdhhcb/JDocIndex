@@ -173,6 +173,44 @@ java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
 
 单次合成测试 / Single synthetic smoke run on Windows JDK 25, 10,000 short documents, 100 warmups and 500 queries containing a unique chapter token. Build 133.59 ms, top-1 500/500, P50 2.177 ms, P95 3.802 ms. This is an in-process BM25 check only. Reproduce after test compilation with `java -cp "modules/docindex-rag/target/classes;modules/docindex-rag/target/test-classes" dev.docindex.rag.Bm25Benchmark` (use a colon as classpath separator on Unix).
 
+## H2 受限内存检索
+
+`advanced` 在授权范围内按活跃作业和分块序号每页读 32 条。查询向量在取得快照前生成，精排在释放连接后执行。
+核对授权和修订时以活跃作业的代次为准。身份、可见来源或代次变化时应重新发起查询。
+纯词法请求不读取向量，也不调用编码器。BM25 在本次查询中只保留相关词的倒排记录，
+平均段长仍包含所有获准的片段。向量通道按每条查询的窗口保留最高分，沿用原先的 UUID 同分次序。
+各通道候选与同一代次的邻段按需回读，再交给原有的 RRF、精排和去重流程。
+
+- 每次检索最多 100000 段，工作集沿用 128 MiB 的估算预算，含查询和分页缓冲、位置表、倒排记录、
+  候选正文、出处以及融合窗口的词项估算。查询词倒排最多 524288 条。单块 JSON 上限 262144 字符，
+  候选出处上限 1048576 字符。超限、缺段、向量损坏均报错，禁止作为完整结果返回。
+- 每个请求单独持有工作集。部署时按堆容量配置 `DOCINDEX_COLLECTION_CONCURRENCY`。
+  此路径不使用原精确查询的全库缓存，修改 `docindex.task.scan.mib` 不改变此路径的预算。
+- 2026-12-30，Windows 11、JDK 25.0.2 和 H2 2.4.240 文件库。旧版 `ed99f04` 以 5000 条
+  4096 维内联向量复现 `Search snapshot too large`。下表为在 `c7cebc1` 上应用分页检索后的复测。
+  [AdvancedScanTest](../../modules/docindex-task-sdk/src/test/java/dev/docindex/app/AdvancedScanTest.java)
+  直接写入合成已发布行，覆盖内联和共享向量。数据库缓存设为 4096 KiB，测试 JVM 设为 `-Xmx128m`。
+
+| 累计段数 | 首次耗时 ms | 暖态 P50 / P95 ms | JVM 已用堆采样高点 MiB | 编码调用 / 查询 |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 7.1 | 8.0 / 11.5 | 84.2 | 21 / 21 |
+| 1000 | 35.0 | 17.9 / 32.9 | 98.4 | 21 / 21 |
+| 5000 | 303.5 | 173.3 / 238.0 | 118.4 | 21 / 21 |
+
+同一 JVM 将数据库逐级扩充，每档测首次请求和 20 次暖态请求，按最近秩统计。
+使用固定短中文文本和确定性 4096 维向量，混合查询窗口 50，返回 12 条。约每 1 ms 采样一次
+`Runtime.totalMemory() - freeMemory()`，含程序及数据库缓存，可能遗漏短时峰值。
+首个请求包含本轮扩容的影响，独立冷启动和进程 RSS 尚待测量。
+另以 100 段双来源对照旧 `Snapshot`，词法、向量、混合三组的前 12 项结果、贡献明细和邻块完全相等，
+返回分数最大差值为 0。并发检查由两个独立身份各查 2500 段，均只返回本人可读来源。
+这些结果只覆盖本地合成检索，未测实际模型、全量语料和 PostgreSQL 容量。
+
+```powershell
+.\mvnw.cmd -B -o '-Dtest=AdvancedScanTest,StandaloneSdkTest,*Retrieval*Test,*Bm25*Test,*SearchPlan*Test' `
+  '-Dit.test=StructuredJobsIT,JdbcJobsIT,UnifiedIT,RagPgIT' '-Dsurefire.failIfNoSpecifiedTests=false' `
+  '-Dfailsafe.failIfNoSpecifiedTests=false' '-DargLine=-Xmx128m' '-Dadvanced.runs=20' verify
+```
+
 ## JDBC disk index
 
 [JDBC 接入与授权 / JDBC configuration and access](../rag.md#jdbc-disk-index)

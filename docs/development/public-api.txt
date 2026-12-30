@@ -2117,6 +2117,13 @@ public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$R
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public static java.util.function.Function<java.lang.String, java.lang.String> glossary(java.util.Map<java.lang.String, java.lang.String>);
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public static java.util.function.Function<java.lang.String, java.lang.String> glossary(java.util.Map<java.lang.String, java.lang.String>); descriptor: (Ljava/util/Map;)Ljava/util/function/Function;
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever {
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25$QueryIndex(java.util.Collection<java.lang.String>, long);
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25$QueryIndex(java.util.Collection<java.lang.String>, long); descriptor: (Ljava/util/Collection;J)V
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public java.util.List<dev.docindex.rag.VectorStore$Match> retrieve(java.lang.String, int);
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public java.util.List<dev.docindex.rag.VectorStore$Match> retrieve(java.lang.String, int); descriptor: (Ljava/lang/String;I)Ljava/util/List;
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public void add(java.util.UUID, java.lang.String) throws java.io.IOException;
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever :: public void add(java.util.UUID, java.lang.String) throws java.io.IOException; descriptor: (Ljava/util/UUID;Ljava/lang/String;)V
+public final class dev.docindex.rag.Bm25$QueryIndex implements dev.docindex.rag.Retrieval$Retriever {
 public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span(int, int);
 public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span(int, int); descriptor: (II)V
 public final class dev.docindex.rag.ChunkStrategy$Span extends java.lang.Record :: public dev.docindex.rag.ChunkStrategy$Span(int, int, int, int);

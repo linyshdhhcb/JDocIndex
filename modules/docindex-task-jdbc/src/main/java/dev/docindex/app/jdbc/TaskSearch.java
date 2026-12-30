@@ -6,6 +6,7 @@ import dev.docindex.rag.jdbc.JdbcRagIndex.Action;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Function;
 
 /** Exact, bounded multi-lane search over a single active and authorized task snapshot. */
 public final class TaskSearch {
@@ -53,21 +54,33 @@ public final class TaskSearch {
 
     public record Result(Chunk hit, double score, List<SearchPlan.Contribution> trace, List<Chunk> context) {}
 
+    static UUID key(String source, long generation, int ordinal) {
+        return UUID.nameUUIDFromBytes((source + "\0" + generation + "\0" + ordinal)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     public static final class Snapshot {
         private final List<Passage> passages = new ArrayList<>();
         private final Map<UUID, Chunk> hits = new HashMap<>();
         private final Map<UUID, List<Float>> vectors = new HashMap<>();
         private final JdbcRagKeys.Policy access;
-        private long remaining = 128L << 20;
-        public Snapshot(JdbcRagKeys.Policy policy) { access = policy; }
+        static final long MAX_BYTES = 128L << 20;
+        static final int MAX_CHUNKS = 100000;
+        private long remaining;
+        public Snapshot(JdbcRagKeys.Policy policy) { this(policy, MAX_BYTES); }
+        Snapshot(JdbcRagKeys.Policy policy, long budget) { access = policy; remaining = budget; }
         public boolean allows(String source) { return access == null || access.permits(source, Action.JOB_SEARCH); }
+
+        void charge(long bytes) throws IOException {
+            remaining -= bytes;
+            if (remaining < 0) throw new IOException("Search snapshot too large");
+        }
 
         public void add(Chunk hit, List<Float> vector) throws IOException {
             if (!allows(hit.sourceKey())) throw new SecurityException("source denied");
-            remaining -= 512L + 2L * (hit.content().length() + hit.provenanceJson().length()) + 24L * vector.size();
-            if (remaining < 0 || passages.size() >= 100000) throw new IOException("Search snapshot too large");
-            var id = UUID.nameUUIDFromBytes((hit.sourceKey() + "\0" + hit.generation() + "\0" + hit.ordinal())
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            charge(512L + 2L * (hit.content().length() + hit.provenanceJson().length()) + 24L * vector.size());
+            if (passages.size() >= MAX_CHUNKS) throw new IOException("Search snapshot too large");
+            var id = key(hit.sourceKey(), hit.generation(), hit.ordinal());
             if (hits.put(id, hit) != null) throw new IOException("Duplicate chunk");
             passages.add(new Passage(id, hit.sourceKey(), hit.generation(),
                     new ChunkStrategy.Span(0, hit.content().length()), hit.content()));
@@ -76,12 +89,7 @@ public final class TaskSearch {
 
         public List<Result> rank(String query, Options options, EmbeddingModel model, Retrieval.Reranker reranker)
                 throws IOException, InterruptedException {
-            Retrieval.Reranker timed = reranker == null ? null : (text, hits) -> {
-                try (var sample = dev.docindex.core.parser.StageTimer.RERANK.start()) {
-                    return reranker.score(text, hits);
-                }
-            };
-            var ranked = options.plan.search(passages, ignored -> true, query, options.expansions, eligible -> {
+            return rankWith(query, options, eligible -> {
                 var lanes = new ArrayList<Retrieval.Lane>();
                 if (options.lexical > 0) lanes.add(new Retrieval.Lane(options.lexical, new Bm25(eligible)));
                 if (options.vector > 0) lanes.add(new Retrieval.Lane(options.vector, (text, limit) -> {
@@ -92,7 +100,17 @@ public final class TaskSearch {
                                     .thenComparing(VectorStore.Match::id)).limit(limit).toList();
                 }));
                 return lanes;
-            }, timed);
+            }, reranker);
+        }
+
+        List<Result> rankWith(String query, Options options, Function<List<Passage>, List<Retrieval.Lane>> factory,
+                          Retrieval.Reranker reranker) throws IOException, InterruptedException {
+            Retrieval.Reranker timed = reranker == null ? null : (text, hits) -> {
+                try (var sample = dev.docindex.core.parser.StageTimer.RERANK.start()) {
+                    return reranker.score(text, hits);
+                }
+            };
+            var ranked = options.plan.search(passages, ignored -> true, query, options.expansions, factory, timed);
             return ranked.stream().map(row -> new Result(hits.get(row.hit().passage().id()), row.hit().score(),
                     row.trace(), row.context().stream().map(p -> hits.get(p.id())).toList())).toList();
         }

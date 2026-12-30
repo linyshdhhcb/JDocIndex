@@ -1,5 +1,6 @@
 package dev.docindex.rag;
 
+import java.io.IOException;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.function.Function;
@@ -35,8 +36,50 @@ public final class Bm25 implements Retrieval.Retriever {
         if (window < 1 || window > 1000 || query.isBlank() || query.length() > 8192) {
             throw new IllegalArgumentException("invalid BM25 query");
         }
+        return rank(postings, count, average, analyzer.apply(query), window);
+    }
+
+    /** A single-scan index for fixed queries. DF and average length still include every eligible document. */
+    public static final class QueryIndex implements Retrieval.Retriever {
+        private final Map<String, List<Posting>> postings = new HashMap<>();
+        private long remaining;
+        private int count;
+        private long total;
+
+        public QueryIndex(Collection<String> queries, long maxPostings) {
+            if (maxPostings < 0 || queries.isEmpty() || queries.size() > 8
+                    || queries.stream().anyMatch(q -> q.isBlank() || q.length() > 8192))
+                throw new IllegalArgumentException("invalid BM25 query index bounds");
+            for (var query : queries) for (var term : tokens(query)) {
+                postings.computeIfAbsent(term, _ -> new ArrayList<>());
+            }
+            remaining = maxPostings;
+        }
+
+        public void add(UUID id, String text) throws IOException {
+            var terms = tokens(text);
+            count++;
+            total += terms.size();
+            var tf = new HashMap<String, Integer>();
+            for (var term : terms) if (postings.containsKey(term)) tf.merge(term, 1, Integer::sum);
+            remaining -= tf.size();
+            if (remaining < 0) throw new IOException("BM25 query index too large");
+            tf.forEach((term, frequency) -> postings.get(term).add(new Posting(id, frequency, terms.size())));
+        }
+
+        @Override public List<VectorStore.Match> retrieve(String query, int window) {
+            if (query.isBlank() || query.length() > 8192) throw new IllegalArgumentException("invalid BM25 query");
+            var terms = tokens(query);
+            if (window < 1 || window > 1000 || !postings.keySet().containsAll(terms))
+                throw new IllegalArgumentException("invalid BM25 query");
+            return rank(postings, count, count == 0 ? 0 : (double) total / count, terms, window);
+        }
+    }
+
+    private static List<VectorStore.Match> rank(Map<String, List<Posting>> postings, int count, double average,
+                                                List<String> terms, int window) {
         var scores = new HashMap<UUID, Double>();
-        for (String term : new LinkedHashSet<>(analyzer.apply(query))) {
+        for (String term : new LinkedHashSet<>(terms)) {
             var list = postings.get(term);
             if (list == null) continue;
             double idf = Math.log1p((count - list.size() + .5) / (list.size() + .5));

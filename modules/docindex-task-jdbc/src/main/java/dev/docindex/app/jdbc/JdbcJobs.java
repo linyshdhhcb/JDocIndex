@@ -657,28 +657,38 @@ public final class JdbcJobs {
 
     List<TaskSearch.Result> advanced(String query, TaskSearch.Options options, dev.docindex.rag.Retrieval.Reranker reranker)
             throws SQLException, IOException, InterruptedException {
+        var queries = AdvancedScan.queries(query, options);
+        var scopeBefore = authorizedScope(options);
+        if (scopeBefore.isEmpty()) return List.of();
+        var scan = new AdvancedScan(queries, options, model, scopeBefore);
         TaskSearch.Snapshot snapshot;
         try (var c = db.getConnection()) {
+            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             c.setAutoCommit(false);
-            snapshot = new TaskSearch.Snapshot(require(c, "", Action.JOB_QUERY));
-            try (var s = sql(c, EVIDENCE + options.filter().condition(false) + " ORDER BY h.src,e.seq", scope)) {
-                options.filter().bind(s, 2);
-                s.setFetchSize(64);
-                try (var rows = s.executeQuery()) {
-                    while (rows.next()) {
-                        if (!snapshot.allows(rows.getString(1))) continue;
-                        var chunk = JSON.readValue(rows.getString(3), DocumentChunk.class);
-                        var data = ByteBuffer.wrap(rows.getBytes(4));
-                        var values = new ArrayList<Float>();
-                        if (options.vector() > 0) while (data.hasRemaining()) values.add(data.getFloat());
-                        snapshot.add(new TaskSearch.Chunk(chunk.id(), rows.getString(1),
-                                rows.getLong(5), chunk.ordinal(), chunk.text(), Objects.toString(rows.getString(6), "{}")), values);
-                    }
-                }
-            }
+            var policy = require(c, "", Action.JOB_QUERY);
+            profile(c, false);
+            var current = AdvancedScan.scope(c, scope, options.filter(), policy);
+            if (!current.equals(scopeBefore)) throw new IOException("Active task selection changed");
+            snapshot = scan.select(c, current, policy);
             c.commit();
         }
-        return snapshot.rank(query, options, model, reranker);
+        if (reranker != null && !authorizedScope(options).equals(scopeBefore))
+            throw new IOException("Active task selection changed");
+        var result = scan.rank(snapshot, reranker);
+        if (!authorizedScope(options).equals(scopeBefore)) throw new IOException("Active task selection changed");
+        return result;
+    }
+
+    private List<AdvancedScan.Revision> authorizedScope(TaskSearch.Options options) throws SQLException, IOException {
+        try (var c = db.getConnection()) {
+            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            c.setAutoCommit(false);
+            var policy = require(c, "", Action.JOB_QUERY);
+            profile(c, false);
+            var revisions = AdvancedScan.scope(c, scope, options.filter(), policy);
+            c.commit();
+            return revisions;
+        }
     }
 
     private static final String EVIDENCE = """
