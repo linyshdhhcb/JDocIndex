@@ -131,6 +131,31 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 
 `docindex doctor` 输出 Java、产物目录、PostgreSQL、pgvector、迁移和 Ollama 模型的检查结果。运行时组件缺失或探测失败时返回非零状态。其中 `parser` 字段记录子 JVM 的 Xberg 原生探测、OCR 语言和增强器状态。可配置[独立 Docling、PaddleOCR 或 MinerU 解析环境](../integrations/parsers/README.md)，默认不启用。
 
+### H2 的兼容向量服务与断网重启
+
+`DOCINDEX_EMBEDDING_PROVIDER=openai` 表示协议。可设置 `DOCINDEX_EMBEDDING_BATCH` 为 1–16。
+先用合成请求逐级验证批量，单条探测只能验证当次输出形状。
+已有 H2 集合可运行 `docindex collection check NAME`，只比对本地模型、维数、摘要、命名空间和集合配置。
+再次执行同名 `collection create` 也会先比对现有配置，拒绝不匹配的配置，不向上游重复探测。
+
+指定 `Qwen/Qwen3-VL-Embedding-8B` 时仅允许固定中国站，并绑定可追溯修订、解析和分块版本、
+浮点编码、模板、维数、估算及截断规则。密钥轮换不改变索引指纹。只使用独立 H2 实例、`legacy` 模板和合成清单。
+`structured-v1` 仍限本地字符向量。严禁直接对既有业务资料做云端重建。
+
+1. 先在获准的隔离环境执行[受控合成探测](development/rag.md#受控合成探测)取得维数。
+   在服务端填入 `DOCINDEX_EMBEDDING_REVISION`、`DOCINDEX_EMBEDDING_DIMENSIONS`，另行签发新的
+   `DOCINDEX_EMBEDDING_PERMIT_ID`。默认批量为 1。
+2. 首次创建使用 `docindex collection create NAME --probe`。仅允许固定合成输入。
+   未获许可或实测维数与配置不符时不创建集合。保存输出中的 `profileHash`，供离线复核。
+3. 经确认后设置 `DOCINDEX_EMBEDDING_PROFILE_HASH` 和 `DOCINDEX_EMBEDDING_COLLECTION=NAME`。
+   关闭 `DOCINDEX_SILICONFLOW_ENABLED`，撤下上游密钥和许可，保留配置、服务端索引令牌及 H2 凭据。
+   先运行 `docindex collection check NAME`，再运行 `docindex serve --port 18081`。
+   此路径只读，不启动工作器。不能用 `doctor` 替代离线集合核对。
+4. 通过 `POST /v1/search/advanced` 在原授权来源中指定 `lexical=1`、`vector=0` 进行纯词法查询。
+   真实业务问题的向量化与文档的云端写入保持关闭。单独授权探测不能用于业务检索。
+   对其他已启用的兼容服务，只在查询向量端点明确返回 502、503 或 504 时，
+   检索接口才返回 `503 VECTOR_UNAVAILABLE`。超时、断链、凭据失效、响应格式错误与存储故障均不得据此自动降级。
+
 ## 选择检索方式
 
 | 使用场景 | 入口 | 依赖与边界 |

@@ -33,6 +33,10 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
                 || binding.provider().equals("local") && p.usesProvider("custom"));
     }
 
+    private void writable() {
+        if (binding.readOnly()) throw new SecurityException("collection is read-only");
+    }
+
     private void host() {
         if (session != null) throw new SecurityException("host only");
     }
@@ -40,6 +44,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     @Override public TaskBackend.Scan scan(java.nio.file.Path root, String name, boolean prune)
             throws SQLException, IOException {
         host();
+        writable();
         var profile = profile(name);
         var jobs = jobs(profile, null);
         return ScanFiles.run(root, config.directory().resolve("snapshots"), JobArtifacts.maxInputBytes(),
@@ -49,6 +54,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
 
     @Override public TaskBackend.Gc gc(String name, int days, boolean apply) throws SQLException, IOException {
         host();
+        writable();
         if (days < 0) throw new IllegalArgumentException("invalid retention");
         return JdbcScan.gc(collection(name), config.directory(), days, apply);
     }
@@ -82,6 +88,10 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
 
     public CollectionProfile create(String name) throws SQLException, IOException, InterruptedException {
         if (session != null) throw new SecurityException("host only");
+        if ("openai".equals(binding.provider())) {
+            var existing = find(name, null);
+            if (existing != null) return validated(name, existing);
+        }
         var model = binding.probe(config.model());
         var max = binding.contextLength(model);
         var hash = TaskHashes.profileHash(binding.provider(), model.modelId(), model.digest(), model.dimensions(), max);
@@ -106,12 +116,37 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
         return stored;
     }
 
+    /** Verify stored H2 metadata and the configured immutable binding without a remote probe. */
+    public CollectionProfile reopen(String name) throws SQLException {
+        host();
+        return validated(name, lookup(name, null));
+    }
+
+    private CollectionProfile validated(String name, CollectionProfile stored) throws SQLException {
+        if (!"openai".equals(binding.provider()) || !name.equals(stored.name())
+                || !config.model().equals(stored.modelId()) || stored.id() == null || stored.profileHash() == null
+                || !stored.usesProvider("openai") || stored.maxInputTokens() != null) {
+            throw new IllegalArgumentException("collection profile conflict");
+        }
+        var jobs = jobs(stored, null);
+        try (var c = db.getConnection()) {
+            jobs.profile(c, false);
+        }
+        return stored;
+    }
+
     private CollectionProfile lookup(String name, UUID id) throws SQLException {
+        var profile = find(name, id);
+        if (profile == null) throw new IllegalArgumentException("unknown job or collection");
+        return profile;
+    }
+
+    private CollectionProfile find(String name, UUID id) throws SQLException {
         var query = id == null ? "SELECT profile FROM jdi_catalog_v1 WHERE ns=? AND collection_name=?"
                 : "SELECT profile FROM jdi_catalog_v1 c JOIN jdi_job_v1 j ON c.scope_id=j.scope_id WHERE ns=? AND j.id=?";
         try (var c = db.getConnection(); var s = sql(c, query, config.namespace(), id == null ? name : id);
              var r = s.executeQuery()) {
-            if (!r.next()) throw new IllegalArgumentException("unknown job or collection");
+            if (!r.next()) return null;
             return JSON.readValue(r.getString(1), CollectionProfile.class);
         } catch (IOException e) { throw new SQLException("invalid collection profile", e); }
     }
@@ -128,6 +163,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
 
     public boolean dispatch() throws SQLException, IOException, InterruptedException {
         host();
+        writable();
         var names = new ArrayList<String>();
         try (var c = db.getConnection(); var s = sql(c, """
                 SELECT collection_name FROM jdi_catalog_v1 c WHERE ns=? AND EXISTS (
@@ -231,6 +267,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     }
 
     public Review review(UUID id, String hash, String actor, String request, boolean approve, String reason) throws SQLException {
+        writable();
         return review(job(id), id, hash, actor, request, approve, reason);
     }
 
@@ -272,6 +309,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     }
 
     public Recovery retry(UUID id, String request, String actor) throws SQLException {
+        writable();
         return retry(job(id), id, request, actor);
     }
 
@@ -322,11 +360,13 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     }
 
     @Override public String cancel(UUID id) throws SQLException {
+        writable();
         return job(id).cancelAdmitted(id) ? "CANCELLED" : "UNCHANGED";
     }
 
     @Override public IngestResult submit(String collection, String key, String request, String name, Source source)
             throws IOException, SQLException {
+        writable();
         var jobs = collection(collection);
         var id = jobs.submit(key, request, name, source);
         boolean same = unchanged(jobs, request);
@@ -335,6 +375,7 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     }
 
     @Override public Deletion delete(String collection, String key, String request) throws SQLException {
+        writable();
         var jobs = collection(collection);
         var id = jobs.deleteAdmitted(key, request);
         return new Deletion("DELETED", sourceId(jobs, key), generation(jobs, id));

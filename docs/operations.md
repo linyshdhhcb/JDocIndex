@@ -21,6 +21,7 @@
 | 429 BUSY / COLLECTION_LIMIT | 并发或分钟预算用尽，退避并保留原幂等键 |
 | 500 RESPONSE_TOO_LARGE | 降低返回数量 |
 | 503 SERVICE_UNAVAILABLE | 核对存储与上游状态，先查任务再重试 |
+| 503 VECTOR_UNAVAILABLE | 查询向量端点明确暂不可用。仅在原授权和完整来源仍有效时，调用方可独立选择纯词法检索。其他 503、权限错误、超时和断链均不能据此降级 |
 
 运行 `python scripts/check/diagnostics.py` 只输出配置存在性。指定 `--classpath "<解压目录>/lib/*"` 会实际运行 doctor，连接配置的数据库与模型，检查 JDK、目录、迁移、解析器与 OCR 语言。探测可能消耗模型额度。输出为固定布尔字段，失败时退出 1。JdbcJobs 的 DEBUG 日志按 parse 和 index 输出纳秒耗时和异常标记。管理员在任务数据库中按命名空间绑定参数查询当前积压与失败数。历史失败重试后状态会变化。
 

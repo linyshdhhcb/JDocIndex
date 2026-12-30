@@ -149,6 +149,12 @@ public final class IndexHttpServer implements AutoCloseable {
                 reply(x, 413, Map.of("errorCode","BODY_TOO_LARGE"));
             } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
                 reply(x, 400, Map.of("errorCode","INVALID_REQUEST"));
+            } catch (dev.docindex.app.jdbc.JobEmbeddings.VectorUnavailable failure) {
+                boolean query = "POST".equals(x.getRequestMethod()) && switch (x.getRequestURI().getRawPath()) {
+                    case "/v1/search", "/v1/search/advanced" -> true;
+                    default -> false;
+                };
+                reply(x, 503, Map.of("errorCode", query ? "VECTOR_UNAVAILABLE" : "SERVICE_UNAVAILABLE"));
             } catch (SQLException | IOException failure) {
                 reply(x, 503, Map.of("errorCode","SERVICE_UNAVAILABLE"));
             } catch (InterruptedException stop) {
@@ -163,6 +169,8 @@ public final class IndexHttpServer implements AutoCloseable {
     }
 
     private void route(HttpExchange x, String route, JDocIndex.DocumentIndexer index) throws IOException, SQLException, InterruptedException {
+        if (index.binding().readOnly() && !"POST /v1/search/advanced".equals(route)
+                && !route.startsWith("GET /v1/jobs/")) throw new SecurityException("read-only index");
         switch (route) {
             case "POST /v1/collections" -> reply(x, 201, index.createCollection(field(json(x), "name")));
             case "POST /v1/index-jobs" -> {

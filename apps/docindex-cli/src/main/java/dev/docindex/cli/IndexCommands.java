@@ -158,9 +158,22 @@ public final class IndexCommands {
         }
     }
 
-    static String createCollection(String name) throws IOException, InterruptedException, SQLException {
-        try (var transport = transport(); var index = index(transport)) {
+    static String createCollection(String name, boolean explicitProbe)
+            throws IOException, InterruptedException, SQLException {
+        if (name.isBlank() || name.length() > 256) throw new IllegalArgumentException("invalid collection name");
+        if (explicitProbe && !IndexDatabase.h2()) throw new IllegalArgumentException("probe requires H2");
+        try (var http = transport();
+             var index = JDocIndex.openBound(config(), IndexDatabase.tasks(), explicitProbe
+                     ? CloudEmbeddings.open(http, System.getenv(), true) : client(http))) {
             return JSON.writeValueAsString(index.createCollection(name));
+        }
+    }
+
+    static String checkCollection(String name) throws IOException, SQLException {
+        if (!IndexDatabase.h2()) throw new IllegalArgumentException("offline check requires H2");
+        try (var http = transport()) {
+            var catalog = new JdbcCatalog(IndexDatabase.tasks(), config(), client(http));
+            return JSON.writeValueAsString(catalog.reopen(name));
         }
     }
 
@@ -302,6 +315,9 @@ public final class IndexCommands {
         int end = args.length - (startWorker ? 1 : 0);
         if (end != 1 && !(end == 3 && args[1].equals("--port"))) throw new IllegalArgumentException("Invalid serve flags");
         int port = end == 1 ? 8080 : Integer.parseInt(args[2]);
+        if (startWorker && CloudEmbeddings.selected(System.getenv())) {
+            throw new IllegalArgumentException("cloud indexing is paused");
+        }
         var config = config();
         var db = IndexDatabase.tasks();
         try (var keeper = !startWorker && IndexDatabase.h2() ? db.getConnection() : null;
@@ -309,6 +325,9 @@ public final class IndexCommands {
              var worker = startWorker ? JDocIndex.workerBound(config, db, index.binding()) : null;
              var api = new IndexHttpServer(index, port, System.getenv("DOCINDEX_HTTP_TOKEN"),
                      System.getenv("DOCINDEX_HTTP_BIND"), sharedAuth())) {
+            if (index.binding().readOnly()) {
+                new JdbcCatalog(db, config, index.binding()).reopen(required("DOCINDEX_EMBEDDING_COLLECTION"));
+            }
             if (startWorker) worker.start();
             api.start();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -321,6 +340,7 @@ public final class IndexCommands {
     }
 
     static void worker() throws IOException, InterruptedException {
+        if (CloudEmbeddings.selected(System.getenv())) throw new IllegalArgumentException("cloud indexing is paused");
         try (var transport = transport();
              var worker = JDocIndex.workerBound(config(), IndexDatabase.tasks(), client(transport))) {
             WorkerProcess.run(worker);
@@ -374,7 +394,44 @@ public final class IndexCommands {
     }
 
     private static JobEmbeddings client(HttpClient transport) {
+        if (CloudEmbeddings.selected(System.getenv()) && !IndexDatabase.h2()) {
+            throw new IllegalArgumentException("offline cloud profile requires H2");
+        }
         return binding(transport, System.getenv());
+    }
+
+    static int number(java.util.Map<String, String> env, String key, int fallback, int low, int high) {
+        String value = env.getOrDefault("DOCINDEX_EMBEDDING_" + key, Integer.toString(fallback));
+        try {
+            int parsed = Integer.parseInt(value);
+            if (parsed >= low && parsed <= high) return parsed;
+        } catch (NumberFormatException invalid) {
+            // Use a fixed message, never copy an environment value into an exception.
+        }
+        throw new IllegalArgumentException("invalid DOCINDEX_EMBEDDING_" + key);
+    }
+
+    private static JobEmbeddings compatible(HttpClient transport, java.util.Map<String, String> env, String model) {
+        if (CloudEmbeddings.selected(env) || "true".equals(env.get("DOCINDEX_SILICONFLOW_ENABLED"))) {
+            return CloudEmbeddings.open(transport, env, false);
+        }
+        var endpoint = new JsonEndpoint(URI.create(env.getOrDefault("DOCINDEX_EMBEDDING_URL", "")),
+                transport, env.get("DOCINDEX_EMBEDDING_KEY"), Duration.ofSeconds(15), 2,
+                number(env, "RPS", 0, 0, 1_000_000));
+        var source = OpenAiModels.open(endpoint, model, env.getOrDefault("DOCINDEX_EMBEDDING_REVISION", ""),
+                number(env, "DIMENSIONS", 0, 1, 65536), number(env, "BATCH", 16, 1, 16));
+        var encoder = new EmbeddingModel(source.identity(), source.dimensions(), source.batchSize(), texts -> {
+            try {
+                return source.embed(texts);
+            } catch (JsonEndpoint.Status error) {
+                // Only a response from the embedding endpoint identifies this dependency.
+                if (error.code == 502 || error.code == 503 || error.code == 504) {
+                    throw new JobEmbeddings.VectorUnavailable();
+                }
+                throw error;
+            }
+        });
+        return JobEmbeddings.fixed("openai", model, encoder);
     }
 
     public static JobEmbeddings binding(HttpClient transport, java.util.Map<String, String> env) {
@@ -388,14 +445,7 @@ public final class IndexCommands {
                     URI.create(env.getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),
                     transport, Duration.ofSeconds(30), 4 * 1024 * 1024, 16, 1));
             case "local" -> JobEmbeddings.fixed(provider, model, EmbeddingModel.characterNgrams(512));
-            case "openai" -> {
-                var endpoint = new JsonEndpoint(URI.create(env.getOrDefault("DOCINDEX_EMBEDDING_URL", "")),
-                        transport, env.get("DOCINDEX_EMBEDDING_KEY"), Duration.ofSeconds(30), 2,
-                        Integer.parseInt(env.getOrDefault("DOCINDEX_EMBEDDING_RPS", "0")));
-                yield JobEmbeddings.fixed(provider, model, OpenAiModels.open(endpoint, model,
-                        env.getOrDefault("DOCINDEX_EMBEDDING_REVISION", ""),
-                        Integer.parseInt(env.getOrDefault("DOCINDEX_EMBEDDING_DIMENSIONS", "0")), 16));
-            }
+            case "openai" -> compatible(transport, env, model);
             default -> throw new IllegalArgumentException("Unknown embedding provider");
         };
     }

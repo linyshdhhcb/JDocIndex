@@ -451,7 +451,7 @@
         "properties": {
           "errorCode": {
             "type": "string",
-            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","NOT_FOUND"]
+            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","VECTOR_UNAVAILABLE","NOT_FOUND"]
           }
         }
       },

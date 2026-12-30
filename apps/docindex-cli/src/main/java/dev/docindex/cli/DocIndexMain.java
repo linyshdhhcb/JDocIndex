@@ -33,7 +33,8 @@ public final class DocIndexMain {
                    docindex migrate
                    docindex migrate --from-postgres COLLECTION
                    docindex migrate --from-h2 COLLECTION
-                   docindex collection create NAME
+                   docindex collection create NAME [--probe]
+                   docindex collection check NAME
                    docindex ingest FILE --collection NAME --source-key KEY [--idempotency-key KEY] [--wait SECONDS]
                    docindex serve [--port PORT] [--worker]
                    docindex scan DIR --collection NAME [--prune-missing]
@@ -71,8 +72,11 @@ public final class DocIndexMain {
                 System.out.println("Jobs imported: " + IndexCommands.importPostgres(args[2]));
             } else if (args.length == 3 && args[0].equals("migrate") && args[1].equals("--from-h2")) {
                 System.out.println("Heads synchronized: " + IndexCommands.importH2(args[2]));
-            } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("create")) {
-                System.out.println(IndexCommands.createCollection(args[2]));
+            } else if (args.length == 3 && args[0].equals("collection") && args[1].equals("check")) {
+                System.out.println(IndexCommands.checkCollection(args[2]));
+            } else if ((args.length == 3 || args.length == 4 && args[3].equals("--probe"))
+                    && args[0].equals("collection") && args[1].equals("create")) {
+                System.out.println(IndexCommands.createCollection(args[2], args.length == 4));
             } else if (args.length >= 6 && args[0].equals("ingest")
                     && args[2].equals("--collection") && args[4].equals("--source-key")) {
                 int end = args.length;

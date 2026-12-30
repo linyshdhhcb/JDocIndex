@@ -17,6 +17,12 @@ public interface JobEmbeddings {
     record Profile(String modelId, String digest, int dimensions) {}
     record Batch(List<List<Float>> vectors, Integer actualTokens) {}
     final class TooLong extends IOException {}
+    /** Only a positively identified embedding service outage is eligible for lexical recovery. */
+    final class VectorUnavailable extends IOException {
+        public VectorUnavailable() { super("VECTOR_UNAVAILABLE"); }
+    }
+
+    default boolean readOnly() { return false; }
 
     String provider();
     Profile probe(String name) throws IOException, InterruptedException;
