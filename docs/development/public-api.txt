@@ -2269,6 +2269,9 @@ public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: pu
 public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public final java.lang.String toString();
 public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record :: public final java.lang.String toString(); descriptor: ()Ljava/lang/String;
 public final class dev.docindex.rag.Retrieval$Hit extends java.lang.Record {
+public final class dev.docindex.rag.Retrieval$InvalidScores extends java.io.IOException :: public dev.docindex.rag.Retrieval$InvalidScores();
+public final class dev.docindex.rag.Retrieval$InvalidScores extends java.io.IOException :: public dev.docindex.rag.Retrieval$InvalidScores(); descriptor: ()V
+public final class dev.docindex.rag.Retrieval$InvalidScores extends java.io.IOException {
 public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public dev.docindex.rag.Retrieval$Lane(double, dev.docindex.rag.Retrieval$Retriever);
 public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public dev.docindex.rag.Retrieval$Lane(double, dev.docindex.rag.Retrieval$Retriever); descriptor: (DLdev/docindex/rag/Retrieval$Retriever;)V
 public final class dev.docindex.rag.Retrieval$Lane extends java.lang.Record :: public dev.docindex.rag.Retrieval$Retriever retriever();

@@ -65,6 +65,7 @@ public final class IndexHttpServer implements AutoCloseable {
     private final Semaphore permits = new Semaphore(setting("DOCINDEX_HTTP_CONCURRENCY", 8, 1, 1024));
     private final java.util.concurrent.ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final java.util.concurrent.ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
+    private final CandidateTickets tickets;
     private boolean closed;
 
     public static String bindAddress(String configured) {
@@ -78,6 +79,13 @@ public final class IndexHttpServer implements AutoCloseable {
     }
 
     public IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind, boolean shared) throws IOException {
+        this(index, port, token, bind, shared,
+                CandidateTickets.configured(System.getenv().getOrDefault("DOCINDEX_RERANK_MODE", "off")));
+    }
+
+    IndexHttpServer(JDocIndex.DocumentIndexer index, int port, String token, String bind, boolean shared,
+                    CandidateTickets tickets) throws IOException {
+        this.tickets = tickets;
         if (!shared && (token == null || token.isBlank() || token.length() < 16)) {
             throw new IllegalArgumentException("DOCINDEX_HTTP_TOKEN must contain at least 16 characters");
         }
@@ -91,6 +99,7 @@ public final class IndexHttpServer implements AutoCloseable {
         server = HttpServer.create(new InetSocketAddress(bindAddress(bind), port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
+        deadlines.scheduleAtFixedRate(tickets::expire, 1, 1, TimeUnit.SECONDS);
     }
 
     public int port() { return server.getAddress().getPort(); }
@@ -149,6 +158,8 @@ public final class IndexHttpServer implements AutoCloseable {
                 reply(x, 413, Map.of("errorCode","BODY_TOO_LARGE"));
             } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
                 reply(x, 400, Map.of("errorCode","INVALID_REQUEST"));
+            } catch (CandidateTickets.Unavailable failed) {
+                reply(x, 503, Map.of("errorCode", failed.getMessage()));
             } catch (dev.docindex.app.jdbc.TaskSearch.SnapshotMismatch changed) {
                 reply(x, 409, Map.of("errorCode", "SNAPSHOT_MISMATCH"));
             } catch (dev.docindex.app.jdbc.JobEmbeddings.VectorUnavailable failure) {
@@ -172,7 +183,7 @@ public final class IndexHttpServer implements AutoCloseable {
 
     private void route(HttpExchange x, String route, JDocIndex.DocumentIndexer index) throws IOException, SQLException, InterruptedException {
         if (index.binding().readOnly() && !"POST /v1/search/advanced".equals(route)
-                && !route.startsWith("GET /v1/jobs/")) throw new SecurityException("read-only index");
+                && !"POST /v1/search/rerank".equals(route) && !route.startsWith("GET /v1/jobs/")) throw new SecurityException("read-only index");
         switch (route) {
             case "POST /v1/collections" -> reply(x, 201, index.createCollection(field(json(x), "name")));
             case "POST /v1/index-jobs" -> {
@@ -191,8 +202,12 @@ public final class IndexHttpServer implements AutoCloseable {
             }
             case "POST /v1/search/advanced" -> {
                 var body = json(x);
-                reply(x, 200, body != null && body.has("mode") ? StrictSearch.run(index, body) : advanced(index, body));
+                reply(x, 200, body != null && body.has("mode")
+                        ? tickets.search(index, x.getRequestHeaders().getFirst("Authorization"), body)
+                        : advanced(index, body));
             }
+            case "POST /v1/search/rerank" -> reply(x, 200,
+                    tickets.score(index, x.getRequestHeaders().getFirst("Authorization"), json(x)));
             case "POST /v1/search" -> {
                 var body = json(x);
                 var result = hits(index.search(field(body,"collection"), field(body,"query"),
@@ -333,6 +348,7 @@ public final class IndexHttpServer implements AutoCloseable {
         server.stop(1);
         deadlines.shutdownNow();
         requests.shutdownNow();
+        tickets.close();
         telemetry.close();
     }
 }

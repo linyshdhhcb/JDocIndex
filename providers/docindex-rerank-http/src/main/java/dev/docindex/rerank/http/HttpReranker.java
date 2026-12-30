@@ -24,6 +24,10 @@ public record HttpReranker(JsonEndpoint endpoint, String model) implements Retri
         var response = endpoint.call("POST", "rerank", Map.of("query", query, "model", model,
                 "documents", candidates.stream().map(h -> h.passage().text()).toList(),
                 "top_n", candidates.size()), "Bearer");
-        return ModelOutput.scores(response, candidates.size());
+        try {
+            return ModelOutput.scores(response, candidates.size());
+        } catch (IOException malformed) {
+            throw new Retrieval.InvalidScores();
+        }
     }
 }

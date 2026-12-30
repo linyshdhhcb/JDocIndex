@@ -59,14 +59,19 @@ class HttpDocumentationTest {
             assertTrue(spec.at("/paths/~1health/get/security").isEmpty());
             assertEquals(Set.of("/metrics", "/health", "/v1/collections", "/v1/index-jobs", "/v1/jobs/{id}",
                     "/v1/jobs/{id}/retry", "/v1/jobs/{id}/review", "/v1/jobs/{id}/cancel", "/v1/search",
-                    "/v1/search/advanced", "/v1/sources/{sourceKey}"), names(spec.required("paths")));
+                    "/v1/search/advanced", "/v1/search/rerank", "/v1/sources/{sourceKey}"), names(spec.required("paths")));
             var codes = spec.at("/components/schemas/Error/properties/errorCode/enum");
-            for (var code : Set.of("COLLECTION_LIMIT", "FORBIDDEN", "RESPONSE_TOO_LARGE", "VECTOR_UNAVAILABLE"))
+            for (var code : Set.of("COLLECTION_LIMIT", "FORBIDDEN", "RESPONSE_TOO_LARGE", "VECTOR_UNAVAILABLE",
+                    "RERANK_DISABLED", "RERANK_INVALID", "RERANK_TIMEOUT"))
                 assertTrue(codes.toString().contains("\"" + code + "\""));
             assertTrue(codes.toString().contains("\"SNAPSHOT_MISMATCH\""));
             assertEquals(14, spec.at("/components/schemas/StrictSearch/required").size());
             assertEquals(4096, spec.at("/components/schemas/StrictSearch/properties/sources/maxItems").asInt());
             assertTrue(spec.at("/paths/~1v1~1search~1advanced/post/responses/409").isObject());
+            assertEquals(4, spec.at("/components/schemas/StrictResponse/required").size());
+            assertEquals(7, spec.at("/components/schemas/RerankRequest/required").size());
+            assertTrue(spec.at("/components/schemas/RerankRequest/properties/candidateIds/uniqueItems").asBoolean());
+            assertFalse(spec.at("/components/schemas/RerankRequest/additionalProperties").asBoolean(true));
             checkReferences(spec, spec);
             checkSchema(spec, "Collection", CollectionProfile.class);
             checkSchema(spec, "Submission", IngestResult.class);

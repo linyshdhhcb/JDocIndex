@@ -255,6 +255,41 @@ java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
   回环 HTTP 检查。每组只在末尾来源放置唯一匹配，六组均找到且纯词法模型调用为零。
   该结果不覆盖真实文档、云端模型、生产峰值负载或 PostgreSQL。
 
+## H2 候选票据与评分
+
+严格检索响应包含 `ticket` 和 `candidateIds`。后者与 `results` 一一对应，
+摘要绑定来源、代次、分块 ID、原始序号、定位和片段内容。业务服务按批次轮转取候选，
+保留空批次的票据。所有批次和评分请求须发往同一索引进程。
+
+1. 同一身份和 `requestId` 只用于一条检索句，按 `batchNo` 从 1 递增发送。
+   扫描方式、权重、批次数、窗口、限额、配置指纹和授权版本须一致。完成最后一批后释放查询向量。
+2. 评分前由业务服务再次检查用户权限、发布状态和授权版本。
+   `POST /v1/search/rerank` 只接受原 `collection`、`query`、`requestId`、`profileHash`、
+   `authorizationVersion`，以及按批次排列的全部 `tickets` 和按合并顺序排列的 `candidateIds`。
+   每组至少一个候选，上限为检索限额且不超过 24 个。重复 ID、未登记候选和额外字段均被拒绝。
+3. 票据在首批受理后 20 秒失效。同一进程最多保留 512 个请求号及约 32 MiB 的候选和来源清单。
+   评分前一次核销整组票据，评分前后重新核对全部来源，包括未命中来源。撤权或换代时整轮停止。
+   超时、进程重启或丢失票据后须由业务服务重新确认权限，使用新请求号从头检索。
+4. 默认 `DOCINDEX_RERANK_MODE=off`，请求评分返回 `503 RERANK_DISABLED`。
+   显式配置 `local` 后，响应含原 `requestId`、`mode=LOCAL` 和同序的 `scores`。
+   仅在本次候选池内计算 BM25，并按 `s / (1 + s)` 映射到 0–1。
+   业务端须单列本地词法降级，不作为模型精排成绩。服务配置不开放外部模型调用。
+   仅确认评分格式错误或超时时使用 `RERANK_INVALID`、`RERANK_TIMEOUT`。
+   未知 503、鉴权错误和数据库异常不得按精排降级处理。
+
+2026-12-30，Windows 11、JDK 25.0.2、H2 内存库和回环 HTTP。
+[候选票据测试](../../apps/docindex-app/src/test/java/dev/docindex/server/CandidateTicketsIT.java)
+中 20 个独立请求各取 3 批，末批无命中。每次将两个候选按 b、a 的顺序交给评分接口，
+返回分数逐一回映，a 的词法分均高于 b。按最近秩测得本地评分请求 P50 为 7.41 ms，P95 为 11.85 ms，
+不含前置检索。另用 `HttpReranker` 请求回环录制端 4 次，乱序结果正确回映一次，重复索引、缺项、
+越界分数各被拒绝一次。本次没有调用真实供应商，未测线上模型的批量、成本或响应时间。
+
+```powershell
+.\mvnw.cmd -B -o '-Dtest=HttpDocumentationTest,ProtocolTest,SiliconFlowTest,ResponseBudgetTest' `
+  '-Dit.test=CandidateTicketsIT,StrictSearchIT,HttpApiIT' '-Dsurefire.failIfNoSpecifiedTests=false' `
+  '-Dfailsafe.failIfNoSpecifiedTests=false' '-Drerank.samples=20' verify
+```
+
 ## JDBC disk index
 
 [JDBC 接入与授权 / JDBC configuration and access](../rag.md#jdbc-disk-index)

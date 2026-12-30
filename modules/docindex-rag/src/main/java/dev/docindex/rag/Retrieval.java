@@ -30,6 +30,11 @@ public final class Retrieval {
         List<Double> score(String query, List<Hit> candidates) throws IOException, InterruptedException;
     }
 
+    /** A complete reply was received, but its indexed scores cannot be used. */
+    public static final class InvalidScores extends IOException {
+        public InvalidScores() { super("invalid rerank response"); }
+    }
+
     public static Reranker phraseBoost(double weight) {
         if (!(weight >= 0 && weight <= 1)) throw new IllegalArgumentException("phrase weight");
         return (query, hits) -> {

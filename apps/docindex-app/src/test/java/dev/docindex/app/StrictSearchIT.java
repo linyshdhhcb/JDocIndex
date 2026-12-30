@@ -180,6 +180,8 @@ class StrictSearchIT {
         old.putArray("sources").add("a");
         assertEquals(1, JSON.readTree(send(old).body()).size());
         assertEquals(409, send(request().put("profileHash", "f".repeat(64))).statusCode());
+        assertEquals(403, send(body).statusCode());
+        body.put("requestId", UUID.randomUUID().toString());
         ((ObjectNode) body.at("/sources/1")).put("generation", 2);
         var stale = send(body.put("vector", 1));
         assertEquals(409, stale.statusCode());
@@ -231,8 +233,23 @@ class StrictSearchIT {
         try (var c = db.getConnection(); var stmt = c.createStatement()) {
             assertEquals(1, stmt.executeUpdate("UPDATE jdi_job_v1 SET pipeline='changed' WHERE src='n200'"));
         }
+        batch.put("requestId", UUID.randomUUID().toString()).put("batchNo", 1).put("batchCount", 1);
         assertEquals(409, send(batch.put("vector", 1)).statusCode());
         assertEquals(0, encodings.get());
+    }
+
+    @Test void httpBatchesShareOneQueryEncodingAndDisallowReplay() throws Exception {
+        load(Map.of("a", List.of("evidence"), "b", List.of("evidence")));
+        var part = request().put("vector", 1).put("batchCount", 2);
+        var first = send(part);
+        assertEquals(200, first.statusCode());
+        part.put("batchNo", 2);
+        part.putArray("sources").addObject().put("sourceKey", "b").put("generation", 1);
+        var second = send(part);
+        assertEquals(200, second.statusCode());
+        assertNotEquals(JSON.readTree(first.body()).required("ticket"), JSON.readTree(second.body()).required("ticket"));
+        assertEquals(403, send(part).statusCode());
+        assertEquals(1, encodings.get());
     }
 
     @Test void oneEncodingFor101SourcesThenExplicitCloseOrStaleScopeDiscardsIt() throws Exception {

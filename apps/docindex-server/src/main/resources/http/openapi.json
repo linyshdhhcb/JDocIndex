@@ -179,6 +179,26 @@
         }
       }
     },
+    "/v1/search/rerank": {
+      "post": {
+        "tags":["检索"],"operationId":"rerankCandidates",
+        "summary":"Score the ordered candidate IDs of one complete strict search",
+        "description":"Use all single-use tickets, including empty batches, in ascending batch order within 20 seconds. The query must match exactly. DOCINDEX_RERANK_MODE=local uses only lexical scoring. Default is off.",
+        "parameters":[{"$ref":"#/components/parameters/BoundCollection"}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RerankRequest"}}}},
+        "responses":{
+          "200":{"description":"Scores in candidateIds order","content":{"application/json":{"schema":{"$ref":"#/components/schemas/RerankScores"}}}},
+          "400":{"$ref":"#/components/responses/Http400"},
+          "401":{"$ref":"#/components/responses/Http401"},
+          "403":{"$ref":"#/components/responses/Http403"},
+          "409":{"description":"The complete source manifest is no longer current","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
+          "413":{"$ref":"#/components/responses/Http413"},
+          "429":{"$ref":"#/components/responses/Http429"},
+          "500":{"$ref":"#/components/responses/Http500"},
+          "503":{"$ref":"#/components/responses/Http503"}
+        }
+      }
+    },
     "/v1/search/advanced": {
       "post": {
         "tags": [
@@ -378,7 +398,7 @@
         "properties": {
           "errorCode": {
             "type": "string",
-            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","VECTOR_UNAVAILABLE","SNAPSHOT_MISMATCH","NOT_FOUND"]
+            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","VECTOR_UNAVAILABLE","SNAPSHOT_MISMATCH","RERANK_DISABLED","RERANK_INVALID","RERANK_TIMEOUT","NOT_FOUND"]
           }
         }
       },
@@ -588,10 +608,33 @@
         }
       },
       "StrictResponse": {
-        "type":"object","additionalProperties":false,"required":["receipt","results"],
+        "type":"object","additionalProperties":false,"required":["receipt","results","ticket","candidateIds"],
         "properties":{
           "receipt":{"$ref":"#/components/schemas/StrictReceipt"},
+          "ticket":{"type":"string","format":"uuid"},
+          "candidateIds":{"type":"array","maxItems":24,"uniqueItems":true,"items":{"$ref":"#/components/schemas/Digest"}},
           "results":{"$ref":"#/components/schemas/AdvancedResults"}
+        }
+      },
+      "RerankRequest": {
+        "type":"object","additionalProperties":false,
+        "required":["collection","query","requestId","profileHash","authorizationVersion","tickets","candidateIds"],
+        "properties":{
+          "collection":{"type":"string","minLength":1,"maxLength":256},
+          "query":{"type":"string","minLength":1,"maxLength":8192},
+          "requestId":{"type":"string","format":"uuid"},
+          "profileHash":{"$ref":"#/components/schemas/Digest"},
+          "authorizationVersion":{"$ref":"#/components/schemas/Digest"},
+          "tickets":{"type":"array","minItems":1,"maxItems":24,"uniqueItems":true,"items":{"type":"string","format":"uuid"}},
+          "candidateIds":{"type":"array","minItems":1,"maxItems":24,"uniqueItems":true,"items":{"$ref":"#/components/schemas/Digest"}}
+        }
+      },
+      "RerankScores": {
+        "type":"object","additionalProperties":false,"required":["requestId","mode","scores"],
+        "properties":{
+          "requestId":{"type":"string","format":"uuid"},
+          "mode":{"type":"string","enum":["LOCAL","MODEL"]},
+          "scores":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"number","minimum":0,"maximum":1}}
         }
       },
       "AdvancedSearch": {
