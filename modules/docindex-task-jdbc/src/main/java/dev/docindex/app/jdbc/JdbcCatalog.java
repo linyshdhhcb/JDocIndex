@@ -123,9 +123,11 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     }
 
     private CollectionProfile validated(String name, CollectionProfile stored) throws SQLException {
-        if (!"openai".equals(binding.provider()) || !name.equals(stored.name())
+        String provider = binding.provider();
+        boolean local = "local".equals(provider) && "char-bigram-v1".equals(stored.modelId()) && stored.dimensions() == 512;
+        if (!(local || "openai".equals(provider)) || !name.equals(stored.name())
                 || !config.model().equals(stored.modelId()) || stored.id() == null || stored.profileHash() == null
-                || !stored.usesProvider("openai") || stored.maxInputTokens() != null) {
+                || !stored.usesProvider(provider) || stored.maxInputTokens() != null) {
             throw new IllegalArgumentException("collection profile conflict");
         }
         var jobs = jobs(stored, null);

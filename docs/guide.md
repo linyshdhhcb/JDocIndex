@@ -135,7 +135,7 @@ java -cp ".;lib/*" IndexExample examples/consumer/example.txt output
 
 `DOCINDEX_EMBEDDING_PROVIDER=openai` 表示协议。可设置 `DOCINDEX_EMBEDDING_BATCH` 为 1–16。
 先用合成请求逐级验证批量，单条探测只能验证当次输出形状。
-已有 H2 集合可运行 `docindex collection check NAME`，只比对本地模型、维数、摘要、命名空间和集合配置。
+已有 H2 兼容服务或内置 512 维 `char-bigram-v1` 集合可运行 `docindex collection check NAME`，只比对本地模型、维数、摘要、命名空间和集合配置。
 再次执行同名 `collection create` 也会先比对现有配置，拒绝不匹配的配置，不向上游重复探测。
 
 指定 `Qwen/Qwen3-VL-Embedding-8B` 时仅允许固定中国站，并绑定可追溯修订、解析和分块版本、

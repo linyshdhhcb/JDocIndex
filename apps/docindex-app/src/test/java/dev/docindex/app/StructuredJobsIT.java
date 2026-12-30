@@ -53,7 +53,21 @@ class StructuredJobsIT {
         try (var client = HttpClient.newHttpClient()) {
             var remote = Map.of("DOCINDEX_EVIDENCE_PROFILE", "structured-v1", "DOCINDEX_EMBEDDING_PROVIDER", "openai");
             assertThrows(IllegalArgumentException.class, () -> IndexCommands.binding(client, remote));
-            assertEquals("local", IndexCommands.binding(client, System.getenv()).provider());
+            var local = IndexCommands.binding(client, System.getenv());
+            assertEquals("local", local.provider());
+            var settings = new JDocIndex.Config("lab", root, java.net.URI.create("http://localhost"),
+                    "char-bigram-v1", options);
+            var actual = new JdbcCatalog(db, settings, local).create("fresh");
+            var noProbe = new EmbeddingModel(settings.model(), 512, 1, _ -> fail("must reopen offline"));
+            var offline = JobEmbeddings.fixed("local", settings.model(), noProbe);
+            assertEquals(actual, new JdbcCatalog(db, settings, offline).reopen("fresh"));
+            assertThrows(IllegalArgumentException.class, () -> new JdbcCatalog(db, settings,
+                    JobEmbeddings.fixed("local", settings.model(), base)).reopen("fresh"));
+            assertThrows(IllegalArgumentException.class, () -> new JdbcCatalog(db, settings,
+                    JobEmbeddings.fixed("openai", settings.model(), noProbe)).reopen("fresh"));
+            var changed = new EmbeddingModel("other", 512, 1, noProbe.encoder());
+            assertThrows(IllegalArgumentException.class, () -> new JdbcCatalog(db, settings,
+                    JobEmbeddings.fixed("local", settings.model(), changed)).reopen("fresh"));
         }
         var unapproved = new EmbeddingModel("remote", 128, 16, counter.encoder());
         assertThrows(IllegalArgumentException.class, () -> JDocIndex.jobs(db, root, "lab", "docs", options, unapproved));
