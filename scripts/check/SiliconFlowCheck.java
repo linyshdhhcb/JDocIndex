@@ -1,43 +1,54 @@
-import dev.docindex.rerank.http.HttpReranker;
-import dev.docindex.embedding.openai.OpenAiModels;
-import dev.docindex.http.json.JsonEndpoint;
-import dev.docindex.rag.*;
-import dev.docindex.rag.adapters.*;
-import java.net.URI;
+import dev.docindex.http.json.SiliconFlow;
+
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 
-/** Paid live test. Only sends synthetic examples to the explicitly selected SiliconFlow models. */
+/** Explicitly authorized, fixed synthetic probes only. No input text, URLs or credentials from argv. */
 public class SiliconFlowCheck {
-    public static void main(String[] args) throws Exception {
-        String key = System.getenv("SILICONFLOW_API_KEY");
-        if (key == null && System.console() != null) {
-            var password = System.console().readPassword("SiliconFlow test key: ");
-            key = new String(password);
-            Arrays.fill(password, ' ');
+    private static Queue<UUID> tickets(Map<String, String> env, String role, Set<UUID> used) {
+        String prefix = "DOCINDEX_" + role;
+        var queue = new ArrayDeque<UUID>();
+        for (String suffix : List.of("_PERMIT_ID", "_RETRY_PERMIT_ID")) {
+            String value = env.get(prefix + suffix);
+            if (!queue.isEmpty() && (value == null || value.isBlank())) continue;
+            UUID ticket;
+            try {
+                ticket = UUID.fromString(value);
+            } catch (IllegalArgumentException | NullPointerException e) {
+                throw new IllegalArgumentException("approved probe permit required");
+            }
+            if (!ticket.toString().equals(value) || !used.add(ticket)) {
+                throw new IllegalArgumentException("distinct probe permits required");
+            }
+            queue.add(ticket);
         }
-        if (key == null || key.isBlank()) throw new IllegalArgumentException("Missing test key");
-        String question = "What is the pump pressure?";
-        var texts = List.of("Bananas are yellow.", "The pump pressure is 1.50 bar.");
-        try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build()) {
-            var endpoint = new JsonEndpoint(URI.create("https://api.siliconflow.cn/v1/"), http, key,
-                    Duration.ofSeconds(90), 1);
-            var model = OpenAiModels.open(endpoint, "Qwen/Qwen3-VL-Embedding-8B", "live",
-                    4096, 3);
-            var vectors = model.embed(List.of(question, texts.get(0), texts.get(1)));
-            var query = vectors.getFirst();
-            double negative = EmbeddingModel.cosine(query, vectors.get(1));
-            double positive = EmbeddingModel.cosine(query, vectors.get(2));
-            System.out.printf(Locale.ROOT, "embedding dimensions=%d match=%.5f distractor=%.5f%n",
-                    query.size(), positive, negative);
-            var candidates = texts.stream().map(text -> new Retrieval.Hit(new Passage(UUID.randomUUID(),
-                    "test", 1, new ChunkStrategy.Span(0, text.length()), text), 0.5)).toList();
-            var reranker = new HttpReranker(endpoint, "Qwen/Qwen3-VL-Reranker-8B");
-            var scores = reranker.score(question, candidates);
-            System.out.printf(Locale.ROOT, "rerank match=%.5f distractor=%.5f attempts=%d%n",
-                    scores.get(1), scores.get(0), endpoint.stats().attempts());
-            if (positive <= negative || scores.get(1) <= scores.get(0)) throw new AssertionError("ranking failed");
+        return queue;
+    }
+
+    public static void main(String[] args) throws Exception {
+        var env = System.getenv();
+        if (args.length != 0 || !"true".equals(env.get("DOCINDEX_SILICONFLOW_ENABLED"))
+                || !env.containsKey("DOCINDEX_EMBEDDING_KEY") || !env.containsKey("DOCINDEX_RERANK_KEY")) {
+            throw new IllegalArgumentException("explicitly authorized synthetic configuration required");
+        }
+        var used = new HashSet<UUID>();
+        var embed = tickets(env, "EMBEDDING", used);
+        var rerank = tickets(env, "RERANK", used);
+        try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            var deadline = Instant.now().plusSeconds(20);
+            var vectors = new SiliconFlow(http, env, deadline, embed::poll);
+            var scores = new SiliconFlow(http, env, deadline, rerank::poll);
+            var start = System.nanoTime();
+            int dimension = vectors.probeDimensions();
+            System.out.printf(Locale.ROOT, "%s %s dimensions=%d batch=1 elapsedMs=%d%n",
+                    Instant.now(), SiliconFlow.EMBEDDING, dimension, (System.nanoTime() - start) / 1_000_000);
+            start = System.nanoTime();
+            var result = scores.rerank(SiliconFlow.PROBE, List.of("育苗表标记为甲。", "采收表标记为乙。"));
+            System.out.printf(Locale.ROOT, "%s %s batch=%d elapsedMs=%d%n",
+                    Instant.now(), SiliconFlow.RERANK, result.size(), (System.nanoTime() - start) / 1_000_000);
+            if (result.getFirst() <= result.getLast()) throw new AssertionError("synthetic ranking mismatch");
         }
     }
 }

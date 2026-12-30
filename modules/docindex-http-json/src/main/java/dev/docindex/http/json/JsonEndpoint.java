@@ -50,6 +50,10 @@ public final class JsonEndpoint {
         }
         spacingNanos = requestsPerSecond == 0 ? 0 : (999_999_999L + requestsPerSecond) / requestsPerSecond;
         nextStart = System.nanoTime();
+        if ("api.siliconflow.cn".equalsIgnoreCase(base.getHost())
+                || "api.siliconflow.cn.".equalsIgnoreCase(base.getHost())) {
+            throw new IllegalArgumentException("SiliconFlow requires per-attempt authorization");
+        }
         if (base.getHost() == null || base.getRawUserInfo() != null || base.getRawQuery() != null
                 || base.getFragment() != null || client.followRedirects() != HttpClient.Redirect.NEVER
                 || timeout.toMillis() < 1 || timeout.compareTo(Duration.ofMinutes(10)) > 0 || concurrency < 1
@@ -137,7 +141,13 @@ public final class JsonEndpoint {
         if (deadline - System.nanoTime() <= 0) throw new java.net.http.HttpTimeoutException("deadline exceeded");
         attempts.increment();
         if (attempt > 0) retries.increment();
-        var future = client.sendAsync(request, _ -> bounded());
+        return sendBounded(client, request, deadline, LIMIT);
+    }
+
+    static HttpResponse<byte[]> sendBounded(HttpClient client, HttpRequest request, long deadline, int limit)
+            throws IOException, InterruptedException {
+        if (deadline - System.nanoTime() <= 0) throw new java.net.http.HttpTimeoutException("deadline exceeded");
+        var future = client.sendAsync(request, _ -> bounded(limit));
         try {
             return future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
@@ -160,11 +170,11 @@ public final class JsonEndpoint {
         }
     }
 
-    private static HttpResponse.BodySubscriber<byte[]> bounded() {
+    private static HttpResponse.BodySubscriber<byte[]> bounded(int limit) {
         var delegate = HttpResponse.BodySubscribers.ofByteArray();
         return new HttpResponse.BodySubscriber<>() {
             private Flow.Subscription subscription;
-            private int remaining = LIMIT;
+            private int remaining = limit;
             public java.util.concurrent.CompletionStage<byte[]> getBody() { return delegate.getBody(); }
             public void onSubscribe(Flow.Subscription s) {
                 subscription = s;

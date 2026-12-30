@@ -107,9 +107,63 @@ The unmodified 1.21.0 API image passed registration, console external hit testin
 
 ## SiliconFlow live check
 
-`scripts/check/SiliconFlowCheck.java` 使用 JDK 25 和发行包 lib/*。只在允许计费与外发合成文本时执行。交互输入密钥或使用 SILICONFLOW_API_KEY，避免把密钥直接放进命令行。验收使用 https://api.siliconflow.cn/v1/，英文问题和两条合成候选。Qwen/Qwen3-VL-Embedding-8B 返回 4096 维，相关与无关余弦相似度分别为 0.66301、0.46303。Qwen/Qwen3-VL-Reranker-8B 得分 0.57067、0.00060。
+新版默认关闭。通用 `JsonEndpoint` 不接受硅基流动中国站，两个目标模型也不能用普通兼容适配器直接出站。
+历史英文合成测试曾观测 4096 维、相关与干扰样本余弦相似度 0.66301 和 0.46303，重排分 0.57067 和 0.00060。
+这些数字仅描述当时的接口互操作，当前凭据、中文批量和新适配器仍需独立付费验收。
 
-Run only with billing authorization. Use the release library directory and JDK 25. The live gate checks vector shape, candidate order and relevance, with no local business documents. This is an interoperability check, not a corpus quality benchmark.
+### 本地验证
+
+在独立构建目录执行以下命令。测试只使用合成输入及回环服务器上的两组录制路径，不读取真实密钥。
+
+```sh
+./mvnw -o -B -pl modules/docindex-rag-adapters -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=SiliconFlowTest,ProtocolTest test
+```
+
+### 许可和报文
+
+`dev.docindex.http.json.SiliconFlow` 仅绑定一次有截止时间的操作。由宿主注入关闭重定向、无 Cookie 和自动认证、
+连接超时不超过 5 秒的 HttpClient。传入绝对截止时间，所有批次及其重试共享不超过 20 秒的窗口。
+`OpenAiModels.siliconFlow` 接入经验证维数与批量，`HttpReranker.siliconFlow` 按候选顺序返回打分。
+普通离线路径无需此配置。当前 CLI 不把未登记的索引任务、检索及重排自动切换到云端。
+
+默认许可客户端只对 `https://backend:8443/api/v1/internal/rag/` 发送独立服务 Bearer 身份。
+部署需正常验证该服务证书。每次调用由宿主提供已登记的许可 UUID，关联主体、用途、允许字段和内容清单。
+`POST reservations` 传 requestId、attemptId、role、model、bodySha256、deadlineEpochMs、credentialGroup、credentialVersion。
+许可服务核准内容摘要、当前授权、密钥版本和账户预算后原子核销，返回 attemptId、expiresAtEpochMs。
+任何服务故障、拒绝、超期及错误回执都不能放行。宿主实现 `SiliconFlow.Permits` 时也须执行同样的核销和复核。
+
+`POST settlements` 传 requestId、attemptId、outcome、httpStatus、totalTokens。
+严格解析通过才报 SUCCESS。用量未知送 null，无法确认 HTTP 状态时送 0。回执必须匹配 attemptId。
+SUCCESS 还需要 usable 为 true，撤权后不返回在途结果。FAILURE 保留原错误类别，费用不明时由许可服务保留预留。
+仅 429 可在时间充足且有第二张新许可时再试一次。其他响应、超时和断链均不重放。
+
+目标始终为 `https://api.siliconflow.cn/v1/`。向量请求只含 model、input、encoding_format。
+重新打分只含 model、query、documents、top_n、return_documents。每次授权均绑定实际 UTF-8 字节摘要。
+只能将已获批准的字段传给适配器。未经批准的正文、用户文件、私照或原始会话不得进入发送清单。
+
+### 受控合成探测
+
+示例不含密钥，默认保持停用。供应商密钥可以同组轮换，服务身份和索引令牌必须独立。
+
+```dotenv
+DOCINDEX_SILICONFLOW_ENABLED=false
+DOCINDEX_EMBEDDING_URL=https://api.siliconflow.cn/v1
+DOCINDEX_EMBEDDING_MODEL=Qwen/Qwen3-VL-Embedding-8B
+DOCINDEX_EMBEDDING_CREDENTIAL_GROUP=lab
+DOCINDEX_EMBEDDING_CREDENTIAL_VERSION=1
+DOCINDEX_RERANK_URL=https://api.siliconflow.cn/v1
+DOCINDEX_RERANK_MODEL=Qwen/Qwen3-VL-Reranker-8B
+DOCINDEX_RERANK_CREDENTIAL_GROUP=lab
+DOCINDEX_RERANK_CREDENTIAL_VERSION=1
+```
+
+获得计费和外发授权后，在隔离服务端通过秘密管理注入 `RAG_SERVICE_TOKEN`、`DOCINDEX_EMBEDDING_KEY`、
+`DOCINDEX_RERANK_KEY`。为 `DOCINDEX_EMBEDDING_PERMIT_ID` 和 `DOCINDEX_RERANK_PERMIT_ID` 分别登记不同的合成许可。
+仅需允许 429 重试时再注入各自的 `_RETRY_PERMIT_ID`。所有许可仅用一次。
+固定中文向量探测 1 条，不预指定维数，正文 SHA-256 为 `9330084a3f66cd52651314979edc91b864943aa364b49902e6a0c22100199667`。
+固定中文重排对 2 个候选打分，正文 SHA-256 为 `c38ec8f2e2cb1567f16c8079972a65e191c64184d534d2779be571365d7cad40`。
+先确保授权和预算服务可用，再显式启用开关并用包含新适配器的 JDK 25 发行目录运行。
+关闭开关、撤下临时凭据与剩余许可即可停用，不会替换既有索引。
 
 ```sh
 java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java

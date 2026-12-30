@@ -1994,6 +1994,118 @@ public final class dev.docindex.http.json.JsonEndpoint$Stats extends java.lang.R
 public final class dev.docindex.http.json.JsonEndpoint$Status extends java.io.IOException :: public final int code;
 public final class dev.docindex.http.json.JsonEndpoint$Status extends java.io.IOException :: public final int code; descriptor: I
 public final class dev.docindex.http.json.JsonEndpoint$Status extends java.io.IOException {
+public final class dev.docindex.http.json.ModelOutput :: public static java.util.List<java.lang.Double> scores(com.fasterxml.jackson.databind.JsonNode, int) throws java.io.IOException;
+public final class dev.docindex.http.json.ModelOutput :: public static java.util.List<java.lang.Double> scores(com.fasterxml.jackson.databind.JsonNode, int) throws java.io.IOException; descriptor: (Lcom/fasterxml/jackson/databind/JsonNode;I)Ljava/util/List;
+public final class dev.docindex.http.json.ModelOutput :: public static java.util.List<java.util.List<java.lang.Float>> vectors(com.fasterxml.jackson.databind.JsonNode, int, int) throws java.io.IOException;
+public final class dev.docindex.http.json.ModelOutput :: public static java.util.List<java.util.List<java.lang.Float>> vectors(com.fasterxml.jackson.databind.JsonNode, int, int) throws java.io.IOException; descriptor: (Lcom/fasterxml/jackson/databind/JsonNode;II)Ljava/util/List;
+public final class dev.docindex.http.json.ModelOutput {
+public final class dev.docindex.http.json.SiliconFlow :: public dev.docindex.http.json.SiliconFlow(java.net.http.HttpClient, java.util.Map<java.lang.String, java.lang.String>, java.time.Instant, java.util.function.Supplier<java.util.UUID>);
+public final class dev.docindex.http.json.SiliconFlow :: public dev.docindex.http.json.SiliconFlow(java.net.http.HttpClient, java.util.Map<java.lang.String, java.lang.String>, java.time.Instant, java.util.function.Supplier<java.util.UUID>); descriptor: (Ljava/net/http/HttpClient;Ljava/util/Map;Ljava/time/Instant;Ljava/util/function/Supplier;)V
+public final class dev.docindex.http.json.SiliconFlow :: public dev.docindex.http.json.SiliconFlow(java.net.http.HttpClient, java.util.Map<java.lang.String, java.lang.String>, java.time.Instant, java.util.function.Supplier<java.util.UUID>, dev.docindex.http.json.SiliconFlow$Permits);
+public final class dev.docindex.http.json.SiliconFlow :: public dev.docindex.http.json.SiliconFlow(java.net.http.HttpClient, java.util.Map<java.lang.String, java.lang.String>, java.time.Instant, java.util.function.Supplier<java.util.UUID>, dev.docindex.http.json.SiliconFlow$Permits); descriptor: (Ljava/net/http/HttpClient;Ljava/util/Map;Ljava/time/Instant;Ljava/util/function/Supplier;Ldev/docindex/http/json/SiliconFlow$Permits;)V
+public final class dev.docindex.http.json.SiliconFlow :: public int probeDimensions() throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.http.json.SiliconFlow :: public int probeDimensions() throws java.io.IOException, java.lang.InterruptedException; descriptor: ()I
+public final class dev.docindex.http.json.SiliconFlow :: public java.util.List<java.lang.Double> rerank(java.lang.String, java.util.List<java.lang.String>) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.http.json.SiliconFlow :: public java.util.List<java.lang.Double> rerank(java.lang.String, java.util.List<java.lang.String>) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/lang/String;Ljava/util/List;)Ljava/util/List;
+public final class dev.docindex.http.json.SiliconFlow :: public java.util.List<java.util.List<java.lang.Float>> embed(java.util.List<java.lang.String>, int) throws java.io.IOException, java.lang.InterruptedException;
+public final class dev.docindex.http.json.SiliconFlow :: public java.util.List<java.util.List<java.lang.Float>> embed(java.util.List<java.lang.String>, int) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/util/List;I)Ljava/util/List;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String BASE;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String BASE; descriptor: Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String EMBEDDING;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String EMBEDDING; descriptor: Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String PROBE;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String PROBE; descriptor: Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String RERANK;
+public final class dev.docindex.http.json.SiliconFlow :: public static final java.lang.String RERANK; descriptor: Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow {
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Attempt(java.util.UUID, java.util.UUID, dev.docindex.http.json.SiliconFlow$Role, java.lang.String, java.lang.String, long, java.lang.String, long);
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Attempt(java.util.UUID, java.util.UUID, dev.docindex.http.json.SiliconFlow$Role, java.lang.String, java.lang.String, long, java.lang.String, long); descriptor: (Ljava/util/UUID;Ljava/util/UUID;Ldev/docindex/http/json/SiliconFlow$Role;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;J)V
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Role role();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Role role(); descriptor: ()Ldev/docindex/http/json/SiliconFlow$Role;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final boolean equals(java.lang.Object); descriptor: (Ljava/lang/Object;)Z
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final int hashCode(); descriptor: ()I
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public final java.lang.String toString(); descriptor: ()Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String bodySha256();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String bodySha256(); descriptor: ()Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String credentialGroup();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String credentialGroup(); descriptor: ()Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String model();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.lang.String model(); descriptor: ()Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.util.UUID attemptId();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.util.UUID attemptId(); descriptor: ()Ljava/util/UUID;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.util.UUID requestId();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public java.util.UUID requestId(); descriptor: ()Ljava/util/UUID;
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public long credentialVersion();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public long credentialVersion(); descriptor: ()J
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public long deadlineEpochMs();
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record :: public long deadlineEpochMs(); descriptor: ()J
+public final class dev.docindex.http.json.SiliconFlow$Attempt extends java.lang.Record {
+public final class dev.docindex.http.json.SiliconFlow$Failure extends java.io.IOException :: public dev.docindex.http.json.SiliconFlow$Reason reason();
+public final class dev.docindex.http.json.SiliconFlow$Failure extends java.io.IOException :: public dev.docindex.http.json.SiliconFlow$Reason reason(); descriptor: ()Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Failure extends java.io.IOException {
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static dev.docindex.http.json.SiliconFlow$Outcome valueOf(java.lang.String);
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static dev.docindex.http.json.SiliconFlow$Outcome valueOf(java.lang.String); descriptor: (Ljava/lang/String;)Ldev/docindex/http/json/SiliconFlow$Outcome;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static dev.docindex.http.json.SiliconFlow$Outcome[] values();
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static dev.docindex.http.json.SiliconFlow$Outcome[] values(); descriptor: ()[Ldev/docindex/http/json/SiliconFlow$Outcome;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static final dev.docindex.http.json.SiliconFlow$Outcome FAILURE;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static final dev.docindex.http.json.SiliconFlow$Outcome FAILURE; descriptor: Ldev/docindex/http/json/SiliconFlow$Outcome;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static final dev.docindex.http.json.SiliconFlow$Outcome SUCCESS;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> :: public static final dev.docindex.http.json.SiliconFlow$Outcome SUCCESS; descriptor: Ldev/docindex/http/json/SiliconFlow$Outcome;
+public final class dev.docindex.http.json.SiliconFlow$Outcome extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Outcome> {
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static dev.docindex.http.json.SiliconFlow$Reason valueOf(java.lang.String);
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static dev.docindex.http.json.SiliconFlow$Reason valueOf(java.lang.String); descriptor: (Ljava/lang/String;)Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static dev.docindex.http.json.SiliconFlow$Reason[] values();
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static dev.docindex.http.json.SiliconFlow$Reason[] values(); descriptor: ()[Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason BAD_REQUEST;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason BAD_REQUEST; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason CREDENTIAL;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason CREDENTIAL; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason DENIED;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason DENIED; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason FORMAT;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason FORMAT; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason QUOTA;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason QUOTA; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason RATE_LIMIT;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason RATE_LIMIT; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason SERVICE;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason SERVICE; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason TIMEOUT;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason TIMEOUT; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason TRANSPORT;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> :: public static final dev.docindex.http.json.SiliconFlow$Reason TRANSPORT; descriptor: Ldev/docindex/http/json/SiliconFlow$Reason;
+public final class dev.docindex.http.json.SiliconFlow$Reason extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Reason> {
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Outcome outcome();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Outcome outcome(); descriptor: ()Ldev/docindex/http/json/SiliconFlow$Outcome;
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Receipt(java.util.UUID, java.util.UUID, dev.docindex.http.json.SiliconFlow$Outcome, int, java.lang.Long);
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public dev.docindex.http.json.SiliconFlow$Receipt(java.util.UUID, java.util.UUID, dev.docindex.http.json.SiliconFlow$Outcome, int, java.lang.Long); descriptor: (Ljava/util/UUID;Ljava/util/UUID;Ldev/docindex/http/json/SiliconFlow$Outcome;ILjava/lang/Long;)V
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final boolean equals(java.lang.Object);
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final boolean equals(java.lang.Object); descriptor: (Ljava/lang/Object;)Z
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final int hashCode();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final int hashCode(); descriptor: ()I
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final java.lang.String toString();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public final java.lang.String toString(); descriptor: ()Ljava/lang/String;
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public int httpStatus();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public int httpStatus(); descriptor: ()I
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.lang.Long totalTokens();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.lang.Long totalTokens(); descriptor: ()Ljava/lang/Long;
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.util.UUID attemptId();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.util.UUID attemptId(); descriptor: ()Ljava/util/UUID;
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.util.UUID requestId();
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record :: public java.util.UUID requestId(); descriptor: ()Ljava/util/UUID;
+public final class dev.docindex.http.json.SiliconFlow$Receipt extends java.lang.Record {
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static dev.docindex.http.json.SiliconFlow$Role valueOf(java.lang.String);
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static dev.docindex.http.json.SiliconFlow$Role valueOf(java.lang.String); descriptor: (Ljava/lang/String;)Ldev/docindex/http/json/SiliconFlow$Role;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static dev.docindex.http.json.SiliconFlow$Role[] values();
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static dev.docindex.http.json.SiliconFlow$Role[] values(); descriptor: ()[Ldev/docindex/http/json/SiliconFlow$Role;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static final dev.docindex.http.json.SiliconFlow$Role EMBEDDING;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static final dev.docindex.http.json.SiliconFlow$Role EMBEDDING; descriptor: Ldev/docindex/http/json/SiliconFlow$Role;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static final dev.docindex.http.json.SiliconFlow$Role RERANK;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> :: public static final dev.docindex.http.json.SiliconFlow$Role RERANK; descriptor: Ldev/docindex/http/json/SiliconFlow$Role;
+public final class dev.docindex.http.json.SiliconFlow$Role extends java.lang.Enum<dev.docindex.http.json.SiliconFlow$Role> {
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25(java.util.Collection<dev.docindex.rag.Passage>);
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25(java.util.Collection<dev.docindex.rag.Passage>); descriptor: (Ljava/util/Collection;)V
 public final class dev.docindex.rag.Bm25 implements dev.docindex.rag.Retrieval$Retriever :: public dev.docindex.rag.Bm25(java.util.Collection<dev.docindex.rag.Passage>, java.util.function.Function<java.lang.String, java.util.List<java.lang.String>>);
@@ -2846,6 +2958,11 @@ public interface dev.docindex.core.parser.TextParserWorker$Extractor {
 public interface dev.docindex.core.parser.TextParserWorker$PageExtractor :: public abstract dev.docindex.core.parser.TextParserWorker$Content extract(java.nio.file.Path) throws java.io.IOException;
 public interface dev.docindex.core.parser.TextParserWorker$PageExtractor :: public abstract dev.docindex.core.parser.TextParserWorker$Content extract(java.nio.file.Path) throws java.io.IOException; descriptor: (Ljava/nio/file/Path;)Ldev/docindex/core/parser/TextParserWorker$Content;
 public interface dev.docindex.core.parser.TextParserWorker$PageExtractor {
+public interface dev.docindex.http.json.SiliconFlow$Permits :: public abstract boolean settle(dev.docindex.http.json.SiliconFlow$Receipt, long) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.http.json.SiliconFlow$Permits :: public abstract boolean settle(dev.docindex.http.json.SiliconFlow$Receipt, long) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ldev/docindex/http/json/SiliconFlow$Receipt;J)Z
+public interface dev.docindex.http.json.SiliconFlow$Permits :: public abstract long reserve(dev.docindex.http.json.SiliconFlow$Attempt) throws java.io.IOException, java.lang.InterruptedException;
+public interface dev.docindex.http.json.SiliconFlow$Permits :: public abstract long reserve(dev.docindex.http.json.SiliconFlow$Attempt) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ldev/docindex/http/json/SiliconFlow$Attempt;)J
+public interface dev.docindex.http.json.SiliconFlow$Permits {
 public interface dev.docindex.rag.ChunkStrategy :: public abstract java.util.List<dev.docindex.rag.ChunkStrategy$Span> split(java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
 public interface dev.docindex.rag.ChunkStrategy :: public abstract java.util.List<dev.docindex.rag.ChunkStrategy$Span> split(java.lang.String) throws java.io.IOException, java.lang.InterruptedException; descriptor: (Ljava/lang/String;)Ljava/util/List;
 public interface dev.docindex.rag.ChunkStrategy :: public static java.util.List<dev.docindex.rag.ChunkStrategy$Span> checked(dev.docindex.rag.ChunkStrategy, java.lang.String) throws java.io.IOException, java.lang.InterruptedException;
