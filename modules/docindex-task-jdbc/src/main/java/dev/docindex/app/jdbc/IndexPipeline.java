@@ -212,8 +212,24 @@ public record IndexPipeline(OcrProfile ocr, int maxChunkCodePoints, String excel
         return external != null && external.backend().equals("pdf-layout-dual");
     }
 
+    static boolean structuredText() {
+        return switch (System.getenv().getOrDefault("DOCINDEX_EVIDENCE_PROFILE", "legacy")) {
+            case "legacy" -> false;
+            case "structured-v1" -> true;
+            default -> throw new IllegalArgumentException("Unknown DOCINDEX_EVIDENCE_PROFILE");
+        };
+    }
+
     public String parserProfile() {
-        if (pdfLayout()) return external.profile() + "-" + DEFAULT.parserProfile();
+        if (!structuredText()) return baseProfile();
+        if (policy != ReviewPolicy.MANUAL || external != null && !pdfLayout()) {
+            throw new IllegalArgumentException("Structured text requires manual review and the built-in text parser");
+        }
+        return baseProfile() + "-text-structured-v1";
+    }
+
+    private String baseProfile() {
+        if (pdfLayout()) return external.profile() + "-" + DEFAULT.baseProfile();
         if (external != null) return external.profile();
         try {
             var temp = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"));

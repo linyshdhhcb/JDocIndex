@@ -380,6 +380,9 @@ public final class IndexCommands {
     public static JobEmbeddings binding(HttpClient transport, java.util.Map<String, String> env) {
         String provider = env.getOrDefault("DOCINDEX_EMBEDDING_PROVIDER", "ollama");
         String model = configuredModel(env);
+        if (!"legacy".equals(env.getOrDefault("DOCINDEX_EVIDENCE_PROFILE", "legacy")) && !"local".equals(provider)) {
+            throw new IllegalArgumentException("Structured evidence requires local embeddings");
+        }
         return switch (provider) {
             case "ollama" -> dev.docindex.app.OllamaJobs.nativeClient(new OllamaEmbeddingClient(
                     URI.create(env.getOrDefault("DOCINDEX_OLLAMA_URL", "http://127.0.0.1:11434")),

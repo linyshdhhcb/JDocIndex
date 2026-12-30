@@ -64,6 +64,9 @@ public final class JdbcJobs {
         this.collection = key(collection);
         this.options = Objects.requireNonNull(options);
         this.model = Objects.requireNonNull(model);
+        if (IndexPipeline.structuredText() && !"char-bigram-v1".equals(model.identity())) {
+            throw new IllegalArgumentException("Structured evidence requires local character embeddings");
+        }
         this.scope = TaskSnapshot.scope(ns, collection);
         root = directory.toAbsolutePath().normalize();
         snapshots = root.resolve("snapshots");

@@ -1,5 +1,22 @@
 # 当前交接
 
+2026-12-30 · [结构化文本模板](../guide.md#独立的结构化文本模板) 默认关闭。TXT/Markdown 仅支持严格 UTF-8 小文件、
+单行表头和可确证的连续表行。保留原文与独立区间，错列、超宽、歧义会阻止该修订发布。
+`quality-report.json` 新增按版本启用的 `evidence`，绑定 `document.md` 摘要，旧清单仍可读取。
+
+JDK 25.0.2 独立源码副本按下列命令复验。43 项单测和 7 项 H2 集成通过，包含审核后篡改、错列拒绝、
+旧版本仍可检索和外部探测拒绝。公开接口检查保留 3089 项声明。旧模板同快照 7 项产物逐字节相等。
+在无外网 Linux 临时容器中使用本地字符向量，以合成资料执行提交、人工复核、发布和限定来源查询。
+1 份 1352 字符的分页标记 TXT 返回 5 块，两份双段 TXT 各返回 2 块，末行包含表头与单位。
+这些样本仅验证结构与出处，不能用于推断跨页 PDF、DOCX 或扫描数字的正确率。
+后续以获准的本地原件验证表格边界和数字证据，不自动拼接续表，不开放云索引任务。
+
+```sh
+./mvnw -o -B -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
+  -Dtest=StructuredTextTest,HeadingChunkerTest,IndexPipelineTest,MarkdownIrParserTest,LocalDocumentProcessorTest,ForkedTextParserTest \
+  -Dit.test=StructuredJobsIT,JdbcJobsIT verify
+```
+
 2026-12-30 · [SiliconFlow 受控合成探测](rag.md#siliconflow-live-check) 默认关闭。
 新增向量、重排的逐次许可、费用回执与严格协议检查。固定内网许可地址，拒绝无许可的目标站直连。
 JDK 25.0.2 在独立副本执行 `./mvnw -o -B verify`，初版 196 项通过、37 项因依赖条件跳过。

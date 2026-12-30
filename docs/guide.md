@@ -52,6 +52,34 @@
 
 默认关闭。直读保留原始 Markdown，Xberg 的格式转换可能产生不同分块。设置影响任务指纹，提交端与执行端请保持一致，切换后重新索引。复测可在仓库根目录运行 `python integrations/parsers/corpus.py --classpath "发行包绝对路径/lib/*" --root "测试目录" --suffix txt`，分别设置环境变量为 false 和 true。
 
+## 独立的结构化文本模板
+
+新建隔离的本地索引时，可在提交端与工作器同时设置以下环境变量。默认 `legacy` 沿用现有处理链。
+使用独立数据库、集合和产物目录。不要在已使用的集合中切换模板。
+回退时停止新工作器，恢复旧配置和旧集合即可读取历史产物。
+
+```dotenv
+DOCINDEX_EVIDENCE_PROFILE=structured-v1
+DOCINDEX_EMBEDDING_PROVIDER=local
+DOCINDEX_REVIEW_POLICY=MANUAL
+```
+
+新模板要求内置文本解析器与本地字符向量。允许另配只处理 PDF 的布局后端。
+仅对严格 UTF-8、至多 1 MiB 的 TXT 和 Markdown 启用。仅移除开头 BOM。
+无效编码、二进制控制字符或超限字节会停止解析。超过一万行会标记质量失败。
+其他格式保留已有解析与页码精度。模板标识进入任务版本、文本的解析配置与指纹。
+
+TXT 的普通段落按非空行分别取证。Markdown 段内软换行保留，代码示例不当作表格处理。
+表格需要明确的表头、分隔行和列数一致的数据行。每组长表数据都保留原表头和单位。
+续表按独立表格处理，文本里的页标不产生 PDF 页码。列数冲突、表头歧义或单行超过预算时，
+保留原文与问题位置，整份报告标为 `FAILED`，拒绝该修订发布。报告至多列出 64 个待查位置。
+
+在 `quality-report.json` 读取 `evidence.profile`、`embeddingFields`、`issues` 与 `documentSha256`。
+核验报告本身的已登记摘要后，再校验 `document.md`、`chunks.jsonl` 的完整字节摘要。
+二者分别位于 `evidence.documentSha256` 和 `chunks.sha256`。问题和块的原文范围使用
+`markdownStart` 与 `markdownEnd` 表示 UTF-16 半开区间。表内行号从 1 开始，首行是表头，分隔行不计入。
+`manifest.json` 保留每段正文、出处范围和实际向量输入的摘要。质量审核只允许本地建索引，不授予外发许可。
+
 ## 接入现有 Java 项目
 
 使用已发布的 Maven 依赖时，先按 [Java 和 Spring Boot 指南](../integrations/spring-boot-starter/README.md)选择 SDK 或 HTTP 客户端。下面演示直接调用解压包中的 JAR。

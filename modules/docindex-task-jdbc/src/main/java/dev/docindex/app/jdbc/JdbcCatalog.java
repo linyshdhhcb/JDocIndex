@@ -63,6 +63,10 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
     void restrict(JdbcRagKeys.Session credential) { session = credential; }
 
     public JdbcCatalog(DataSource db, TaskSettings config, JobEmbeddings binding) {
+        // create() probes the binding before constructing JdbcJobs. Reject it before any paid probe.
+        if (IndexPipeline.structuredText() && !"local".equals(binding.provider())) {
+            throw new IllegalArgumentException("Structured evidence requires local embeddings");
+        }
         this.db = db;
         this.config = config;
         this.binding = binding;
