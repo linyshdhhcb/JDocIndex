@@ -95,21 +95,26 @@ public final class ForkedTextParser {
     }
 
     public Extraction extract(InputSnapshot snapshot) throws IOException, InterruptedException {
+        return extract(snapshot, false);
+    }
+
+    Extraction extract(InputSnapshot snapshot, boolean strictText) throws IOException, InterruptedException {
         workers.acquire();
         try {
-            return extractIsolated(snapshot);
+            return extractIsolated(snapshot, strictText);
         } finally {
             workers.release();
         }
     }
 
-    private Extraction extractIsolated(InputSnapshot snapshot) throws IOException, InterruptedException {
+    private Extraction extractIsolated(InputSnapshot snapshot, boolean strictText) throws IOException, InterruptedException {
         verifySnapshot(snapshot.path(), snapshot.sizeBytes(), snapshot.sha256());
         Path attempt = Files.createTempDirectory(Files.createDirectories(attemptRoot), "parse-");
         ParserFiles.write(attempt.resolve(ParserFiles.REQUEST), ParserFiles.REQUEST_LIMIT,
                 new ParserFiles.Request(ParserFiles.VERSION, snapshot.path().toString(), snapshot.sizeBytes(),
                         snapshot.sha256(), maxResultBytes));
-        String text = directUtf8 ? smallText(snapshot) : null;
+        String text = directUtf8 || strictText ? smallText(snapshot) : null;
+        if (strictText && text == null) throw new IOException("Expected strict UTF-8 text up to 1 MiB");
         if (text != null) {
             ParserFiles.write(attempt.resolve(ParserFiles.RESULT), maxResultBytes,
                     new ParserFiles.Response(ParserFiles.VERSION, snapshot.sha256(), text, null,

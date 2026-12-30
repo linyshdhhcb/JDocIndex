@@ -1,5 +1,6 @@
 package dev.docindex.core.parser;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.docindex.api.DocxPageHint;
 import dev.docindex.api.DocumentChunk;
@@ -143,15 +144,22 @@ public final class LocalDocumentProcessor {
         var budget = new TokenBudget(targetTokens, Math.min(HeadingChunker.OVERLAP, targetTokens / 2), maxInputTokens,
                 EmbeddingText.ESTIMATOR, EmbeddingText.DOCUMENT, EmbeddingText.QUERY);
         var chunker = new HeadingChunker(maxChunkCodePoints, targetTokens, budget.overlapTokens(), xlsxHeaderRows);
-        var extraction = parser.extract(snapshot);
-        var document = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
-                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(), extraction.xlsxSheets(), extraction.structure())
-                .withIdentity(scope, parserProfile, fingerprint(snapshot.sha256(), parserProfile));
+        String profile = StructuredText.profile(parserProfile, snapshot);
+        boolean structured = profile.endsWith(StructuredText.SUFFIX);
+        if (structured && policy != ReviewPolicy.MANUAL) throw new IOException("Structured text requires manual review");
+        var extraction = parser.extract(snapshot, structured);
+        var parsed = irParser.parse(snapshot, extraction.markdown(), extraction.pdfPageCoverage(),
+                extraction.diagnostics(), extraction.docxPageHints(), extraction.pptxSlideCoverage(),
+                extraction.xlsxSheets(), extraction.structure());
+        var splitter = structured ? new StructuredText(maxChunkCodePoints, targetTokens) : null;
+        if (splitter != null) parsed = splitter.split(parsed, extraction.markdown());
+        var document = parsed.withIdentity(scope, profile, fingerprint(snapshot.sha256(), profile));
         var cleaned = scope == null ? null : cleaner.clean(document);
         List<DocumentChunk> chunks;
         String budgetFailure = null;
         try (var timer = StageTimer.CHUNK.start()) {
-            chunks = scope == null ? List.of() : chunker.chunk(document, scope, cleaned);
+            boolean blocked = splitter != null && splitter.blocked();
+            chunks = scope == null || blocked ? List.of() : chunker.chunk(document, scope, cleaned);
         } catch (HeadingChunker.BudgetExceeded failure) {
             chunks = List.of();
             budgetFailure = failure.getMessage();
@@ -174,10 +182,12 @@ public final class LocalDocumentProcessor {
             }
             Files.copy(extraction.artifact(), staged.resolve("parser-result.json"));
             Files.writeString(staged.resolve("document.md"), extraction.markdown(), StandardOpenOption.CREATE_NEW);
+            var evidence = splitter == null ? null : splitter.evidence(ChunkManifest.hashFile(staged.resolve("document.md")));
             String parsedHash = writeJson(staged.resolve("parsed.json"), document);
             String cleanedHash = cleaned == null ? null : writeJson(staged.resolve("cleaned.json"), cleaned);
             String chunksSha = scope == null ? null : writeChunks(staged.resolve("chunks.jsonl"), chunks);
-            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha, parsedHash, cleaned, cleanedHash, budget, budgetFailure));
+            writeJson(staged.resolve("quality-report.json"), report(document, scope, chunks, chunksSha,
+                    parsedHash, cleaned, cleanedHash, budget, budgetFailure, evidence));
             if (scope != null) {
                 ChunkManifest.write(staged, document, chunks);
             }
@@ -224,8 +234,12 @@ public final class LocalDocumentProcessor {
     }
 
     private QualityReport report(ParsedDocument document, Scope scope, List<DocumentChunk> chunks, String chunksSha, String parsedHash,
-                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget, String budgetFailure) {
+                                 DocumentCleaner.Result cleaned, String cleanedHash, TokenBudget budget, String budgetFailure,
+                                 StructuredText.Evidence evidence) {
         var warnings = new ArrayList<String>();
+        if (evidence != null) {
+            evidence.issues().stream().map(StructuredText.Issue::code).distinct().forEach(warnings::add);
+        }
         if (budgetFailure != null) {
             warnings.add(budgetFailure);
         }
@@ -320,7 +334,7 @@ public final class LocalDocumentProcessor {
                 sheets.stream().map(SheetStatus::from).toList(), diagnostics, warnings, otherBlocks, manifest, Capabilities.from(tree),
                 ParsedDocument.SCHEMA_VERSION, document.parserProfile(), document.parserFingerprint(), parsedHash,
                 cleaned == null ? null : new Cleaning(cleaned.version(), cleanedHash,
-                        cleaned.blocks().stream().mapToInt(b -> b.changes().size()).sum()));
+                        cleaned.blocks().stream().mapToInt(b -> b.changes().size()).sum()), evidence);
     }
 
     static String fingerprint(String inputHash, String profile) throws IOException {
@@ -360,7 +374,9 @@ public final class LocalDocumentProcessor {
                                  SlideSummary pptxSlideCoverage, List<SheetStatus> xlsxSheets, ParserDiagnostics diagnostics, List<String> warnings,
                                  List<Integer> otherBlocks,
                                  ChunkSummary chunks, Capabilities capabilities, int schemaVersion,
-                                 String parserProfile, String parserFingerprint, String parsedSha256, Cleaning cleaning) {
+                                 String parserProfile, String parserFingerprint, String parsedSha256, Cleaning cleaning,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL)
+                                 StructuredText.Evidence evidence) {
     }
 
     private record Cleaning(String version, String sha256, int events) {

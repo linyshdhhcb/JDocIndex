@@ -131,6 +131,17 @@ public final class FrozenIndexDocument {
             }
             manifest.update(JSON.writeValueAsBytes(resources));
         }
+        boolean structured = report.path("parserProfile").asText().endsWith(StructuredText.SUFFIX);
+        var evidence = report.path("evidence");
+        if (structured != report.has("evidence") || structured && (
+                !"structured-v1".equals(evidence.path("profile").textValue())
+                || !hashes.get("document.md").equals(evidence.path("documentSha256").textValue())
+                || !JSON.valueToTree(List.of("headingPath", "text")).equals(evidence.path("embeddingFields"))
+                || !evidence.path("issues").isArray()
+                || !"MANUAL".equals(report.path("reviewPolicy").textValue())
+                || !evidence.path("issues").isEmpty() && !"FAILED".equals(report.path("conclusion").textValue()))) {
+            throw new IOException("Frozen text evidence does not match the report");
+        }
         var declaredChunks = report.path("chunks");
         if (!inputHash.equals(report.path("inputSha256").asText()) || !chunksHash.equals(declaredChunks.path("sha256").asText())
                 || !scope.equals(JSON.treeToValue(declaredChunks.path("scope"), Scope.class))

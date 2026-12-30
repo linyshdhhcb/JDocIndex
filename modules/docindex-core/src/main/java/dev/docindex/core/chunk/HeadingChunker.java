@@ -72,6 +72,7 @@ public final class HeadingChunker {
         var chunks = new ArrayList<DocumentChunk>();
         var group = new ArrayList<Block>();
         var excludedTitles = new java.util.BitSet();
+        boolean independent = document.parserProfile() != null && document.parserProfile().endsWith("-text-structured-v1");
         for (Block block : document.blocks()) {
             var entry = cleaned.blocks().get(block.ordinal());
             boolean excluded = entry.cleanedContent().isEmpty()
@@ -103,7 +104,7 @@ public final class HeadingChunker {
                 }
                 continue;
             }
-            if (!group.isEmpty() && (!group.getFirst().headingPath().equals(block.headingPath())
+            if (!group.isEmpty() && (independent || !group.getFirst().headingPath().equals(block.headingPath())
                     || !Objects.equals(group.getFirst().pptxSlide(), block.pptxSlide())
                     || !Objects.equals(group.getFirst().xlsxSheet(), block.xlsxSheet()))) {
                 flushGroup(group, scope, chunks, document.xlsxSheets(), cleaned);
