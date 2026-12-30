@@ -38,11 +38,51 @@ final class AdvancedScan {
     // H2 heads may already name a newer, still unapproved generation. Only the active job supplies a revision.
     static List<Revision> scope(Connection c, String scope, TaskSearch.Filter filter, JdbcRagKeys.Policy policy)
             throws SQLException, IOException {
+        return scope(c, scope, filter, policy, null);
+    }
+
+    static List<Revision> verified(Connection c, String scope, TaskSearch.Manifest manifest,
+                                   JdbcRagKeys.Policy policy, String pipeline) throws SQLException, IOException {
+        var keys = List.copyOf(manifest.generations().keySet());
+        if (policy != null && keys.stream().anyMatch(key -> !policy.permits(key, Action.JOB_SEARCH))) {
+            throw new SecurityException("source denied");
+        }
+        try (var s = sql(c, "SELECT profile FROM jdi_catalog_v1 WHERE scope_id=?", scope);
+             var rows = s.executeQuery()) {
+            if (!rows.next()) throw new TaskSearch.SnapshotMismatch();
+            var profile = JSON.readValue(rows.getString(1), dev.docindex.task.TaskStore.CollectionProfile.class);
+            if (!manifest.profileHash().equals(profile.profileHash())
+                    || !scope.equals(TaskSnapshot.scope(profile.namespace(), profile.name()))) {
+                throw new TaskSearch.SnapshotMismatch();
+            }
+        }
+        var checked = new ArrayList<Revision>(keys.size());
+        long count = 0;
+        for (int from = 0; from < keys.size(); from += 100) {
+            var batch = keys.subList(from, Math.min(from + 100, keys.size()));
+            var filter = new TaskSearch.Filter(batch, 1, Long.MAX_VALUE);
+            var found = scope(c, scope, filter, policy, pipeline);
+            if (found.size() != batch.size()) throw new TaskSearch.SnapshotMismatch();
+            for (var revision : found) {
+                if (!Objects.equals(manifest.generations().get(revision.source()), revision.generation())) {
+                    throw new TaskSearch.SnapshotMismatch();
+                }
+                if ((count += revision.count()) > TaskSearch.Snapshot.MAX_CHUNKS) {
+                    throw new IOException("Search snapshot too large");
+                }
+                checked.add(revision);
+            }
+        }
+        return List.copyOf(checked);
+    }
+
+    private static List<Revision> scope(Connection c, String scope, TaskSearch.Filter filter, JdbcRagKeys.Policy policy,
+                                        String pipeline) throws SQLException, IOException {
         var revisions = new ArrayList<Revision>();
         long total = 0;
         String cursor = "";
         try (var s = sql(c, """
-                SELECT h.src,j.id,j.generation,j.total,j.completed FROM jdi_head_v1 h
+                SELECT h.src,j.id,j.generation,j.total,j.completed,j.pipeline,j.stage FROM jdi_head_v1 h
                 JOIN jdi_job_v1 j ON j.id=h.active_id AND j.src=h.src AND j.scope_id=h.scope_id
                 WHERE h.scope_id=? AND h.src>?
                 """ + filter.condition(false) + " ORDER BY h.src LIMIT 256", scope)) {
@@ -55,6 +95,9 @@ final class AdvancedScan {
                         cursor = rows.getString(1);
                         n++;
                         if (policy != null && !policy.permits(cursor, Action.JOB_SEARCH)) continue;
+                        if (pipeline != null && (!pipeline.equals(rows.getString(6)) || !"PUBLISHED".equals(rows.getString(7)))) {
+                            throw new TaskSearch.SnapshotMismatch();
+                        }
                         int size = rows.getInt(4);
                         if (size <= 0 || rows.getInt(5) != size) throw new IOException("Incomplete active task");
                         if ((total += size) > TaskSearch.Snapshot.MAX_CHUNKS) throw new IOException("Search snapshot too large");
@@ -195,6 +238,10 @@ final class AdvancedScan {
             }
         }
         snapshot.charge(tokenCosts.stream().mapToLong(Long::longValue).sum());
+    }
+
+    List<TaskSearch.Result> byIdentity(TaskSearch.Snapshot snapshot) throws IOException, InterruptedException {
+        return snapshot.byIdentity(queries.getFirst(), options, lanes);
     }
 
     List<TaskSearch.Result> rank(TaskSearch.Snapshot snapshot, Retrieval.Reranker reranker)

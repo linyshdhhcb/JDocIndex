@@ -342,6 +342,25 @@ public final class JdbcCatalog implements TaskBackend.Projected, TaskBackend.Adv
         return collection(name).advanced(query, options, reranker);
     }
 
+    public void recheck(String name, TaskSearch.Manifest manifest) throws SQLException, IOException {
+        if (manifest == null) throw new IllegalArgumentException("missing manifest");
+        collection(name).recheck(manifest);
+    }
+
+    public List<TaskSearch.Result> strict(String name, String query, TaskSearch.Manifest manifest, int limit,
+                                          int vector, TaskSearch.QueryEncoding encoding)
+            throws SQLException, IOException, InterruptedException {
+        if (manifest == null || limit < 1 || limit > 24 || vector < 0 || vector > 1) {
+            throw new IllegalArgumentException("strict search bounds");
+        }
+        var stored = lookup(name, null);
+        if (!manifest.profileHash().equals(stored.profileHash())) throw new TaskSearch.SnapshotMismatch();
+        if (vector != 0 && !"local".equals(binding.provider())) throw new SecurityException("local vectors required");
+        var plan = new dev.docindex.rag.SearchPlan(limit, 50, 1, false, 1, 0);
+        var options = new TaskSearch.Options(plan, 1, vector, List.of());
+        return jobs(stored, session).advanced(query, options, null, manifest, encoding);
+    }
+
     public List<SearchHit> search(String name, String query, int limit) throws SQLException, IOException, InterruptedException {
         return search(name, query, limit, null);
     }

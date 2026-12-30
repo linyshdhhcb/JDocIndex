@@ -149,6 +149,8 @@ public final class IndexHttpServer implements AutoCloseable {
                 reply(x, 413, Map.of("errorCode","BODY_TOO_LARGE"));
             } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException invalid) {
                 reply(x, 400, Map.of("errorCode","INVALID_REQUEST"));
+            } catch (dev.docindex.app.jdbc.TaskSearch.SnapshotMismatch changed) {
+                reply(x, 409, Map.of("errorCode", "SNAPSHOT_MISMATCH"));
             } catch (dev.docindex.app.jdbc.JobEmbeddings.VectorUnavailable failure) {
                 boolean query = "POST".equals(x.getRequestMethod()) && switch (x.getRequestURI().getRawPath()) {
                     case "/v1/search", "/v1/search/advanced" -> true;
@@ -187,7 +189,10 @@ public final class IndexHttpServer implements AutoCloseable {
                         header(x,"Idempotency-Key"), name, x::getRequestBody);
                 reply(x, result.jobId() == null ? 200 : 202, result);
             }
-            case "POST /v1/search/advanced" -> reply(x, 200, advanced(index, json(x)));
+            case "POST /v1/search/advanced" -> {
+                var body = json(x);
+                reply(x, 200, body != null && body.has("mode") ? StrictSearch.run(index, body) : advanced(index, body));
+            }
             case "POST /v1/search" -> {
                 var body = json(x);
                 var result = hits(index.search(field(body,"collection"), field(body,"query"),

@@ -63,6 +63,10 @@ class HttpDocumentationTest {
             var codes = spec.at("/components/schemas/Error/properties/errorCode/enum");
             for (var code : Set.of("COLLECTION_LIMIT", "FORBIDDEN", "RESPONSE_TOO_LARGE", "VECTOR_UNAVAILABLE"))
                 assertTrue(codes.toString().contains("\"" + code + "\""));
+            assertTrue(codes.toString().contains("\"SNAPSHOT_MISMATCH\""));
+            assertEquals(14, spec.at("/components/schemas/StrictSearch/required").size());
+            assertEquals(4096, spec.at("/components/schemas/StrictSearch/properties/sources/maxItems").asInt());
+            assertTrue(spec.at("/paths/~1v1~1search~1advanced/post/responses/409").isObject());
             checkReferences(spec, spec);
             checkSchema(spec, "Collection", CollectionProfile.class);
             checkSchema(spec, "Submission", IngestResult.class);

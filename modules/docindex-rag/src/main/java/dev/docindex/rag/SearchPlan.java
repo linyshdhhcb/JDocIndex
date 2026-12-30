@@ -23,6 +23,18 @@ public record SearchPlan(int limit, int window, double relevance, boolean distin
                                String query, List<String> expansions,
                                Function<List<Passage>, List<Lane>> factory, Reranker reranker)
             throws IOException, InterruptedException {
+        return search(snapshot, filter, query, expansions, factory, reranker, false);
+    }
+
+    /** Fusion already collapses duplicate IDs. Keep distinct locations, even when their terms are identical. */
+    public List<Result> byIdentity(Collection<Passage> snapshot, String query, List<Lane> lanes)
+            throws IOException, InterruptedException {
+        return search(snapshot, ignored -> true, query, List.of(), ignored -> lanes, null, true);
+    }
+
+    private List<Result> search(Collection<Passage> snapshot, Predicate<Passage> filter, String query,
+                                List<String> expansions, Function<List<Passage>, List<Lane>> factory,
+                                Reranker reranker, boolean identityOnly) throws IOException, InterruptedException {
         var queries = new LinkedHashSet<>(List.of(query));
         queries.addAll(expansions);
         if (queries.size() > 8 || queries.stream().anyMatch(q -> q.isBlank() || q.length() > 8192))
@@ -51,6 +63,10 @@ public record SearchPlan(int limit, int window, double relevance, boolean distin
             }));
         }
         var pool = new ArrayList<>(Retrieval.fuse(query, window, window, allowed, combined, reranker));
+        if (identityOnly) {
+            return pool.stream().limit(limit).map(hit -> new Result(hit,
+                    List.copyOf(trace.get(hit.passage().id())), List.of(hit.passage()))).toList();
+        }
         var tokens = new HashMap<UUID, Set<String>>();
         var penalty = new HashMap<UUID, Double>();
         for (var h : pool) tokens.put(h.passage().id(), Set.copyOf(Bm25.tokens(h.passage().text())));

@@ -196,95 +196,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdvancedSearch"
+                "oneOf": [{"$ref":"#/components/schemas/AdvancedSearch"},{"$ref":"#/components/schemas/StrictSearch"}]
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "按余弦距离排序。",
+            "description": "Legacy result array or strict-v1 receipt and complete result set.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "hit": {
-                        "type": "object",
-                        "properties": {
-                          "chunkId": {
-                            "type": "string"
-                          },
-                          "sourceKey": {
-                            "type": "string"
-                          },
-                          "generation": {
-                            "type": "integer"
-                          },
-                          "ordinal": {
-                            "type": "integer"
-                          },
-                          "content": {
-                            "type": "string"
-                          },
-                          "provenanceJson": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "score": {
-                        "type": "number"
-                      },
-                      "trace": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "query": {
-                              "type": "string"
-                            },
-                            "lane": {
-                              "type": "integer"
-                            },
-                            "rank": {
-                              "type": "integer"
-                            },
-                            "rrf": {
-                              "type": "number"
-                            }
-                          }
-                        }
-                      },
-                      "context": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "chunkId": {
-                              "type": "string"
-                            },
-                            "sourceKey": {
-                              "type": "string"
-                            },
-                            "generation": {
-                              "type": "integer"
-                            },
-                            "ordinal": {
-                              "type": "integer"
-                            },
-                            "content": {
-                              "type": "string"
-                            },
-                            "provenanceJson": {
-                              "type": "string"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "oneOf": [{"$ref":"#/components/schemas/AdvancedResults"},{"$ref":"#/components/schemas/StrictResponse"}]
                 }
               }
             }
@@ -309,6 +232,10 @@
           },
           "429": {
             "$ref": "#/components/responses/Http429"
+          },
+          "409": {
+            "description": "Profile, publication or required generation mismatch. No partial result.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
           },
           "503": {
             "$ref": "#/components/responses/Http503"
@@ -451,7 +378,7 @@
         "properties": {
           "errorCode": {
             "type": "string",
-            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","VECTOR_UNAVAILABLE","NOT_FOUND"]
+            "enum": ["BUSY","COLLECTION_LIMIT","FORBIDDEN","RESPONSE_TOO_LARGE","UNAUTHORIZED","BODY_TOO_LARGE","INVALID_REQUEST","SERVICE_UNAVAILABLE","VECTOR_UNAVAILABLE","SNAPSHOT_MISMATCH","NOT_FOUND"]
           }
         }
       },
@@ -591,6 +518,80 @@
           "dispatchSeq": {"type":"integer","format":"int64"},
           "reason": {"type":"string"},
           "remaining": {"type":"integer","format":"int32"}
+        }
+      },
+      "AdvancedResults": {
+        "type": "array",
+        "items": {
+          "type":"object",
+          "properties":{
+            "hit":{"$ref":"#/components/schemas/AdvancedChunk"},
+            "score":{"type":"number"},
+            "trace":{"type":"array","items":{"type":"object","properties":{
+              "query":{"type":"string"},"lane":{"type":"integer"},"rank":{"type":"integer"},"rrf":{"type":"number"}
+            }}},
+            "context":{"type":"array","items":{"$ref":"#/components/schemas/AdvancedChunk"}}
+          }
+        }
+      },
+      "AdvancedChunk": {
+        "type":"object",
+        "properties":{
+          "chunkId":{"type":"string"},"sourceKey":{"type":"string"},"generation":{"type":"integer","format":"int64"},
+          "ordinal":{"type":"integer"},"content":{"type":"string"},"provenanceJson":{"type":"string"}
+        }
+      },
+      "Digest": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+      "StrictSearch": {
+        "type":"object","additionalProperties":false,
+        "required":["mode","scan","collection","query","sources","profileHash","authorizationVersion","requestId","batchCount","batchNo","limit","window","lexical","vector"],
+        "properties":{
+          "mode":{"type":"string","enum":["strict-v1"]},
+          "scan":{"type":"string","enum":["BATCH","GLOBAL"]},
+          "collection":{"type":"string","minLength":1,"maxLength":256},
+          "query":{"type":"string","minLength":1,"maxLength":8192},
+          "sources":{
+            "type":"array","minItems":1,"maxItems":4096,"uniqueItems":true,
+            "description":"Strictly ascending source keys. BATCH accepts at most 100. GLOBAL requires a single batch.",
+            "items":{"type":"object","additionalProperties":false,"required":["sourceKey","generation"],"properties":{
+              "sourceKey":{"type":"string","minLength":1,"maxLength":256},
+              "generation":{"type":"integer","minimum":1,"format":"int64"}
+            }}
+          },
+          "profileHash":{"$ref":"#/components/schemas/Digest"},
+          "authorizationVersion":{"$ref":"#/components/schemas/Digest"},
+          "requestId":{"type":"string","format":"uuid"},
+          "batchCount":{"type":"integer","minimum":1,"maximum":24},
+          "batchNo":{"type":"integer","minimum":1,"maximum":24,"description":"One-based, no larger than batchCount."},
+          "limit":{"type":"integer","minimum":1,"maximum":24},
+          "window":{"type":"integer","enum":[50]},
+          "lexical":{"type":"number","enum":[1]},"vector":{"type":"number","enum":[0,1]}
+        },
+        "oneOf":[
+          {"properties":{"scan":{"type":"string","enum":["BATCH"]},"sources":{"type":"array","maxItems":100,"items":{}}}},
+          {"properties":{"scan":{"type":"string","enum":["GLOBAL"]},"batchCount":{"type":"integer","enum":[1]},"batchNo":{"type":"integer","enum":[1]}}}
+        ]
+      },
+      "StrictReceipt": {
+        "type":"object","additionalProperties":false,
+        "required":["mode","scan","profileHash","authorizationVersion","batchNo","verifiedCount","manifestSha256","requestId","batchCount"],
+        "properties":{
+          "mode":{"type":"string","enum":["strict-v1"]},
+          "scan":{"type":"string","enum":["BATCH","GLOBAL"]},
+          "profileHash":{"$ref":"#/components/schemas/Digest"},
+          "authorizationVersion":{"$ref":"#/components/schemas/Digest"},
+          "batchNo":{"type":"integer","minimum":1,"maximum":24},
+          "verifiedCount":{"type":"integer","minimum":1,"maximum":4096},
+          "manifestSha256":{"$ref":"#/components/schemas/Digest"},
+          "requestId":{"type":"string","format":"uuid"},
+          "batchCount":{"type":"integer","minimum":1,"maximum":24}
+        }
+      },
+      "StrictResponse": {
+        "type":"object","additionalProperties":false,"required":["receipt","results"],
+        "properties":{
+          "receipt":{"$ref":"#/components/schemas/StrictReceipt"},
+          "results":{"$ref":"#/components/schemas/AdvancedResults"}
         }
       },
       "AdvancedSearch": {

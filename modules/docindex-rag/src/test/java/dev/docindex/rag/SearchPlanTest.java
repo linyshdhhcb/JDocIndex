@@ -26,6 +26,20 @@ class SearchPlanTest {
         }
     }
 
+    @Test void strictFusionRemovesOnlyIdenticalPassages() throws Exception {
+        var a = new Passage(UUID.randomUUID(), "table", 2, new ChunkStrategy.Span(0, 10), "first last");
+        var b = new Passage(UUID.randomUUID(), "table", 2, new ChunkStrategy.Span(0, 10), "last first");
+        var lane = new Retrieval.Lane(1, (q, limit) -> List.of(new VectorStore.Match(a.id(), 1),
+                new VectorStore.Match(a.id(), .9), new VectorStore.Match(b.id(), .8)));
+        var plan = new SearchPlan(2, 5, 1, false, 1, 0);
+        var sameTerms = List.of(a, b);
+        assertEquals(1, plan.search(sameTerms, p -> true, "first", List.of(), p -> List.of(lane), null).size());
+        var strict = plan.byIdentity(sameTerms, "first", List.of(lane));
+        assertEquals(List.of(a, b), strict.stream().map(hit -> hit.hit().passage()).toList());
+        assertEquals(1, strict.getFirst().trace().size());
+        assertEquals(2, strict.getLast().trace().getFirst().rank());
+    }
+
     @Test void cacheBoundaries() throws Exception {
         var count = new java.util.concurrent.atomic.AtomicInteger();
         var m = new EmbeddingModel("model", 1, 8, texts -> {

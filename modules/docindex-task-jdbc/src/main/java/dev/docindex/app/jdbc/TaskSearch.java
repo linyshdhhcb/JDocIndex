@@ -12,6 +12,84 @@ import java.util.function.Function;
 public final class TaskSearch {
     private TaskSearch() {}
 
+    public static final class SnapshotMismatch extends IOException {
+        public SnapshotMismatch() { super("SNAPSHOT_MISMATCH"); }
+    }
+
+    /** One admitted request, never a cross-request cache. Scope checks still run before every batch. */
+    public static final class QueryEncoding implements AutoCloseable {
+        private final long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+        private String request;
+        private String query;
+        private List<Float> vector;
+        private boolean closed;
+
+        public synchronized void bind(String requestFingerprint) throws SnapshotMismatch {
+            if (closed || deadline - System.nanoTime() <= 0 || requestFingerprint == null
+                    || !requestFingerprint.matches("[0-9a-f]{64}")
+                    || request != null && !request.equals(requestFingerprint)) {
+                close();
+                throw new SnapshotMismatch();
+            }
+            request = requestFingerprint;
+        }
+
+        synchronized EmbeddingModel forQuery(EmbeddingModel model, String scope, String principal,
+                                             String profile, String text) throws IOException, InterruptedException {
+            bind(request);
+            String key = dev.docindex.task.TaskHashes.hash(scope, principal, profile, model.identity(),
+                    Integer.toString(model.dimensions()), text);
+            if (query != null && !key.equals(query)) {
+                close();
+                throw new SnapshotMismatch();
+            }
+            if (vector == null) {
+                vector = model.embed(List.of(dev.docindex.api.EmbeddingText.query(text))).getFirst();
+                query = key;
+                bind(request);
+            }
+            return new EmbeddingModel(model.identity(), model.dimensions(), 1, inputs -> {
+                synchronized (this) {
+                    bind(request);
+                    if (inputs.size() != 1 || !inputs.getFirst().equals(text)) throw new SnapshotMismatch();
+                    return List.of(vector);
+                }
+            });
+        }
+
+        @Override public synchronized void close() {
+            closed = true;
+            request = query = null;
+            vector = null;
+        }
+    }
+
+    /** Server-side authorization is always checked separately, including for keys that yield no hit. */
+    public record Manifest(String profileHash, Map<String, Long> generations) {
+        public Manifest {
+            if (profileHash == null || !profileHash.matches("[a-f0-9]{64}") || generations == null
+                    || generations.isEmpty() || generations.size() > 4096) throw new IllegalArgumentException("invalid scope");
+            var ordered = new TreeMap<String, Long>();
+            generations.forEach((source, generation) -> {
+                if (source == null || source.isBlank() || source.length() > 256 || generation == null || generation < 1
+                        || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(source)) {
+                    throw new IllegalArgumentException("invalid source generation");
+                }
+                ordered.put(source, generation);
+            });
+            generations = Collections.unmodifiableMap(ordered);
+        }
+
+        public String digest() {
+            var fields = new ArrayList<String>(2 * generations.size());
+            generations.forEach((key, value) -> {
+                fields.add(key);
+                fields.add(value.toString());
+            });
+            return dev.docindex.task.TaskHashes.hash(fields.toArray(String[]::new));
+        }
+    }
+
     public record Filter(List<String> sources, long minimumGeneration, long maximumGeneration) {
         public Filter {
             sources = List.copyOf(sources);
@@ -111,6 +189,15 @@ public final class TaskSearch {
                 }
             };
             var ranked = options.plan.search(passages, ignored -> true, query, options.expansions, factory, timed);
+            return project(ranked);
+        }
+
+        List<Result> byIdentity(String query, Options options, List<Retrieval.Lane> lanes)
+                throws IOException, InterruptedException {
+            return project(options.plan().byIdentity(passages, query, lanes));
+        }
+
+        private List<Result> project(List<SearchPlan.Result> ranked) {
             return ranked.stream().map(row -> new Result(hits.get(row.hit().passage().id()), row.hit().score(),
                     row.trace(), row.context().stream().map(p -> hits.get(p.id())).toList())).toList();
         }

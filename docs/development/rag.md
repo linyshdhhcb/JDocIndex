@@ -211,6 +211,50 @@ java --source 25 -cp "lib/*" /path/to/scripts/check/SiliconFlowCheck.java
   '-Dfailsafe.failIfNoSpecifiedTests=false' '-DargLine=-Xmx128m' '-Dadvanced.runs=20' verify
 ```
 
+## H2 严格来源检索
+
+`POST /v1/search/advanced` 在无 `mode` 时仍接受旧请求，按原有规则返回数组。
+业务服务可显式发送 `strict-v1`，参数与响应见 [OpenAPI](../../apps/docindex-server/src/main/resources/http/openapi.json)。
+以下为字段示意。实际请求须使用已登记的集合配置指纹和本次授权版本。
+
+```json
+{
+  "mode": "strict-v1",
+  "scan": "BATCH",
+  "collection": "docs",
+  "query": "观察表",
+  "sources": [{"sourceKey": "synthetic-a", "generation": 1}],
+  "profileHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "authorizationVersion": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "batchCount": 1,
+  "batchNo": 1,
+  "limit": 24,
+  "window": 50,
+  "lexical": 1,
+  "vector": 1
+}
+```
+
+- 每轮使用新的 UUID。来源键按 Java 字符串顺序严格递增，代次为正整数。空列表、重复或缺字段均返回 400。
+  `BATCH` 每批 1–100 个来源，最多 24 批，从 1 编号。某句的名额少于来源批数时，应改用 `GLOBAL`。
+  全局请求的批号和总批数均为 1，接受 1–4096 个来源。仍按 100 键一组读取，同一事务内核对整个清单，
+  用全局词法统计和全局余弦窗口一次融合。默认 HTTP JSON 限额仍为 64 KiB。
+  在隔离实例按实测体积配置 `DOCINDEX_HTTP_JSON_BYTES`。超限时返回 413，不得截去剩余来源。
+- `authorizationVersion` 由业务服务传递和复核，只用于绑定本次授权范围。索引服务在查询编码前、
+  读取内容的同一快照及返回前均独立核验当前权限、激活修订、配置和处理链版本。未命中的来源同样必须有效。
+  无权限拒绝访问，范围或代次冲突返回 `409 SNAPSHOT_MISMATCH`，不返回部分依据。
+- `receipt` 回显模式、扫描类型、配置指纹、授权版本、请求号及批次信息。
+  `verifiedCount` 为本次核实的来源数。`manifestSha256` 按顺序交替取来源键和十进制代次，
+  每个字符串先写入 4 字节大端 UTF-8 字节数，再写正文。对拼接结果求 SHA-256，输出小写十六进制。
+  `results` 沿用原命中、RRF 贡献与上下文结构，仅按同一来源、代次和位置去重。
+- 当前混合模式只调用本地模型。只查词法时设置 `vector=0`。SDK 可将 `TaskSearch.QueryEncoding`
+  绑定到单次授权请求，在不同来源批次之间共用编码。每个批次仍单独鉴权。关闭、过期、查询或主体变化、
+  错代次与检索异常均阻止继续复用。使用者应在最后一批或请求放弃后立即关闭，最长有效期 20 秒。
+- 独立 H2 短文本夹具在 512 MiB 堆、1 MiB JSON 限额下通过 1、100、101、801、2401、4096 来源的
+  回环 HTTP 检查。每组只在末尾来源放置唯一匹配，六组均找到且纯词法模型调用为零。
+  该结果不覆盖真实文档、云端模型、生产峰值负载或 PostgreSQL。
+
 ## JDBC disk index
 
 [JDBC 接入与授权 / JDBC configuration and access](../rag.md#jdbc-disk-index)

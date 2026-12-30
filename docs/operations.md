@@ -17,6 +17,7 @@
 |---|---|
 | 400 INVALID_REQUEST | 参数或 JSON 不合法，修改后再发 |
 | 401 UNAUTHORIZED / 403 FORBIDDEN | 核对集合、密钥有效期和动作授权 |
+| 409 SNAPSHOT_MISMATCH | 严格检索的来源清单或版本已变化。丢弃本轮结果，重新授权后从第一批开始 |
 | 413 BODY_TOO_LARGE | 缩小输入 |
 | 429 BUSY / COLLECTION_LIMIT | 并发或分钟预算用尽，退避并保留原幂等键 |
 | 500 RESPONSE_TOO_LARGE | 降低返回数量 |

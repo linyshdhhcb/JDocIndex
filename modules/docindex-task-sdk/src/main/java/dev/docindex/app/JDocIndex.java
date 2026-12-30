@@ -426,6 +426,33 @@ public final class JDocIndex {
             }
         }
 
+        /** Revalidate the whole manifest before and after consuming a previously returned candidate set. */
+        public void recheck(String collection, TaskSearch.Manifest manifest) throws IOException, SQLException {
+            try (var lease = admit(collection, "SEARCH")) {
+                require(collection, "", Action.JOB_QUERY);
+                if (!(store() instanceof JdbcCatalog catalog)) throw new IllegalArgumentException("strict search requires H2");
+                catalog.recheck(collection, manifest);
+            }
+        }
+
+        public List<TaskSearch.Result> strict(String collection, String query, TaskSearch.Manifest manifest,
+                                               int limit, int vector) throws IOException, SQLException, InterruptedException {
+            return strict(collection, query, manifest, limit, vector, null);
+        }
+
+        public List<TaskSearch.Result> strict(String collection, String query, TaskSearch.Manifest manifest,
+                                               int limit, int vector, TaskSearch.QueryEncoding encoding)
+                throws IOException, SQLException, InterruptedException {
+            try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {
+                require(collection, "", Action.JOB_QUERY);
+                if (!(store() instanceof JdbcCatalog catalog)) throw new IllegalArgumentException("strict search requires H2");
+                return catalog.strict(collection, query, manifest, limit, vector, encoding);
+            } catch (IOException | SQLException | InterruptedException | RuntimeException failure) {
+                if (encoding != null) encoding.close();
+                throw failure;
+            }
+        }
+
         public List<TaskSearch.Result> advanced(String collection, String query, TaskSearch.Options options,
                 dev.docindex.rag.Retrieval.Reranker reranker) throws IOException, SQLException, InterruptedException {
             try (var lease = admit(collection, "SEARCH"); var timer = dev.docindex.core.parser.StageTimer.SEARCH.start()) {

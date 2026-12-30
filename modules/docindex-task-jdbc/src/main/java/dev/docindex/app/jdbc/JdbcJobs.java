@@ -657,35 +657,65 @@ public final class JdbcJobs {
 
     List<TaskSearch.Result> advanced(String query, TaskSearch.Options options, dev.docindex.rag.Retrieval.Reranker reranker)
             throws SQLException, IOException, InterruptedException {
+        return advanced(query, options, reranker, null, null);
+    }
+
+    List<TaskSearch.Result> advanced(String query, TaskSearch.Options options,
+                                     dev.docindex.rag.Retrieval.Reranker reranker, TaskSearch.Manifest manifest,
+                                     TaskSearch.QueryEncoding encoding)
+            throws SQLException, IOException, InterruptedException {
         var queries = AdvancedScan.queries(query, options);
-        var scopeBefore = authorizedScope(options);
+        Selection select = manifest == null
+                ? (c, policy) -> AdvancedScan.scope(c, scope, options.filter(), policy)
+                : required(manifest);
+        var scopeBefore = authorizedScope(select);
         if (scopeBefore.isEmpty()) return List.of();
-        var scan = new AdvancedScan(queries, options, model, scopeBefore);
+        var encoder = encoding == null || options.vector() == 0 ? model
+                : encoding.forQuery(model, scope, session == null ? "host" : session.principal().toString(),
+                        manifest.profileHash(), query);
+        var scan = new AdvancedScan(queries, options, encoder, scopeBefore);
         TaskSearch.Snapshot snapshot;
         try (var c = db.getConnection()) {
             c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             c.setAutoCommit(false);
             var policy = require(c, "", Action.JOB_QUERY);
             profile(c, false);
-            var current = AdvancedScan.scope(c, scope, options.filter(), policy);
-            if (!current.equals(scopeBefore)) throw new IOException("Active task selection changed");
+            var current = select.read(c, policy);
+            if (!current.equals(scopeBefore)) throw changed(manifest);
             snapshot = scan.select(c, current, policy);
             c.commit();
         }
-        if (reranker != null && !authorizedScope(options).equals(scopeBefore))
-            throw new IOException("Active task selection changed");
-        var result = scan.rank(snapshot, reranker);
-        if (!authorizedScope(options).equals(scopeBefore)) throw new IOException("Active task selection changed");
+        if (reranker != null && !authorizedScope(select).equals(scopeBefore)) throw changed(manifest);
+        var result = manifest == null ? scan.rank(snapshot, reranker) : scan.byIdentity(snapshot);
+        if (!authorizedScope(select).equals(scopeBefore)) throw changed(manifest);
         return result;
     }
 
-    private List<AdvancedScan.Revision> authorizedScope(TaskSearch.Options options) throws SQLException, IOException {
+    private static IOException changed(TaskSearch.Manifest manifest) {
+        return manifest == null ? new IOException("Active task selection changed") : new TaskSearch.SnapshotMismatch();
+    }
+
+    @FunctionalInterface
+    private interface Selection {
+        List<AdvancedScan.Revision> read(Connection connection, JdbcRagKeys.Policy policy) throws SQLException, IOException;
+    }
+
+    void recheck(TaskSearch.Manifest manifest) throws SQLException, IOException {
+        authorizedScope(required(manifest));
+    }
+
+    private Selection required(TaskSearch.Manifest manifest) throws IOException {
+        String pipeline = TaskSettings.pipeline(options).version();
+        return (c, policy) -> AdvancedScan.verified(c, scope, manifest, policy, pipeline);
+    }
+
+    private List<AdvancedScan.Revision> authorizedScope(Selection select) throws SQLException, IOException {
         try (var c = db.getConnection()) {
             c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             c.setAutoCommit(false);
             var policy = require(c, "", Action.JOB_QUERY);
             profile(c, false);
-            var revisions = AdvancedScan.scope(c, scope, options.filter(), policy);
+            var revisions = select.read(c, policy);
             c.commit();
             return revisions;
         }
